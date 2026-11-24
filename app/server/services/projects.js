@@ -272,7 +272,10 @@ export async function readProjectForOrg(q, id, orgId) {
       version: v.version,
       text: v.text,
       reason: v.reason,
-      author: { id: v.created_by, name: v.display_name },
+      // The platform admin is a mark, never his id or name (SEC F2).
+      author: v.is_platform_admin
+        ? { id: null, name: null, platform: true }
+        : { id: v.created_by, name: v.display_name },
       created_at: isoOf(v.created_at),
     })),
   };

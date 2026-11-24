@@ -222,7 +222,8 @@ export async function readAuditRows(q, after, limit) {
 
 /**
  * The purge of an organisation's projects (REQ-117 criterion 9): the one place that deletes idea versions. It
- * refuses unless the transaction is under platform settings (no statement runs), sets the transaction-local
+ * refuses unless the transaction is under platform settings (no statement runs) and refuses the organisation of
+ * kind owner (a read only, no delete), sets the transaction-local
  * setting that the insert-only trigger of idea_versions reads, deletes the organisation's versions, clears the
  * setting, then deletes its projects.
  * @param {Q} q
@@ -232,6 +233,10 @@ export async function readAuditRows(q, after, limit) {
 export async function purgeOrg(q, orgId) {
   if ((await currentAppRole(q)) !== "platform")
     throw new TypeError("purge: only under platform settings");
+  // The owner organisation is never purged (SEC F4): refused before any delete.
+  const org = await q.query("select kind from orgs where id = $1", [orgId]);
+  if (org.rows[0]?.kind === "owner")
+    throw new TypeError("purge: the owner organisation is never purged");
   await q.query("select set_config('app.purge_org', $1, true)", [orgId]);
   const v = await q.query(
     "delete from idea_versions where org_id = $1 returning id",

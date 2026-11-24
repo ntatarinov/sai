@@ -349,7 +349,7 @@ Exports (signatures only):
 Exports (signatures only):
 
 - `WRITE_ROLES = ["org_owner", "org_admin", "member"]`, `canWrite(role)`; `BOARD_LIMIT = 200`, `AUDIT_PAGE = 50`.
-- `planCreate(req) → { audit, state }` (plan of N12): role (`forbidden`), the daily limit `countRequest(q, mac, "project", userId, now)`, `id = crypto.randomUUID()`, audit `project.create` target the id, details `stage` `draft`; state `{ id }`. `runCreate(req) → RouteAnswer` (handler): `insertProject` (the explicit organisation, `created_by`, `created_at = updated_at = now`) and `insertIdeaVersion` (version 1, the quick facts as `{what, whom, lang}`).
+- `planCreate(ctx, req) → { audit, state }` (plan of N12; the context gives the HMAC of the daily limit, the route wraps it as `(req) => planCreate(ctx, req)`): role (`forbidden`), the daily limit `countRequest(q, mac, "project", userId, now)`, `id = crypto.randomUUID()`, audit `project.create` target the id, details `stage` `draft`; state `{ id }`. `runCreate(req) → RouteAnswer` (handler): `insertProject` (the explicit organisation, `created_by`, `created_at = updated_at = now`) and `insertIdeaVersion` (version 1, the quick facts as `{what, whom, lang}`).
 - `planIdeaEdit(req) → { audit, state }` (plan of N14): `lockProject(q, id, session.orgId)` (404 if none), role (`forbidden`), `nextVersion(q, id)`; audit `project.idea_version` target the project id, details `version`; state `{ projectId, version }`. `runIdeaEdit(req)`: the newest version's quick facts, `insertIdeaVersion` with `state.version`, `touchProject` (`updated_at = now`), answer `{version}`.
 - `adminIdeaEdit(q, ctx, input) → { version }` (N9, platform transaction, no plan: the route is `admin: true` and the writer runs in the handler as in M2AUTH): `lockProject(q, id, null)` → the organisation of the project; `nextVersion`; `insertIdeaVersion` (platform settings, the project's organisation id explicit); `touchProject`; audit `project.idea_version` with actor kind `admin`, organisation the project's.
 - `listProjects(q, orgId)`, `readProjectForOrg(q, id, orgId)` (N11, N13: the handler reads under tenant settings with the organisation as an explicit filter too), `board(q, stage | null)`, `card(q, id)` (N7, N8), `auditPage(q, after)` (N10).
@@ -760,3 +760,13 @@ A fresh clone of the tag `base/M2PROJ-20261124-01` (`git clone -c core.autocrlf=
 - New tests: 79 (unit 26, int 44, pg 7, e2e 2); 73 of them in 12 new files, 6 in existing files (FW-8, FW-9, TX-12, RT-7, LG-3, RLS-6).
 - Mutants: 74 numbered (M1-M74) and the group of section 11.
 - Routes: 29 (15 + 14); `AUTH_CODES` 31; `PURPOSES` 12; `LIMITS` 7 (setup, login, reset, user, invite, invite_view, project); `MAC_LABELS` 11; audit actions 22; tables 17 (13 + 4); `idea_versions` and `projects` are the 4th and 5th tables with an `org_id` column after `org_members`, `invites`, `audit_log` (completeness count 5).
+
+---
+
+## 16. Rework 02b (decisions/0138 Addition 2)
+
+| # | Fix | Where | Test that catches it |
+| --- | --- | --- | --- |
+| SEC F1 | `deleteAccount` removes every unused invite of the deleted account's e-mail (by `email_norm`, read from the locked users row), not only the invites he used; `acceptInvite` deletes the e-mail's other unused invites after the claim (`deleteUnusedInvitesOf` in `org-store.js`) | `services/orgs.js`, `db/org-store.js` | DEL-5 (no unused invite and no clear address left in `invites`), INV-4 (the second unused invite is gone; the old code answers 404) |
+| SEC F2 | N13 answers the platform admin as author with the mark `{ "id": null, "name": null, "platform": true }`; an ordinary author keeps `{ id, name }`; N8 (admin card) is unchanged | `services/projects.js` (`readProjectForOrg`) | PRJ-10 (no admin id or name in the N13 body) |
+| SEC F4 | `purgeOrg` reads the organisation's kind and throws a TypeError for kind `owner` before any delete | `db/project-store.js` | DEL-7 (a purge of the owner organisation is refused, counts unchanged) |

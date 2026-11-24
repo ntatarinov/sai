@@ -32,3 +32,13 @@ CODE-DESIGN-VALIDATOR gave FAIL on three small edits of the design (`handoffs/M2
 - **N2, N3, N6, N7** fixed in the design (the M44 test names; the consent sentences are linted as the exception names them, also in the page tests; B5 and F4 are split into sub-steps that can be checked alone; the two wording slips).
 - **N4** deleting an `org_owner` of an organisation that keeps other members can leave it without an owner: accepted for V1 (one membership per user; the platform admin invites every member) and recorded as a LOW defect for M3, not a requirement change.
 - **N5** the purge setting stays settable by a statement run as the app role; the residual is named in the design and the post-deploy record; a SECURITY DEFINER purge function is a LOW defect for later.
+
+## Addition 2 — the review gates of step 3 and 4, 2026-11-24
+
+SECURITY-REVIEWER gave PASS (one medium, three low) and REVIEWER gave PASS (five low) on the code at e656e6c. ORCH has these fixed before the tests are written (rework 02b of BACKEND-DEV):
+
+- **SEC F1 (medium)** `deleteAccount` removes every unused invite for the deleted account's e-mail (by `email_norm`), not only the ones it used, and the acceptance of an invite deletes the e-mail's other unused invites after the claim: no address stays in clear after a deletion and no old invite can create the account again. This is fixed before the G7 gate is ever flipped to «б».
+- **SEC F2 (low)** N13 returns a mark («the platform») instead of the platform admin's user id and name as an author.
+- **SEC F4 (low)** the purge refuses an organisation of kind `owner` (a guard in the store, with its test).
+- **SEC F3 (low)** N5 lists names and e-mails to the admin with no audit row, as decisions/0138 О6 chose (only the card read is audited); recorded as a LOW defect, not changed now.
+- **REVIEWER F1-F5 (low)** `keysOf` copied three times and the role list twice (the gate constant sits in `services/orgs.js`); the design text `planCreate(ctx, req)`; the `site.css` form rules beyond the design's list (the forms look slightly different from login and setup: covered by G21 at the UAT screens); the duplicate and unordered imports; helpers with no product caller (interface for the tests): recorded as LOW defects, not changed now.

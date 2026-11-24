@@ -12,6 +12,7 @@ import {
   anonymiseUser,
   claimInvite,
   closeDeletionRequests,
+  deleteUnusedInvitesOf,
   deleteUserMemberships,
   deleteUserReauth,
   deleteUserResets,
@@ -271,6 +272,8 @@ export async function acceptInvite(q, ctx, input) {
   await insertMember(q, orgId, userId, role);
   // (12) and (13): the invite is marked used and the row is audited.
   await setInviteUsedBy(q, inviteId, userId);
+  // The e-mail's other unused invites go: none of them can create the account again (SEC F1).
+  await deleteUnusedInvitesOf(q, norm, inviteId);
   await appendAudit(
     q,
     {
@@ -379,6 +382,8 @@ export async function deleteAccount(q, ctx, input) {
   await deleteUserResets(q, target.id);
   await deleteUserMemberships(q, target.id);
   await scrubInviteEmails(q, target.id, deletedEmail(target.id));
+  // Every unused invite of his e-mail goes too, not only the ones he used (SEC F1).
+  await deleteUnusedInvitesOf(q, target.email_norm, null);
   await closeDeletionRequests(q, target.id, input.now);
   for (const orgId of orgIds)
     if ((await orgMemberCount(q, orgId)) === 0)

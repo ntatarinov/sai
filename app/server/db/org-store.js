@@ -128,6 +128,20 @@ export async function scrubInviteEmails(q, userId, emailNorm) {
   ]);
 }
 
+/**
+ * Every unused invite of an e-mail address, except `exceptId` when it is given (a deletion removes all of them; an
+ * accepted invite removes the others, so no old invite can create the account again and no address stays in clear).
+ * @param {Q} q
+ * @param {string} emailNorm
+ * @param {string | null} exceptId
+ */
+export async function deleteUnusedInvitesOf(q, emailNorm, exceptId) {
+  await q.query(
+    "delete from invites where email_norm = $1 and used_at is null and ($2::uuid is null or id <> $2::uuid)",
+    [emailNorm, exceptId],
+  );
+}
+
 // New accounts.
 
 /**
@@ -218,11 +232,11 @@ export async function listOpenDeletions(q) {
  * The target's users row under a lock.
  * @param {Q} q
  * @param {string} id
- * @returns {Promise<{ id: string, status: string, is_platform_admin: boolean } | null>}
+ * @returns {Promise<{ id: string, status: string, is_platform_admin: boolean, email_norm: string } | null>}
  */
 export async function lockUserForDelete(q, id) {
   const r = await q.query(
-    "select id, status, is_platform_admin from users where id = $1 for update",
+    "select id, status, is_platform_admin, email_norm from users where id = $1 for update",
     [id],
   );
   return r.rows[0] ?? null;
