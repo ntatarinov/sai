@@ -76,10 +76,18 @@ function start(doc, win) {
         frame.say(label, "prj_version", { n: String(v.version) });
         const li = el("li", {}, [
           label,
-          el("span", {
-            cls: "fine num",
-            text: `${String(v.author.name)}, ${formatDateTime(Date.parse(v.created_at))}`,
-          }),
+          el(
+            "span",
+            { cls: "fine num" },
+            v.author.platform === true
+              ? [
+                  keyed("prj_author_platform"),
+                  `, ${formatDateTime(Date.parse(v.created_at))}`,
+                ]
+              : [
+                  `${String(v.author.name)}, ${formatDateTime(Date.parse(v.created_at))}`,
+                ],
+          ),
           el("p", { cls: "pre", text: String(v.text) }),
         ]);
         if (v.reason !== null)

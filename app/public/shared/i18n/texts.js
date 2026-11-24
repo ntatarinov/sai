@@ -1394,6 +1394,11 @@ export const TEXTS = Object.freeze({
     kk: "Жаңа нұсқаны сақтау",
     en: "Save a new version",
   }),
+  prj_author_platform: Object.freeze({
+    ru: "Команда Sai",
+    kk: "Sai командасы",
+    en: "The Sai team",
+  }),
   adm_title: Object.freeze({
     ru: "Заявки — Sai",
     kk: "Өтінімдер — Sai",
