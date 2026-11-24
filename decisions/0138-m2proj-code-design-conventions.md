@@ -23,3 +23,12 @@ CODE-DESIGNER wrote `docs/design/M2PROJ-invites-projects.md` (step 01 of the run
 ## Basis
 
 `handoffs/M2PROJ-20261124-01/step-01-code-designer.json` (result.issues); `docs/design/M2PROJ-invites-projects.md`; decisions/0100, 0127, 0134, 0135, 0136, 0137; REQ-116, REQ-117.
+
+## Addition 1 — the design gate 1b (FAIL, P1-P3, N1-N7), 2026-11-24
+
+CODE-DESIGN-VALIDATOR gave FAIL on three small edits of the design (`handoffs/M2PROJ-20261124-01/step-01b-code-design-validator.json`): P1 the replacement table (G2) misses RA-5 of `auth-reauth.test.js` (the two new re-auth purposes need their CASES); P2 the red-test list of sub-step B2 misses RLS-2, RLS-3 and the fixture rows of the two new tables; P3 step 9a of the pipeline (§4.4) must build the audit entry from the session first, take exactly `action`, `targetKind`, `targetId` and `details` from the plan, and throw a `TypeError` on any other key (test TP-5). The designer fixes them and the notes below, then a short pass 2:
+
+- **N1** the lazy cleanup of stale invites runs from a platform route only; the RL-5 case goes through it.
+- **N2, N3, N6, N7** fixed in the design (the M44 test names; the consent sentences are linted as the exception names them, also in the page tests; B5 and F4 are split into sub-steps that can be checked alone; the two wording slips).
+- **N4** deleting an `org_owner` of an organisation that keeps other members can leave it without an owner: accepted for V1 (one membership per user; the platform admin invites every member) and recorded as a LOW defect for M3, not a requirement change.
+- **N5** the purge setting stays settable by a statement run as the app role; the residual is named in the design and the post-deploy record; a SECURITY DEFINER purge function is a LOW defect for later.
