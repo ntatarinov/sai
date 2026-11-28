@@ -1,0 +1,65 @@
+{
+  "handoff_id": "step06-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "06",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-FIXER",
+  "file": "handoffs/M2PROJ-20261124-01/step-06-test-fixer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-117",
+      "REQ-116"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "GitHub app run 45462873670 on ci/m2proj-1: job e2e: ACC-1 failed: the shown-text lint (browser kit, REQ-111 word rules) found «list Ц «день» (2 x; e.g. card v2 | project page v2)» in ru — read gh run view 45462873670 --log-failed (read only)",
+      "app/test/e2e/accounts.test.js (ACC-1; the idea text and the versions it types), app/test/fixtures/browser.js (shownTextFindings), app/scripts/word-lists.js (list Ц)",
+      "the pages that show the idea text: app/public/js/admin/admin-request.js (card v2), app/public/js/pages/project.js (project page v2)",
+      "docs/workflows/WF-02-development.md step 6, .claude/agents/test-fixer.md"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "app/test/e2e/accounts.test.js and app/test/fixtures/browser.js (ONLY if the cause is the test)",
+      "handoffs/M2PROJ-20261124-01/step-06-test-fixer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 6, TEST-FIXER after a red GitHub run: find why the shown-text lint flags «день» (word list Ц, the ban on day forms) in the card v2 and the project page v2 in ACC-1. Decide by evidence: (a) the text that contains it is user-typed idea content that the test itself entered (the lint must apply to product texts, not to what a person typed: then the fix is to type content without a banned word in the test, or to exclude the typed content from the lint by a named, narrow rule in the kit — the existing kit may already have such a rule for the demo; reuse it and say so), or (b) a product text shows it (then STOP: BLOCKED with the evidence; ORCH sends it to FRONTEND-DEV). Never weaken the lint for product texts. You cannot run the e2e on this PC (decision 0110): prove with your own script that cuts the lint rule and the page-text extraction out and runs them on the test's typed content and on the product texts of ru/en (texts.js). Note: ACC-2 (a Chrome console hint about password forms) is fixed separately in the pages; do not touch it. prettier, eslint on your files; traces 0; handoffs-check 0. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-24T18:57:01Z",
+  "started_at": "2026-11-24T18:57:02Z",
+  "completed_at": "2026-11-28T20:10:49Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "ACC-1 failed on the shown-text lint: «list Ц «день» (2 x; card v2 | project page v2)». Cause (a): the text is user-typed content that the test itself entered, not a product text. The test's REASON («Уточнил у клиента, что нужна доставка в день заказа») is shown back by the version list of the card and of the project page after version 2, and «день» is a form of the day ban of word list Ц. Fixed in the test by typing a reason without a banned word; the lint, the kit and the product texts are untouched.",
+    "changes": [
+      {
+        "kind": "test",
+        "file": "app/test/e2e/accounts.test.js",
+        "place": "const REASON (line 26) and a one-line comment above it",
+        "what": "REASON is now «Уточнил у клиента, что доставка нужна в тот же вечер» (no day form; «срок» was tried first and is list С, so it was not used).",
+        "criterion": "REQ-111 criterion 3 and REQ-117 criterion 10 (ACC-1): the lint applies to what a page shows and a product text is never excused. The kit has no rule for typed content (only the narrow consent-sentence exception of M2PROJ 4.8), and a new one would widen the lint, so the typed content was changed. The assertions that the card and the project page include REASON are unchanged (they use the constant)."
+      },
+      {
+        "kind": "none",
+        "file": "app/test/fixtures/browser.js",
+        "what": "not changed; no lint rule added or weakened"
+      }
+    ],
+    "self_check": {
+      "failed_command_before": "GitHub app run 45462873670 on ci/m2proj-1, job e2e: ACC-1 not ok, finding 'text: ru: list Ц «день» (2 x; e.g. card v2 | project page v2)'. The e2e is not run on this PC (decision 0110).",
+      "own_script_proof": "Own scripts in <scratch>, calling lintText of app/scripts/word-lists.js (the function shownTextFindings calls): the old REASON gives [Ц:день]; the idea text, the idea with «, и самовывоз» and the new REASON give []. The same lint over all 728 ru and en values of texts.js (product texts) gives only consent_s5 ru «дней» and en «days», the deliberate deletion term that shownTextFindings takes out through stripDeletionTerm (M2PROJ 4.8). So no product text shows «день»; the text that carried it was the typed reason.",
+      "other_checks": "prettier --check on app/test/e2e/accounts.test.js: clean. eslint could not run on this PC (app has no node_modules, so no @eslint/js); the edit is one string literal and one comment. cd tools && npm run -s traces: 0 traces.",
+      "not_run": "npm run check, node --test and the e2e (decision 0110)."
+    },
+    "issues": [],
+    "artifacts_out": [
+      "app/test/e2e/accounts.test.js",
+      "handoffs/M2PROJ-20261124-01/step-06-test-fixer.json"
+    ]
+  }
+}

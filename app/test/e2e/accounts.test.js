@@ -22,7 +22,8 @@ const SHOP = {
   title: "Цветочный магазин",
   idea: "Хочу сайт, где люди закажут цветы с доставкой по городу",
 };
-const REASON = "Уточнил у клиента, что нужна доставка в день заказа";
+// Typed content (the person's words) goes through the same lint, so it keeps to the word lists: no form of «день».
+const REASON = "Уточнил у клиента, что доставка нужна в тот же вечер";
 
 /**
  * The reports of a page that no test allows. The sign-in page asks `GET /api/auth/me` before anyone has signed

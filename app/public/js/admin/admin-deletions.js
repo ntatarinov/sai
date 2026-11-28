@@ -3,7 +3,8 @@
 // Kazakhstan format). Each row has a password field (and a code field when the answer is totp_required) and
 // the button «Удалить учётную запись»: the password goes to POST /api/auth/reauth with the purpose
 // user_delete, then POST /api/admin/users/<id>/delete with that token, then the list is read again. The
-// password fields are emptied after each answer; nothing is stored. A caller who is not the platform admin
+// password fields are emptied after each answer (each row is its own form with a hidden username field, so
+// the browser sees a complete password form); nothing is stored. A caller who is not the platform admin
 // sees the text of not_found.
 
 import { TEXTS } from "../../shared/i18n/texts.js";
@@ -57,12 +58,28 @@ function start(doc) {
     const button = /** @type {HTMLButtonElement} */ (
       el("button", {
         cls: "btn small del-submit",
-        attrs: { type: "button", "data-t": "adm_b_delete" },
+        attrs: { type: "submit", "data-t": "adm_b_delete" },
         text: text(TEXTS, "adm_b_delete", frame.lang()),
       })
     );
     const note = el("p", { cls: "msg-text grow", attrs: { role: "alert" } });
-    button.addEventListener("click", async () => {
+    const hiddenUser = el("input", {
+      cls: "sr",
+      attrs: {
+        type: "text",
+        autocomplete: "username",
+        tabindex: "-1",
+        "aria-hidden": "true",
+      },
+    });
+    const form = el("form", { cls: "msg grow", attrs: { novalidate: "" } }, [
+      hiddenUser,
+      password,
+      code,
+      button,
+    ]);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
       frame.clear(note);
       button.disabled = true;
       const token = await reauthToken(
@@ -110,9 +127,7 @@ function start(doc) {
           text: formatDateTime(Date.parse(r.requested_at)),
         }),
       ]),
-      password,
-      code,
-      button,
+      form,
       note,
     ]);
   };

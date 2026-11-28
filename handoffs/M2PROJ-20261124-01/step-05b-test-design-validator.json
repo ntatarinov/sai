@@ -1,0 +1,139 @@
+{
+  "handoff_id": "step05b-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "05b",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGN-VALIDATOR",
+  "file": "handoffs/M2PROJ-20261124-01/step-05b-test-design-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-116",
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the tests: git diff base/M2PROJ-20261124-01 9ce79a8 -- app/test (both lanes)",
+      "handoffs/M2PROJ-20261124-01/step-05-test-designer-invites.json and step-05-test-designer-projects.json (harness results, mutants, GitHub plans)",
+      "docs/design/M2PROJ-invites-projects.md sections 7, 9, 11, 16",
+      "docs/requirements.yaml REQ-116, REQ-117; decisions/0138 with Additions",
+      "GitHub: ci/m2proj-1 (snapshot f1797e4 of 9ce79a8 on main): its app and check runs when finished (gh run list --branch ci/m2proj-1; read only)",
+      "docs/workflows/WF-02-development.md step 5b, .claude/agents/test-design-validator.md"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "handoffs/M2PROJ-20261124-01/step-05b-test-design-validator.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 5b gate, TEST-DESIGN-VALIDATOR over every new and changed test of M2.3: each of the 22 criteria has the tests the design names and they assert behaviour and state (not only that code runs); oracles independent of the code under test; no test weakened, skipped or deleted; the replacement edits of section 9 are exactly «was → became» and keep each prohibition; the fixtures (m23.js, auth.js TABLES, browser.js) change nothing unrelated; the shared files edited by both lanes are consistent. Run a sample of the tests' logic YOURSELF with your own harness (a working stand-in for node:test is in ...scratchpadm2auth-05a) on fresh clones of the tag and 9ce79a8 under <scratch> (not node --test: decision 0110), apply at least 10 mutants of the design yourself in a temporary copy (hash the tree before and after; leave none), and read the GitHub run of ci/m2proj-1 (all jobs; the counts: expected unit +26, int +46, pg +7, e2e +2 against main 60b10b7's run 45325040037 (unit 152, int 126, pg 21, e2e 15)). Name every red line on GitHub with its cause. PASS or FAIL with findings. result.status COMPLETED. Be economical but complete. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-24T18:44:57Z",
+  "started_at": "2026-11-24T18:45:07Z",
+  "completed_at": "2026-11-24T19:07:27Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "WF-02 step 5b over every new and changed test of M2.3 (git diff base/M2PROJ-20261124-01 9ce79a8 -- app/test: 33 files, 8624 insertions, 82 deletions; both lanes). VERDICT FAIL, by item 5 (the run): the e2e step of the GitHub run of ci/m2proj-1 is red, ACC-1 and ACC-2, both from faults of the tests (F1, F2). Everything else passes my own checks, and the two reds are small. Counts on GitHub (app run 45462873670 on f1797e4, tree of 9ce79a8; check run 45462873472 success): check job unit 178 pass / int 172 pass (152+26 and 126+46, as expected; the design's 170 is 126+44 before PRJ-12 and PRJ-13), pg 28 of 28 (21+7: OO-1..3, M2R-1..3, RLS-6; RLS-1 prints «5 tables with org_id, and orgs»; no 57P01), e2e 17 tests, 15 pass, 2 FAIL; fail 0, skipped 0, todo 0 everywhere else; docker and migration-rehearsal success (both db-verify «equal», smoke ok); NPM-5/6/7, PB-5, PB-6, VB-1/3/5, KZ-3 (three TZ child processes), LG-3, INV-13, PM-1 (29 routes × 6 actors), IS-1 (2 object-id routes), CS-1 (17 routes, 268 refusals) all ok. Every red line on GitHub, with its cause: (1) e2e «not ok 1 - ACC-1» at accounts.test.js:305 (assert.deepEqual(found.lines(), [])): the shown-text lint finds list Ц «день» 2 times (card v2 and project page v2); the cause is the test's own planted reason, the REASON constant (line 25) «Уточнил у клиента, что нужна доставка в день заказа», shown on both pages after the idea edit; the lint is applied to everything the pages show, so a text with a day word is found; the fault is in the test data, not in a page. (2) e2e «not ok 2 - ACC-2» at accounts.test.js:411 (problemsOf(clientEnv)): one console line «verbose: [DOM] Password forms should have (optionally hidden) username fields … (http://127.0.0.1:<port>/account.html)»; the kit rule (e2e-kit reportedProblems) counts every console line of any level unless declared, the test declares only the 401 of /api/auth/me; the line comes from the password form of account.html that has no username field (a Chrome DevTools hint, not an error). All of ACC-2 before this last line passed in real Chrome, including the KZ time on the account page and in the admin list. No other red line in the run: no pg red, no unit or int red, no docker or rehearsal red. Own coverage table (from the 22 criteria; ls on every named file, all present; test names read from the files): REQ-116 c1 INV-1, INV-2; c2 INV-3..7, pg M2R-1; c3 OO-1..3, INV-8; c4 INV-9, INV-10; c5 CON-1..6, INV-11; c6 DEL-1..6; c7 INV-12, SS-9 (+G10); c8 LG-3; c9 PM-1, PM-2, IS-1..5, golden file of 174 rows; c10 TX-11, TX-12, FW-8b, FW-9, M2P-3, ACC-1, INV-13; REQ-117 c1 PRJ-1..6, M2R-3; c2 PRJ-7..10, RLS-1, RLS-6, M2R-2; c3 STG-1..4, PRJ-11 (+QF-1); c4 IS-1..5, PM-1, RLS-2; c5 BRD-1..4; c6 ADT-1, ADT-2; c7 KZ-1..6; c8 M2P-1..5; c9 DEL-7, DEL-8 (+PRJ-12); c10 ACC-1, ACC-2 (red, F1, F2); c12 the guard rows and this run. TP-1..5 for the O11 plan settlement (+PRJ-13, RT-7). FW-8 of the design is FW-8b in the file (FW-8 already existed); read as the design's FW-8. The golden file equals design 4.3.2 by my own comparison (14 new routes × 6 actors, 0 mismatches against the table; the 90 old rows unchanged: no removed line). The 13 sha256 oracles of M2P-4 equal the sha256 of the same files at the tag (checked with git show). The consent literals CON-* equal design 4.8 (ru), written by the test's own join and Node crypto. Own harness (a stand-in of node:test loaded by a resolve hook; never node --test) on fresh clones under <scratch> of 9ce79a8 and of the tag (60b10b7), core.autocrlf=false, npm ci: on 9ce79a8 the 24 non-pg, non-e2e new or changed files (plus security-invariants, rehearsal-seeds, db-calls, no-string-sql, import-boundaries, runbooks, ci-workflow) are green, except NPM-6, PB-6, VB-3 and VB-5, which stop at fs.symlinkSync EPERM on this PC (ok on GitHub; the same files fail the same way on the tag); printed: IS-1 2 routes, IS-2 2, IS-4 18, IS-5 29, matrix 29 routes × 6 actors, CS-1 17 routes 268 refusals. On the tag with the new tests copied in: deletion, invites, projects, tenant-plan, consent, forbidden-words, format-kz, m2-pages, project-stages cannot load (modules missing); BRD-1..6, CS-1, RA-1..5, SS-9, IS-1..5, LG-3, MG-1, PM-1/PM-2, RL-4/RL-5, RT-6, TX-11/TX-12, PP-1..PP-4, PP-7, PB-2, SEED-1 red as the design says; unedited SI-1 and DBC green on both. Mutants (my own runs, one at a time on a copy of the 9ce79a8 clone, each restored from its bytes; sha256 of every file of app/ except node_modules before = after = 3b25f102…0dcd35 for both runs): 71 runs: 54 of the design (M1, M2, M3, M5, M6, M7, M8, M9, M12, M13, M14, M16, M20..M24, M28, M29, M31..M43, M44, M45..M48, M50..M52, M54..M56, M59, M62..M65, M67, M69, M71..M74) and 2 of the grouped list (audit page unbounded, descending), 13 own (O1..O13: invite for an existing account, no next cursor, date-time without comma, deletion keeps sessions or the request open, viewers write, equal stage pair, a changed consent word, the admin's own deletion request stored, the e-mail shown in the invite view, the owner organisation purged, unused invites of the address kept, an empty text in a new version), plus two more runs, the design form of M44 (M44d) and the race variant M44r. 69 killed; 2 survived and are explained: M44 (the claim without `used_at is null`, a guard that the lookup's own filter repeats; equal on PGlite, which serialises) and M44r (the same): only the pg job can see it, M2R-1 is green there (ok 12), my own run cannot prove its kill; the design's M44 (accept never sets used_at) is killed by INV-3. M16 survives IS-2 by nature (row-level security narrows the statement under tenant settings, the designers' I6) and is killed by PRJ-13. Not applied by me: M4, M10, M11, M15, M17..M19 (equivalent under row-level security, or row-lock, pg), M25, M26 (trigger, pg RLS-6 green on GitHub), M27, M30, M49, M53, M57, M58, M60, M61, M66, M68, M70 (each has its named test in a file green on the clone, but I did not break it; the count asked for, at least 10, is far exceeded). Series: round 1 (the baseline), round 2 as four parallel lanes (load), round 3 sequential, and 56 tests each alone (invites, deletion, projects, admin-board, tenant-plan, project-stages, format-kz): the only reds are the 8 symlink EPERM (4 per round: NPM-6, PB-6, VB-3, VB-5); 56 of 56 alone green. Earlier tests: no file deleted; every changed old file keeps its test( and assert. counts or raises them (e.g. forbidden-words 8→10 / 55→76, texts 11→12 / 105→118, rate-limit 6→6 / 47→51, isolation 5→5 / 23→26); the removed lines are comments, the one-line lists and thresholds of section 9 (RATE_LIMITS, PURPOSES, rows >= 15 → >= 29, tenant false → tenant exactly N11-N14, CASES {}, canonical, opt, KINDS, the page lists, INT_FILES 26 → 31, PG_FILES 6 → 8, E2E_FILES, TABLES 13 → 17, MG-1 tables, APP_GRANTS, RLS GRANTS, RLS-1 >= 5) and the planted bad_request → bad_unplanned (bad_request is a real code now); RA-5's threshold went up (>= 3 → >= 6). Section 9 compared row by row: G1..G21 are exactly «was → became»; G22..G26 untouched (no diff in import-boundaries, db-calls, no-string-sql, auth-db-down, selfcheck, health, demo*, api-entry, tools/test). Each prohibition kept (a route with a re-auth purpose, a tenant route, a page or a table without its case still fails). fixtures/auth.js (TABLES, one `auth` option spread into deps.auth, nothing else), fixtures/m23.js (new, oracles are the test's own literals and node:crypto HMAC) and fixtures/browser.js (serveAccounts; shownTextFindings reads the five consent elements through stripDeletionTerm and leaves other pages as they were) change nothing unrelated. The files both lanes touch (route-table: RT-6 of auth lane kept, RT-1..7; texts, forbidden-words, auth-reauth, rate-limit, auth-session, logging by the invites lane; isolation, permission-matrix, migrate, rls, npmrc, public-*, vercel-build, golden file by the projects lane) are consistent: no file has two writers' text out of order, the header of m23.js records the ownership, and the combined run is green. Oracles: expected values are the tests' own (own days-from-civil arithmetic without Date in KZ-2 for 5000 seeded moments, own HMAC of the invite code, own consent sentences and digest, own stage table of 20 pairs, golden file from the design, grants from 4.2.4, M1 hashes from the tag); no rule is imported from src as its own oracle. Independence: each test builds its own PGlite or Postgres database and temp folders; injected clocks; no unseeded randomness; no secret in a test; no skip, todo or only (the one grep hit is NPM-6's own planted copy). My harness never started a server myself except what LG-3 starts inside its test on port 0; ports 4780-4782 and 4790 appear in no test and were not touched. Note on the working tree: while I worked, other tracked files of the repository were changed by another step (app/public/account.html, admin-totp.html, reset.html, js/admin/admin-deletions.js, test/e2e/accounts.test.js, and new handoffs step-02e and step-06); they are not mine, I read only the committed 9ce79a8 through my clones, my repository index hash was equal before and at the end (a0a32455…), and my only change in the repository is this handoff's result.",
+    "findings": [
+      {
+        "id": "F1",
+        "severity": "High",
+        "place": "app/test/e2e/accounts.test.js ACC-1 (REASON constant, line 25) with the shown-text lint of fixtures/browser.js",
+        "text": "ACC-1 is red on GitHub (e2e run, job e2e, «not ok 1», line 305): the lint of the word lists finds list Ц «день» two times, on the admin card at version 2 and on the project page at version 2. The cause is the text the test types as the reason of the idea edit («…доставка в день заказа»): the lint reads everything the pages show, user text included, and list Ц forbids day words. Not a page defect. The assertions after line 305 of ACC-1 (the console of both contexts, the requests that leave the origin) were not reached, so a further red there is possible and is not proved either way.",
+        "fix": "TEST-FIXER: a reason text with no word of the lists (no days, no price, no promise words), the same in the REASON constant and in every place that expects it; run again on GitHub; if the console assertion then shows the account-page line of F2 or another, answer that separately."
+      },
+      {
+        "id": "F2",
+        "severity": "High",
+        "place": "app/test/e2e/accounts.test.js ACC-2 (problemsOf, line 411) and app/public/account.html (the password form of #del-password)",
+        "text": "ACC-2 is red on GitHub (e2e run, «not ok 2», only the last assertion, problemsOf(clientEnv)): one console line «verbose: [DOM] Password forms should have (optionally hidden) username fields for accessibility» from /account.html. The kit counts every console line of any level unless it is declared (reportedProblems), and ACC-2 declares only the 401 of /api/auth/me. Everything before it passed in real Chrome, so the KZ time on the account page and in the admin list is proved. The criterion says «no error», and this line is a Chrome hint at verbose level, so the test's net is wider than the criterion; the page is also open to the hint.",
+        "fix": "ORCH/TEST-FIXER decide one of two ways and name it in the step-06 handoff: either the page gets an (optionally hidden) username field in that form (FRONTEND-DEV; then the test stays as it is), or the test declares this exact text for the account page through the `allowed` list with its address (one use), with the reason written beside it. Not both silently."
+      },
+      {
+        "id": "F3",
+        "severity": "Low",
+        "place": "docs/design/M2PROJ-invites-projects.md section 11 (M16, M17) and 7.2 c4; app/test/int/isolation.test.js IS-1, IS-2",
+        "text": "As the projects lane says (its I6): M16 (the list without the organisation filter) survives IS-2 and M17 (the project read by id alone) cannot be killed by a route test, because row-level security under tenant settings narrows the statement anyway. PRJ-13 (the store statements called on platform settings with another organisation's id) kills M16 in my own run, so the criterion is covered, but the design's «caught by IS-1/IS-2» for these two rows is wrong.",
+        "fix": "DOC-UPDATER/CODE-DESIGNER: name PRJ-13 in the table for M16 and M17 at the next design touch."
+      },
+      {
+        "id": "F4",
+        "severity": "Low",
+        "place": "app/test/unit/format-kz.test.js KZ-6 against REQ-117 criterion 7 (grep of app/public/js/pages for Intl)",
+        "text": "The criterion's grep over the whole folder finds the word «Intl» in a comment of public/js/pages/demo.js (M1, pinned by M2P-4, may not change). KZ-6 leaves that one file out and asserts that its only hits are comment lines, so a real use there would still be found. It is a defensible reading, but it differs from the letter of the criterion.",
+        "fix": "REQ-ANALYST at the next change of REQ-117: name the scripts of the M2 pages, not the folder."
+      },
+      {
+        "id": "F5",
+        "severity": "Low",
+        "place": "int/deletion.test.js DEL-3 against design section 5 (deletion request, wrong password)",
+        "text": "Section 5 lists audit_log among the rows a wrong password leaves unchanged; the code writes the one auth.reauth_failed row of the M2AUTH rule (4.9.5) and DEL-3 pins exactly that (no deletion_requests row, no account.deletion_request row, one auth.reauth_failed row, every other table unchanged). The test follows the code and the REQ criterion («refused, no row»); the design line is loose. Likewise the design's key adm_f_why is prj_f_why in the code and M2P-5 checks the label value «Почему».",
+        "fix": "DOC-UPDATER: correct the two lines of the design."
+      }
+    ],
+    "self_check": [
+      {
+        "command": "git rev-parse HEAD of the repository; git ls-files -s | sha1sum at the start and at the end",
+        "output": "9ce79a8841c5ea4ec2f986124e96f3b41ce46d58; a0a32455490eb2b6c489ddf658ddf5d2c3df7498 both times; other tracked files were modified by another step meanwhile (named in the summary), not by me"
+      },
+      {
+        "command": "git clone -c core.autocrlf=false of the tag and of 9ce79a8 under <scratch>; npm ci in app/",
+        "output": "HEADs 60b10b72… and 9ce79a88…; npm ci exit 0 for both"
+      },
+      {
+        "command": "own harness, 24 non-pg non-e2e new/changed test files on the 9ce79a8 clone (one process per file), three rounds (sequential, four parallel lanes, sequential) and 56 tests each alone",
+        "output": "all green except NPM-6, PB-6, VB-3, VB-5 (Error EPERM symlink; 4 per round, 8 in the two rounds that counted them); alone 56 of 56 green; extra files security-invariants, rehearsal-seeds, db-calls, no-string-sql, import-boundaries, runbooks, ci-workflow green"
+      },
+      {
+        "command": "own harness on the tag clone with the 9ce79a8 tests copied in",
+        "output": "invites, deletion, projects, tenant-plan, consent, forbidden-words, format-kz, m2-pages, project-stages: import failed (modules missing); admin-board pass 0 fail 6; auth-csrf fail 2; auth-reauth fail 5; auth-session fail 4; isolation fail 4; logging fail 1 (LG-3); migrate fail 2; permission-matrix fail 2; rate-limit fail 2; public-build fail 2 (PB-2, PB-6 EPERM); public-pages fail 5; route-table fail 4; texts fail 2; rehearsal-seeds fail 1 (SEED-1); security-invariants and db-calls pass"
+      },
+      {
+        "command": "own mutants.mjs (copy of the 9ce79a8 clone; 69 mutants, then M44d and M44r)",
+        "output": "69 killed of 71 runs; survivors M44 (guard repeated by the lookup) and M44r; tree sha256 of app/ before 3b25f10279796572641c3db7759e8b196d326eef8b040c38408c4f58eb0dcd35 and after the same, EQUAL, both times"
+      },
+      {
+        "command": "sha256 of the 13 files of M2P-4 at the tag (git show base/M2PROJ-20261124-01:app/public/<file> | sha256sum) against the test's literals",
+        "output": "all 13 equal"
+      },
+      {
+        "command": "node comparison of app/test/fixtures/permission-matrix.golden.json with design 4.3.2",
+        "output": "174 rows, 14 new routes × 6 actors, 0 mismatches; git diff shows no removed line"
+      },
+      {
+        "command": "gh run list/view --branch ci/m2proj-1; gh api actions/jobs/<id>/logs for the five jobs of run 45462873670 (read only)",
+        "output": "check job: unit 178/178, int 172/172, fail 0 skipped 0 todo 0; pg 28/28 (M2R-1..3, OO-1..3, RLS-1..6 ok, «RLS-1: 5 tables with org_id, and orgs»); docker and migration-rehearsal success; e2e 17 tests 15 pass 2 fail (ACC-1 line 305, ACC-2 line 411); check.yml run 45462873472 success; run conclusion failure"
+      },
+      {
+        "command": "cd tools && npm run -s traces",
+        "output": "traces: файлов проверено 3178, следов 0, пропущено 67"
+      },
+      {
+        "command": "not run (decisions/0110, 0129)",
+        "output": "npm run check, app npm scripts, node --test, tools test scripts, e2e; no browser; no server started by me"
+      }
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Not provable on this PC: the pg-only tests (their record is the GitHub pg job, 28/28 green), the browser steps of ACC-1 and ACC-2 (the record is the GitHub e2e job, red as named), the POSIX parts. After the fixes of F1 and F2 the new e2e run must show ACC-1 and ACC-2 green with fail 0; the unit, int and pg steps need no repeat unless the fixes touch them. A re-validation of the changed test lines (accounts.test.js and whatever F2 changes) is enough."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "ACC-1's lines after 305 were never reached on GitHub; I cannot say whether the console and request assertions of that test pass. The invite, setup, login and project pages carry password fields too; if any of them lacks a username field the same Chrome line may appear there."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "The mutants M44 and M44r (the claim's `used_at is null` repeated by the lookup) are equivalent on PGlite; the only test that can see the missing guard under real concurrency is M2R-1 on Postgres (green on GitHub, run 45462873670, ok 12), which I did not break myself."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
