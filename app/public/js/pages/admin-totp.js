@@ -5,8 +5,11 @@
 // to POST /api/admin/totp/confirm, which answers the ten backup codes, shown once. Turn off: the password
 // (and a code when the server asks) goes to the re-auth of purpose totp_off, then a next code goes to
 // POST /api/admin/totp/off with the token. A token that a refused turn-off has spent is dropped and the
-// form starts again. Keys, codes and tokens live in the memory of the page and in the elements shown;
-// nothing is stored, and a field is emptied after it is sent.
+// form starts again. The page shows only the action that applies (the acceptance text item T-12): the
+// first step is the password of the turn-on; when the re-auth answers totp_required, the account has
+// two-step sign-in on already, so the turn-on part gives way to the turn-off part (with its code field
+// shown), and after a turn-off the page goes back to the turn-on part. Keys, codes and tokens live in the
+// memory of the page and in the elements shown; nothing is stored, and a field is emptied after it is sent.
 
 import { call, errorKey, me, mountFrame } from "../api.js";
 
@@ -39,6 +42,27 @@ function start(doc) {
   const offErr = byId("off-err");
   const offSubmit = /** @type {HTMLButtonElement} */ (byId("off-submit"));
   const doneMsg = byId("done-msg");
+  const enrolPart = byId("enrol-part");
+  const offPart = byId("off-part");
+
+  /**
+   * Shows one of the two parts: "on" (the turn-on, from its first step) or "off" (the turn-off, with the
+   * code field of its first step, since the account has two-step sign-in on).
+   * @param {"on" | "off"} part
+   * @returns {void}
+   */
+  const showPart = (part) => {
+    enrolPart.hidden = part !== "on";
+    offPart.hidden = part !== "off";
+    if (part === "on") {
+      enrolForm.hidden = false;
+      secretBox.hidden = true;
+      codes.hidden = true;
+      return;
+    }
+    byId("row-off-code1").hidden = false;
+    field("off-password").focus();
+  };
 
   /**
    * The re-auth token of the turn-off that waits for its code, or null.
@@ -72,7 +96,9 @@ function start(doc) {
     const token = await reauth("totp_enrol", password);
     if ("code" in token) {
       enrolSubmit.disabled = false;
-      frame.say(enrolErr, errorKey(token.code));
+      // the password was right and the account asks for its code: two-step sign-in is on already
+      if (token.code === "totp_required") showPart("off");
+      else frame.say(enrolErr, errorKey(token.code));
       return;
     }
     const result = await call(
@@ -167,6 +193,8 @@ function start(doc) {
       frame.say(offErr, errorKey(result.code));
       return;
     }
+    byId("row-off-code1").hidden = true;
+    showPart("on");
     frame.say(doneMsg, "auth_totp_off_done");
   });
 

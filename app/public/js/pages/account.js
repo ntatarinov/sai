@@ -23,11 +23,14 @@ function start(doc, win) {
   const err = byId("err");
 
   /**
-   * Shows the time of the open deletion request.
+   * Shows the time of the open deletion request and what comes next, in place of the form (the acceptance
+   * text item T-11).
    * @param {unknown} iso
    * @returns {void}
    */
   const showRequest = (iso) => {
+    byId("del-text").hidden = true;
+    byId("del-form").hidden = true;
     frame.say(note, "acc_del_note", {
       when: formatDateTime(Date.parse(String(iso))),
     });

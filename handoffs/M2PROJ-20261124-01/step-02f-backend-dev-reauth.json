@@ -1,0 +1,72 @@
+{
+  "handoff_id": "step02f-reauth-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "02f",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M2PROJ-20261124-01/step-02f-backend-dev-reauth.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-114",
+      "REQ-116"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/uat/M2PROJ-20261124-01.md (M-3: each re-auth step where the form asks for the code writes an auth.reauth_failed audit row though nothing went wrong)",
+      "decisions/0138 Addition 3 (M-3); decisions/0137 (the re-auth and lockout rules of M2.2: REQ-114 c5/c6, reauth_failures)",
+      "app/server/routes/auth.js and auth/reauth.js, lockout.js (the re-auth flow with totp_required)"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "app/server/** (only the re-auth step that asks for the code)",
+      "handoffs/M2PROJ-20261124-01/step-02f-backend-dev-reauth.json (result only)"
+    ],
+    "parallel_work_now": [
+      "FRONTEND-DEV step 02f texts (app/public only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 2 rework 02f, BACKEND-DEV: check M-3 on a copy of the tree under <scratch> (PGlite, app.request): does a right password followed by the answer totp_required (the form then asks for the code) write an auth.reauth_failed audit row and/or increment reauth_failures (so that a few honest re-auths could lock the owner)? If yes, fix it: the step that only asks for the code is neither recorded nor counted as a failure; a wrong code or a wrong password still is (REQ-114 c6 unchanged). If no counter is touched and only the audit row is misleading, record the step under its own action name (e.g. auth.reauth_code_asked) or not at all, by the rule of the audit table; say which and why. List the existing tests that change. prettier, eslint, tsc; traces 0; handoffs-check 0. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T20:38:40Z",
+  "started_at": "2026-11-28T20:39:02Z",
+  "completed_at": "2026-11-28T20:43:55Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "M-3 checked and confirmed on a copy of the tree under <scratch> (PGlite, app.request, an admin with TOTP on): before the fix a right password with no code answered 401 totp_required AND incremented users.reauth_failures AND wrote an auth.reauth_failed row (reason totp_missing); six such honest asks gave 5 failures, reauth_locked_until set, the sixth ask already 429 reauth_locked, and then even the right password with the right code was refused for 15 minutes. So both the counter and the audit row were wrong. Fixed in the re-auth route only: the step that asks for the code (secondFactor reason totp_missing) now throws totp_required (401, same body) with no counter write and no audit row; a wrong password and a wrong or reused code still count and are audited exactly as before (REQ-114 criterion 6 unchanged). After the fix, on the same probe: six asks leave reauth_failures 0 and 0 audit rows, the answer body is unchanged, a wrong code makes 1 failure and 1 row, a wrong password the second, the right code gives 200 and resets the counter to 0. The login route and the password-change and deletion-request routes are untouched.",
+    "changes": [
+      {
+        "file": "app/server/routes/auth.js",
+        "section": "decisions/0138 Addition 3 (M-3); M2AUTH 4.4 row 9, 4.9.5",
+        "text": "reauth(): before reauthFailure, a failed second factor with reason totp_missing throws HttpError(totp_required): no setReauthCounter, no audit row, no reset of the counter either. Other failures go through reauthFailure as before. 3 lines with a comment."
+      }
+    ],
+    "self_check": [
+      "Probe on a fresh clone under <scratch> (npm ci there, own script with the test fixtures, no test runner): before the fix 6 asks -> reauth_failures 5, 6 audit rows, locked; after the fix 6 asks -> 0, 0 audit rows, not locked; wrong code -> 1 failure and 1 row; wrong password -> 2 and 2; right code -> 200, counter 0.",
+      "In the copy: npx prettier --check server/routes/auth.js -> clean; npx eslint server/routes/auth.js --max-warnings 0 -> exit 0; npx tsc --noEmit -p jsconfig.json -> exit 0 (the copy file is byte-equal to the project file).",
+      "cd tools && npm run -s traces -> 3186 files checked, 0 traces; handoffs-check -> see ORCH (run after this file is saved).",
+      "No test suite, npm run check or e2e was run (decision 0110). Secrets search over the changed file: no match of a secret value."
+    ],
+    "issues": [
+      {
+        "kind": "NOTE",
+        "text": "Existing tests that change: none. No test asserts the old counting of a missing code on re-auth: auth-totp.test.js TT-4 (r1 totp_required 401 body, r2 wrong code totp_invalid, r3 right code 200, r4 used code refused) and auth-lockout.test.js LO-5 (five wrong passwords lock) keep their expectations; deletion.test.js line 161 is a wrong password, unchanged. Needed new test for TEST-DESIGNER: with TOTP on, N asks (N >= 6) of POST /api/auth/reauth with the right password and no code answer 401 totp_required each, leave users.reauth_failures 0 and audit_log with no auth.reauth_failed row, and a right code afterwards answers 200; one wrong code still adds 1 failure and 1 row."
+      },
+      {
+        "kind": "NOTE",
+        "text": "Departure from the design text, by decisions/0138 Addition 3: docs/design/M2AUTH-accounts-tenancy-backup.md section 4.4 row 9 says «401 invalid_credentials, totp_required, totp_invalid (returned, counted)» and 4.9.5 counts the re-auth failures; totp_required is now thrown and not counted. CODE-DESIGNER should align that row and, if wanted, the test index line of 4.9.5 (the design file is outside my write_set, not edited)."
+      },
+      {
+        "kind": "NOTE",
+        "text": "Same pattern left on purpose, outside the write_set: POST /api/auth/login with TOTP on counts a right password with no code (totp_missing) as a login failure of the ordinary account and writes auth.login_failed; for the platform admin it adds one failure to the address delay, and M2AUTH B7c plus test LO-7 require exactly this. The login form asks for the code in the same way, so an ordinary user with TOTP could in theory lock after 5 logins, but today only the platform admin has TOTP (the enrolment route is admin-only), so it does not show. If TOTP ever reaches ordinary accounts, decide it then."
+      }
+    ],
+    "artifacts_out": [
+      "app/server/routes/auth.js"
+    ]
+  }
+}

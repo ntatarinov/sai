@@ -117,9 +117,14 @@ function start(doc, win) {
     field("password").value = "";
     if (!result.ok) {
       submit.disabled = false;
+      // the gate refusal of the owner's form tells him what to tick; the invited person reads his own text
       frame.say(
         err,
-        result.code === "not_found" ? "inv_check" : errorKey(result.code),
+        result.code === "not_found"
+          ? "inv_check"
+          : result.code === "personal_data_gate"
+            ? "inv_gate"
+            : errorKey(result.code),
       );
       return;
     }

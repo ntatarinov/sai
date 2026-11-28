@@ -1,0 +1,86 @@
+{
+  "handoff_id": "step06b-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "06b",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-RUNNER",
+  "file": "handoffs/M2PROJ-20261124-01/step-06b-test-runner.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-116",
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "GitHub: ci/m2proj-2 = snapshot 7fb98d4 (tree of the work line 8d2d67b on top of main 60b10b7): app run 46185104389, check run 46185104422; the earlier red run 45462873670 (fixed)",
+      "handoffs/M2PROJ-20261124-01/step-05-*.json (must_be_proved_on_github lists)",
+      "docs/workflows/WF-02-development.md step 6, .claude/agents/test-runner.md, decisions/0110"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "handoffs/M2PROJ-20261124-01/step-06b-test-runner.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 6 gate, TEST-RUNNER: the evidence is the GitHub record. On the exact snapshot 7fb98d4 (show its tree equals 8d2d67b^{tree}): every job of the app run and the tools check run with counts (expected unit 178, int 172, pg 28, e2e 17; fail/skipped/todo 0), the rehearsal with 0003 equal twice, no `not ok`, no `##[error]`. Each item of the must_be_proved_on_github lists of both lanes: met or not, with the log line (PB-5 green; RLS-1..6; M2R-1..3; ACC-1/2; OO-1..3; INV-13 and LG-3). PASS or FAIL. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T20:21:51Z",
+  "started_at": "2026-11-28T20:21:55Z",
+  "completed_at": "2026-11-28T20:24:16Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "PASS on the exact snapshot 7fb98d4 (ci/m2proj-2), read from GitHub only (no test run on this PC, decision 0110). The tree of 7fb98d4 equals the tree of 8d2d67b (5366e4dcca89ac1823088598557411783abd8adb both). App run 46185104389 (workflow app, completed, success): job check success (unit 178/178 and int 172/172), job pg success (28/28), job docker success, job migration-rehearsal success (0003_projects.sql applied on B; db-verify 'equal' twice, in the normal mode and in the previous-schema mode; smoke ok), job e2e success (17/17). Tools check run 46185104422 (workflow check, success): format, lint, traces, handoffs-check, tests 2278/2278 and the four further node --test groups (9, 7, 13, 7) all with fail 0. Every counter fail, cancelled, skipped and todo is 0 in every step; the logs hold 0 'not ok' and 0 '##[error]' lines (both runs). All 28 named tests of the must_be_proved_on_github lists of both lanes are present and 'ok'. The earlier red run 45462873670 is not the evidence: it is the fixed state. No test failed, so no failure analysis, no flaky red, no defect to open.",
+    "findings": [],
+    "self_check": [
+      {
+        "command": "git rev-parse 8d2d67b^{tree} and 7fb98d4^{tree}; git ls-remote origin (read-only)",
+        "output": "both 5366e4dcca89ac1823088598557411783abd8adb; refs/heads/ci/m2proj-2 = 7fb98d41175fa67ed8fa49fe68c8f33df9d52aa7"
+      },
+      {
+        "command": "gh run view 46185104389 --json status,conclusion,headSha,jobs; gh run view 46185104422 --json ...",
+        "output": "both completed/success, headSha 7fb98d41175fa67ed8fa49fe68c8f33df9d52aa7, branch ci/m2proj-2; app jobs check, pg, docker, migration-rehearsal, e2e all success; check run job check success; no step of any job is other than success"
+      },
+      {
+        "command": "gh run view 46185104389 --log, grep of '# (tests|pass|fail|cancelled|skipped|todo) '",
+        "output": "check: # tests 178 # pass 178 # fail 0 # cancelled 0 # skipped 0 # todo 0; then # tests 172 # pass 172 # fail 0 # cancelled 0 # skipped 0 # todo 0. pg: # tests 28 # pass 28 # fail 0 # skipped 0 # todo 0. e2e: # tests 17 # pass 17 # fail 0 # skipped 0 # todo 0"
+      },
+      {
+        "command": "gh run view 46185104422 --log, same grep",
+        "output": "# tests 2278 # pass 2278 (duration_ms 265717); 9/9 (48174); 7/7 (39664); 13/13 (66497); 7/7 (50285); every one fail 0 cancelled 0 skipped 0 todo 0"
+      },
+      {
+        "command": "grep -c 'not ok' and grep -c '##[error]' on both saved logs",
+        "output": "0 and 0 for the app run; 0 and 0 for the check run"
+      },
+      {
+        "command": "rehearsal job lines",
+        "output": "'migrate: applied 0003_projects.sql' (B), 'db-verify: equal' after the seed of the previous set (A and B), 'db-verify: equal' in the --previous-schema mode after the 0003 migration and seed, 'smoke: ok' lines; the one 'curl: (7)' line is the first try of the health wait loop before the app was up, the step succeeded"
+      },
+      {
+        "command": "grep of the named tests in the app log",
+        "output": "PB-5 ok 115 (check job; green). pg job: RLS-1 ok 21, RLS-2 22, RLS-3 23, RLS-4 24, RLS-5 25, RLS-6 26; M2R-1 ok 12 (one 200 and nine 404), M2R-2 ok 13, M2R-3 ok 14; OO-1 ok 18, OO-2 ok 19, OO-3 ok 20. e2e job: ACC-1 ok 1, ACC-2 ok 2, landing LD-1..LD-9 ok 3..11, stage ST-1..ST-6 ok 12..17. check job: INV-13 ok 103, LG-3 ok 111, PB-6 ok 116, VB-3 ok 172, VB-5 ok 174, NPM-6 ok 80, PM-1 ok 125 ('permission matrix: 29 routes' line), IS-1..IS-5 ok 104..108 ('isolation IS-5: 29 routes'), KZ-3 ok 47"
+      },
+      {
+        "command": "cd tools && npm run -s traces; npm run -s handoffs-check (Node v22.23.4)",
+        "output": "traces: files checked 3183, traces 0, skipped 67 (binary files), exit 0; handoffs-check: files checked 1681, violations 0, exceptions used 110 of 110, exit 0"
+      },
+      {
+        "command": "git status --short",
+        "output": "only untracked handoff files of this run (step-05c, step-06b, step-08); no tracked project file changed by this step"
+      }
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "The record is the GitHub run of the snapshot, as the assignment says; nothing was run on this PC. The check run holds the app's own check as well (job check of the app run), so the whole command of both runs passed; the TEST-RUNNER verdict is given on these two records and does not carry over to RELEASE-VALIDATOR (step 9), who reads or runs his own."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

@@ -42,3 +42,21 @@ SECURITY-REVIEWER gave PASS (one medium, three low) and REVIEWER gave PASS (five
 - **SEC F4 (low)** the purge refuses an organisation of kind `owner` (a guard in the store, with its test).
 - **SEC F3 (low)** N5 lists names and e-mails to the admin with no audit row, as decisions/0138 О6 chose (only the card read is audited); recorded as a LOW defect, not changed now.
 - **REVIEWER F1-F5 (low)** `keysOf` copied three times and the role list twice (the gate constant sits in `services/orgs.js`); the design text `planCreate(ctx, req)`; the `site.css` form rules beyond the design's list (the forms look slightly different from login and setup: covered by G21 at the UAT screens); the duplicate and unordered imports; helpers with no product caller (interface for the tests): recorded as LOW defects, not changed now.
+
+## Addition 3 — the texts of the acceptance (step 8), 2026-11-28
+
+UAT-RUNNER gave PASS on every flow (`docs/uat/M2PROJ-20261124-01.md`) and listed 16 text items under the owner's rule of 2026-11-29 «чтобы проект не был нейрослопом». ORCH has them fixed before G21, so the owner judges the real texts:
+
+- **T-1** the audit page shows plain words: each action code has a short label in ru and en (a closed table in texts.js), the actor is «Владелец Sai» / «Клиент» (never the English words admin/user on a ru page), the target is its kind and a short reference, not a full id.
+- **T-2** the gate refusal shown to the owner says what to do: tick that the invitation is for his own account (the G7 «а» rule), not «only the owner may invite».
+- **T-3** every password field has a visible label.
+- **T-4, T-5, T-8, T-14, T-15, T-16** plain wording: no word-for-word translation, the owner's card does not address him as «вы» in the labels, the consent tick is gender-neutral («Даю согласие» instead of «Да, я согласен»), one spelling «E-mail» in en, one name for the projects page, no vague «рабочий инструмент».
+- **T-6, T-7** the stage strip shows the main path only; «Возвращено на доработку» and «В архиве» appear only when they are the current stage, not as steps; the first stage is «Новая заявка» on the client side, matching the board column «Новые».
+- **T-11** after a deletion request the page says what happens next and hides the form.
+- **T-12** the TOTP page shows only the action that applies.
+- **T-13** the invitation link has a copy button and wraps at 390 px.
+- **T-9, T-10** the consent sentences are fixed word for word by REQ-116; their wording goes to the owner and his lawyer as a question, not changed now.
+- **M-3** a re-auth step that only asks for the code must not be recorded or counted as a failure: BACKEND-DEV checks it and fixes it if it is so.
+- **M-2** the first real client needs the owner's G7 answer; it is his question in the report.
+
+The changed texts are then read by a fresh reader without context (the pack form of decisions/0131) before the UAT re-check.

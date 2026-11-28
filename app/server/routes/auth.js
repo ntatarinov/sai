@@ -584,6 +584,9 @@ export function authRoutes(ctx) {
       req.body.code ?? null,
       req.now,
     );
+    // The step that only asks for the code (a right password, no code yet) is no failure: no counter, no audit
+    // row (REQ-114 criterion 6; decisions/0138 Addition 3, M-3). A wrong code still counts.
+    if (!sf.ok && sf.reason === "totp_missing") throw new HttpError(sf.error);
     if (!sf.ok) return reauthFailure(req, row, sf.reason, sf.error, purpose);
     const session = /** @type {import("../auth/sessions.js").Session} */ (
       req.session

@@ -1,7 +1,8 @@
 // The page script of the request card (the code design M2PROJ, 4.9.2): GET /api/admin/projects/<id> answers
 // the card (every load writes one audit row on the server): the title, the organisation, the stage, the
-// quick facts and every idea version with its reason, author and time in the Kazakhstan format. «Изменить
-// заявку» opens the form whose text is the newest version; the form sends POST /api/admin/projects/<id>/idea
+// quick facts (with the short labels of the card, which do not address the owner as the client form does,
+// the acceptance text item T-5) and every idea version with its reason, author and time in the Kazakhstan
+// format. «Изменить заявку» opens the form whose text is the newest version; the form sends POST /api/admin/projects/<id>/idea
 // with the text and the reason («Почему»), and the card is read again. The id comes from ?id=; a caller who is
 // not the platform admin sees the text of not_found.
 
@@ -51,7 +52,7 @@ function start(doc, win) {
       ...QUICK_KEYS.map((key) => {
         const value = String(card.quick_facts?.[key] ?? "");
         return el("div", { cls: "fact" }, [
-          keyed(`qf_${key}_label`, "lbl"),
+          keyed(`adm_qf_${key}_label`, "lbl"),
           keyed(`qf_${key}_${value}`),
         ]);
       }),

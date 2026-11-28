@@ -1,7 +1,8 @@
 // The page script of the deletion requests of the platform admin (the code design M2PROJ, 4.9.2):
 // GET /api/admin/deletion-requests lists the open requests (name, e-mail, the time of the request in the
-// Kazakhstan format). Each row has a password field (and a code field when the answer is totp_required) and
-// the button «Удалить учётную запись»: the password goes to POST /api/auth/reauth with the purpose
+// Kazakhstan format). Each row has a password field with its visible label «Ваш пароль для подтверждения»
+// (the acceptance text item T-3), a code field with its label when the answer is totp_required, and the
+// button «Удалить учётную запись»: the password goes to POST /api/auth/reauth with the purpose
 // user_delete, then POST /api/admin/users/<id>/delete with that token, then the list is read again. The
 // password fields are emptied after each answer (each row is its own form with a hidden username field, so
 // the browser sees a complete password form); nothing is stored. A caller who is not the platform admin
@@ -21,6 +22,8 @@ function start(doc) {
   const byId = (/** @type {string} */ id) =>
     /** @type {HTMLElement} */ (doc.getElementById(id));
   const err = byId("err");
+  /** the number of rows made, so the fields of each row have their own ids for their labels */
+  let made = 0;
 
   /**
    * One request of the list, with its own password field, code field and error line.
@@ -28,30 +31,36 @@ function start(doc) {
    * @returns {HTMLElement}
    */
   const row = (r) => {
+    made += 1;
+    const ids = { password: `del-password-${made}`, code: `del-code-${made}` };
+    /** A visible label of a field of the row; its text follows the language. */
+    const label = (/** @type {string} */ id, /** @type {string} */ key) =>
+      el("label", {
+        cls: "msg-text",
+        attrs: { for: id, "data-t": key },
+        text: text(TEXTS, key, frame.lang()),
+      });
     const password = /** @type {HTMLInputElement} */ (
       el("input", {
         cls: "fld del-password",
+        id: ids.password,
         attrs: {
           type: "password",
           autocomplete: "off",
           maxlength: "128",
-          "data-t-aria": "auth_f_password",
-          "aria-label": text(TEXTS, "auth_f_password", frame.lang()),
         },
       })
     );
     const code = /** @type {HTMLInputElement} */ (
       el("input", {
         cls: "fld del-code",
+        id: ids.code,
         attrs: {
           type: "text",
           autocomplete: "one-time-code",
           autocapitalize: "characters",
           spellcheck: "false",
           maxlength: "24",
-          hidden: "",
-          "data-t-aria": "auth_f_code",
-          "aria-label": text(TEXTS, "auth_f_code", frame.lang()),
         },
       })
     );
@@ -72,10 +81,17 @@ function start(doc) {
         "aria-hidden": "true",
       },
     });
+    const codeRow = el("div", { cls: "msg", attrs: { hidden: "" } }, [
+      label(ids.code, "auth_f_code"),
+      code,
+    ]);
     const form = el("form", { cls: "msg grow", attrs: { novalidate: "" } }, [
       hiddenUser,
-      password,
-      code,
+      el("div", { cls: "msg" }, [
+        label(ids.password, "adm_f_password"),
+        password,
+      ]),
+      codeRow,
       button,
     ]);
     form.addEventListener("submit", async (event) => {
@@ -89,7 +105,7 @@ function start(doc) {
       );
       if (!token.ok) {
         button.disabled = false;
-        if (token.code === "totp_required") code.hidden = false;
+        if (token.code === "totp_required") codeRow.hidden = false;
         else password.value = "";
         frame.say(note, errorKey(token.code));
         return;

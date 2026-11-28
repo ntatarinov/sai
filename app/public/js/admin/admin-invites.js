@@ -3,9 +3,9 @@
 // always for its owner), the owner-identity box and the admin's password. The password goes to
 // POST /api/auth/reauth with the purpose owner_identity (a code field appears when the answer is
 // totp_required), then the invitation is created with that token (POST /api/admin/invites). The link comes
-// back once: it is shown in a read-only field and cleared on the next input. The password field is emptied
-// after each answer except the one that asks for the code; nothing is stored. A caller who is not the
-// platform admin sees the text of not_found.
+// back once: it is shown in a read-only field that wraps on a phone, with a copy button, and is cleared on the
+// next input. The password field is emptied after each answer except the one that asks for the code; nothing
+// is stored. A caller who is not the platform admin sees the text of not_found.
 
 import { call, errorKey, me, mountFrame, reauthToken } from "../api.js";
 
@@ -27,6 +27,8 @@ function start(doc) {
   const prompt = byId("prompt");
   const rowCode = byId("row-code");
   const result = byId("result");
+  const link = /** @type {HTMLTextAreaElement} */ (byId("link"));
+  const copyNote = byId("copy-note");
 
   /** A new organisation is for its owner: the role is fixed and the identifier row gives way to the name. */
   const syncMode = () => {
@@ -41,8 +43,29 @@ function start(doc) {
 
   /** The link is shown once: any new input clears it. */
   form.addEventListener("input", () => {
-    field("link").value = "";
+    link.value = "";
+    frame.clear(copyNote);
     result.hidden = true;
+  });
+
+  /** The copy button: the clipboard of the browser, else the selected field and the copy command. */
+  byId("copy").addEventListener("click", async () => {
+    frame.clear(copyNote);
+    /** @type {boolean} */
+    let copied;
+    try {
+      await navigator.clipboard.writeText(link.value);
+      copied = true;
+    } catch {
+      link.focus();
+      link.select();
+      try {
+        copied = doc.execCommand("copy");
+      } catch {
+        copied = false;
+      }
+    }
+    frame.say(copyNote, copied ? "adm_copied" : "adm_copy_failed");
   });
 
   me().then((mine) => {
@@ -95,7 +118,7 @@ function start(doc) {
       frame.say(err, errorKey(created.code));
       return;
     }
-    field("link").value = String(created.body.link);
+    link.value = String(created.body.link);
     result.hidden = false;
   });
 }

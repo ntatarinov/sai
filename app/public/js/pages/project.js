@@ -1,9 +1,10 @@
 // The page script of the project page (the code design M2PROJ, 4.9.2): GET /api/projects/<id> answers the
 // title, the stage, the three quick facts and every version of the idea; the page shows the stage strip (the
-// current stage marked, the earlier ones done), the facts and the versions with their reason, author and time
-// in the Kazakhstan format. A person who may write sees the form that adds a new version with its reason
-// (POST /api/projects/<id>/idea); a viewer sees none. The id comes from ?id=; anything but a uuid shows the
-// text of not_found.
+// main path of nine stages, the current one marked, the earlier ones done; «returned» and «archived» appear
+// only when they are the current stage, the acceptance text item T-6), the facts and the versions with their
+// reason, author and time in the Kazakhstan format. A person who may write sees the form that adds a new
+// version with its reason (POST /api/projects/<id>/idea); a viewer sees none. The id comes from ?id=; anything
+// but a uuid shows the text of not_found.
 
 import { TEXTS } from "../../shared/i18n/texts.js";
 import { formatDateTime } from "../../shared/format/kz.js";
@@ -11,6 +12,24 @@ import { STAGES } from "../../shared/project/stages.js";
 import { QUICK_KEYS } from "../../shared/project/quick-facts.js";
 import { call, errorKey, me, mountFrame } from "../api.js";
 import { el, text } from "../dom.js";
+
+/** The main path of a project: every stage but the two side ones. */
+const MAIN = Object.freeze(
+  STAGES.filter((s) => s !== "returned" && s !== "archived"),
+);
+
+/**
+ * The stages the strip shows for the current one: the main path; a returned project has «returned» right
+ * after «delivered»; an archived one shows only «archived» (the stage it left is not known).
+ * @param {string} stage
+ * @returns {readonly string[]}
+ */
+function stripStages(stage) {
+  if (stage === "archived") return ["archived"];
+  if (stage !== "returned") return MAIN;
+  const at = MAIN.indexOf("delivered") + 1;
+  return [...MAIN.slice(0, at), "returned", ...MAIN.slice(at)];
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -48,9 +67,10 @@ function start(doc, win) {
    */
   const render = (project) => {
     byId("title").textContent = String(project.title);
-    const at = STAGES.indexOf(project.stage);
+    const shown = stripStages(String(project.stage));
+    const at = shown.indexOf(project.stage);
     byId("strip").replaceChildren(
-      ...STAGES.map((stage, i) => {
+      ...shown.map((stage, i) => {
         const key = `stage_${stage}`;
         const li = el("li", {
           cls: i < at ? "done" : "",

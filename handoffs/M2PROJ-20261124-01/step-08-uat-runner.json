@@ -1,0 +1,109 @@
+{
+  "handoff_id": "step08-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "08",
+  "from_agent": "ORCH",
+  "to_agent": "UAT-RUNNER",
+  "file": "handoffs/M2PROJ-20261124-01/step-08-uat-runner.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-116",
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/requirements.yaml REQ-116, REQ-117 (what the owner and the first invited client must be able to do)",
+      "docs/design/M2PROJ-invites-projects.md (pages, routes, post-deploy part)",
+      "docs/uat/M2AUTH-20261123-01.md (the form of the record; how the stand was run)",
+      "decisions/0133 (the goal: the first invited client alone), 0138 О9 (G21 on these screens before the deploy)"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "docs/uat/M2PROJ-20261124-01.md (new: the acceptance record)",
+      "handoffs/M2PROJ-20261124-01/step-08-uat-runner.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 8, UAT-RUNNER: accept M2.3 as the owner and the first invited client will use it, on a local stand of commit 8d2d67b (a fresh clone under <scratch>, npm ci, the server from the clone with the in-memory database, a fresh pepper and setup token; port 0 or a free high port; stopped by exact pid). In one real headless Chrome with a fresh profile (one browser at a time): the owner sets up, signs in, enrols TOTP, creates an invitation for a new client organisation (re-auth), and copies the link; a second context opens the link as the client (the consent box unticked; the five consent sentences readable), accepts, lands in his account, creates a project with the three quick facts, edits the idea with a reason (version 2), sees the stage strip; the owner sees the request on the board under «Новые», opens the card, changes the request with a reason, reads the audit page; the client asks for deletion and the owner deletes the account; the old invitation link answers as unknown. In ru and en, at 390×844 and 1470×784, light and dark: no console error, no failed request except declared refusals, no horizontal scroll, every text whole. TEXT QUALITY (the owner's rule: «не нейрослоп»): collect every visible text of every screen into a pack (<scratch>/pack: one text file per screen per language with the visible text in reading order, plus the screenshot) for a fresh reader; in the record list any text that reads unclear, machine-like, padded, or not what a person in Kazakhstan would say, with the screen. Screenshots into <scratch>; open at least six. Write docs/uat/M2PROJ-20261124-01.md (English; no machine path; no secret, no password, no code, no e-mail of a real person). PASS or FAIL with findings. result.status COMPLETED. Be thorough. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T20:21:54Z",
+  "started_at": "2026-11-28T20:21:55Z",
+  "completed_at": "2026-11-28T20:38:37Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-28T20:37:47Z",
+    "summary": "PASS on every flow and every check the handoff names; 16 text-quality items, 3 of them major (T-1 audit page in machine codes, T-2 the gate refusal tells the owner that only the owner can invite, T-3 the deletion page's password field has no visible label), none a criterion failure (AP-117); fixing those 3 before G21 is proposed. Stand: fresh clone at 8d2d67b in <scratch>, npm ci (exit 0), node server/node-main.js PORT=0, in-memory PGlite, fresh SECRET_PEPPER and SETUP_TOKEN_HASH, health ok, migrations_pending 0, stopped by its exact pid. Real Chrome 158 headless, one browser, fresh profile under <scratch>, DevTools protocol, two isolated contexts (owner, client). A1 setup 201; A2 login 200, me platform_admin true; A3 TOTP enrol/confirm 200, 10 backup codes; A4 empty board, 11 stages, counts 0; A5 invite for a new organisation: role locked to org_owner, re-auth 401 totp_required then 200 with the code, without the owner-identity box 403 personal_data_gate (G7 «а»), with it 201, link http://127.0.0.1:<port>/invite.html#c=<22>, expires +7 days, copied by Ctrl+C equal to the field, cleared on the next input; B1 the client's link: fragment cleared, org, role, new-organisation note, consent box unticked (no checked attribute), five ru and five en sentences equal to REQ-116 and readable in all cells; B2 unticked: «Нужно согласие на обработку данных: отметьте его.», no request sent; B3 accept 200, lands on /projects.html, me: one membership {ТОО «Тест Гүл», customer, org_owner}, projects []; B4 project with what=shop, whom=customers, lang=ru: 201, project page, stage draft, strip of 11 with «Черновик» aria-current=step, version 1, KZ time 29.11.2026, 01:30 (UTC+5); B5 idea edit with «Почему»: 200 version 2, reloaded page and API show it; A6 board: «Новые» count 1 with the title, organisation and link; A7 card, «Изменить заявку» prefilled with the newest text, reason: 200 version 3 (admin mark), the client's page shows version 3 signed «Команда Sai»; A8 audit rows with invite.create, invite.accept, project.create, project.idea_version x2, admin_read per card load; B6 deletion request 200, note with KZ time, me deletion_requested_at after reload; A9 deletion: re-auth with code, delete 200, list empty, board counts 0, card 404, audit account.delete and no e-mail, name or address; B7 the client's session gone (me 401, «Нужно войти.»), old password 401 invalid_credentials; B8 the old link: page «Ссылка не подходит…», no form, GET 404 byte-equal to a made-up code. 37 screens x 8 cells (ru/en, 390x844/1470x784, light/dark) = 296 snapshots: no horizontal scroll, no text outside the window or clipped, html lang right, no code word except the audit page, en without Cyrillic except user words and «ҚАЗ»; 18 stable screens reopened in en equal to the switched view. Console: 14 lines, all Chrome «Failed to load resource» of declared refusals; no script error, no failed request. Text pack: <scratch>/pack (74 text files, 148 snapshots). Record: docs/uat/M2PROJ-20261124-01.md.",
+    "findings": [
+      {
+        "id": "T-1",
+        "scenario": "A8 and A9, /admin-audit.html (screens 26, 34), ru and en, every cell",
+        "severity": "major (text quality; not a criterion failure, AP-117)",
+        "expected": "the owner can read what happened (the owner's rule «не нейрослоп»; REQ-117: rows by id with actor kind, action, target and time)",
+        "actual": "rows read «admin / auth.totp_enrol user:<uuid>»: internal action codes, the actor kind as the English words admin/user on the ru page, the target as a raw uuid; the criterion is met to the letter",
+        "evidence": "<scratch>/snaps/26-owner-audit-ru-390-light.png, <scratch>/pack/26-owner-audit-ru.txt",
+        "proposed": "a text key per action, the actor kind translated, a project target shown by its title with a link; by BA-ANALYST's decision (WF-01 or WF-03)"
+      },
+      {
+        "id": "T-2",
+        "scenario": "A5, /admin-invites.html, the try without the owner-identity box (screen 11)",
+        "severity": "major (text quality)",
+        "expected": "the refusal tells the owner what to do",
+        "actual": "«Сейчас приглашать может только владелец Sai.» / «For now, only the Sai owner can invite.» is shown to the owner himself and reads as nonsense; the rule is that only the owner's own identities can be invited",
+        "evidence": "<scratch>/snaps/11-invite-refused-gate-ru-390-light.png, <scratch>/pack/11-invite-refused-gate-ru.txt",
+        "proposed": "«Пока можно приглашать только ваши собственные учётные записи: отметьте «…владельца Sai».» and the en equivalent"
+      },
+      {
+        "id": "T-3",
+        "scenario": "A9, /admin-deletions.html (screens 30, 31)",
+        "severity": "major (text quality and use)",
+        "expected": "every field has a visible label",
+        "actual": "an empty box above «Удалить учётную запись»; the password field is named only for screen readers",
+        "evidence": "<scratch>/snaps/30-owner-deletions-list-ru-390-light.png",
+        "proposed": "the visible label «Ваш пароль для подтверждения», as on the invitation form"
+      },
+      {
+        "id": "T-4..T-16",
+        "scenario": "see docs/uat/M2PROJ-20261124-01.md, section «Text quality»",
+        "severity": "minor (text quality)",
+        "expected": "texts a person in Kazakhstan would write",
+        "actual": "T-4 «Это личность владельца Sai»; T-5 «ЧТО ВЫ ХОТИТЕ СДЕЛАТЬ?» on the owner's card; T-6 the strip shows «Возвращено на доработку» and «В архиве» as steps of every project, in button-like boxes; T-7 «Новые» on the board vs «Черновик» on the card; T-8 «Да, я согласен» masculine only; T-9 and T-10 consent sentences 2 and 5 technical or ambiguous (fixed by REQ-116: a note for the owner and the lawyer); T-11 after the deletion request the form stays and nothing says what comes next; T-12 the TOTP page shows «Включить» and «Отключить» together (REQ-114 page); T-13 no copy button for the link, cut at 390; T-14 en «Email» vs «E-mail»; T-15 «Мои проекты» vs «Проекты»; T-16 «Рабочий инструмент» unclear",
+        "evidence": "<scratch>/pack/<nn>-<screen>-<lang>.txt and the snapshots beside them",
+        "proposed": "BA-ANALYST and the text readers decide which go into a text round before G21"
+      }
+    ],
+    "self_check": [
+      "git clone -c core.autocrlf=false <project> <scratch>/repo; git checkout 8d2d67b; cd app && npm ci → exit 0, 102 packages; Node 22.23.4",
+      "node scripts/setup-token.js (clone) → only the hash into SETUP_TOKEN_HASH; pepper 32 random bytes base64url, in process memory only",
+      "PORT=0 node server/node-main.js (clone, no DATABASE_URL, no APP_ORIGIN) → GET /api/health {\"ok\":true,\"db\":\"ok\",\"role\":\"ok\",\"migrations_pending\":0,\"version\":\"dev\",...}; stopped by its exact pid, exit observed (code 1, Windows)",
+      "server log 611 lines searched for the token, pepper, both passwords, the TOTP key, the invite code, both e-mails, both names, the organisation name → 0 hits; routes logged as patterns",
+      "own RFC 6238 code checked on the appendix B vector (59 s, 8 digits) → 94287082, equal",
+      "Chrome 158.0.8127.37 headless, one browser, fresh temporary profile under <scratch>, two contexts; the driver is my own script under <scratch>/drive (no repository test run)",
+      "answers: setup 201; login 200; enrol 200; confirm 200; reauth 401 totp_required x3, each followed by 200 with the code; invites 403 personal_data_gate then 201; GET invite 200; accept 200; POST projects 201; POST idea 200 {version:2}; admin idea 200 {version:3}; deletion-request 200; delete 200; login of the deleted client 401 invalid_credentials; GET old invite 404 byte-equal to a made-up code",
+      "snapshots: <scratch>/snaps (296), text pack <scratch>/pack (74 txt + 148 png), records <scratch>/records.json, cell measures <scratch>/screens.json",
+      "snapshots opened and read: 13-client-invite-form ru 390 light, 19-client-project-v2 ru 390 dark, 21-owner-board-new ru 1470 light, 24-owner-card-v3 en 1470 dark, 26-owner-audit ru 390 light, 30-owner-deletions-list ru 390 light, 04-totp-start ru 390 light, 28-client-account-deletion-asked ru 390 light, 12-invite-link-shown ru 390 light",
+      "no npm run check, no repository test suite, no node --test, no e2e; ports 4780-4782 and 4790 not touched; no git write",
+      "quality bar: Q3 every PASS has a repeated state request; Q7 no secret, password, code or real e-mail in a project file (addresses @example.test); Q8 the client's space confirmed by the server's me and projects answers; Q10 not exercised (no database failure in the chain); Q11 no external call; R2 not applicable; R3 no photo"
+    ],
+    "issues": [
+      {
+        "kind": "QUESTION",
+        "text": "There is no BA-ANALYST scenario file for this run; the scenarios are the chain named by the handoff, written in docs/uat/M2PROJ-20261124-01.md."
+      },
+      {
+        "kind": "QUESTION",
+        "text": "M-2: with G7 at «а» the first real client cannot be invited (only owner identities pass); the goal of decisions/0133 needs the owner's G7 answer before the first real client."
+      },
+      {
+        "kind": "NOT_CARRIED_OUT",
+        "text": "kk, 320 x 568 and the roles member, org_admin, viewer: not asked by the handoff; the post-deploy part runs on production after the release."
+      }
+    ],
+    "artifacts_out": [
+      "docs/uat/M2PROJ-20261124-01.md"
+    ]
+  }
+}
