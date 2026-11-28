@@ -805,7 +805,7 @@ No `node:child_process`, no Keychain (grep of REQ-114 c11).
 ### 5.1 Common
 
 Four pages at the root of `app/public`, the structure of the M1 pages (PP-2: doctype, `lang="ru"`, charset, viewport,
-color-scheme, `robots noindex`, one title, the icon; `#test-mode` and `#ai-disclosure` with their ru values, PP-4),
+color-scheme, `robots noindex`, one title, the icon; `#test-mode` and `#ai-disclosure` with their ru values, PP-4; the key of the banner on the M2 pages is `test_mode_m2`, changed 2026-11-29, decisions/0138 Addition 5, while the released public pages keep `test_mode`),
 styles only from `css/tokens.css` and `css/site.css` (no new visual pattern; no inline style, no `innerHTML`, no
 external address, CSP of 14.1). Texts by `data-t` keys and `el()`/`textContent`. No link to these pages from the five
 public pages or gate (REQ-114 c13); the pages link each other only where said. Served files carry none of `REQ-`,
@@ -823,7 +823,7 @@ once on `csrf_refused`), `credentials: "same-origin"`; maps `code` to `auth_err_
 | `setup.html` | fields token, e-mail, name, password, language; POST /api/auth/setup; 201 → «готово» line and a link to `login.html`; 404 → the text of `auth_err_not_found` |
 | `login.html` | e-mail, password; on `totp_required` a code field appears; POST /api/auth/login; 200 → GET me, shows the name and a logout button (POST logout); for the admin a link to `admin-totp.html` |
 | `reset.html` | reads `#c=` once and clears it; new password twice (equal, checked in the page); POST /api/auth/reset; 200 → link to `login.html` |
-| `admin-totp.html` | needs me with `platform_admin` (else the 404 text); password → POST reauth (`totp_enrol`) → POST enrol → shows `secret` and `otpauth` as text (no QR) → code → POST confirm → shows the ten codes once with «сохраните»; switch-off form: password → reauth `totp_off` → code → POST off. **One part at a time (changed 2026-11-28, decisions/0138 Addition 3 T-12):** the page opens on the turn-on part (`#enrol-part`); when the turn-on re-auth answers `totp_required` the account has two-step sign-in on, and the turn-off part (`#off-part`, code field shown) replaces it; after a turn-off the turn-on part returns |
+| `admin-totp.html` | needs me with `platform_admin` (else the 404 text); password → POST reauth (`totp_enrol`) → POST enrol → shows `secret` and `otpauth` as text (no QR) → code → POST confirm → shows the ten codes once with «сохраните»; switch-off form: password → reauth `totp_off` → code → POST off. **One part at a time (changed 2026-11-28, decisions/0138 Addition 3 T-12):** the page opens on the turn-on part (`#enrol-part`); when the turn-on re-auth answers `totp_required` the account has two-step sign-in on, and the turn-off part (`#off-part`, code field shown) replaces it; after a turn-off the turn-on part returns. **Page elements added 2026-11-29 (decisions/0138 Addition 4):** the lead `#lead` (`auth_totp_lead`, says an authenticator app is needed; hidden after the password step, shown again with the turn-on part); the confirm code field labelled `auth_f_code_app`; the codes note `auth_totp_codes_note` and the link `#to-board` (`auth_totp_to_board`, to `/admin.html`) after the ten codes; the turn-off part `#off-part` has no sub-heading (the keys `auth_h_enrol` and `auth_h_off` are removed) and its last button reads `auth_b_off`; `login.html`'s signed-in view says `auth_signed_in` in `h1#heading` (the line `#who` is gone); every M2 page's banner key is `test_mode_m2` (M2PROJ 4.9.1) |
 
 ### 5.3 Texts (`app/public/shared/i18n/texts.js`)
 

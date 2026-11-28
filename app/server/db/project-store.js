@@ -205,14 +205,14 @@ export async function readCardRow(q, id) {
 
 /**
  * The members of the card's organisation for the admin's card (decisions/0138 Addition 4): the display name and
- * the e-mail only, oldest member first.
+ * the e-mail only, oldest member first. Active accounts only: a deleted or disabled account carries placeholders.
  * @param {Q} q
  * @param {string} orgId
  * @returns {Promise<Array<{ display_name: string, email: string }>>}
  */
 export async function readCardMembers(q, orgId) {
   const r = await q.query(
-    "select u.display_name, u.email from org_members m join users u on u.id = m.user_id where m.org_id = $1 order by m.created_at, m.user_id",
+    "select u.display_name, u.email from org_members m join users u on u.id = m.user_id where m.org_id = $1 and u.status = 'active' order by m.created_at, m.user_id",
     [orgId],
   );
   return r.rows;

@@ -317,6 +317,35 @@ test("TX-4 the exact values fixed by records; kk and en of the theme words; no n
     ["demo_retry", "Повторить"],
   ];
   for (const [key, value] of ru) assert.equal(T[key]?.ru, value, key);
+  // The banner has two keys (decisions/0138 Addition 5). test_mode is the released one of the six pages of M1 and
+  // keeps its three values byte for byte (REQ-111 criterion 2); test_mode_m2 is the banner of the fourteen M2 pages.
+  assert.equal(
+    T.test_mode.kk,
+    "Sai сынақ режимінде жұмыс істейді: кіру шақыру бойынша, тапсырыстар қабылданбайды.",
+  );
+  assert.equal(
+    T.test_mode.en,
+    "Sai is running in test mode: sign-in by invitation, orders are not accepted.",
+  );
+  assert.equal(
+    T.test_mode_m2?.ru,
+    "Sai в закрытом тесте: вход только по приглашению, платные заказы пока не принимаем.",
+  );
+  assert.equal(
+    T.test_mode_m2?.en,
+    "Sai is in a closed test: sign-in by invitation only; we do not take paid orders yet.",
+  );
+  assert.ok(
+    typeof T.test_mode_m2?.kk === "string" && T.test_mode_m2.kk.trim() !== "",
+    "test_mode_m2 has a kk text",
+  );
+  // The new banner follows the public text rules in every language, as the released one does.
+  for (const lang of ["ru", "kk", "en"])
+    assert.deepEqual(
+      valueFindings("test_mode_m2", lang, T.test_mode_m2?.[lang] ?? ""),
+      [],
+      `test_mode_m2 ${lang}`,
+    );
   // The theme words and the theme button's name in kk and en (decisions/0084 §3 item 15; decisions/0123 I4).
   /** @type {Array<[string, string, string]>} */
   const themes = [

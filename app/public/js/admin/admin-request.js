@@ -65,13 +65,22 @@ function start(doc, win) {
     box.replaceChildren(
       ...members.flatMap((m, i) => {
         const email = String(m.email);
+        // The link is built from the percent-encoded local part and domain, so a hostile address cannot add
+        // a field («?», «&», «,»); an address that is not exactly one local part and one domain stays text.
+        const parts = email.split("@");
+        const mailable =
+          parts.length === 2 && parts[0] !== "" && parts[1] !== "";
         const one = el("span", { cls: "wrap-any" }, [
           `${String(m.name)}, `,
-          el("a", {
-            cls: "lnk",
-            attrs: { href: `mailto:${email}` },
-            text: email,
-          }),
+          mailable
+            ? el("a", {
+                cls: "lnk",
+                attrs: {
+                  href: `mailto:${encodeURIComponent(parts[0])}@${encodeURIComponent(parts[1])}`,
+                },
+                text: email,
+              })
+            : email,
         ]);
         return i === 0 ? [one] : ["; ", one];
       }),

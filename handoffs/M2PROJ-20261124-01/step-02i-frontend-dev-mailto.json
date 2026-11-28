@@ -1,0 +1,49 @@
+{
+  "handoff_id": "step02i-mailto-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "02i",
+  "from_agent": "ORCH",
+  "to_agent": "FRONTEND-DEV",
+  "file": "handoffs/M2PROJ-20261124-01/step-02i-frontend-dev-mailto.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2PROJ-20261124-01/step-03d-security-reviewer.json (F1: mailto built from an unencoded e-mail)"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "app/public/js/admin/admin-request.js (renderClient only)",
+      "handoffs/M2PROJ-20261124-01/step-02i-frontend-dev-mailto.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "Fix F1: the mailto link percent-encodes the local part and the domain (encodeURIComponent each, joined by @); an address that does not split into exactly one local part and one domain gets no link (plain text only). Prove with your own script on the function (a hostile address gives no extra fields; a normal one gives the same link as before). prettier, eslint, tsc; traces 0; handoffs-check 0. result.status COMPLETED. Be brief. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T21:45:27Z",
+  "started_at": "2026-11-28T21:45:31Z",
+  "completed_at": "2026-11-28T21:47:24Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "F1 fixed in renderClient: the mailto href is mailto:<encodeURIComponent(local)>@<encodeURIComponent(domain)>; an address that does not split on \"@\" into exactly one non-empty local part and one non-empty domain is shown as plain text, with no link.",
+    "changes": [
+      {
+        "file": "app/public/js/admin/admin-request.js",
+        "what": "renderClient only: split the e-mail on \"@\", encode each part, no link when it is not exactly two non-empty parts; the shown text is unchanged."
+      }
+    ],
+    "self_check": "Own script (in <scratch>) runs the real renderClient source with stub el/byId: ivan@example.kz and a.b-c_d@sub.example.kz give the same href as before (mailto:ivan@example.kz); x@y.kz?bcc=evil@z.kz&subject=hi, a@b@c.kz, nodomain, @b.kz, a@ give plain text and no link; a?cc=b@c.kz gives mailto:a%3Fcc%3Db@c.kz (no extra field). In a clean clone of 4482171 with the file copied in: prettier --check OK, eslint --max-warnings 0 OK, tsc --noEmit -p jsconfig.json OK. cd tools: npm run -s traces: 3202 files, traces 0; handoffs-check: 0 violations. No test run on this PC (decision 0110).",
+    "issues": [
+      "Behavior note: a plus sign in the local part is now written %2B in the link (before, it stayed +); both address the same mailbox. If a test checks a link with a plus, TEST-DESIGNER adjusts it."
+    ],
+    "artifacts_out": [
+      "app/public/js/admin/admin-request.js"
+    ]
+  }
+}

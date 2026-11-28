@@ -36,8 +36,8 @@ const M2_PAGES = /** @type {Record<string, string>} */ ({
 });
 
 const FOOTER = {
-  ru: "Закрытый тест. Данные хранятся за рубежом (Германия, Франкфурт); тексты для ИИ обрабатывает Anthropic (за рубежом).",
-  en: "Closed test. Data is stored abroad (Germany, Frankfurt); texts for the AI are processed by Anthropic (abroad).",
+  ru: "Закрытый тест. Данные хранятся за рубежом (Германия, Франкфурт); тексты для ИИ обрабатывает Anthropic в США.",
+  en: "Closed test. Data is stored abroad (Germany, Frankfurt); texts for the AI are processed by Anthropic in the USA.",
 };
 
 /** @param {string} rel */

@@ -1,0 +1,97 @@
+{
+  "handoff_id": "step05e-texts-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "05e",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGNER",
+  "file": "handoffs/M2PROJ-20261124-01/step-05e-test-designer-texts.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-111",
+      "REQ-116",
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "git diff 61a520f 4482171 (rework 02g: texts and the client on the admin card; 02h: the banner split; the REQ-117 footer amendment)",
+      "handoffs/M2PROJ-20261124-01/step-02g-frontend-dev-texts.json, step-02g-backend-dev-card.json, step-02h-frontend-dev-banner.json (the tests each named: PP-4 split by page group with test_mode / test_mode_m2; pageFindings and builtFindings per page; TX-4 row for test_mode_m2; M2P-2 FOOTER constant to the amended REQ-117 sentence; BRD-3 card keys gain client; a new check that no client-facing answer carries an e-mail)",
+      "decisions/0138 Additions 4 and 5"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "app/test/** (only the tests named; never weaken a prohibition: the released public pages keep their exact text)",
+      "handoffs/M2PROJ-20261124-01/step-05e-test-designer-texts.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 5 follow-up, TEST-DESIGNER: make the tests follow the intended changes of 02g and 02h as the handoffs list, and add: (1) BRD-3: the admin card carries client {org_name, members [{name, email}]} with exactly these keys; (2) a new int check that no client-facing answer (projects list and item, me, the idea edit) contains an e-mail of anyone for each member role; (3) TX-4 and PP-4: the public pages keep test_mode with the released text byte for byte, the M2 pages carry test_mode_m2. Also check that ACC-1/ACC-2 still match the texts of 02g (labels and strip names they pin) and fix only what changed. Prove with your own harness (the stand-in in ...scratchpadm2auth-05a) on a clone of 4482171 (green); the e2e on GitHub. prettier, eslint; traces 0; handoffs-check 0. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T21:40:54Z",
+  "started_at": "2026-11-28T21:41:23Z",
+  "completed_at": "2026-11-28T21:55:32Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": [
+      "The tests follow the intended changes of 02g, 02h and the two later code changes; no prohibition weakened, no assert or test removed (the count of test( and assert. grows in every touched file).",
+      "Criterion to test. (1) BRD-3 (card keys gain client, org B client {org_name, members: []}) and the new BRD-3b (int/admin-board.test.js): the client is the project's own organisation, exactly the keys name and email per member, oldest membership first (two members whose row order is the opposite of their membership time), no other organisation's person, no id, role or hash in the card, a deleted and a disabled member of the card's organisation are absent while the active ones stay (late change 1: readCardMembers lists status active only), one admin_read audit row per read and every other table byte-equal. (2) PRJ-14 (int/projects.test.js): for each of viewer, member, org_admin and org_owner, the answers of the project list, the project, /api/auth/me, the idea edit and the creation (20 answers; a viewer's edit and creation are 403 and checked too) contain no e-mail of anyone: the oracle is every address of the users table (admin, four colleagues, a person of another organisation, case-insensitive) plus the shape of an address; the project has versions by an org_owner, the platform admin and each role. (3) TX-4 (unit/texts.test.js): test_mode keeps its released kk and en (ru was already pinned), test_mode_m2 ru and en pinned, kk non-empty, and the three values of the new key pass the word rules. PP-4 and pageFindings and builtFindings (unit/public-pages.test.js): the six M1 pages (404, demo, examples, gate without banner, how, index) keep key test_mode and the released ru text, the fourteen M2 pages carry key test_mode_m2 and the new ru text; PP-7 also pins TEXTS.test_mode_m2.ru. (4) M2P-2 (unit/m2-pages.test.js): FOOTER constant is the amended REQ-117 sentence (ru and en, Anthropic in the USA).",
+      "Late change 2 (admin-request.js renderClient: percent-encoded mailto, no link for an address that is not exactly local@domain): no test pinned the client row, and a page script cannot be driven in a unit test here, so ACC-1 (e2e/accounts.test.js) gets a step 8b in a real browser: the one member shows as «Айгуль, client.acc@example.test» with the link mailto:client.acc@example.test; then the card answer is replaced in the page (route.fetch and fulfill) with extra members: tag+x@example.test, x?cc=a&bcc=b@evil.test and a,b@example.test must give links mailto:tag%2Bx@example.test, mailto:x%3Fcc%3Da%26bcc%3Db@evil.test and mailto:a%2Cb@example.test (hand-written encoded forms), while no-at.example.test, a@b.test?bcc=x@evil.test, @example.test and user@ are shown as text with no link. This step runs only on GitHub.",
+      "ACC-1 and ACC-2 checked against 02g: every pinned id exists on its page (#link, #owner-identity, #edit-*, #versions, #strip, #del-password, #del-submit, #del-note, #new, #create, #session, #done), and the pinned words (the nine strip names, adm_act_* words, «Новые», «Почему») are not among the keys that 02g changed (git diff of texts.js); nothing else in them needed a change.",
+      "Quality-bar items: Q8 touched and tested (the card shows only the card organisation's members: BRD-3b with a person of organisations B and D; PRJ-14 with a person of another organisation); Q10 and Q11 not touched (no external call, no address from a user); R3 not applicable (decision 0033)."
+    ],
+    "changes": [
+      {
+        "file": "app/test/int/admin-board.test.js",
+        "text": "BRD-3: key list gains client, client of org B; new BRD-3b (client of D with two members in reverse creation order, deleted and disabled members absent, four members of Customer 1, other organisation's people and ids/roles absent, state unchanged but one admin_read row)."
+      },
+      {
+        "file": "app/test/int/projects.test.js",
+        "text": "New PRJ-14 (no e-mail in any client-facing answer, 4 roles x 5 answers)."
+      },
+      {
+        "file": "app/test/unit/public-pages.test.js",
+        "text": "TEST_MODE_M2, M1_PAGES and bannerOf(name); pageFindings default, PP-4 text and key, builtFindings and PP-7 follow the split; the released TEST_MODE constant is unchanged."
+      },
+      {
+        "file": "app/test/unit/texts.test.js",
+        "text": "TX-4: released kk and en of test_mode, the M2 banner key (ru, en, kk non-empty, word rules)."
+      },
+      {
+        "file": "app/test/unit/m2-pages.test.js",
+        "text": "FOOTER constant: Anthropic in the USA (ru and en)."
+      },
+      {
+        "file": "app/test/e2e/accounts.test.js",
+        "text": "ACC-1 step 8b: the client row and its mail link, then the encoded and the hostile addresses through a replaced card answer."
+      }
+    ],
+    "self_check": [
+      "No npm run check, node --test or e2e on this PC (decisions 0110, 0127, 0129). Own harness (the stand-in for node:test from the auth run) on a fresh clone of 4482171 under <scratch>, npm ci in app/, with the two late code changes copied in from the working tree.",
+      "Green on that clone: texts.test.js 12 of 12, m2-pages.test.js 5 of 5, public-pages.test.js 7 of 7, int/admin-board.test.js 7 of 7, int/projects.test.js 14 of 14, check-public 3, consent 6, forbidden-words 10. public-build.test.js 6 of 7 and vercel-build.test.js 4 of 6 stop on EPERM of fs.symlinkSync on this Windows PC (files I did not touch); they are for GitHub.",
+      "Mutants (applied in the clone, restored after each; the working tree untouched): MB1 card members without the active filter: BRD-3b (1 red of 7); MB2 card members of every organisation: BRD-3, BRD-3b (2 red of 7); MB4 card members newest first: BRD-3b (1 red of 7); MB5 card without client: BRD-3, BRD-3b (2 red of 7); MB6 client org_name wrong: BRD-3, BRD-3b (2 red of 7); MP1 project item author name is the e-mail: PRJ-14 (1 red of 1); MP2 me shows the e-mail as the name: PRJ-14 (1 red of 1); MT1 test_mode ru changed to the M2 sentence: TX-4, PP-7 (2 red of 3); MT2 test_mode kk changed: TX-4 (1 red of 1); MT3 test_mode_m2 en changed: TX-4 (1 red of 1); MT4 public index.html takes the M2 sentence: PP-4, PP-7 (2 red of 2); MT5 M2 page login.html keeps key test_mode: PP-4 (1 red of 2); MT6 M2 page project.html holds the released text: PP-4, PP-7 (2 red of 2); MF1 footer back to abroad (ru): M2P-2 (1 red of 1); MB3 card member carries an extra key (role): BRD-3b (1 red of 7); the first MB3 form (an id read from a column the query does not select) did not change the answer, so it was no mutant and was replaced.",
+      "eslint (max-warnings 0) and prettier --check on the six changed test files: clean. cd tools: traces 0 (3202 files, 0 traces), handoffs-check 0 violations.",
+      "e2e: ACC-1 step 8b is not run here; its record is read from GitHub with gh run view."
+    ],
+    "issues": [
+      {
+        "kind": "NOTE",
+        "text": "ACC-1 step 8b is proved only by lint, reading and the GitHub run. The replaced card answer uses route.fetch with route.fulfill({ response, json }) (playwright-core 1.64.1). A failure there is a test error of mine to check first."
+      },
+      {
+        "kind": "NOTE",
+        "text": "PP-7 builds the public set; it is red in the clone for a mutant of the banner text and green otherwise, but I could not run the symlink-dependent public-build and vercel-build files on this PC."
+      }
+    ],
+    "artifacts_out": [
+      "app/test/int/admin-board.test.js",
+      "app/test/int/projects.test.js",
+      "app/test/unit/public-pages.test.js",
+      "app/test/unit/texts.test.js",
+      "app/test/unit/m2-pages.test.js",
+      "app/test/e2e/accounts.test.js"
+    ]
+  }
+}

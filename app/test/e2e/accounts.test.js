@@ -278,6 +278,67 @@ test("ACC-1 setup with the token, the admin signs in, invites a new owner identi
   );
   await lint(admin, "card v2");
 
+  // 8b. The client row of the card (decisions/0138 Addition 4): the one member as «name, e-mail» with a mail link.
+  assert.equal(
+    ((await admin.textContent("#client")) ?? "").replace(/\s+/g, " ").trim(),
+    `Айгуль, ${CLIENT_EMAIL}`,
+  );
+  /** @param {import("playwright-core").Page} page */
+  const mailLinks = (page) =>
+    page.$$eval("#client a", (links) =>
+      links.map((a) => [a.getAttribute("href"), a.textContent]),
+    );
+  assert.deepEqual(await mailLinks(admin), [
+    [`mailto:${CLIENT_EMAIL}`, CLIENT_EMAIL],
+  ]);
+  // The same card read again with members whose address no form could make (the answer is replaced in the page):
+  // an address of exactly one local part and one domain gets a link whose parts are percent-encoded, so «?», «&»
+  // and «,» cannot add a field; any other address is shown as text without a link. The encoded forms are written
+  // here by hand, not computed by the page's rule.
+  const odd = [
+    ["tag+x@example.test", "tag%2Bx@example.test"],
+    ["x?cc=a&bcc=b@evil.test", "x%3Fcc%3Da%26bcc%3Db@evil.test"],
+    ["a,b@example.test", "a%2Cb@example.test"],
+  ];
+  const plain = [
+    "no-at.example.test",
+    "a@b.test?bcc=x@evil.test",
+    "@example.test",
+    "user@",
+  ];
+  const cardUrl = /\/api\/admin\/projects\/[0-9a-f-]{36}$/;
+  /** @param {import("playwright-core").Route} route */
+  const withOddMembers = async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    body.client.members.push(
+      ...[...odd.map((o) => o[0]), ...plain].map((email, i) => ({
+        name: `Гость ${i + 1}`,
+        email,
+      })),
+    );
+    await route.fulfill({ response: res, json: body });
+  };
+  await admin.route(cardUrl, withOddMembers);
+  await admin.reload();
+  await admin.waitForFunction(
+    () => document.querySelectorAll("#client a").length >= 2,
+    null,
+    { timeout: 15000 },
+  );
+  assert.deepEqual(await mailLinks(admin), [
+    [`mailto:${CLIENT_EMAIL}`, CLIENT_EMAIL],
+    ...odd.map((o) => [`mailto:${o[1]}`, o[0]]),
+  ]);
+  const rowText = ((await admin.textContent("#client")) ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  for (const email of plain)
+    assert.ok(rowText.includes(email), `the address ${email} is shown as text`);
+  await admin.unroute(cardUrl, withOddMembers);
+  await admin.reload();
+  await shown(admin, "#app");
+
   // 9. Version 2 with its reason on both sides.
   /** @param {import("playwright-core").Page} page */
   const secondVersion = async (page) =>

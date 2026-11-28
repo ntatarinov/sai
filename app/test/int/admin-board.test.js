@@ -279,6 +279,7 @@ test("BRD-3 GET /api/admin/projects/:id answers the card fields of the design an
   for (const r of [r1, r2]) {
     assert.equal(r.status, 200, r.text);
     assert.deepEqual(Object.keys(r.json).sort(), [
+      "client",
       "created_at",
       "id",
       "language",
@@ -294,6 +295,11 @@ test("BRD-3 GET /api/admin/projects/:id answers the card fields of the design an
     assert.equal(r.json.stage, "draft");
     assert.equal(r.json.language, "en");
     assert.deepEqual(r.json.org, { id: orgB, name: "Organisation B" });
+    // The client (decisions/0138 Addition 4): the organisation's name and its members; Organisation B has none.
+    assert.deepEqual(r.json.client, {
+      org_name: "Organisation B",
+      members: [],
+    });
     assert.deepEqual(r.json.quick_facts, {
       what: "tool",
       whom: "myself",
@@ -363,6 +369,117 @@ test("BRD-3 GET /api/admin/projects/:id answers the card fields of the design an
   }
   assert.deepEqual(await stateOf(h), before);
   assert.equal(await count(), 2);
+});
+
+test("BRD-3b the card's client is the project's own organisation: its name and each member's name and e-mail with exactly these two keys, oldest member first, and no member of another organisation, no id, role or hash; a card read adds one audit row and nothing else changes", async (t) => {
+  const { h, A, orgA, orgB } = await world(t);
+  const orgD = await h.addOrg("Organisation D");
+  const p = await addProject(h, { orgId: orgA, createdBy: A.member.id });
+  // Organisation D: two members whose creation order is the opposite of the order of their membership time, so
+  // the order is the membership's age and not the order of the rows (the e-mails and names are the test's own).
+  const young = await h.addUser({
+    role: "org_admin",
+    orgId: orgD,
+    email: "Young.One@Example.test",
+    name: "Young One",
+  });
+  const old = await h.addUser({
+    role: "member",
+    orgId: orgD,
+    email: "old.one@example.test",
+    name: "Old One",
+  });
+  // The app's role may insert and delete memberships, not update them: the two rows are made again with a time.
+  for (const [u, at] of [
+    [old, "2026-01-01T00:00:00Z"],
+    [young, "2026-02-01T00:00:00Z"],
+  ]) {
+    await h.sql("delete from org_members where user_id = $1", [u.id]);
+    await h.sql(
+      "insert into org_members (org_id, user_id, role, created_at) values ($1, $2, $3, $4::timestamptz)",
+      [orgD, u.id, u.role, at],
+    );
+  }
+  // A deleted and a disabled account of the organisation stay members, with the e-mail they hold, and are not
+  // the client: the card lists the active accounts only (an active one stays, as Old One and Young One do).
+  const gone = await h.addUser({
+    role: "member",
+    orgId: orgD,
+    email: "gone.one@example.test",
+    name: "Gone One",
+    status: "deleted",
+  });
+  const off = await h.addUser({
+    role: "viewer",
+    orgId: orgD,
+    email: "off.one@example.test",
+    name: "Off One",
+    status: "disabled",
+  });
+  const d = await addProject(h, { orgId: orgD, createdBy: young.id });
+  const card = async (/** @type {string} */ id) => {
+    const r = await h.call("GET", `/api/admin/projects/${id}`, {
+      as: A.admin,
+      origin: null,
+    });
+    assert.equal(r.status, 200, r.text);
+    return r;
+  };
+  const rd = await card(d.id);
+  assert.deepEqual(rd.json.client, {
+    org_name: "Organisation D",
+    members: [
+      { name: "Old One", email: "old.one@example.test" },
+      { name: "Young One", email: "Young.One@Example.test" },
+    ],
+  });
+  for (const person of [gone, off]) {
+    assert.equal(rd.text.includes(person.email), false, person.email);
+    assert.equal(rd.text.includes(person.id), false, person.id);
+  }
+  assert.equal(rd.json.client.members.length, 2);
+  // The four members of Customer 1 (the actors of the matrix): any order, the name and the e-mail of each.
+  const ra = await card(p.id);
+  assert.deepEqual(Object.keys(ra.json.client).sort(), ["members", "org_name"]);
+  assert.equal(ra.json.client.org_name, "Customer 1");
+  for (const m of ra.json.client.members)
+    assert.deepEqual(Object.keys(m).sort(), ["email", "name"]);
+  assert.deepEqual(
+    ra.json.client.members
+      .map((/** @type {any} */ m) => `${m.name}|${m.email}`)
+      .sort(),
+    [
+      "Test User|member@example.test",
+      "Test User|org-admin@example.test",
+      "Test User|org-owner@example.test",
+      "Test User|viewer@example.test",
+    ],
+  );
+  // No other organisation's person stands in the card, and nothing beyond name and e-mail of a member does.
+  for (const other of [young, old, A.admin])
+    assert.equal(ra.text.includes(other.email), false, other.email);
+  assert.equal(rd.text.includes("member@example.test"), false);
+  for (const secret of [
+    A.org_owner.id,
+    A.viewer.id,
+    "password",
+    "hash",
+    "totp",
+    "role",
+  ])
+    assert.equal(ra.text.includes(secret), false, `the card shows ${secret}`);
+  // The card of an organisation without members (B) is read as before and changes no row of the nine tables.
+  const b = await addProject(h, { orgId: orgB, createdBy: A.member.id });
+  const before = await stateOf(h);
+  const rb = await card(b.id);
+  assert.deepEqual(rb.json.client, { org_name: "Organisation B", members: [] });
+  const after = await stateOf(h);
+  // Every table but the audit log is as it was; the audit log gained the one admin_read row.
+  const { audit_log: auditAfter, ...restAfter } = after.digest;
+  const { audit_log: auditBefore, ...restBefore } = before.digest;
+  assert.deepEqual(restAfter, restBefore);
+  assert.notEqual(auditAfter, auditBefore);
+  assert.equal(after.counts.audit_log, before.counts.audit_log + 1);
 });
 
 test("BRD-4 the board, the card, the edit and the audit routes answer an org_owner, an org_admin, a member, a viewer and an anonymous caller 404 byte-equal to an unknown /api address (with and without Origin), and leave every table unchanged", async (t) => {

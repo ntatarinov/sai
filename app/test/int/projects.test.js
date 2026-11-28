@@ -836,6 +836,119 @@ test("PRJ-10 GET /api/projects/:id answers the versions in order with reason, au
   assert.equal(alien.same, miss.same);
 });
 
+test("PRJ-14 no client-facing answer carries an e-mail of anyone, for each member role: the project list, the project, GET /api/auth/me, the idea edit and the creation never show the address of the caller, a colleague, an author, the platform admin or a person of another organisation (the card of the admin is the one place; decisions/0138 Addition 4)", async (t) => {
+  const { h, A } = await world(t);
+  const orgA = /** @type {string} */ (A.member.orgId);
+  const orgB = await h.addOrg("Organisation B");
+  // People of another organisation, and authors of the versions of the project: the admin, a colleague, a stranger.
+  const stranger = await h.addUser({
+    role: "org_owner",
+    orgId: orgB,
+    email: "Stranger.Of.B@Example.test",
+    name: "Stranger Of B",
+  });
+  const mine = await addProject(h, {
+    orgId: orgA,
+    createdBy: A.org_owner.id,
+    title: "Shared project",
+    versions: [
+      { text: "First words" },
+      { text: "Second words", reason: "Why" },
+    ],
+  });
+  await addProject(h, {
+    orgId: orgB,
+    createdBy: stranger.id,
+    title: "Project of B",
+  });
+  assert.equal(
+    (
+      await h.call("POST", `/api/admin/projects/${mine.id}/idea`, {
+        as: A.admin,
+        body: ideaBody({ text: "From the team", reason: "Asked the client" }),
+      })
+    ).status,
+    200,
+  );
+  // The oracle: every address of the users table (its own list, not the code's), whatever the letter case, and
+  // the shape of an address in general.
+  const emails = (await h.sql("select email from users")).map(
+    (r) => /** @type {string} */ (r.email),
+  );
+  assert.ok(emails.length === 6, `${emails.length} addresses planted`);
+  const shape = /[^\s"'<>@,;:]+@[^\s"'<>@,;:]+\.[A-Za-z]{2,}/;
+  assert.match(
+    "a text with x@y.test in it",
+    shape,
+    "the shape finds an address",
+  );
+  /** @param {string} where @param {string} text */
+  const noAddress = (where, text) => {
+    const low = text.toLowerCase();
+    for (const e of emails)
+      assert.equal(low.includes(e.toLowerCase()), false, `${where} shows ${e}`);
+    assert.doesNotMatch(text, shape, `${where} shows an address`);
+  };
+  let seen = 0;
+  for (const who of /** @type {const} */ ([
+    "viewer",
+    "member",
+    "org_admin",
+    "org_owner",
+  ])) {
+    /** @type {Array<[string, { status: number, text: string }]>} */
+    const answers = [
+      [
+        "list",
+        await h.call("GET", "/api/projects", { as: A[who], origin: null }),
+      ],
+      [
+        "item",
+        await h.call("GET", `/api/projects/${mine.id}`, {
+          as: A[who],
+          origin: null,
+        }),
+      ],
+      ["me", await h.call("GET", "/api/auth/me", { as: A[who], origin: null })],
+      [
+        "edit",
+        await h.call("POST", `/api/projects/${mine.id}/idea`, {
+          as: A[who],
+          body: ideaBody({ text: `Words of ${who}`, reason: `By ${who}` }),
+        }),
+      ],
+      [
+        "create",
+        await h.call("POST", "/api/projects", {
+          as: A[who],
+          body: projectBody({ title: `New of ${who}` }),
+        }),
+      ],
+    ];
+    for (const [what, r] of answers) {
+      // A viewer's edit and creation are refused, and the refusal shows nothing either.
+      const refused =
+        who === "viewer" && (what === "edit" || what === "create");
+      assert.equal(
+        r.status,
+        refused ? 403 : what === "create" ? 201 : 200,
+        `${who} ${what}: ${r.text}`,
+      );
+      noAddress(`${who} ${what}`, r.text);
+      seen += 1;
+    }
+    h.tick(1000);
+  }
+  assert.equal(seen, 20);
+  // After the edits the item shows versions by three kinds of author, and still no address.
+  const item = await h.call("GET", `/api/projects/${mine.id}`, {
+    as: A.viewer,
+    origin: null,
+  });
+  assert.ok(item.json.versions.length >= 6, item.text);
+  noAddress("item after the edits", item.text);
+});
+
 /** A context for the service calls that need keys: the pepper of the harness. @param {H} h */
 const ctxOf = (h) =>
   authContext(
