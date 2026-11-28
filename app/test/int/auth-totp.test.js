@@ -446,3 +446,68 @@ test("TT-8 every enrolment, confirmation, recovery-code use and switch-off write
   assert.ok(!text.includes(e.json.secret));
   for (const code of c.json.recovery_codes) assert.ok(!text.includes(code));
 });
+
+test("TT-9 with TOTP on, a re-auth with the right password and no code only asks for the code: six or more such asks answer 401 totp_required each, leave reauth_failures at 0, reauth_locked_until empty and no auth.reauth_failed row, and the right code afterwards answers 200; one wrong code still adds one failure and one row", async (t) => {
+  const { h, admin, secret } = await confirmed(t);
+  /** @param {Record<string, string>} extra */
+  const reauth = (extra) =>
+    h.call("POST", "/api/auth/reauth", {
+      as: admin,
+      body: { password: ADMIN.password, purpose: "settings", ...extra },
+    });
+  const state = async () => ({
+    users: (
+      await h.sql(
+        "select reauth_failures, reauth_locked_until from users where is_platform_admin",
+      )
+    )[0],
+    rows: await auditCount(h, "auth.reauth_failed"),
+  });
+  const clean = {
+    users: { reauth_failures: 0, reauth_locked_until: null },
+    rows: 0,
+  };
+  assert.deepEqual(await state(), clean, "before the first ask");
+
+  for (let i = 1; i <= 8; i++) {
+    const ask = await reauth({});
+    assert.deepEqual(
+      [ask.status, ask.json],
+      [401, { error: "totp_required" }],
+      `ask ${i}`,
+    );
+    assert.deepEqual(await state(), clean, `the state after ask ${i}`);
+  }
+
+  // One wrong code is a real failure: one on the counter and one audit row, with its reason.
+  const wrong = await reauth({ code: wrongCode(secret, h.now()) });
+  assert.deepEqual(
+    [wrong.status, wrong.json],
+    [401, { error: "totp_invalid" }],
+  );
+  assert.deepEqual((await state()).users.reauth_failures, 1);
+  assert.equal((await state()).rows, 1);
+  const [row] = await h.sql(
+    "select details from audit_log where action = 'auth.reauth_failed'",
+  );
+  assert.deepEqual(row.details, { reason: "totp_wrong", purpose: "settings" });
+
+  // Further asks neither add to the failure nor lock: the admin is not refused with reauth_locked.
+  for (let i = 1; i <= 3; i++) {
+    const ask = await reauth({});
+    assert.deepEqual(
+      [ask.status, ask.json],
+      [401, { error: "totp_required" }],
+      `ask ${i} after the wrong code`,
+    );
+  }
+  assert.deepEqual((await state()).users.reauth_failures, 1);
+  assert.equal((await state()).rows, 1);
+
+  // The right code at the end: 200 with a token, the counter is back to 0, the one row stays.
+  const ok = await reauth({ code: totpCode(secret, h.now()) });
+  assert.equal(ok.status, 200, ok.text);
+  assert.equal(typeof ok.json.token, "string");
+  assert.deepEqual((await state()).users, clean.users);
+  assert.equal((await state()).rows, 1);
+});

@@ -1,0 +1,71 @@
+{
+  "handoff_id": "step05d-fix-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "05d",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGNER",
+  "file": "handoffs/M2PROJ-20261124-01/step-05d-test-designer-fix.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-114",
+      "REQ-116",
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "git diff 8d2d67b fb2afa1 (rework 02f: texts and UX of the pages; the re-auth code prompt in app/server/routes/auth.js)",
+      "handoffs/M2PROJ-20261124-01/step-02f-frontend-dev-texts.json (tests turned red: ACC-1 line 200 strip length 11 → 9 at the first stage; lines 287-301 audit rows now plain words: match the data-t adm_act_* keys)",
+      "handoffs/M2PROJ-20261124-01/step-02f-backend-dev-reauth.json (the new test wanted for M-3)",
+      "decisions/0138 Addition 3"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "app/test/e2e/accounts.test.js (only the two pinned places)",
+      "the int test file of the re-auth flow that fits the new case (auth-reauth.test.js or auth-totp.test.js: one new case)",
+      "handoffs/M2PROJ-20261124-01/step-05d-test-designer-fix.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 5 rework, TEST-DESIGNER: (1) follow the intended product change of rework 02f in ACC-1: the stage strip shows 9 main-path stages at the first stage (assert the exact 9 names and that «Возвращено на доработку» and «В архиве» are absent), and the audit rows are matched by their data-t adm_act_* keys (assert each expected action key and that no raw action code text is shown on a ru page); never weaken: the assertions stay as strong. (2) add one test for M-3: with TOTP on, at least 6 re-auths with the right password and no code each answer 401 totp_required, leave reauth_failures at 0 with no auth.reauth_failed row, and a right code afterwards returns 200; one wrong code still adds 1 failure and 1 row. Prove with your own harness (the stand-in for node:test in ...scratchpadm2auth-05a) on a clone of fb2afa1 (green) and of 8d2d67b (the M-3 test red); the e2e changes are proved on GitHub. prettier, eslint; traces 0; handoffs-check 0. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T21:02:57Z",
+  "started_at": "2026-11-28T21:03:37Z",
+  "completed_at": "2026-11-28T21:10:45Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Both remarks of the rework done, no assertion weakened. (1) ACC-1 follows the product change of rework 02f: step 6 now asserts the strip has exactly 9 items whose visible names, in order, are Новая заявка, Интервью, Техническое задание, Утверждено, Разработка запрошена, В разработке, Собрано, Передано, Принято (written as literals, an oracle of its own), and that «Возвращено на доработку» and «В архиве» are absent; the current-stage and no-done-stage checks stay. Step 10 matches the audit rows by their data-t adm_act_* key (the six keys in the old order of the old codes), asserts that the action span of each row carries exactly the expected plain words (Первая настройка Sai, Вход, Создано приглашение, Приглашение принято, Создан проект, Новая версия идеи; the Russian page), and that no row text shows a raw action code (pattern letters.dot.letters or admin_read). The old order check and the console, request and word-list checks are unchanged. (2) New test TT-9 in app/test/int/auth-totp.test.js (the TOTP file, which has the confirmed-admin fixture): with TOTP on, 8 re-auths with the right password and no code each answer 401 totp_required and after each one reauth_failures is 0, reauth_locked_until is null and there is no auth.reauth_failed row; then one wrong code gives 401 totp_invalid, failures 1, one row with details reason totp_wrong and purpose settings; three more asks leave 1 and 1 and are not refused with reauth_locked; the right code gives 200 with a token, the counter goes back to 0 and the one row stays. Table criterion to test: REQ-114 criterion 6 (a failed re-auth counts, the code prompt does not; decisions/0138 Addition 3, M-3) -> TT-9 and the existing TT-4 and LO-5; REQ-117 criterion 10 (T-6 strip, T-1 audit words) -> ACC-1. Quality-bar: Q8, Q11, R3 not touched by these two edits (no tenant data, no address, no photo); Q10: no external call; Q6: no skip or todo.",
+    "changes": [
+      {
+        "file": "app/test/e2e/accounts.test.js",
+        "text": "Remark 1, the two pinned places only: step 6 (strip length 11 -> 9, the nine names, the two side stages absent) and step 10 (rows matched by data-t adm_act_* keys with their plain words, no raw action code). The count of assert calls grows; nothing removed."
+      },
+      {
+        "file": "app/test/int/auth-totp.test.js",
+        "text": "Remark 2: one new test TT-9 appended (M-3); the existing eight tests are untouched."
+      }
+    ],
+    "self_check": [
+      "No npm run check, node --test or e2e on this PC (decisions 0110, 0127, 0129); the e2e change is proved on GitHub. Own harness (the stand-in for node:test) on fresh clones under <scratch> of fb2afa1 and 8d2d67b, npm ci in app/.",
+      "Clone of fb2afa1 (current code), auth-totp.test.js: TT-1..TT-9 pass 9, fail 0.",
+      "Clone of 8d2d67b (code before the fix), TT-9: red, 'the state after ask 1' (one auth.reauth_failed row after the first ask, expected 0) - the regression test fails before the fix.",
+      "Mutants on the clone of fb2afa1 (restored after each, byte-equal check): M-c wrong code no longer counted -> TT-9 red (1 test); M-d an ask resets the counter -> TT-9 and TT-4 red (2 tests); M-e an ask counted but answered by a plain refusal (the count survives) -> TT-9 red (1 test). A count-only mutant that throws totp_required was tried and is equivalent: the request transaction rolls back on the HttpError, so no write survives (a note, not a gap).",
+      "prettier --check and eslint --max-warnings 0 on both changed test files: clean, exit 0 (the clone's tool versions).",
+      "The new ACC-1 expectations were checked against the texts module by a small node script (the nine ru stage names and the six ru action words equal the literals in the test); the browser run is for GitHub.",
+      "cd tools && npm run -s traces -> 3191 files checked, 0 traces. handoffs-check -> 1 violation, not from this work: step-08b-uat-runner-reader.json:32 H6 (its completed_at is later than the clock); my own handoff file raises none."
+    ],
+    "issues": [
+      {
+        "kind": "NOTE",
+        "text": "ACC-1 runs only on GitHub (a browser); until that run is green the step 6 and 10 edits are proved by lint and by the text check above, not by a browser. The e2e job record is read with gh run view."
+      }
+    ],
+    "artifacts_out": [
+      "app/test/e2e/accounts.test.js",
+      "app/test/int/auth-totp.test.js"
+    ]
+  }
+}

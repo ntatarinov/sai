@@ -1,0 +1,85 @@
+{
+  "handoff_id": "step04b-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "04b",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M2PROJ-20261124-01/step-04b-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-114",
+      "REQ-116",
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "git diff 8d2d67b fb2afa1 (rework 02f: texts and UX of the pages; the re-auth code prompt in app/server/routes/auth.js)",
+      "decisions/0138 Addition 3",
+      "handoffs/M2PROJ-20261124-01/step-02f-*.json"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "handoffs/M2PROJ-20261124-01/step-04b-reviewer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "Narrow REVIEWER pass over rework 02f: every change traced to an item of decisions/0138 Addition 3; nothing else changed; naming and structure as the neighbouring code; the closed action table of texts.js covers every audit action the server writes (compare with the action list of the migrations and services); prettier, eslint, tsc and check-public pass. PASS or FAIL. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T21:03:01Z",
+  "started_at": "2026-11-28T21:03:37Z",
+  "completed_at": "2026-11-28T21:10:15Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Read the whole diff 8d2d67b..fb2afa1 (app/server/routes/auth.js, every app/public file, texts.js, site.css, decisions/0138 Addition 3, both 02f handoffs). Q1 cause: M-3 is fixed at its cause, not hidden: the re-auth route now throws totp_required (the same 401 body {error}) before reauthFailure when the second factor is only missing, so no counter write and no audit row; a wrong password and a wrong or reused code still go through reauthFailure unchanged (REQ-114 c6); the lock check in ownRow and the success path are untouched; login and the other routes are untouched (the backend handoff records the login pattern as a deliberate NOTE). Q2 records: every changed file traces to an item of Addition 3 (T-1..T-8, T-11..T-16, M-3; the new inv_gate key is the companion of T-2 so the invited person never reads the owner's text, named in the frontend handoff); the five consent sentences (T-9, T-10) are not in the diff; no decision of decisions/ is contradicted (no runtime dependency, no new layer, the server change is 3 lines). The design text (M2PROJ 4.9.2 strip, M2AUTH 4.4 row 9) departs from the code by decision of Addition 3; both handoffs flag it and the working tree already carries edits of those two design files (step 01e), not part of this diff. Q3 extra work: none found; the write_set is respected (app/public plus the 3 lines in auth.js; the other files of the diff are decisions, docs and handoffs of ORCH and later steps). Q4 erosion: a search over the changed files for skip, todo, eslint-disable, || true and ts-ignore found nothing; no test touched in the diff, no check step removed. Q5 idioms: the new code follows the neighbouring page scripts (el/text/keyed helpers, frozen closed tables, jsdoc types, a local UUID regexp as in project.js and admin-request.js); promises are awaited, a clipboard failure has a fallback and a visible note. CLOSED ACTION TABLE: a script of mine compared the action list of the audit_log_action_check constraint (migration 0003, the only migration that sets it, 22 codes) and the 22 codes in audit.js with the ACTIONS table of admin-audit.js: 22 = 22, none missing, none extra; every action: literal that app/server writes is in it; every referenced text key (22 actions, 5 actors, 4 targets, adm_qf_*, copy, inv_gate, auth_totp_*) exists in ru, kk and en; every data-t of every page exists in TEXTS; an unknown code falls back to the Other action text through Object.hasOwn. Checks in a fresh clone of fb2afa1 under <scratch> with npm ci: prettier --check . clean; eslint . --max-warnings 0 exit 0; tsc --noEmit -p jsconfig.json exit 0; node scripts/check-public.js reports app/public is clean; cd tools: traces 0 (3191 files), handoffs-check 0 violations. For TEST-DESIGNER: (1) ACC-1 lines on strip.length 11 and on the action codes in audit rows are expected red (frontend I1, I2) and must be re-pinned by the new key or text; (2) pin M-3 with the numbers of the backend probe (N>=6 code-asking re-auths leave reauth_failures 0 and no auth.reauth_failed row, a wrong code still counts; the working tree already has TT-9 for this); (3) pin the T-12 switch (re-auth totp_required shows only the turn-off part with the code field; after a turn-off back to the turn-on part), the T-13 copy button and the 390 px wrap, the T-11 hidden form, the T-6 strip (9 items; returned only when current, archived alone), the T-3 labels bound by for and id on each deletion row, and the closed table against the migration list (a test that fails when a new audit action has no table entry would keep the table closed).",
+    "findings": [
+      {
+        "id": "R1",
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/public/shared/i18n/texts.js (auth_h_enrol); app/public/admin-totp.html lines 67-68",
+        "what": "The heading auth_h_enrol is no longer shown on the TOTP page since the page opens with the lead text; the key stays in texts.js unused, and the lead paragraph has an id=\"lead\" that nothing reads.",
+        "fix": "Remove the unused key and the id in the next edit of these files, or leave them; no behaviour depends on them."
+      },
+      {
+        "id": "R2",
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/public/shared/i18n/texts.js (auth_err_personal_data_gate, three languages)",
+        "what": "The refusal text quotes the label of adm_f_owner_identity word for word, so a later change of the label leaves a stale quotation.",
+        "fix": "Keep the two in step when either is edited; a test that the quoted label is a substring of the refusal would pin it."
+      },
+      {
+        "id": "R3",
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/public/js/admin/admin-audit.js, the ACTIONS table",
+        "what": "The table is closed by hand: an action added by a later migration shows the Other action text without any failing check (the fallback is intended, but nothing warns).",
+        "fix": "Add a unit test that every action of the constraint of the latest migration has a key in ACTIONS and in TEXTS (my own script did this once; it is not in the repository)."
+      }
+    ],
+    "self_check": [
+      "git diff 8d2d67b fb2afa1 read in full for app/server and app/public; the app source of the working tree equals fb2afa1 (git diff fb2afa1 -- app shows only the two test files of later steps).",
+      "<scratch> clone of fb2afa1, npm ci in app/: prettier --check . -> All matched files use Prettier code style; eslint . --max-warnings 0 -> exit 0, no output; tsc --noEmit -p jsconfig.json -> exit 0, no output; node scripts/check-public.js -> check-public: app/public is clean.",
+      "Own read-only script <scratch>/chk.mjs: migration actions 22, ACTIONS table 22, missing in table [], extra []; no BAD key; no data-t without a text.",
+      "grep -rnE over public/js, public/*.html, texts.js, routes/auth.js for .skip(, todo, TODO, eslint-disable, || true, @ts-ignore, @ts-nocheck -> no match.",
+      "cd tools && npm run -s traces -> files 3191, traces 0, skipped 67 (binary fixtures); npm run -s handoffs-check -> see the line added by ORCH when it closes (run before this file was saved: 1688 files, 0 violations).",
+      "No npm run check, test suite, node --test or e2e was run (decisions 0110, 0127, 0129); no server or browser started."
+    ],
+    "issues": [
+      {
+        "kind": "NOTE",
+        "text": "Not blocking: the design text M2PROJ 4.9.2 (#strip) and M2AUTH 4.4 row 9 / 4.9.5 must say what Addition 3 changed; the working tree already holds edits of both design files (step 01e). Frontend handoff I5 (no totp_on field in /api/auth/me, so the page learns the state from the re-auth answer) stays a choice for the owner and CODE-DESIGNER, not a defect."
+      },
+      {
+        "kind": "NOTE",
+        "text": "The same right-password-no-code pattern in login (auth.login_failed, the address delay for the platform admin) is left on purpose by BACKEND-DEV (M2AUTH B7c, LO-7); I agree it is outside Addition 3 and matters only if TOTP reaches ordinary accounts."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

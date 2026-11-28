@@ -30,6 +30,11 @@ export const TEXTS = Object.freeze({
     kk: "Sai сынақ режимінде жұмыс істейді: кіру шақыру бойынша, тапсырыстар қабылданбайды.",
     en: "Sai is running in test mode: sign-in by invitation, orders are not accepted.",
   }),
+  test_mode_m2: Object.freeze({
+    ru: "Sai в закрытом тесте: вход только по приглашению, платные заказы пока не принимаем.",
+    kk: "Sai жабық сынақта: кіру тек шақыру бойынша, ақылы тапсырыстарды әзірге қабылдамаймыз.",
+    en: "Sai is in a closed test: sign-in by invitation only; we do not take paid orders yet.",
+  }),
   ai_disclosure: Object.freeze({
     ru: "Работу в Sai выполняют ИИ-агенты (искусственный интеллект). Их ответы могут быть неточными.",
     kk: "Sai-дағы жұмысты ЖИ-агенттер (жасанды интеллект) орындайды. Олардың жауаптары дәл болмауы мүмкін.",
@@ -889,8 +894,6 @@ export const TEXTS = Object.freeze({
     kk: "Әкімшінің екі факторлы кіруі",
     en: "Administrator two-step sign-in",
   }),
-  auth_h_enrol: Object.freeze({ ru: "Включить", kk: "Қосу", en: "Turn on" }),
-  auth_h_off: Object.freeze({ ru: "Отключить", kk: "Өшіру", en: "Turn off" }),
   auth_f_token: Object.freeze({
     ru: "Код установки",
     kk: "Орнату коды",
@@ -899,7 +902,7 @@ export const TEXTS = Object.freeze({
   auth_f_email: Object.freeze({
     ru: "Электронная почта",
     kk: "Электрондық пошта",
-    en: "Email",
+    en: "E-mail",
   }),
   auth_f_name: Object.freeze({ ru: "Имя", kk: "Аты", en: "Name" }),
   auth_f_password: Object.freeze({
@@ -907,7 +910,11 @@ export const TEXTS = Object.freeze({
     kk: "Құпиясөз",
     en: "Password",
   }),
-  auth_f_language: Object.freeze({ ru: "Язык", kk: "Тіл", en: "Language" }),
+  auth_f_language: Object.freeze({
+    ru: "Язык интерфейса",
+    kk: "Интерфейс тілі",
+    en: "Interface language",
+  }),
   auth_f_code: Object.freeze({
     ru: "Код из приложения или резервный код",
     kk: "Қолданбадағы код немесе қосалқы код",
@@ -918,6 +925,11 @@ export const TEXTS = Object.freeze({
     kk: "Қолданбадағы келесі код немесе қосалқы код",
     en: "Next code from the app or a backup code",
   }),
+  auth_f_code_app: Object.freeze({
+    ru: "Код из приложения (6 цифр)",
+    kk: "Қолданбадағы код (6 цифр)",
+    en: "Code from the app (6 digits)",
+  }),
   auth_f_new_password: Object.freeze({
     ru: "Новый пароль",
     kk: "Жаңа құпиясөз",
@@ -926,56 +938,64 @@ export const TEXTS = Object.freeze({
   auth_f_repeat: Object.freeze({
     ru: "Повторите новый пароль",
     kk: "Жаңа құпиясөзді қайталаңыз",
-    en: "Repeat the new password",
+    en: "Repeat new password",
   }),
-  auth_label_error: Object.freeze({ ru: "Ошибка", kk: "Қате", en: "Error" }),
+  auth_label_error: Object.freeze({
+    ru: "Не получилось",
+    kk: "Болмады",
+    en: "That didn't work",
+  }),
   auth_hint_password: Object.freeze({
     ru: "Не короче 10 символов. Простые и известные пароли не подходят.",
     kk: "Кемінде 10 таңба. Қарапайым және белгілі құпиясөздер жарамайды.",
-    en: "At least 10 characters. Simple and well-known passwords are refused.",
+    en: "At least 10 characters. Common or easy-to-guess passwords are not allowed.",
   }),
   auth_b_setup: Object.freeze({
     ru: "Создать учётную запись",
     kk: "Тіркелгі жасау",
-    en: "Create the account",
+    en: "Create account",
   }),
   auth_b_login: Object.freeze({ ru: "Войти", kk: "Кіру", en: "Sign in" }),
   auth_b_logout: Object.freeze({ ru: "Выйти", kk: "Шығу", en: "Sign out" }),
   auth_b_reset: Object.freeze({
     ru: "Сохранить пароль",
     kk: "Құпиясөзді сақтау",
-    en: "Save the password",
+    en: "Save password",
   }),
   auth_b_start: Object.freeze({
-    ru: "Начать подключение",
-    kk: "Қосуды бастау",
-    en: "Start setup",
+    ru: "Продолжить",
+    kk: "Жалғастыру",
+    en: "Continue",
   }),
   auth_b_check: Object.freeze({
-    ru: "Проверить пароль",
-    kk: "Құпиясөзді тексеру",
-    en: "Check the password",
+    ru: "Продолжить",
+    kk: "Жалғастыру",
+    en: "Continue",
   }),
   auth_b_confirm: Object.freeze({
     ru: "Подтвердить код",
     kk: "Кодты растау",
-    en: "Confirm the code",
+    en: "Confirm code",
   }),
-  auth_b_off: Object.freeze({ ru: "Отключить", kk: "Өшіру", en: "Turn off" }),
+  auth_b_off: Object.freeze({
+    ru: "Отключить двухфакторный вход",
+    kk: "Екі факторлы кіруді өшіру",
+    en: "Turn off two-step sign-in",
+  }),
   auth_done_setup: Object.freeze({
     ru: "Готово: учётная запись администратора создана.",
     kk: "Дайын: әкімші тіркелгісі жасалды.",
-    en: "Done: the administrator account is created.",
+    en: "Done. The administrator account has been created.",
   }),
   auth_done_reset: Object.freeze({
     ru: "Готово: новый пароль сохранён.",
     kk: "Дайын: жаңа құпиясөз сақталды.",
-    en: "Done: the new password is saved.",
+    en: "Done. The new password has been saved.",
   }),
   auth_to_login: Object.freeze({
     ru: "Перейти ко входу",
     kk: "Кіруге өту",
-    en: "Go to sign in",
+    en: "Sign in",
   }),
   auth_signed_in: Object.freeze({
     ru: "Вы вошли как {name}.",
@@ -993,9 +1013,9 @@ export const TEXTS = Object.freeze({
     en: "The passwords do not match.",
   }),
   auth_totp_enrol_note: Object.freeze({
-    ru: "Добавьте ключ или адрес в приложение-аутентификатор, затем введите код из приложения.",
-    kk: "Кілтті немесе мекенжайды аутентификатор қолданбасына қосыңыз, содан кейін қолданбадағы кодты енгізіңіз.",
-    en: "Add the key or the address to an authenticator app, then enter the code from the app.",
+    ru: "Добавьте этот ключ в приложение-аутентификатор: выберите ввод ключа вручную. Затем введите код, который покажет приложение.",
+    kk: "Бұл кілтті аутентификатор қолданбасына қосыңыз: кілтті қолмен енгізуді таңдаңыз. Содан кейін қолданба көрсеткен кодты енгізіңіз.",
+    en: "Add this key to your authenticator app: choose to enter the key manually. Then enter the code the app shows.",
   }),
   auth_totp_secret: Object.freeze({
     ru: "Ключ для приложения",
@@ -1003,9 +1023,9 @@ export const TEXTS = Object.freeze({
     en: "Key for the app",
   }),
   auth_totp_link: Object.freeze({
-    ru: "Адрес для приложения",
-    kk: "Қолданбаға арналған мекенжай",
-    en: "Address for the app",
+    ru: "Тот же ключ одной ссылкой (для приложений, которые её принимают)",
+    kk: "Сол кілт бір сілтемемен (оны қабылдайтын қолданбалар үшін)",
+    en: "The same key as one link (for apps that accept it)",
   }),
   auth_totp_on: Object.freeze({
     ru: "Двухфакторный вход включён.",
@@ -1023,14 +1043,34 @@ export const TEXTS = Object.freeze({
     en: "Backup codes",
   }),
   auth_totp_save: Object.freeze({
-    ru: "Сохраните эти коды сейчас: повторно они показаны не будут.",
-    kk: "Бұл кодтарды қазір сақтаңыз: қайта көрсетілмейді.",
-    en: "Save these codes now: they will not be shown again.",
+    ru: "Сохраните их сейчас: больше мы их не покажем.",
+    kk: "Оларды қазір сақтаңыз: біз оларды қайта көрсетпейміз.",
+    en: "Save them now: we will not show them again.",
+  }),
+  auth_totp_codes_note: Object.freeze({
+    ru: "Каждый код срабатывает один раз. Он нужен, если телефона нет под рукой.",
+    kk: "Әр код бір рет жарайды. Ол телефон қолыңызда болмаған кезде керек.",
+    en: "Each code works once. Use one when your phone is not at hand.",
+  }),
+  auth_totp_to_board: Object.freeze({
+    ru: "Готово, к заявкам",
+    kk: "Дайын, өтінімдерге",
+    en: "Done, back to requests",
   }),
   auth_totp_off_next: Object.freeze({
     ru: "Пароль принят. Введите следующий код из приложения или резервный код.",
     kk: "Құпиясөз қабылданды. Қолданбадағы келесі кодты немесе қосалқы кодты енгізіңіз.",
     en: "Password accepted. Enter the next code from the app or a backup code.",
+  }),
+  auth_totp_lead: Object.freeze({
+    ru: "Чтобы включить двухфакторный вход, введите пароль. Понадобится приложение-аутентификатор на телефоне, например Google Authenticator.",
+    kk: "Екі факторлы кіруді қосу үшін құпиясөзді енгізіңіз. Телефонда аутентификатор қолданбасы керек, мысалы Google Authenticator.",
+    en: "To turn on two-step sign-in, enter your password. You will need an authenticator app on your phone, such as Google Authenticator.",
+  }),
+  auth_totp_is_on: Object.freeze({
+    ru: "Пароль верный, но двухфакторный вход уже включён. Чтобы отключить его, введите пароль ещё раз и код из приложения.",
+    kk: "Құпиясөз дұрыс, бірақ екі факторлы кіру қосулы тұр. Оны өшіру үшін құпиясөзді қайта және қолданбадағы кодты енгізіңіз.",
+    en: "The password is right, but two-step sign-in is already on. To turn it off, enter your password again and a code from the app.",
   }),
 
   // Plain words for every code the account routes can answer (AUTH_CODES of the server).
@@ -1070,19 +1110,19 @@ export const TEXTS = Object.freeze({
     en: "Sign-in is not set up yet. Try again later.",
   }),
   auth_err_auth_required: Object.freeze({
-    ru: "Нужно войти.",
-    kk: "Алдымен кіру керек.",
-    en: "You need to sign in.",
+    ru: "Войдите, чтобы продолжить.",
+    kk: "Жалғастыру үшін кіріңіз.",
+    en: "Sign in to continue.",
   }),
   auth_err_invalid_credentials: Object.freeze({
     ru: "Неверная почта или пароль.",
     kk: "Пошта немесе құпиясөз қате.",
-    en: "The email or the password is wrong.",
+    en: "Wrong e-mail or password.",
   }),
   auth_err_totp_required: Object.freeze({
-    ru: "Введите код из приложения или резервный код.",
-    kk: "Қолданбадағы кодты немесе қосалқы кодты енгізіңіз.",
-    en: "Enter the code from the app or a backup code.",
+    ru: "Пароль верный. Теперь нужен код из приложения-аутентификатора.",
+    kk: "Құпиясөз дұрыс. Енді аутентификатор қолданбасындағы код керек.",
+    en: "The password is right. Now enter the code from your authenticator app.",
   }),
   auth_err_totp_invalid: Object.freeze({
     ru: "Код не подошёл. Введите другой.",
@@ -1148,5 +1188,870 @@ export const TEXTS = Object.freeze({
     ru: "Сервис сейчас недоступен. Попробуйте позже.",
     kk: "Қызмет қазір қолжетімсіз. Кейінірек қайталаңыз.",
     en: "The service is unavailable now. Try again later.",
+  }),
+  m2_footer: Object.freeze({
+    ru: "Закрытый тест. Данные хранятся за рубежом (Германия, Франкфурт); тексты для ИИ обрабатывает Anthropic в США.",
+    kk: "Жабық сынақ. Деректер шетелде сақталады (Германия, Франкфурт); ЖИ мәтіндерін АҚШ-тағы Anthropic өңдейді.",
+    en: "Closed test. Data is stored abroad (Germany, Frankfurt); texts for the AI are processed by Anthropic in the USA.",
+  }),
+  consent_s1: Object.freeze({
+    ru: "Я соглашаюсь на обработку моих данных, чтобы работать в Sai по приглашению.",
+    kk: "Мен Sai жүйесінде шақыру бойынша жұмыс істеу үшін деректерімді өңдеуге келісемін.",
+    en: "I agree to the processing of my data so that I can work in Sai by invitation.",
+  }),
+  consent_s2: Object.freeze({
+    ru: "Данные: адрес почты, имя, хеш пароля, запись об этом согласии и HMAC-код IP-адреса.",
+    kk: "Деректер: пошта мекенжайы, аты, құпиясөз хэші, осы келісім туралы жазба және IP мекенжайының HMAC коды.",
+    en: "Data: e-mail, name, password hash, this consent record and an HMAC code of the IP.",
+  }),
+  consent_s3: Object.freeze({
+    ru: "Данные хранятся до удаления учётной записи.",
+    kk: "Деректер есептік жазба жойылғанға дейін сақталады.",
+    en: "The data is kept until the account is deleted.",
+  }),
+  consent_s4: Object.freeze({
+    ru: "Данные хранятся в Германии (Франкфурт); тексты для ИИ обрабатывает Anthropic в США.",
+    kk: "Деректер Германияда (Франкфурт) сақталады; ЖИ мәтіндерін АҚШ-тағы Anthropic өңдейді.",
+    en: "The data is stored in Germany (Frankfurt); texts for the AI are processed by Anthropic in the USA.",
+  }),
+  consent_s5: Object.freeze({
+    ru: "Согласие можно отозвать, а данные удалить по запросу в течение 15 рабочих дней.",
+    kk: "Келісімді қайтарып алуға болады, ал деректер сұраныс бойынша 15 жұмыс күні ішінде жойылады.",
+    en: "I can withdraw consent, and the data is deleted on request within 15 working days.",
+  }),
+  inv_title: Object.freeze({
+    ru: "Приглашение — Sai",
+    kk: "Шақыру — Sai",
+    en: "Invitation — Sai",
+  }),
+  inv_h: Object.freeze({
+    ru: "Приглашение",
+    kk: "Шақыру",
+    en: "Invitation",
+  }),
+  inv_lead: Object.freeze({
+    ru: "Вас пригласили в Sai — сервис, где ИИ-агенты помогают сделать сайт, бота или программу для бизнеса.",
+    kk: "Сізді Sai-ға шақырды — бұл ЖИ-агенттер бизнеске сайт, бот немесе бағдарлама жасауға көмектесетін сервис.",
+    en: "You are invited to Sai, where AI agents help build a website, a bot or business software.",
+  }),
+  inv_f_org: Object.freeze({
+    ru: "Организация",
+    kk: "Ұйым",
+    en: "Organisation",
+  }),
+  inv_f_role: Object.freeze({
+    ru: "Роль",
+    kk: "Рөл",
+    en: "Role",
+  }),
+  inv_note_new: Object.freeze({
+    ru: "Для вас будет создана новая организация.",
+    kk: "Сіз үшін жаңа ұйым құрылады.",
+    en: "A new organisation will be created for you.",
+  }),
+  inv_f_email: Object.freeze({
+    ru: "Почта, на которую вас пригласили",
+    kk: "Шақыру жіберілген пошта",
+    en: "E-mail the invitation was sent to",
+  }),
+  inv_email_hint: Object.freeze({
+    ru: "Если не уверены, спросите у того, кто прислал ссылку.",
+    kk: "Сенімді болмасаңыз, сілтемені жіберген адамнан сұраңыз.",
+    en: "Not sure? Ask the person who sent you the link.",
+  }),
+  inv_h_consent: Object.freeze({
+    ru: "Согласие на обработку данных",
+    kk: "Деректерді өңдеуге келісім",
+    en: "Consent to data processing",
+  }),
+  inv_f_consent: Object.freeze({
+    ru: "Даю согласие",
+    kk: "Келісім беремін",
+    en: "I give my consent",
+  }),
+  inv_b_accept: Object.freeze({
+    ru: "Принять приглашение",
+    kk: "Шақыруды қабылдау",
+    en: "Accept invitation",
+  }),
+  inv_check: Object.freeze({
+    ru: "Ссылка не подходит: она неверная, устарела или уже использована. Попросите новую ссылку у того, кто вас пригласил.",
+    kk: "Сілтеме жарамайды: ол қате, ескірген немесе қолданылған. Сізді шақырған адамнан жаңа сілтеме сұраңыз.",
+    en: "This link does not work: it is invalid, expired or already used. Ask the person who invited you for a new one.",
+  }),
+  inv_gate: Object.freeze({
+    ru: "Сейчас это приглашение принять нельзя. Напишите тому, кто его прислал.",
+    kk: "Бұл шақыруды қазір қабылдау мүмкін емес. Оны жіберген адамға жазыңыз.",
+    en: "This invitation cannot be accepted now. Write to the person who sent it.",
+  }),
+  inv_role_org_owner: Object.freeze({
+    ru: "Владелец организации",
+    kk: "Ұйым иесі",
+    en: "Organisation owner",
+  }),
+  inv_role_org_admin: Object.freeze({
+    ru: "Администратор организации",
+    kk: "Ұйым әкімшісі",
+    en: "Organisation admin",
+  }),
+  inv_role_member: Object.freeze({
+    ru: "Участник",
+    kk: "Қатысушы",
+    en: "Member",
+  }),
+  inv_role_viewer: Object.freeze({
+    ru: "Наблюдатель",
+    kk: "Бақылаушы",
+    en: "Viewer",
+  }),
+  acc_title: Object.freeze({
+    ru: "Учётная запись — Sai",
+    kk: "Есептік жазба — Sai",
+    en: "Account — Sai",
+  }),
+  acc_h: Object.freeze({
+    ru: "Учётная запись",
+    kk: "Есептік жазба",
+    en: "Account",
+  }),
+  acc_h_del: Object.freeze({
+    ru: "Удаление учётной записи",
+    kk: "Есептік жазбаны жою",
+    en: "Account deletion",
+  }),
+  acc_del_text: Object.freeze({
+    ru: "Чтобы удалить учётную запись и данные, введите пароль и отправьте запрос.",
+    kk: "Есептік жазба мен деректерді жою үшін құпиясөзді енгізіп, сұрау жіберіңіз.",
+    en: "To delete your account and data, enter your password and send the request.",
+  }),
+  acc_b_del: Object.freeze({
+    ru: "Запросить удаление",
+    kk: "Жоюды сұрау",
+    en: "Request deletion",
+  }),
+  acc_del_note: Object.freeze({
+    ru: "Запрос отправлен: {when}. Команда Sai удалит вашу учётную запись и данные. Если в организации больше никого нет, удалятся и её проекты. До удаления всё работает как обычно. Отменить запрос на сайте нельзя. После удаления войти будет нельзя.",
+    kk: "Сұрау жіберілді: {when}. Sai командасы есептік жазбаңыз бен деректеріңізді жояды. Ұйымда басқа ешкім болмаса, оның жобалары да жойылады. Жойылғанға дейін бәрі әдеттегідей жұмыс істейді. Сұрауды сайтта болдырмау мүмкін емес. Жойылғаннан кейін кіру мүмкін болмайды.",
+    en: "Request sent: {when}. The Sai team will delete your account and data. If no one else is in your organisation, its projects go too. Until then everything works as usual. The request cannot be cancelled on the site. After the deletion you will not be able to sign in.",
+  }),
+  acc_to_projects: Object.freeze({
+    ru: "Мои проекты",
+    kk: "Менің жобаларым",
+    en: "My projects",
+  }),
+  acc_to_account: Object.freeze({
+    ru: "Моя учётная запись",
+    kk: "Менің есептік жазбам",
+    en: "My account",
+  }),
+  acc_to_admin: Object.freeze({
+    ru: "Заявки клиентов",
+    kk: "Клиенттердің өтінімдері",
+    en: "Client requests",
+  }),
+  prj_title: Object.freeze({
+    ru: "Мои проекты — Sai",
+    kk: "Менің жобаларым — Sai",
+    en: "My projects — Sai",
+  }),
+  prj_h: Object.freeze({
+    ru: "Мои проекты",
+    kk: "Менің жобаларым",
+    en: "My projects",
+  }),
+  prj_b_new: Object.freeze({
+    ru: "Новый проект",
+    kk: "Жаңа жоба",
+    en: "New project",
+  }),
+  prj_empty: Object.freeze({
+    ru: "Проектов пока нет. Нажмите «Новый проект» и опишите идею своими словами. Команда Sai изучит её и свяжется с вами.",
+    kk: "Жобалар әзірге жоқ. «Жаңа жоба» түймесін басып, идеяңызды өз сөзіңізбен сипаттаңыз. Sai командасы оны зерттеп, сізбен хабарласады.",
+    en: "No projects yet. Click “New project” and describe your idea in your own words. The Sai team will study it and get back to you.",
+  }),
+  prj_title_new: Object.freeze({
+    ru: "Новый проект — Sai",
+    kk: "Жаңа жоба — Sai",
+    en: "New project — Sai",
+  }),
+  prj_h_new: Object.freeze({
+    ru: "Новый проект",
+    kk: "Жаңа жоба",
+    en: "New project",
+  }),
+  prj_f_title: Object.freeze({
+    ru: "Название проекта",
+    kk: "Жоба атауы",
+    en: "Project name",
+  }),
+  prj_f_idea: Object.freeze({
+    ru: "Опишите вашу идею своими словами",
+    kk: "Идеяңызды өз сөзіңізбен сипаттаңыз",
+    en: "Describe your idea in your own words",
+  }),
+  prj_b_create: Object.freeze({
+    ru: "Создать",
+    kk: "Құру",
+    en: "Create",
+  }),
+  prj_err_facts: Object.freeze({
+    ru: "Выберите вариант в каждом из трёх вопросов.",
+    kk: "Үш сұрақтың әрқайсысынан нұсқа таңдаңыз.",
+    en: "Pick an option in each of the three questions.",
+  }),
+  prj_to_list: Object.freeze({
+    ru: "К списку проектов",
+    kk: "Жобалар тізіміне",
+    en: "Back to projects",
+  }),
+  prj_title_view: Object.freeze({
+    ru: "Проект — Sai",
+    kk: "Жоба — Sai",
+    en: "Project — Sai",
+  }),
+  prj_h_stage: Object.freeze({
+    ru: "Этап проекта",
+    kk: "Жоба кезеңі",
+    en: "Project stage",
+  }),
+  prj_next_draft: Object.freeze({
+    ru: "Сейчас заявка у команды Sai: она изучит идею и свяжется с вами.",
+    kk: "Қазір өтінім Sai командасында: ол идеяны зерттеп, сізбен хабарласады.",
+    en: "Your request is with the Sai team now: they will study the idea and get back to you.",
+  }),
+  prj_h_facts: Object.freeze({
+    ru: "О проекте",
+    kk: "Жоба туралы",
+    en: "About the project",
+  }),
+  prj_qf_what_label: Object.freeze({
+    ru: "Что хотите сделать",
+    kk: "Не жасағыңыз келеді",
+    en: "What you want to build",
+  }),
+  prj_qf_whom_label: Object.freeze({
+    ru: "Для кого",
+    kk: "Кімге арналған",
+    en: "Who it is for",
+  }),
+  prj_qf_lang_label: Object.freeze({
+    ru: "Язык работы",
+    kk: "Жұмыс тілі",
+    en: "Working language",
+  }),
+  prj_h_versions: Object.freeze({
+    ru: "Версии идеи",
+    kk: "Идея нұсқалары",
+    en: "Idea history",
+  }),
+  prj_version: Object.freeze({
+    ru: "Версия {n}",
+    kk: "{n}-нұсқа",
+    en: "Version {n}",
+  }),
+  prj_f_why: Object.freeze({
+    ru: "Почему",
+    kk: "Неліктен",
+    en: "Why",
+  }),
+  prj_why_hint: Object.freeze({
+    ru: "Коротко: что изменилось и почему.",
+    kk: "Қысқаша: не өзгерді және неге.",
+    en: "In short: what changed and why.",
+  }),
+  prj_h_edit: Object.freeze({
+    ru: "Изменить идею",
+    kk: "Идеяны өзгерту",
+    en: "Edit idea",
+  }),
+  prj_f_text: Object.freeze({
+    ru: "Текст идеи",
+    kk: "Идея мәтіні",
+    en: "Your idea",
+  }),
+  prj_b_edit: Object.freeze({
+    ru: "Сохранить новую версию",
+    kk: "Жаңа нұсқаны сақтау",
+    en: "Save new version",
+  }),
+  prj_author_platform: Object.freeze({
+    ru: "Команда Sai",
+    kk: "Sai командасы",
+    en: "The Sai team",
+  }),
+  adm_title: Object.freeze({
+    ru: "Заявки — Sai",
+    kk: "Өтінімдер — Sai",
+    en: "Requests — Sai",
+  }),
+  adm_h: Object.freeze({
+    ru: "Заявки",
+    kk: "Өтінімдер",
+    en: "Requests",
+  }),
+  board_new: Object.freeze({
+    ru: "Новые",
+    kk: "Жаңа",
+    en: "New",
+  }),
+  adm_to_invites: Object.freeze({
+    ru: "Приглашения",
+    kk: "Шақырулар",
+    en: "Invitations",
+  }),
+  adm_to_deletions: Object.freeze({
+    ru: "Запросы на удаление",
+    kk: "Жою сұраулары",
+    en: "Deletion requests",
+  }),
+  adm_to_audit: Object.freeze({
+    ru: "Журнал действий",
+    kk: "Әрекеттер журналы",
+    en: "Action log",
+  }),
+  adm_to_board: Object.freeze({
+    ru: "К заявкам",
+    kk: "Өтінімдерге",
+    en: "Back to requests",
+  }),
+  adm_board_empty: Object.freeze({
+    ru: "Заявок пока нет. Чтобы клиент мог подать заявку, отправьте ему приглашение на странице «Приглашения».",
+    kk: "Өтінімдер әзірге жоқ. Клиент өтінім бере алуы үшін оған «Шақырулар» бетінде шақыру жіберіңіз.",
+    en: "No requests yet. To let a client send one, invite them on the “Invitations” page.",
+  }),
+  adm_title_request: Object.freeze({
+    ru: "Заявка — Sai",
+    kk: "Өтінім — Sai",
+    en: "Request — Sai",
+  }),
+  adm_h_request: Object.freeze({
+    ru: "Заявка",
+    kk: "Өтінім",
+    en: "Request",
+  }),
+  adm_f_stage: Object.freeze({
+    ru: "Этап",
+    kk: "Кезең",
+    en: "Stage",
+  }),
+  adm_f_created: Object.freeze({
+    ru: "Создана",
+    kk: "Құрылды",
+    en: "Created",
+  }),
+  adm_f_updated: Object.freeze({
+    ru: "Обновлена",
+    kk: "Жаңартылды",
+    en: "Updated",
+  }),
+  adm_f_client: Object.freeze({
+    ru: "Клиент",
+    kk: "Клиент",
+    en: "Client",
+  }),
+  adm_client_none: Object.freeze({
+    ru: "В организации никого нет.",
+    kk: "Ұйымда ешкім жоқ.",
+    en: "No one is in the organisation.",
+  }),
+  adm_b_edit: Object.freeze({
+    ru: "Изменить заявку",
+    kk: "Өтінімді өзгерту",
+    en: "Edit request",
+  }),
+  adm_edit_h: Object.freeze({
+    ru: "Новая версия заявки",
+    kk: "Өтінімнің жаңа нұсқасы",
+    en: "New version of the request",
+  }),
+  adm_edit_note: Object.freeze({
+    ru: "Клиент увидит эту версию с подписью «Команда Sai».",
+    kk: "Клиент бұл нұсқаны «Sai командасы» деген қолтаңбамен көреді.",
+    en: "The client will see this version signed “The Sai team”.",
+  }),
+  adm_admin_mark: Object.freeze({
+    ru: "команда Sai",
+    kk: "Sai командасы",
+    en: "Sai team",
+  }),
+  adm_title_audit: Object.freeze({
+    ru: "Журнал действий — Sai",
+    kk: "Әрекеттер журналы — Sai",
+    en: "Action log — Sai",
+  }),
+  adm_h_audit: Object.freeze({
+    ru: "Журнал действий",
+    kk: "Әрекеттер журналы",
+    en: "Action log",
+  }),
+  adm_b_more: Object.freeze({
+    ru: "Ещё",
+    kk: "Тағы",
+    en: "More",
+  }),
+  adm_empty_audit: Object.freeze({
+    ru: "Записей нет.",
+    kk: "Жазбалар жоқ.",
+    en: "No entries.",
+  }),
+  adm_actor_admin: Object.freeze({
+    ru: "Владелец Sai",
+    kk: "Sai иесі",
+    en: "Sai owner",
+  }),
+  adm_actor_user: Object.freeze({
+    ru: "Клиент",
+    kk: "Клиент",
+    en: "Client",
+  }),
+  adm_actor_system: Object.freeze({
+    ru: "Система",
+    kk: "Жүйе",
+    en: "System",
+  }),
+  adm_actor_worker: Object.freeze({
+    ru: "ИИ-агент",
+    kk: "ЖИ агенті",
+    en: "AI agent",
+  }),
+  adm_actor_other: Object.freeze({
+    ru: "Неизвестно кто",
+    kk: "Белгісіз",
+    en: "Unknown",
+  }),
+  adm_target_user: Object.freeze({
+    ru: "Учётная запись",
+    kk: "Есептік жазба",
+    en: "Account",
+  }),
+  adm_target_project: Object.freeze({
+    ru: "Проект",
+    kk: "Жоба",
+    en: "Project",
+  }),
+  adm_target_invite: Object.freeze({
+    ru: "Приглашение",
+    kk: "Шақыру",
+    en: "Invitation",
+  }),
+  adm_target_other: Object.freeze({
+    ru: "Запись",
+    kk: "Жазба",
+    en: "Record",
+  }),
+  adm_act_auth_setup: Object.freeze({
+    ru: "Первая настройка Sai",
+    kk: "Sai алғашқы баптауы",
+    en: "First setup of Sai",
+  }),
+  adm_act_auth_login: Object.freeze({
+    ru: "Вход",
+    kk: "Кіру",
+    en: "Signed in",
+  }),
+  adm_act_auth_login_failed: Object.freeze({
+    ru: "Неудачный вход",
+    kk: "Сәтсіз кіру",
+    en: "Failed sign-in",
+  }),
+  adm_act_auth_logout: Object.freeze({
+    ru: "Выход",
+    kk: "Шығу",
+    en: "Signed out",
+  }),
+  adm_act_auth_password_change: Object.freeze({
+    ru: "Пароль изменён",
+    kk: "Құпиясөз өзгертілді",
+    en: "Password changed",
+  }),
+  adm_act_auth_reset_link_issued: Object.freeze({
+    ru: "Выдана ссылка для нового пароля",
+    kk: "Жаңа құпиясөзге сілтеме берілді",
+    en: "New password link issued",
+  }),
+  adm_act_auth_reset_used: Object.freeze({
+    ru: "Новый пароль задан по ссылке",
+    kk: "Жаңа құпиясөз сілтеме арқылы қойылды",
+    en: "New password set by link",
+  }),
+  adm_act_auth_reset_failed: Object.freeze({
+    ru: "Ссылка для нового пароля не подошла",
+    kk: "Жаңа құпиясөз сілтемесі жарамады",
+    en: "New password link refused",
+  }),
+  adm_act_auth_reauth: Object.freeze({
+    ru: "Пароль подтверждён",
+    kk: "Құпиясөз расталды",
+    en: "Password confirmed",
+  }),
+  adm_act_auth_reauth_failed: Object.freeze({
+    ru: "Пароль или код не подошёл",
+    kk: "Құпиясөз немесе код сәйкес келмеді",
+    en: "Wrong password or code",
+  }),
+  adm_act_auth_totp_enrol: Object.freeze({
+    ru: "Начато подключение двухфакторного входа",
+    kk: "Екі факторлы кіруді қосу басталды",
+    en: "Two-step sign-in setup started",
+  }),
+  adm_act_auth_totp_confirm: Object.freeze({
+    ru: "Двухфакторный вход включён",
+    kk: "Екі факторлы кіру қосылды",
+    en: "Two-step sign-in turned on",
+  }),
+  adm_act_auth_totp_off: Object.freeze({
+    ru: "Двухфакторный вход отключён",
+    kk: "Екі факторлы кіру өшірілді",
+    en: "Two-step sign-in turned off",
+  }),
+  adm_act_auth_totp_recovery_used: Object.freeze({
+    ru: "Использован резервный код",
+    kk: "Қосалқы код қолданылды",
+    en: "Backup code used",
+  }),
+  adm_act_invite_create: Object.freeze({
+    ru: "Создано приглашение",
+    kk: "Шақыру құрылды",
+    en: "Invitation created",
+  }),
+  adm_act_invite_accept: Object.freeze({
+    ru: "Приглашение принято",
+    kk: "Шақыру қабылданды",
+    en: "Invitation accepted",
+  }),
+  adm_act_project_create: Object.freeze({
+    ru: "Создан проект",
+    kk: "Жоба құрылды",
+    en: "Project created",
+  }),
+  adm_act_project_idea_version: Object.freeze({
+    ru: "Новая версия идеи",
+    kk: "Идеяның жаңа нұсқасы",
+    en: "New version of the idea",
+  }),
+  adm_act_project_stage: Object.freeze({
+    ru: "Изменён этап проекта",
+    kk: "Жоба кезеңі өзгертілді",
+    en: "Project stage changed",
+  }),
+  adm_act_admin_read: Object.freeze({
+    ru: "Открыта карточка заявки",
+    kk: "Өтінім картасы ашылды",
+    en: "Request card opened",
+  }),
+  adm_act_account_deletion_request: Object.freeze({
+    ru: "Запрошено удаление учётной записи",
+    kk: "Есептік жазбаны жою сұралды",
+    en: "Account deletion requested",
+  }),
+  adm_act_account_delete: Object.freeze({
+    ru: "Учётная запись удалена",
+    kk: "Есептік жазба жойылды",
+    en: "Account deleted",
+  }),
+  adm_act_other: Object.freeze({
+    ru: "Другое действие",
+    kk: "Басқа әрекет",
+    en: "Other action",
+  }),
+  adm_title_invites: Object.freeze({
+    ru: "Новое приглашение — Sai",
+    kk: "Жаңа шақыру — Sai",
+    en: "New invitation — Sai",
+  }),
+  adm_h_invites: Object.freeze({
+    ru: "Новое приглашение",
+    kk: "Жаңа шақыру",
+    en: "New invitation",
+  }),
+  adm_f_org_mode: Object.freeze({
+    ru: "Организация приглашённого",
+    kk: "Шақырылған адамның ұйымы",
+    en: "The invited person's organisation",
+  }),
+  adm_org_existing: Object.freeze({
+    ru: "Существующая организация",
+    kk: "Бар ұйым",
+    en: "Existing organisation",
+  }),
+  adm_org_new: Object.freeze({
+    ru: "Новая организация",
+    kk: "Жаңа ұйым",
+    en: "New organisation",
+  }),
+  adm_f_organisation: Object.freeze({
+    ru: "Идентификатор организации",
+    kk: "Ұйым идентификаторы",
+    en: "Organisation ID",
+  }),
+  adm_f_org_name: Object.freeze({
+    ru: "Название новой организации",
+    kk: "Жаңа ұйымның атауы",
+    en: "New organisation name",
+  }),
+  adm_f_owner_identity: Object.freeze({
+    ru: "Это моя учётная запись (владельца Sai)",
+    kk: "Бұл менің есептік жазбам (Sai иесінің)",
+    en: "This is my own account (the Sai owner's)",
+  }),
+  adm_owner_identity_hint: Object.freeze({
+    ru: "Пока Sai приглашает только ваши собственные учётные записи — для проверки.",
+    kk: "Әзірге Sai тек өз есептік жазбаларыңызды шақырады — тексеру үшін.",
+    en: "For now Sai invites only your own accounts, for testing.",
+  }),
+  adm_f_password: Object.freeze({
+    ru: "Ваш пароль для подтверждения",
+    kk: "Растау үшін құпиясөзіңіз",
+    en: "Your password, to confirm",
+  }),
+  adm_b_invite: Object.freeze({
+    ru: "Создать приглашение",
+    kk: "Шақыру құру",
+    en: "Create invitation",
+  }),
+  adm_f_link: Object.freeze({
+    ru: "Ссылка для приглашённого",
+    kk: "Шақырылған адамға арналған сілтеме",
+    en: "Invitation link",
+  }),
+  adm_link_note: Object.freeze({
+    ru: "Ссылка показана один раз. Отправьте её приглашённому, например в WhatsApp.",
+    kk: "Сілтеме бір рет көрсетіледі. Оны шақырылған адамға жіберіңіз, мысалы WhatsApp арқылы.",
+    en: "The link is shown only once. Send it to the invited person, for example on WhatsApp.",
+  }),
+  adm_link_term: Object.freeze({
+    ru: "Ссылка действует до {when}.",
+    kk: "Сілтеме {when} дейін жарамды.",
+    en: "The link works until {when}.",
+  }),
+  adm_b_copy: Object.freeze({
+    ru: "Скопировать ссылку",
+    kk: "Сілтемені көшіру",
+    en: "Copy link",
+  }),
+  adm_copied: Object.freeze({
+    ru: "Ссылка скопирована.",
+    kk: "Сілтеме көшірілді.",
+    en: "Link copied.",
+  }),
+  adm_copy_failed: Object.freeze({
+    ru: "Не получилось скопировать. Выделите ссылку и скопируйте её вручную.",
+    kk: "Көшіру мүмкін болмады. Сілтемені белгілеп, қолмен көшіріңіз.",
+    en: "Could not copy. Select the link and copy it by hand.",
+  }),
+  adm_title_deletions: Object.freeze({
+    ru: "Запросы на удаление — Sai",
+    kk: "Жою сұраулары — Sai",
+    en: "Deletion requests — Sai",
+  }),
+  adm_h_deletions: Object.freeze({
+    ru: "Запросы на удаление",
+    kk: "Жою сұраулары",
+    en: "Deletion requests",
+  }),
+  adm_del_empty: Object.freeze({
+    ru: "Открытых запросов нет.",
+    kk: "Ашық сұраулар жоқ.",
+    en: "No open requests.",
+  }),
+  adm_f_requested: Object.freeze({
+    ru: "Запрос отправлен",
+    kk: "Сұрау жіберілді",
+    en: "Requested",
+  }),
+  adm_b_delete: Object.freeze({
+    ru: "Удалить учётную запись",
+    kk: "Есептік жазбаны жою",
+    en: "Delete account",
+  }),
+  adm_del_warn: Object.freeze({
+    ru: "Удалятся учётная запись и личные данные клиента. Если в его организации больше никого нет, удалятся и её проекты. Отменить нельзя.",
+    kk: "Клиенттің есептік жазбасы мен жеке деректері жойылады. Ұйымында басқа ешкім болмаса, оның жобалары да жойылады. Қайтару мүмкін емес.",
+    en: "This deletes the client's account and personal data. If no one else is in the organisation, its projects go too. This cannot be undone.",
+  }),
+  adm_qf_what_label: Object.freeze({
+    ru: "Что нужно клиенту",
+    kk: "Клиентке не керек",
+    en: "What the client wants",
+  }),
+  adm_qf_whom_label: Object.freeze({
+    ru: "Для кого",
+    kk: "Кімге арналған",
+    en: "Who it is for",
+  }),
+  adm_qf_lang_label: Object.freeze({
+    ru: "Язык работы",
+    kk: "Жұмыс тілі",
+    en: "Working language",
+  }),
+  qf_what_label: Object.freeze({
+    ru: "Что вы хотите сделать?",
+    kk: "Нені жасағыңыз келеді?",
+    en: "What do you want to make?",
+  }),
+  qf_whom_label: Object.freeze({
+    ru: "Для кого это?",
+    kk: "Бұл кімге арналған?",
+    en: "Who is it for?",
+  }),
+  qf_lang_label: Object.freeze({
+    ru: "На каком языке вести проект?",
+    kk: "Жобаны қай тілде жүргіземіз?",
+    en: "Which language should we work in?",
+  }),
+  qf_what_site: Object.freeze({
+    ru: "Сайт",
+    kk: "Сайт",
+    en: "Website",
+  }),
+  qf_what_shop: Object.freeze({
+    ru: "Интернет-магазин",
+    kk: "Интернет-дүкен",
+    en: "Online shop",
+  }),
+  qf_what_bot: Object.freeze({
+    ru: "Бот",
+    kk: "Бот",
+    en: "Bot",
+  }),
+  qf_what_app: Object.freeze({
+    ru: "Приложение",
+    kk: "Қосымша",
+    en: "App",
+  }),
+  qf_what_tool: Object.freeze({
+    ru: "Программа для работы (учёт, заявки)",
+    kk: "Жұмысқа арналған бағдарлама (есеп, өтінімдер)",
+    en: "Business software (records, orders)",
+  }),
+  qf_what_unknown: Object.freeze({
+    ru: "Пока не знаю",
+    kk: "Әзірге білмеймін",
+    en: "Not sure yet",
+  }),
+  qf_whom_customers: Object.freeze({
+    ru: "Для клиентов",
+    kk: "Клиенттер үшін",
+    en: "For customers",
+  }),
+  qf_whom_team: Object.freeze({
+    ru: "Для команды",
+    kk: "Команда үшін",
+    en: "For my team",
+  }),
+  qf_whom_myself: Object.freeze({
+    ru: "Для себя",
+    kk: "Өзім үшін",
+    en: "For myself",
+  }),
+  qf_whom_unknown: Object.freeze({
+    ru: "Пока не знаю",
+    kk: "Әзірге білмеймін",
+    en: "Not sure yet",
+  }),
+  qf_lang_ru: Object.freeze({
+    ru: "Русский",
+    kk: "Орыс тілі",
+    en: "Russian",
+  }),
+  qf_lang_en: Object.freeze({
+    ru: "Английский",
+    kk: "Ағылшын тілі",
+    en: "English",
+  }),
+  stage_draft: Object.freeze({
+    ru: "Новая заявка",
+    kk: "Жаңа өтінім",
+    en: "New request",
+  }),
+  stage_interview: Object.freeze({
+    ru: "Интервью",
+    kk: "Сұхбат",
+    en: "Interview",
+  }),
+  stage_spec: Object.freeze({
+    ru: "Техническое задание",
+    kk: "Техникалық тапсырма",
+    en: "Requirements",
+  }),
+  stage_approved: Object.freeze({
+    ru: "Утверждено",
+    kk: "Бекітілді",
+    en: "Approved",
+  }),
+  stage_dev_requested: Object.freeze({
+    ru: "Разработка запрошена",
+    kk: "Әзірлеу сұралды",
+    en: "Development requested",
+  }),
+  stage_in_development: Object.freeze({
+    ru: "В разработке",
+    kk: "Әзірленуде",
+    en: "In development",
+  }),
+  stage_built: Object.freeze({
+    ru: "Собрано",
+    kk: "Жиналды",
+    en: "Built",
+  }),
+  stage_delivered: Object.freeze({
+    ru: "Передано",
+    kk: "Тапсырылды",
+    en: "Delivered",
+  }),
+  stage_accepted: Object.freeze({
+    ru: "Принято",
+    kk: "Қабылданды",
+    en: "Accepted",
+  }),
+  stage_returned: Object.freeze({
+    ru: "Возвращено на доработку",
+    kk: "Пысықтауға қайтарылды",
+    en: "Returned for rework",
+  }),
+  stage_archived: Object.freeze({
+    ru: "В архиве",
+    kk: "Мұрағатта",
+    en: "Archived",
+  }),
+  auth_err_personal_data_gate: Object.freeze({
+    ru: "Пока приглашение можно создать только для своей учётной записи. Отметьте галочку выше и введите пароль ещё раз.",
+    kk: "Әзірге шақыруды тек өз есептік жазбаңызға жасауға болады. Жоғарыдағы белгіні қойып, құпиясөзді қайта енгізіңіз.",
+    en: "For now you can only invite your own account. Tick the box above and enter your password again.",
+  }),
+  auth_err_registration_closed: Object.freeze({
+    ru: "Регистрация сейчас закрыта.",
+    kk: "Тіркеу қазір жабық.",
+    en: "Registration is closed now.",
+  }),
+  auth_err_forbidden: Object.freeze({
+    ru: "У вас нет прав на это действие.",
+    kk: "Бұл әрекетке құқығыңыз жоқ.",
+    en: "You do not have permission for this action.",
+  }),
+  auth_err_owner_identity_required: Object.freeze({
+    ru: "Для организации владельца нужна личность владельца.",
+    kk: "Иесінің ұйымына иесінің жеке басы қажет.",
+    en: "The owner organisation needs an owner identity.",
+  }),
+  auth_err_consent_required: Object.freeze({
+    ru: "Поставьте галочку согласия, чтобы продолжить.",
+    kk: "Жалғастыру үшін келісім белгісін қойыңыз.",
+    en: "Tick the consent box to continue.",
+  }),
+  auth_err_consent_stale: Object.freeze({
+    ru: "Текст согласия изменился. Обновите страницу и согласитесь ещё раз.",
+    kk: "Келісім мәтіні өзгерді. Бетті жаңартып, қайта келісіңіз.",
+    en: "The consent text has changed. Reload the page and agree again.",
+  }),
+  auth_err_account_exists: Object.freeze({
+    ru: "Учётная запись с этой почтой уже есть.",
+    kk: "Бұл поштамен есептік жазба бұрыннан бар.",
+    en: "An account with this e-mail already exists.",
+  }),
+  auth_err_bad_request: Object.freeze({
+    ru: "Запрос составлен неверно.",
+    kk: "Сұраныс дұрыс құрылмаған.",
+    en: "The request is not valid.",
   }),
 });

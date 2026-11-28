@@ -1,0 +1,80 @@
+{
+  "handoff_id": "step02g-card-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "02g",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M2PROJ-20261124-01/step-02g-backend-dev-card.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "decisions/0138 Addition 4 (the owner's card shows who the client is: the organisation name and the member's name and e-mail; platform admin only; the card read is audited already)",
+      "docs/design/M2PROJ-invites-projects.md (the admin card route N8 and its answer shape)",
+      "app/server/routes/admin-projects.js, services/projects.js, db/project-store.js"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "app/server/** (only the N8 card answer)",
+      "docs/design/M2PROJ-invites-projects.md (the N8 answer shape line, dated, decision 0138 Addition 4)",
+      "handoffs/M2PROJ-20261124-01/step-02g-backend-dev-card.json (result only)"
+    ],
+    "parallel_work_now": [
+      "FRONTEND-DEV step 02g texts (app/public)",
+      "TEST-DESIGNER step 05d (app/test)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 2 rework 02g, BACKEND-DEV: the admin card answer (N8, platform admin only) gains `client`: the organisation name and its members' names and e-mails (no other personal field; nothing added to any client-facing route; the audit row of the card read unchanged; no new statement outside app/server/db). Prove on a copy under <scratch> (PGlite, app.request): the admin sees it; an ordinary user still gets the uniform 404; the client's own routes show no e-mail of anyone. Write the answer shape into the design line. prettier, eslint, tsc; traces 0; handoffs-check 0. List the tests that change. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T21:09:52Z",
+  "started_at": "2026-11-28T21:10:16Z",
+  "completed_at": "2026-11-28T21:13:40Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "The admin card answer (N8, GET /api/admin/projects/:id) gains `client`: {org_name, members:[{name, email}]}, the organisation name and its members' display names and e-mails, oldest member first, [] for an organisation with no members. One added read statement (readCardMembers, a join of org_members and users filtered by the organisation id, parameterised) in app/server/db/project-store.js; the card() service adds the field; the route, the audit row (one admin_read per call) and every client-facing route are unchanged.",
+    "changes": [
+      {
+        "file": "app/server/db/project-store.js",
+        "section": "decisions/0138 Addition 4; design 4.3 N8",
+        "text": "New readCardMembers(q, orgId): select u.display_name, u.email from org_members m join users u on u.id = m.user_id where m.org_id = $1 order by m.created_at, m.user_id. The only new statement; it stands in app/server/db."
+      },
+      {
+        "file": "app/server/services/projects.js",
+        "section": "decisions/0138 Addition 4; design 4.3 N8",
+        "text": "Imports readCardMembers; card() adds client: { org_name, members: [{ name, email }] } to the card body (org and every other field as before)."
+      },
+      {
+        "file": "docs/design/M2PROJ-invites-projects.md",
+        "section": "4.3 N8 answer shape",
+        "text": "The N8 answer-shape line gains client:{org_name, members:[{name,email}]} with a dated note (2026-11-29, decisions/0138 Addition 4): who the client is, no other personal field, no client-facing route carries any e-mail."
+      }
+    ],
+    "self_check": [
+      "Probe on a copy under <scratch> (own script on the test fixtures, PGlite, app.request; no test runner): admin card of a project of the customer organisation answers 200 with client.org_name \"Customer 1\" and the four members (name, e-mail; keys exactly name and email); a project of an organisation without members answers client {org_name \"Organisation B\", members []}; two reads wrote two admin_read rows (actor_kind admin, target_kind project, details {}), as before. viewer, member, org_admin, org_owner and anonymous get 404 byte-equal to an unknown /api/admin address, with no @ in the body. As viewer, member, org_admin and org_owner: GET /api/projects, GET /api/projects/:id, GET /api/auth/me and (where allowed) the idea edit gave 15 answers with no @ and no example.test; the platform admin's e-mail stands nowhere.",
+      "prettier --check server: all files formatted; eslint server --max-warnings 0: clean; tsc --noEmit -p jsconfig.json: clean (all on the copy under <scratch>, same files).",
+      "cd tools && npm run -s traces: files 3193, traces 0, skipped 67. npm run -s handoffs-check: files 1690, violations 0 (exceptions used 110 of 110). npm run check, node --test and e2e not run (decisions 0110, 0127, 0129)."
+    ],
+    "issues": [
+      {
+        "kind": "NOTE",
+        "text": "Tests that change (for TEST-DESIGNER): int/admin-board.test.js BRD-3: the exact key list of the card body (Object.keys(r.json).sort(), about line 281) gains \"client\"; new expected value for the planted org B project is client {org_name: \"Organisation B\", members: []}, and for a project of Customer 1 four members with the e-mails viewer@, member@, org-admin@, org-owner@example.test and the name \"Test User\", keys exactly name and email. A new check is advised: the client-facing answers (N11-N14, /api/auth/me) contain no e-mail of anyone. int/projects.test.js PRJ-10 checks the N13 key list, which is unchanged. No other test asserts the N8 key list (isolation, permission-matrix and route-table tests use the route only for status and sameness)."
+      },
+      {
+        "kind": "NOTE",
+        "text": "The tenant-isolation and STG-4 greps are not affected: the new statement is a select, standing in app/server/db/project-store.js; it runs under the admin's platform settings, where the org_members and users policies allow the read."
+      }
+    ],
+    "artifacts_out": [
+      "app/server/db/project-store.js",
+      "app/server/services/projects.js",
+      "docs/design/M2PROJ-invites-projects.md"
+    ]
+  }
+}

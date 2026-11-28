@@ -1,0 +1,61 @@
+{
+  "handoff_id": "step03d-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "03d",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M2PROJ-20261124-01/step-03d-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-116",
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "git diff 61a520f 4482171 (rework 02g: texts and the client on the admin card; 02h: the banner split; the REQ-117 footer amendment)",
+      "decisions/0138 Additions 4 and 5"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "handoffs/M2PROJ-20261124-01/step-03d-security-reviewer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "Narrow SECURITY-REVIEWER pass over 02g and 02h: the admin card's new client field (only the platform admin; nothing on any client route; the statement parameterised and under app/server/db; the card read audit unchanged; no e-mail in logs), the mail link on the card (mailto built safely; no injection through a name or e-mail), every new dynamic text via textContent, the invitation expiry date shown, the copy button. Probe on a fresh clone of 4482171 (PGlite, app.request; your own scripts). PASS or FAIL. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T21:40:56Z",
+  "started_at": "2026-11-28T21:41:23Z",
+  "completed_at": "2026-11-28T21:45:26Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Scope: git diff 61a520f 4482171 (the app tree of the working copy equals 4482171, checked by git diff --quiet). MAP OF SURFACES. Goes to the browser: app/public/js/admin/admin-request.js (renderClient, the who-line of a version), admin-invites.js (the link term), admin-deletions.js, admin.js, login.js, project.js, admin-totp.js, the .html pages and texts.js (static text and key renames; the new placeholders are {when} and {n}, filled by textContent through frame.say). Comes from outside: no new route and no new argument; the card route GET /api/admin/projects/:id reads one uuid-checked path parameter, unchanged. Writes files: none. Holds a secret: none touched. Server goes by itself: none. Customer data: app/server/db/project-store.js (new readCardMembers) and app/server/services/projects.js (card() adds the field client). Photos: none. decisions/0138, docs/design, docs/requirements.yaml and the handoffs are documents: no surface. ITEMS. Q7 applicable, met: the diff holds no secret (the matches of a secret-like word search are comments, password-field code such as password.value = \"\" and text strings); public/ has no innerHTML, insertAdjacentHTML, outerHTML, document.write or eval; the e-mail, the name and the organisation name of the card never reach the logs (probe: 4 strings searched in every log event of the run, 0 hits). Q8 applicable, met: the card is reached only through ADMIN_META (admin: true, the uniform 404 for everyone else); probe: org_owner, org_admin, member, viewer, anonymous and a signed-out caller each get 404 byte-equal (same status, body, headers) to an unknown /api address; the members list is selected by p.org_id from the project row, never from the request; probe: a user of another organisation does not appear in the client field; the client routes (/api/projects, /api/projects/:id for an own and a foreign project, /api/auth/me, /api/account) for four client actors never contain members, client or another person's e-mail; the only caller of readCardMembers is card(), the only caller of card() is the admin route. In production the read passes the RLS policy org_members_tenant, which lets app.role platform through (db/migrations/0002_identity.sql lines 195-199) and the route runs on the platform settings (header of admin-projects.js); the policy was read, not run (no Postgres on this PC, rules 0110/0127). Q9 applicable, met: the one new statement is \"select u.display_name, u.email from org_members m join users u on u.id = m.user_id where m.org_id = $1 order by m.created_at, m.user_id\" with the parameter [orgId], in app/server/db/project-store.js (the DBC-1 place); services/projects.js holds no statement. Q10 applicable, met: the new read is inside the request transaction of the card and fails through the same pipeline as its neighbour reads; the card read audit is unchanged: probe, one admin_read row per read, actor_kind admin, org_id the project's, details {} (no e-mail, no name). Q11 not applicable (no outgoing request). R3 not applicable (decision 0033, no photos). R2 not applicable (Pixel Office files not touched). EXTRA CHECK, goes to the browser: every new dynamic text is set by textContent or as a text node. renderClient builds a span whose children are a text node for the name and an a element whose text option is textContent, joined by text nodes; the who-line of a version is text nodes plus the keyed admin mark; the invitation term goes through frame.say (textContent of fill()) with formatDateTime of a number (Date.parse of the expires_at of the answer, which is the server's own iso time, routes/admin.js line 204; a non-finite value shows nothing); el() refuses style and on* attributes. Probe: a member name <img src=x onerror=alert(1)>\"' and an odd e-mail go through the JSON as data only and meet only these text paths. The copy button code is not in the diff (only the expiry line beside it was added). MAILTO: the href is the fixed prefix mailto: plus the e-mail through setAttribute; a javascript: or data: scheme cannot be made because of the prefix, and the name never enters the href. One residual observation, not blocking (F1): the e-mail is not percent-encoded, so an e-mail that the schema allows, such as bob?bcc=evil%40x.com&body=hi@example.test, becomes a mailto link with extra header fields. PROBES: 1 own script (plain node, no test runner) on a fresh clone of 4482171 (PGlite, app.request through the repository harness): 2 customer organisations, the admin, 4 organisation actors, 3 extra members; 6 callers on the card route against an unknown-address oracle, 16 client-route calls, 1 audit read, 4 log searches, 1 refused two-@ e-mail; no browser was started. Nothing in the repository was changed by this check.",
+    "findings": [
+      {
+        "id": "F1",
+        "place": "app/public/js/admin/admin-request.js, renderClient (href: `mailto:${email}`)",
+        "item": "Q10 / input into a link (defence in depth)",
+        "severity": "LOW, not blocking",
+        "what": "The e-mail goes into the mailto: address as it is. The e-mail schema (app/server/http/schema.js, EMAIL) allows every printable ASCII character with exactly one @, so a stored e-mail can contain ?, & or %40, and the mailto link then carries extra header fields (bcc, cc, body) that the owner's mail program fills in. Probed: the stored e-mail bob?bcc=evil%40x.com&body=hi@example.test reaches the page unchanged. The harm is small: an invited e-mail must equal the one the platform admin typed in the invitation (acceptInvite compares the normalised e-mail, services/orgs.js lines 218-219), so only the owner can plant such an address, and the owner still has to press send.",
+        "fix": "Build the link from the part before the @ and the part after it, each through encodeURIComponent, or make no link when the e-mail contains ? & # % or a comma and show it as text. Optional; may go with the next change of this card."
+      }
+    ],
+    "self_check": [
+      "git rev-parse HEAD = 4482171ecddcb88d3d4f8010565db504be4c8778; git diff --quiet 4482171 -- app: equal, before and after the check. Hashes (git hash-object), same before and after: app/server/db/project-store.js 139cc9de9800097705e507173b4e4103d19ce83b; app/server/services/projects.js 99568019bbdd13fef5e99965c69efcd2fa9dcf92; app/public/js/admin/admin-request.js ac7823ea3614817d2ea6c55f684c195ae683fb44; app/public/js/admin/admin-invites.js af9374ded5e8f05312dd28fe821255c0f1543045.",
+      "Search: grep -rn \"innerHTML|insertAdjacentHTML|outerHTML|document.write|eval(\" app/public (js and html): no match. grep -rn \"readCardMembers|card(\" app/server: the callers are only services/projects.js card() and routes/admin-projects.js read().",
+      "Probe (own script, plain node, fresh clone of 4482171 with npm ci; authHarness and addProject of the repository fixtures): admin GET /api/admin/projects/:id gives 200 with the keys id,title,stage,language,org,client,quick_facts,created_at,updated_at,versions; client = {org_name, members:[{name,email}]} oldest first and only the project's organisation (a member of another organisation is absent); six non-admin callers give 404 equal to the unknown-address answer, with no e-mail in the body; the client routes for 4 actors show no members, no client, no foreign e-mail; audit_log has 1 admin_read row with details {}; the log events hold none of the 4 searched strings. A first try with an e-mail holding two @ signs was refused by the schema with 400 bad_body, so a second recipient through @ is not possible.",
+      "Read, not run: the RLS policy org_members_tenant (db/migrations/0002_identity.sql 195-199) lets role platform read org_members; the users table has no RLS policy (unchanged state); no Postgres run on this PC."
+    ],
+    "issues": [
+      {
+        "kind": "NOTE",
+        "text": "F1 is non-blocking: ORCH may hand it to CODE-FIXER with the next change of the card or record it as an issue. Not a security finding: the client field lists every member of the organisation, including users whose status is not active (the query has no status filter); ORCH may confirm that a disabled account should still be shown on the owner's card."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
