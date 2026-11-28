@@ -60,3 +60,17 @@ UAT-RUNNER gave PASS on every flow (`docs/uat/M2PROJ-20261124-01.md`) and listed
 - **M-2** the first real client needs the owner's G7 answer; it is his question in the report.
 
 The changed texts are then read by a fresh reader without context (the pack form of decisions/0131) before the UAT re-check.
+
+## Addition 4 — the fresh reader of the texts (step 08b), 2026-11-28
+
+A fresh reader without context read all 38 screens (`docs/uat/M2PROJ-20261124-01.md`, section «Fresh reader of the texts after rework 02f»): 5 clear, 33 small fix, none unclear. ORCH has one more text round made before G21 (rework 02g), so the owner judges texts a person would write:
+
+- the audit row «Пароль или код не подошёл» for a step that only asked for the code is gone with M-3 (no row is written any more);
+- the banner says what is true: closed test, entry by invitation only, paid orders not yet taken (a client does place a request);
+- the invite page names the field as the address the invitation was sent to and says what to do if unsure; the TOTP enrolment asks for the 6-digit code from the app (backup codes exist only after it);
+- the owner's card labels the client's facts as what the client wants, and shows who the client is (the organisation name and the member's name and e-mail, platform admin only; the card read is already audited);
+- the missing next steps: after the backup codes; on the empty board (go to «Приглашения»); the link's 7-day term; after a project is created (who acts now); that the client sees the owner's version signed «Команда Sai»; what the client can do until the deletion and that the request cannot be undone by the page; a warning before an admin deletion that the projects go too and it cannot be undone;
+- the English buttons and labels in natural English (no Russian word order, no stray articles);
+- the footer names Anthropic in the USA, as the consent does.
+
+The consent sentences stay as REQ-116 fixes them; the reader's remarks on sentences 2 and 5 (technical words; the 15 days: of what; ru and en saying different things) go to the owner and his lawyer.

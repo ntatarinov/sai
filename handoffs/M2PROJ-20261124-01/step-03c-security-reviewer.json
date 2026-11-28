@@ -1,0 +1,107 @@
+{
+  "handoff_id": "step03c-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "03c",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M2PROJ-20261124-01/step-03c-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-114",
+      "REQ-116",
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "git diff 8d2d67b fb2afa1 (rework 02f: texts and UX of the pages; the re-auth code prompt in app/server/routes/auth.js)",
+      "decisions/0138 Addition 3",
+      "handoffs/M2PROJ-20261124-01/step-02f-*.json"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "handoffs/M2PROJ-20261124-01/step-03c-security-reviewer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "Narrow SECURITY-REVIEWER pass over rework 02f: the re-auth change (a missing code is neither counted nor audited; a wrong password or a wrong/reused code still is; no path that lets an attacker try codes without counting; login and the admin delay unchanged), and the page changes (every new dynamic text via textContent; the audit page shows no full ids, e-mails or addresses; the copy button copies only the link; the deletion note leaks nothing). Probe on a fresh clone of fb2afa1 (PGlite, app.request; your own scripts only). PASS or FAIL. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T21:02:59Z",
+  "started_at": "2026-11-28T21:03:37Z",
+  "completed_at": "2026-11-28T21:10:34Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": {
+      "scope": "Narrow pass over rework 02f: git diff 8d2d67b fb2afa1 changes one server file (app/server/routes/auth.js, 3 lines in reauth), 15 page files (app/public: five html pages account.html, admin-invites.html, admin-totp.html, invite.html, projects.html, css/site.css, shared/i18n/texts.js, and the scripts admin-audit.js, admin-deletions.js, admin-invites.js, admin-request.js, account.js, admin-totp.js, invite.js, project.js) and decisions/0138 Addition 3. Read every changed line and probed on a fresh clone of fb2afa1 under <scratch> (npm ci in app/; PGlite through app.request, own script, 21 checks with the oracle of my own: TOTP codes from the fixture RFC 6238 implementation, counters and audit rows read by plain SQL). No repository suite, npm run check, node --test or e2e (decision 0110); no server started, no port bound.",
+      "map_of_surfaces": {
+        "app/server/routes/auth.js": "comes from outside (body of POST /api/auth/reauth), customer data (own users row, counters, audit rows). No new SQL, no file write, no external call.",
+        "app/public/js/**, app/public/*.html, app/public/css/site.css, app/public/shared/i18n/texts.js": "goes to the browser (text of server answers, the audit rows, the invitation link, the deletion time). The invitation link is also a secret shown once (holds a secret).",
+        "decisions/0138-m2proj-code-design-conventions.md": "no surface (document).",
+        "writes_files": "not touched (none of journal.js, state-dir.js, apply.js; no file write in the change).",
+        "server_goes_by_itself": "not touched (no external call, no worker).",
+        "photos_of_people": "not touched (R3 dropped by decision 0033)."
+      },
+      "items": {
+        "Q7": "applicable, met. Search of the added lines of the whole diff and of every file under app/public for private-key blocks, sk-/AKIA keys, secret/api_key assignments: the only matches are element ids and key names (enrol-secret, secret-text, secretBox) and the error code totp_required, no value. The copy button copies only link.value (the textarea of the one-time link, a link made by the server for the admin); the copy note and the failure note are fixed texts; the fallback copies the selected textarea, which holds only the link. No secret reaches a log, an error or the audit page (the audit page shows no details).",
+        "Q8": "not applicable: no tenant path changed. The re-auth reads and counts the caller's own users row under lockUser(session.userId); the identifier comes from the session, not from the request. The audit endpoint and the page data were not changed by the diff.",
+        "Q9": "not applicable: no SQL changed (the diff of auth.js adds one throw; grep of the diff for select/insert/update/delete: none).",
+        "Q10": "applicable, met. The new branch throws HttpError(totp_required), which the pipeline answers 401 {error:totp_required} (probe P1: 25 calls, all 401 with the same body). A locked account still answers 429 before it (ownRow runs first, probe P3). The route keeps its per-user request limit (rateLimit user, 600 per 10 minutes), so the uncounted step is bounded too.",
+        "Q11": "not applicable: no outgoing request in the change.",
+        "R3": "not applicable: no photos of people (decision 0033); the change introduces none.",
+        "R2": "not applicable: Pixel Office files not touched."
+      },
+      "reauth_change": {
+        "what_changed": "reauth() in app/server/routes/auth.js now throws totp_required, before reauthFailure, only when secondFactor answers reason totp_missing. secondFactor returns totp_missing only when the right password was checked and req.body.code is null: no code was looked at, so there is nothing to guess and nothing to count.",
+        "no_path_to_try_codes_uncounted": "Every other branch of secondFactor still ends in reauthFailure: a code of the 6-digit form that is wrong, out of the window, or of an already claimed step, and a recovery-shaped code that is wrong or already used all return totp_wrong and count (probes P3, P4). A body code that is not one of the two accepted forms (null, empty, 5 or 7 digits, letters, spaces, newline, number, array, object, Arabic-Indic digits, a 16-digit string) is refused 400 bad_body by the body schema before the handler; nothing is tried and nothing is counted (probe P2, 13 inputs). A wrong password with or without a code counts (P4) and does not consume the code. The lock check (ownRow) runs first, so a locked account answers 429 to a missing code, a wrong code and a right code alike (P3).",
+        "probes": "P1 25 calls without code: all 401 totp_required, reauth_failures 0, no auth.reauth_failed row, no lock. P3 five rounds of (no code, wrong code): counter 1,2,3,4,5 follows only the wrong codes, lock set at the 5th wrong code, 5 audit rows reason totp_wrong, then a right code is 429 reauth_locked and a missing code 429, both audited as locked (7 rows) as before. P4 wrong recovery-shaped code counts; a right code resets the counter and writes auth.reauth; the same code used again counts with reason totp_wrong; wrong password counts (reason wrong_password); a recovery code works once and counts the second time. P5 user without TOTP: reauth 200 unchanged. P6 login unchanged: the admin login without a code still sets the delay (fails=1), the immediate retry is 429 rate_limited, two auth.login_failed rows (totp_missing, delay), a wrong code from a new address counts. P7 admin totp/off with a wrong code 401 totp_invalid. 20 of 21 checks passed at once; the one reported FAIL (P4 'one reauth row') is an error of my own oracle: the row count 2 is right (the setup token of the fixture wrote the first auth.reauth row), the counter and the failure rows in the same line are as expected.",
+        "login_and_admin_delay_unchanged": "The diff touches only the reauth handler; the user login path, admin() and its delay row, /api/admin/totp/off and the password change and deletion request are byte-identical to 8d2d67b (git diff shows 3 added lines in routes/auth.js, all in reauth); P6 and P7 confirm their behaviour."
+      },
+      "page_changes": {
+        "textContent_only": "No innerHTML, outerHTML, insertAdjacentHTML or document.write anywhere in app/public/js (grep, empty). Every new dynamic node is made by el()/keyed()/label() of dom.js, which uses createElement, setAttribute (refuses style and on* names), textContent and append of nodes; strings given as children become text nodes. admin-audit.js: actor, action and target kind come only from three frozen tables through Object.hasOwn (checked: __proto__, constructor, toString, hasOwnProperty are not found, so they read as 'other'); the short reference is String(id).slice(0,8) as a text node; the link to a card is made only for target_kind project and an id that matches the anchored uuid regex (checked: a trailing newline, a query tail, a leading space, uppercase, javascript: are all refused) and the id is passed through encodeURIComponent. admin-deletions.js labels, admin-invites.js copy note, account.js deletion note (frame.say sets textContent of the text of a key, fill() only substitutes the formatted time), admin-totp.js part switch, invite.js gate text key (a fixed key, not server text), project.js strip (stage names looked up in the closed stage list). The new texts in texts.js hold no markup, address or placeholder other than {when}. site.css adds one content: arrow, no url() or import.",
+        "audit_page_shows_no_full_ids_emails_addresses": "The row shows #<audit row number>, a time, the actor label, the action label and the target kind with at most the first eight characters of its id; it does not read details, ip, actor_id or any e-mail. The only full project id is inside the href of the card link of a project row (admin-only page, same origin, his own card). See finding L1 for the data that the endpoint still sends.",
+        "copy_button_copies_only_the_link": "writeText(link.value) and, as fallback, select() plus execCommand('copy') on the same readonly textarea; its value is only created.body.link, cleared on the next form input and the note reads from fixed keys.",
+        "deletion_note_leaks_nothing": "The note is acc_del_note with the time of the caller's own request in the Kazakhstan format; no id, e-mail or counter. The form and the intro text are hidden after a request; the same server answers are used (password re-checked by the route, counted on a wrong password as before).",
+        "forms": "The forms of admin-totp.html keep method=post and action to their own page (unchanged), so a password never goes into a URL if the script has not loaded."
+      },
+      "hostile_input": "Probes: 21 server checks (13 hostile code bodies, 25 uncounted calls, 5 interleaved rounds, 7 lock and reuse cases, login and admin delay), 6 hostile ids and 5 hostile table keys for the page lookups (my own expressions, not the code's). Page behaviour in a real browser was not run: not run (one-browser rule, none started) and every sink is textContent or a createElement node by the grep and the read above; the text-substitution case rests on that proof.",
+      "files_hash_check": "The 17 changed files of app/ and decisions/ were hashed (git hash-object of each, then sha256 of the list) at the start and at the end: c01fe9082c83a6f4f929751dd0da482c2ea226811fe60b3793fdc85a26cfee45 both times; HEAD fb2afa1edc357a0f963c371546880b91709bcad3 both times. The working tree of the repository also holds uncommitted edits outside this change (app/test/e2e/accounts.test.js, docs/design/*), which are not part of fb2afa1 and were not reviewed."
+    },
+    "findings": [
+      {
+        "id": "L1",
+        "place": "app/server/services/projects.js:364-372 (auditPage, not changed by 02f)",
+        "item": "Q7 (data shown to the browser)",
+        "severity": "low, not blocking",
+        "what": "The endpoint GET /api/admin/audit still returns the full target_id and the details object of every row to the platform admin. The page now shows neither, but they are in the answer (visible in the network panel of the admin).",
+        "fix": "Optional: return only the short reference for the page, or drop details; an admin-only route, no regression, so it can be a later defect."
+      },
+      {
+        "id": "I1",
+        "place": "app/server/routes/auth.js:587-589",
+        "item": "Q10 (information)",
+        "severity": "info",
+        "what": "The uncounted 'code is missing' answer repeats without a counter. It needs the right password and a session, tries no code, and the route is limited to 600 requests per 10 minutes per user; the previous behaviour also revealed that the account has a second step after a right password. No action.",
+        "fix": "none."
+      }
+    ],
+    "self_check": [
+      "git diff --name-only 8d2d67b fb2afa1 -- app decisions: 17 files, all in the map above",
+      "git diff 8d2d67b fb2afa1 -- app/server/routes/auth.js: 3 added lines (the comment, the totp_missing throw)",
+      "grep -rn 'innerHTML|insertAdjacentHTML|outerHTML|document.write' app/public/js: no output",
+      "secret search over the added lines of the diff and app/public (private key blocks, sk-/AKIA, secret/api_key assignments): only names of elements and error codes",
+      "node probe.mjs <scratch>/sai (clone of fb2afa1, Node 22): 20 OK, 1 reported FAIL that is an error of the probe's own expectation (reauth audit row count 2 is correct), all behaviours as listed",
+      "node one-liner: uuid regex refuses '\\n' tail, '?x=1' tail, ' ' prefix, uppercase, 'javascript:'; Object.hasOwn refuses __proto__, constructor, toString, hasOwnProperty",
+      "hash of the 17 files and HEAD: same at start and end (c01fe908...cfee45, fb2afa1)"
+    ],
+    "issues": [
+      "Q to ORCH: none blocking. Optional: record L1 as a low defect.",
+      "Not done here (environment rule, not a gap in the code): no real browser run of the page changes; the proof is the read and the grep of every sink.",
+      "The working tree has uncommitted edits to app/test/e2e/accounts.test.js and docs/design/*; they are outside the commit fb2afa1 that this gate reviewed."
+    ],
+    "artifacts_out": []
+  }
+}

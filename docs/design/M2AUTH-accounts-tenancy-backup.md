@@ -341,7 +341,7 @@ Request and answer of every M2.2 route (bodies are JSON; «→» success; every 
 | 6 | `{}` | 200 `{"ok":true}` + clearing `Set-Cookie`; deletes the session; audit `auth.logout` | — |
 | 7 | (GET) | 200 `{"id","name","language","platform_admin":bool,"memberships":[{"org_id","role"}],"csrf"}` | — |
 | 8 | `{current: ≤ 128, next: 10–128}` | 200 `{"ok":true}`; new hash; deletes every other session of the user; audit `auth.password_change` | 401 invalid_credentials (returned; counts a re-auth failure, 4.9.5); 429 reauth_locked; 400 password_rules |
-| 9 | `{password: ≤ 128, purpose, code?}` | 200 `{"token": 43 b64url, "expires_in": 300}`; audit `auth.reauth` | 400 unknown_purpose (thrown); 401 invalid_credentials, totp_required, totp_invalid (returned, counted); 429 reauth_locked (returned) |
+| 9 | `{password: ≤ 128, purpose, code?}` | 200 `{"token": 43 b64url, "expires_in": 300}`; audit `auth.reauth` | 400 unknown_purpose (thrown); 401 invalid_credentials, totp_invalid (returned, counted); **401 totp_required (thrown, not counted, no audit row: the step that only asks for the code after a right password is no failure; changed 2026-11-28, decisions/0138 Addition 3 M-3, REQ-114 criterion 6)**; 429 reauth_locked (returned) |
 | 10 | `{code: 22 b64url, password: 10–128}` | 200 `{"ok":true}`; new hash; deletes every session of that user; clears its lock counters; audit `auth.reset_used` | 400 password_rules (thrown, code unused); 400 reset_invalid (returned, counted) |
 | 11 | `{}`; `:id` uuid | 200 `{"link": "<APP_ORIGIN>/reset.html#c=<22 b64url>"}`; deletes the user's earlier unused codes; audit `auth.reset_link_issued` with `reauth_id` | 404 uniform when `:id` is not a uuid or no live user has it |
 | 12 | `{}` | 200 `{"secret": 32 base32, "otpauth": "otpauth://totp/Sai:<email>?secret=…&issuer=Sai&algorithm=SHA1&digits=6&period=30"}`; stores the encrypted secret, `totp_enabled_at` null; audit `auth.totp_enrol` | 409 totp_state when TOTP is on |
@@ -625,7 +625,7 @@ account:
   for update`; `reauth_locked_until > now` → 429 reauth_locked; failure counted in `reauth_failures` /
   `reauth_failed_since` with the same 5-in-15-minutes rule → `reauth_locked_until = now + 15 min`; success resets them.
   Parallel attempts from several sessions of one user are serialised by that lock. `failed_logins` and `locked_until`
-  are never touched by re-auth.
+  are never touched by re-auth. **A re-auth that has a right password and no code yet (`totp_required`) is not a failure (changed 2026-11-28, decisions/0138 Addition 3 M-3): it is thrown, so no counter moves and no `auth.reauth_failed` row is written; a wrong code (`totp_invalid`) and a wrong password still count.**
 - The row lock lasts for the scrypt of that attempt (about 0.5 s, F11); a lawful parallel login of the same ordinary
   account waits for it. Each request takes at most one counter-row lock (the users row of an ordinary account, the
   login_failures row, or the admin's login_delays row of its address) after the rate_limits row of step 7, and the
@@ -823,7 +823,7 @@ once on `csrf_refused`), `credentials: "same-origin"`; maps `code` to `auth_err_
 | `setup.html` | fields token, e-mail, name, password, language; POST /api/auth/setup; 201 → «готово» line and a link to `login.html`; 404 → the text of `auth_err_not_found` |
 | `login.html` | e-mail, password; on `totp_required` a code field appears; POST /api/auth/login; 200 → GET me, shows the name and a logout button (POST logout); for the admin a link to `admin-totp.html` |
 | `reset.html` | reads `#c=` once and clears it; new password twice (equal, checked in the page); POST /api/auth/reset; 200 → link to `login.html` |
-| `admin-totp.html` | needs me with `platform_admin` (else the 404 text); password → POST reauth (`totp_enrol`) → POST enrol → shows `secret` and `otpauth` as text (no QR) → code → POST confirm → shows the ten codes once with «сохраните»; switch-off form: password → reauth `totp_off` → code → POST off |
+| `admin-totp.html` | needs me with `platform_admin` (else the 404 text); password → POST reauth (`totp_enrol`) → POST enrol → shows `secret` and `otpauth` as text (no QR) → code → POST confirm → shows the ten codes once with «сохраните»; switch-off form: password → reauth `totp_off` → code → POST off. **One part at a time (changed 2026-11-28, decisions/0138 Addition 3 T-12):** the page opens on the turn-on part (`#enrol-part`); when the turn-on re-auth answers `totp_required` the account has two-step sign-in on, and the turn-off part (`#off-part`, code field shown) replaces it; after a turn-off the turn-on part returns |
 
 ### 5.3 Texts (`app/public/shared/i18n/texts.js`)
 

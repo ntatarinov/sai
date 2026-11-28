@@ -189,15 +189,37 @@ test("ACC-1 setup with the token, the admin signs in, invites a new owner identi
   await shown(client, "#app");
   const projectUrl = client.url();
 
-  // 6. The project page: the stage strip at its first stage.
+  // 6. The project page: the stage strip at its first stage shows the nine stages of the main path (the
+  // acceptance text item T-6); «returned» and «archived» appear only when they are the current stage.
   const strip = await client.$$eval("#strip li", (items) =>
     items.map((li) => ({
       stage: li.getAttribute("data-stage"),
+      name: li.textContent ?? "",
       current: li.getAttribute("aria-current") === "step",
       done: li.classList.contains("done"),
     })),
   );
-  assert.equal(strip.length, 11);
+  assert.equal(strip.length, 9);
+  assert.deepEqual(
+    strip.map((s) => s.name),
+    [
+      "Новая заявка",
+      "Интервью",
+      "Техническое задание",
+      "Утверждено",
+      "Разработка запрошена",
+      "В разработке",
+      "Собрано",
+      "Передано",
+      "Принято",
+    ],
+    "the strip names the nine stages of the main path, in order",
+  );
+  for (const side of ["Возвращено на доработку", "В архиве"])
+    assert.ok(
+      !strip.some((s) => s.name === side),
+      `the strip does not show «${side}» at the first stage`,
+    );
   assert.deepEqual(
     strip.filter((s) => s.current).map((s) => s.stage),
     ["draft"],
@@ -281,26 +303,47 @@ test("ACC-1 setup with the token, the admin signs in, invites a new owner identi
   // 10. The audit page lists the six actions in their relative order (other rows may stand between them).
   await admin.goto(`${srv.origin}/admin-audit.html`);
   await shown(admin, "#rows li");
+  // A row shows the action in plain words: the words sit in the span of the row that carries the key of the
+  // action (data-t adm_act_*), so the rows are matched by those keys, and no raw action code is shown.
   const rows = await admin.$$eval("#rows li", (items) =>
-    items.map((li) => li.textContent ?? ""),
+    items.map((li) => ({
+      text: li.textContent ?? "",
+      keys: [...li.querySelectorAll("[data-t]")].map(
+        (n) => n.getAttribute("data-t") ?? "",
+      ),
+      words: [...li.querySelectorAll("[data-t^='adm_act_']")].map(
+        (n) => n.textContent ?? "",
+      ),
+    })),
   );
   const order = [
-    "auth.setup",
-    "auth.login",
-    "invite.create",
-    "invite.accept",
-    "project.create",
-    "project.idea_version",
+    ["adm_act_auth_setup", "Первая настройка Sai"],
+    ["adm_act_auth_login", "Вход"],
+    ["adm_act_invite_create", "Создано приглашение"],
+    ["adm_act_invite_accept", "Приглашение принято"],
+    ["adm_act_project_create", "Создан проект"],
+    ["adm_act_project_idea_version", "Новая версия идеи"],
   ];
+  const listing = rows.map((r) => r.text).join(" | ");
   let from = 0;
-  for (const action of order) {
-    const at = rows.findIndex((row, i) => i >= from && row.includes(action));
+  for (const [key, words] of order) {
+    const at = rows.findIndex((row, i) => i >= from && row.keys.includes(key));
     assert.ok(
       at >= 0,
-      `the audit page lists ${action} after row ${from}: ${rows.join(" | ")}`,
+      `the audit page lists ${key} after row ${from}: ${listing}`,
+    );
+    assert.deepEqual(
+      rows[at].words,
+      [words],
+      `the row of ${key} says «${words}» in plain words`,
     );
     from = at + 1;
   }
+  for (const row of rows)
+    assert.ok(
+      !/\b[a-z]+\.[a-z_]+\b|\badmin_read\b/.test(row.text),
+      `a row shows a raw action code: ${row.text}`,
+    );
   await lint(admin, "audit page");
 
   assert.deepEqual(found.lines(), []);
