@@ -1,7 +1,7 @@
 // The page script of the sign-in page (the code design M2AUTH, 5.2): the e-mail and the password go to
 // POST /api/auth/login; on totp_required a code field appears and the same form is sent again with the
-// code; on success the page reads GET /api/auth/me and shows the name, the logout button and, for the
-// platform admin, the link to the two-step page. A caller who is already signed in sees that view at
+// code; on success the page reads GET /api/auth/me and shows the name in the heading, the logout button
+// and, for the platform admin, the link to the two-step page. A caller who is already signed in sees that view at
 // once. The password field is emptied after each answer; nothing is stored.
 
 import { call, errorKey, me, mountFrame } from "../api.js";
@@ -14,7 +14,7 @@ function start(doc) {
   const frame = mountFrame(doc);
   const form = /** @type {HTMLFormElement} */ (doc.getElementById("form"));
   const session = /** @type {HTMLElement} */ (doc.getElementById("session"));
-  const who = doc.getElementById("who");
+  const heading = doc.getElementById("heading");
   const info = doc.getElementById("info");
   const err = doc.getElementById("err");
   const prompt = doc.getElementById("prompt");
@@ -40,12 +40,13 @@ function start(doc) {
     toTotp.hidden = body.platform_admin !== true;
     /** @type {HTMLElement} */ (doc.getElementById("to-admin")).hidden =
       body.platform_admin !== true;
-    frame.say(who, "auth_signed_in", { name: String(body.name) });
+    frame.say(heading, "auth_signed_in", { name: String(body.name) });
     frame.clear(info);
     frame.clear(err);
   };
 
   const showForm = () => {
+    frame.say(heading, "auth_h_login");
     session.hidden = true;
     form.hidden = false;
     rowCode.hidden = true;

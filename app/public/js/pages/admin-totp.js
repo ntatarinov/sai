@@ -10,6 +10,8 @@
 // two-step sign-in on already, so the turn-on part gives way to the turn-off part (with its code field
 // shown), and after a turn-off the page goes back to the turn-on part. Keys, codes and tokens live in the
 // memory of the page and in the elements shown; nothing is stored, and a field is emptied after it is sent.
+// The lead (what the turn-on needs) stands only above the password step; the backup codes end with a link to the
+// board (the acceptance text, Addition 4 of the code design conventions).
 
 import { call, errorKey, me, mountFrame } from "../api.js";
 
@@ -44,6 +46,7 @@ function start(doc) {
   const doneMsg = byId("done-msg");
   const enrolPart = byId("enrol-part");
   const offPart = byId("off-part");
+  const lead = byId("lead");
 
   /**
    * Shows one of the two parts: "on" (the turn-on, from its first step) or "off" (the turn-off, with the
@@ -55,6 +58,7 @@ function start(doc) {
     enrolPart.hidden = part !== "on";
     offPart.hidden = part !== "off";
     if (part === "on") {
+      lead.hidden = false;
       enrolForm.hidden = false;
       secretBox.hidden = true;
       codes.hidden = true;
@@ -115,6 +119,7 @@ function start(doc) {
     byId("secret-text").textContent = String(result.body.secret);
     byId("otpauth-text").textContent = String(result.body.otpauth);
     enrolForm.hidden = true;
+    lead.hidden = true;
     secretBox.hidden = false;
     field("confirm-code").focus();
   });

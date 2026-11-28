@@ -74,3 +74,7 @@ A fresh reader without context read all 38 screens (`docs/uat/M2PROJ-20261124-01
 - the footer names Anthropic in the USA, as the consent does.
 
 The consent sentences stay as REQ-116 fixes them; the reader's remarks on sentences 2 and 5 (technical words; the 15 days: of what; ru and en saying different things) go to the owner and his lawyer.
+
+## Addition 5 — the banner of the released public pages, 2026-11-29
+
+Rework 02g changed the shared banner key `test_mode`, which the released public pages (index, how, demo, examples, 404) also show and REQ-111 criterion 2 pins. A released public text changes only through its requirement and the owner's G21. So: the public pages keep `test_mode` as released; the pages of M2 (setup, login, reset, admin-totp, invite, account, projects, project-new, project and the admin pages) show a new key `test_mode_m2` with the new sentence («Sai в закрытом тесте: вход только по приглашению, платные заказы пока не принимаем.»). The footer of the M2 pages names Anthropic in the USA by a micro-amendment of REQ-117 (pending, so no released text changes). Whether the public banner should get the same sentence is a question for the owner.

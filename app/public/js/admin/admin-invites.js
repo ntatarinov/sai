@@ -3,10 +3,12 @@
 // always for its owner), the owner-identity box and the admin's password. The password goes to
 // POST /api/auth/reauth with the purpose owner_identity (a code field appears when the answer is
 // totp_required), then the invitation is created with that token (POST /api/admin/invites). The link comes
-// back once: it is shown in a read-only field that wraps on a phone, with a copy button, and is cleared on the
-// next input. The password field is emptied after each answer except the one that asks for the code; nothing
-// is stored. A caller who is not the platform admin sees the text of not_found.
+// back once: it is shown in a read-only field that wraps on a phone, with a copy button and the time until
+// which it works (expires_at of the answer, in the Kazakhstan format), and is cleared on the next input. The
+// password field is emptied after each answer except the one that asks for the code; nothing is stored. A
+// caller who is not the platform admin sees the text of not_found.
 
+import { formatDateTime } from "../../shared/format/kz.js";
 import { call, errorKey, me, mountFrame, reauthToken } from "../api.js";
 
 /**
@@ -29,6 +31,7 @@ function start(doc) {
   const result = byId("result");
   const link = /** @type {HTMLTextAreaElement} */ (byId("link"));
   const copyNote = byId("copy-note");
+  const linkTerm = byId("link-term");
 
   /** A new organisation is for its owner: the role is fixed and the identifier row gives way to the name. */
   const syncMode = () => {
@@ -45,6 +48,7 @@ function start(doc) {
   form.addEventListener("input", () => {
     link.value = "";
     frame.clear(copyNote);
+    frame.clear(linkTerm);
     result.hidden = true;
   });
 
@@ -119,6 +123,9 @@ function start(doc) {
       return;
     }
     link.value = String(created.body.link);
+    const until = Date.parse(String(created.body.expires_at));
+    if (Number.isFinite(until))
+      frame.say(linkTerm, "adm_link_term", { when: formatDateTime(until) });
     result.hidden = false;
   });
 }

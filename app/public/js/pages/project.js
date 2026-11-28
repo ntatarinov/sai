@@ -69,6 +69,7 @@ function start(doc, win) {
     byId("title").textContent = String(project.title);
     const shown = stripStages(String(project.stage));
     const at = shown.indexOf(project.stage);
+    byId("next").hidden = project.stage !== "draft";
     byId("strip").replaceChildren(
       ...shown.map((stage, i) => {
         const key = `stage_${stage}`;
@@ -85,7 +86,7 @@ function start(doc, win) {
       ...QUICK_KEYS.map((key) => {
         const value = String(project.quick_facts?.[key] ?? "");
         return el("div", { cls: "fact" }, [
-          keyed(`qf_${key}_label`, "lbl"),
+          keyed(`prj_qf_${key}_label`, "lbl"),
           keyed(`qf_${key}_${value}`),
         ]);
       }),

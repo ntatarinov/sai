@@ -81,10 +81,17 @@ function start(doc) {
         "aria-hidden": "true",
       },
     });
+    const prompt = el("p", { cls: "msg-text", attrs: { role: "status" } });
     const codeRow = el("div", { cls: "msg", attrs: { hidden: "" } }, [
+      prompt,
       label(ids.code, "auth_f_code"),
       code,
     ]);
+    const warn = el("p", {
+      cls: "msg-text",
+      attrs: { "data-t": "adm_del_warn" },
+      text: text(TEXTS, "adm_del_warn", frame.lang()),
+    });
     const form = el("form", { cls: "msg grow", attrs: { novalidate: "" } }, [
       hiddenUser,
       el("div", { cls: "msg" }, [
@@ -92,11 +99,13 @@ function start(doc) {
         password,
       ]),
       codeRow,
+      warn,
       button,
     ]);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       frame.clear(note);
+      frame.clear(prompt);
       button.disabled = true;
       const token = await reauthToken(
         password.value,
@@ -105,8 +114,14 @@ function start(doc) {
       );
       if (!token.ok) {
         button.disabled = false;
-        if (token.code === "totp_required") codeRow.hidden = false;
-        else password.value = "";
+        // not a failure: the password was right and the row asks for the code, next to its field
+        if (token.code === "totp_required") {
+          codeRow.hidden = false;
+          frame.say(prompt, errorKey(token.code));
+          code.focus();
+          return;
+        }
+        password.value = "";
         frame.say(note, errorKey(token.code));
         return;
       }
@@ -128,7 +143,7 @@ function start(doc) {
     return el("li", { cls: "row" }, [
       el("span", { cls: "grow" }, [
         el("b", { text: r.name }),
-        " ",
+        ", ",
         el("span", { cls: "fine wrap-any", text: r.email }),
       ]),
       el("span", { cls: "fine grow" }, [

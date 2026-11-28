@@ -204,6 +204,21 @@ export async function readCardRow(q, id) {
 }
 
 /**
+ * The members of the card's organisation for the admin's card (decisions/0138 Addition 4): the display name and
+ * the e-mail only, oldest member first.
+ * @param {Q} q
+ * @param {string} orgId
+ * @returns {Promise<Array<{ display_name: string, email: string }>>}
+ */
+export async function readCardMembers(q, orgId) {
+  const r = await q.query(
+    "select u.display_name, u.email from org_members m join users u on u.id = m.user_id where m.org_id = $1 order by m.created_at, m.user_id",
+    [orgId],
+  );
+  return r.rows;
+}
+
+/**
  * One page of the audit log in id order after `after` (decimal text): the closed columns only, never the
  * address code, the organisation or a hash. The order names the table's own column: a bare `id` would be the
  * text output column and sort as text.

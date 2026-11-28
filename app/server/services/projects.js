@@ -16,6 +16,7 @@ import {
   nextVersion,
   purgeOrg,
   readAuditRows,
+  readCardMembers,
   readCardRow,
   readProjectRow,
   readVersions,
@@ -325,6 +326,7 @@ export async function card(q, id) {
   const p = await readCardRow(q, id);
   if (!p) return null;
   const versions = await readVersions(q, p.id, p.org_id);
+  const members = await readCardMembers(q, p.org_id);
   return {
     orgId: p.org_id,
     card: {
@@ -333,6 +335,10 @@ export async function card(q, id) {
       stage: p.stage,
       language: p.language,
       org: { id: p.org_id, name: p.org_name },
+      client: {
+        org_name: p.org_name,
+        members: members.map((m) => ({ name: m.display_name, email: m.email })),
+      },
       quick_facts: factsOf(versions),
       created_at: isoOf(p.created_at),
       updated_at: isoOf(p.updated_at),

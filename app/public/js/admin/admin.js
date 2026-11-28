@@ -70,6 +70,10 @@ function start(doc) {
     }
     const stages = Array.isArray(result.body.stages) ? result.body.stages : [];
     byId("board").replaceChildren(...stages.map(block));
+    // no request on any stage: the line that says how a client comes to send one
+    byId("empty").hidden = stages.some(
+      (/** @type {{ count: number }} */ s) => s.count > 0,
+    );
   });
 }
 
