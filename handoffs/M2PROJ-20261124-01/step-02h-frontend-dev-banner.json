@@ -1,0 +1,115 @@
+{
+  "handoff_id": "step02h-banner-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "02h",
+  "from_agent": "ORCH",
+  "to_agent": "FRONTEND-DEV",
+  "file": "handoffs/M2PROJ-20261124-01/step-02h-frontend-dev-banner.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": ["REQ-111", "REQ-117"],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "decisions/0138 Addition 5",
+      "handoffs/M2PROJ-20261124-01/step-02g-frontend-dev-texts.json (the banner change of 02g and the tests it turned red: TX-4, PP-4 and line 890 of public-pages)"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "app/public/shared/i18n/texts.js (test_mode back to its released values in ru, kk, en exactly as at main 60b10b7; a new key test_mode_m2 with the 02g sentence in ru and en, kk draft)",
+      "the M2 pages (setup, login, reset, admin-totp, invite, account, projects, project-new, project, admin, admin-request, admin-audit, admin-invites, admin-deletions): data-t test_mode → test_mode_m2",
+      "handoffs/M2PROJ-20261124-01/step-02h-frontend-dev-banner.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 2 rework 02h, FRONTEND-DEV: split the banner as decisions/0138 Addition 5 says: the public pages (index, how, demo, examples, 404) keep `test_mode` with the released text byte for byte (prove: git show 60b10b7:app/public/shared/i18n/texts.js and compare the three values); the M2 pages use the new key `test_mode_m2`. Prove with your own script that TX-4 and PP-4 hold again (cut their rules; do not run the test files) and that every M2 page shows the new banner; the word rules on the new key; prettier, eslint, tsc, check-public; traces 0; handoffs-check 0. List the tests that now pin `test_mode_m2` or need it (M2P tests). result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T21:34:31Z",
+  "started_at": "2026-11-28T21:34:50Z",
+  "completed_at": "2026-11-28T21:40:52Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": [
+      "Banner split as decisions/0138 Addition 5 says. `test_mode` is back to its released ru, kk and en values (equal to main 60b10b7, compared by script); the five public pages keep it. The fourteen M2 pages use the new key `test_mode_m2` (ru and en are the 02g sentence, kk is the 02g draft).",
+      "The five public html files had the 02g sentence as the static fallback inside the span, so they were restored to their released bytes (git show of 60b10b7; now no diff against 60b10b7). This is outside the literal write_set list but is needed for «released byte for byte»; flagged in issues.",
+      "The fourteen M2 pages changed `data-t=\"test_mode\"` to `data-t=\"test_mode_m2\"`; their static text already read the new sentence."
+    ],
+    "changes": [
+      {
+        "file": "app/public/shared/i18n/texts.js",
+        "what": "test_mode: values of main 60b10b7 again (ru, kk, en); new key test_mode_m2 with the 02g ru, kk, en values; the 02g layout of the other keys is untouched (Addition 5)."
+      },
+      {
+        "file": "app/public/{setup,login,reset,admin-totp,invite,account,projects,project-new,project,admin,admin-request,admin-audit,admin-invites,admin-deletions}.html",
+        "what": "the span of #test-mode: data-t test_mode -> test_mode_m2 (Addition 5)."
+      },
+      {
+        "file": "app/public/{index,how,demo,examples,404}.html",
+        "what": "restored to the released bytes of 60b10b7: key test_mode and the released ru fallback text (the 02g edit of the fallback removed)."
+      }
+    ],
+    "self_check": [
+      "Own script (outside the project; no test file run): test_mode ru/kk/en equal to git show 60b10b7:app/public/shared/i18n/texts.js; TX-4 cut (the 34 pinned ru values, read from the test source, test_mode included) holds against the module; PP-4 cut over the 19 pages but gate: #test-mode holds exactly one data-t key, test_mode on the 5 public pages (index.html, how.html, demo.html, examples.html, 404.html) with the released ru text, test_mode_m2 on the 14 M2 pages with the new ru text as static fallback; the rules of the words on test_mode_m2 in ru, kk and en (lintText of the lists, textProblem, no digit): 0 findings. Output: {tx4_checked:34, pages:{pub:5, m2:14}, bad:[]}.",
+      "In a fresh clone outside the project (npm ci in app, the working app/ copied over): prettier --check public: all files formatted; eslint public --max-warnings 0: 0; tsc --noEmit -p jsconfig.json: 0 errors. node scripts/check-public.js in the tree: «app/public is clean».",
+      "cd tools && npm run -s traces: files 3196, traces 0 (67 binary skipped); handoffs-check: files 1693, violations 0, exceptions 110 of 110.",
+      "Not run by rule (decisions/0110): npm run check, test suites, e2e. Pages were not opened in a browser; the change is a key name and the restored released bytes, shown by the script above."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "The five public html files are not named in the write_set; they were restored to 60b10b7 because their static fallback carried the 02g sentence and PP-4 (and REQ-111 criterion 2) pin the released text there."
+      },
+      {
+        "id": "I2",
+        "kind": "EXPECTED_RED",
+        "text": "app/test/unit/public-pages.test.js PP-4 (lines 469 and 482): loops over all 19 pages and pins TEST_MODE (the released ru text) and the key test_mode. Needs: the five public pages keep TEST_MODE and the key test_mode; the 14 M2 pages hold the new ru sentence «Sai в закрытом тесте: вход только по приглашению, платные заказы пока не принимаем.» and the key test_mode_m2. TEST-DESIGNER edits it."
+      },
+      {
+        "id": "I3",
+        "kind": "EXPECTED_RED",
+        "text": "app/test/unit/public-pages.test.js pageFindings (line 345, option testMode, default TEST_MODE) and builtFindings (line 874, testMode: TEXTS.test_mode.ru for every page): the expected text and key per page must be split the same way (public: test_mode; M2: test_mode_m2). Line 890 (TEXTS.test_mode.ru equals TEST_MODE) is green again and stays."
+      },
+      {
+        "id": "I4",
+        "kind": "NEEDS_TEST",
+        "text": "app/test/unit/texts.test.js TX-4 (line 279): green again with the released test_mode; a row for test_mode_m2 (ru «Sai в закрытом тесте: вход только по приглашению, платные заказы пока не принимаем.»; en «Sai is in a closed test: sign-in by invitation only; we do not take paid orders yet.») should be added as the M2P test that pins the new key, and the word-rule loop of TX-9 style (lintText, textProblem, no digit) may cover it. The shell set of the examples page (texts.test.js line 468) is unchanged: examples keeps test_mode."
+      },
+      {
+        "id": "I5",
+        "kind": "INFO",
+        "text": "app/test/e2e/landing.test.js lines 723-728 and 2874 read test_mode on the landing pages: green again with the released key. The M2 e2e tests do not read the banner key (grep): no change needed there."
+      },
+      {
+        "id": "I6",
+        "kind": "OWNER_QUESTION",
+        "text": "Whether the public banner should later get the 02g sentence too stays an owner question (Addition 5); it needs REQ-111 and the owner's G21."
+      }
+    ],
+    "artifacts_out": [
+      "app/public/shared/i18n/texts.js",
+      "app/public/setup.html",
+      "app/public/login.html",
+      "app/public/reset.html",
+      "app/public/admin-totp.html",
+      "app/public/invite.html",
+      "app/public/account.html",
+      "app/public/projects.html",
+      "app/public/project-new.html",
+      "app/public/project.html",
+      "app/public/admin.html",
+      "app/public/admin-request.html",
+      "app/public/admin-audit.html",
+      "app/public/admin-invites.html",
+      "app/public/admin-deletions.html",
+      "app/public/index.html",
+      "app/public/how.html",
+      "app/public/demo.html",
+      "app/public/examples.html",
+      "app/public/404.html",
+      "handoffs/M2PROJ-20261124-01/step-02h-frontend-dev-banner.json"
+    ]
+  }
+}

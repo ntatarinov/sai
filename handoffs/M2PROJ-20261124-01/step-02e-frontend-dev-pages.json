@@ -1,0 +1,87 @@
+{
+  "handoff_id": "step02e-pages-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "02e",
+  "from_agent": "ORCH",
+  "to_agent": "FRONTEND-DEV",
+  "file": "handoffs/M2PROJ-20261124-01/step-02e-frontend-dev-pages.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-117",
+      "REQ-116"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "GitHub app run 45462873670 on ci/m2proj-1 (snapshot of 9ce79a8): job e2e: ACC-2 failed with Chrome's verbose console line «[DOM] Password forms should have (optionally hidden) username fields for accessibility» on /account.html (read: gh run view 45462873670 --log-failed, read only)",
+      "app/test/e2e/accounts.test.js ACC-2 (the assertion: no console messages beyond the declared ones; do NOT edit tests)",
+      "the pages with a password field and no username field: app/public/account.html (the deletion request form) and any other new page with a password or re-auth form (admin-invites, admin-deletions, the invite acceptance page: check each)"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "rework_of": "handoffs/M2PROJ-20261124-01/step-02d-frontend-dev-pages.json",
+    "write_set": [
+      "app/public/*.html pages with such a form (only the form)",
+      "app/public/css/site.css only if a visually hidden rule is needed (reuse an existing one first)",
+      "handoffs/M2PROJ-20261124-01/step-02e-frontend-dev-pages.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 2 rework 02e, FRONTEND-DEV: Chrome says every form with a password field wants a username field. Add to each such form of the M2.3 pages a visually hidden username input (`autocomplete=\"username\"`, tabindex -1, aria-hidden, no name that is sent; its value the signed-in e-mail only if the page already knows it, else empty) so the console line is gone, with no layout change and no new text. Check the older M2.2 pages (login, setup, reset, admin-totp) for the same line and report (do not change them if they already carry the field). Prove in one headless Chrome with your stub probe (fresh profile; one browser at a time; port 0): no console message of that kind on the changed pages at 390 and 1470 px; the page probes still pass. prettier, eslint, tsc, check-public; traces 0; handoffs-check 0. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-24T18:56:58Z",
+  "started_at": "2026-11-24T18:57:02Z",
+  "completed_at": "2026-11-24T19:02:43Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": [
+      "Chrome's verbose hints about password forms are gone. Baseline, read before the change in my live probe (every M2 page in ru and en at 390 and 1470 px, plus the account pages): 'Password forms should have (optionally hidden) username fields' on account.html, reset.html and admin-totp.html, and 'Password field is not contained in a form' on admin-deletions.html. invite.html, admin-invites.html, login.html and setup.html gave no hint (each has an e-mail or username field before the password). After the change the probe records 0 such messages in the whole run.",
+      "Each form that held a password field and no username field got one visually hidden username input (<input class=\"sr\" type=\"text\" autocomplete=\"username\" tabindex=\"-1\" aria-hidden=\"true\" />, no name, empty value: no page knows the signed-in e-mail), reusing the existing .sr rule, so nothing in the layout or the texts changes. admin-deletions rows had their password inputs outside any form: each row is now its own form (class msg grow, hidden username, password, code, button of type submit) and the row's handler listens to the submit of that form; the button keeps its class del-submit, the row its .row, .when, .del-password and the error line."
+    ],
+    "changes": [
+      {
+        "file": "app/public/account.html",
+        "what": "hidden username input at the start of #del-form",
+        "by": "rework 02e"
+      },
+      {
+        "file": "app/public/js/admin/admin-deletions.js",
+        "what": "the row's password, code and button are inside a form with a hidden username input; the button is type submit and the handler is the form's submit (preventDefault); comment updated. This file is a script, one step beyond the html write_set named in the handoff, and needed because the form of that page is built by the script",
+        "by": "rework 02e"
+      },
+      {
+        "file": "app/public/reset.html",
+        "what": "hidden username input at the start of #form (M2.2 page, it lacked the field)",
+        "by": "rework 02e, task: older pages checked, changed only if they lack the field"
+      },
+      {
+        "file": "app/public/admin-totp.html",
+        "what": "hidden username input in #enrol-form and #off-form (M2.2 page, it lacked the field)",
+        "by": "rework 02e, same rule"
+      }
+    ],
+    "self_check": [
+      "Live probe <scratch>/m2proj-02f/live.mjs (one headless Chrome, fresh profile, stub on port 0, real security headers): all 129 checks ok, including the delete flow of admin-deletions with the form (wrong password shown in the row, reauth user_delete then POST with the token, empty list); PASSWORD-HINT MESSAGES: 0. The probe now records every console message that mentions a password or username, whatever its type (the hint arrives as type verbose). probe02c.mjs PROBE all ok. static.mjs: the one red line is its expected key count (118; 119 since rework 02c), not a defect.",
+      "prettier --check public: all files in style; eslint public --max-warnings 0 and tsc --noEmit -p jsconfig.json: no output; node scripts/check-public.js: app/public is clean; cd tools && npm run -s traces: 0 traces; npm run -s handoffs-check: 0 violations. No test, npm run check or e2e was run (decisions/0110)."
+    ],
+    "issues": [
+      {
+        "kind": "NOTE",
+        "text": "login.html, setup.html, invite.html and admin-invites.html were checked and need no field (an e-mail field with autocomplete username or email stands before the password; admin-invites has the invited person's e-mail). reset.html and admin-totp.html did lack it and carry it now; they are M2.2 pages outside the M2.3 pages the handoff named, changed because the task says to change older pages that lack the field."
+      },
+      {
+        "kind": "NOTE",
+        "text": "For TEST-DESIGNER: ACC-2 reads the account page; its element ids are unchanged. The e2e that deletes an account on admin-deletions.html can still click .del-submit (now a submit button of the row's form). The hidden input has no id and no name."
+      }
+    ],
+    "artifacts_out": [
+      "app/public/account.html",
+      "app/public/reset.html",
+      "app/public/admin-totp.html",
+      "app/public/js/admin/admin-deletions.js",
+      "handoffs/M2PROJ-20261124-01/step-02e-frontend-dev-pages.json"
+    ]
+  }
+}
