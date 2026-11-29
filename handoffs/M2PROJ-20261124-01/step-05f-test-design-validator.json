@@ -1,0 +1,63 @@
+{
+  "handoff_id": "step05f-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "05f",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGN-VALIDATOR",
+  "file": "handoffs/M2PROJ-20261124-01/step-05f-test-design-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-116",
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2PROJ-20261124-01/step-09-release-validator.json (FAIL RV-F1: these edits had no gate pass)",
+      "handoffs/M2PROJ-20261124-01/step-05d-test-designer-fix.json and step-05e-test-designer-texts.json"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "handoffs/M2PROJ-20261124-01/step-05f-test-design-validator.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "Narrow TEST-DESIGN-VALIDATOR pass over the test edits of 05d and 05e (git diff fb2afa1 947a04f -- app/test): they follow intended changes only, assert behaviour and state, weaken no prohibition (the released public banner text pinned byte for byte), and the new tests (TT-9, BRD-3b, PRJ-14, ACC-1 step 8b) would fail on the code before the change they cover; read their green lines in app run 46194077195. Name the exact sha range you read in your result. PASS or FAIL. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T22:44:09Z",
+  "started_at": "2026-11-29T08:34:50Z",
+  "completed_at": "2026-11-29T08:43:01Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Scope read: git diff fb2afa1 947a04f -- app/test (7 files, 468 insertions, 18 deletions; commits 61a520f, 4482171, 947a04f; the code under test is the tree of 947a04f). COVERAGE TABLE (my own, from the changes, not from the author's table). (1) Strip of nine stages and plain audit words, ACC-1 steps 6 and 10: intended change of fb2afa1 (strip of the main path, adm_act_* keys); the old length 11 became 9 with the nine names in order and the two side stages asserted absent; the audit rows are matched by key and by the words, and a regex forbids a raw action code in any row: stronger than before, not weaker. (2) Re-auth code prompt, TT-9: asserts state read from the database (reauth_failures, reauth_locked_until, the count of auth.reauth_failed rows) after each of 8 honest asks, one wrong code (1 failure, 1 row with reason totp_wrong and the purpose), 3 more asks, then the right code (200, a token, counter back to 0). Fails before the change: the code of 8d2d67b sends reason totp_missing to reauthFailure, which writes the counter and an audit row for every reason (read in routes/auth.js), so the assertion after ask 1 (state equals clean) fails at once; the developer's recorded probe saw 5 failures, 6 rows and a lock after 6 asks. (3) Card client, BRD-3b: asserts the whole client object by deepEqual (names, e-mails, exactly the keys name and email, oldest member first, with the membership times planted opposite to the creation order), a deleted and a disabled member planted and checked absent from the text by e-mail and by id, a member of another organisation absent, no id, role, hash or secret word in the card, and the card read changing no table but adding one audit row. Fails before: before 02g there is no client key; before 02i the statement returns the deleted and the disabled member (my own PGlite probe: 4 of 4 returned, 2 of 4 after), so the deepEqual and the two text assertions fail. (4) PRJ-14: a guard test of a prohibition (no client-facing answer holds an e-mail): the oracle is its own list of every address of the users table, case-insensitive, plus an address-shape regex whose sensitivity is proved by a positive self-check on a sample; 4 roles x 5 answers = 20 answers, the count asserted; it passes on the code before the change by design (the change adds an address only to the admin card) and would fail if any of the five client answers leaked one, so 'fails before the change' does not apply to it. (5) ACC-1 step 8b: the page is driven in a real browser; the odd addresses are injected by a route on the card answer; the expected hrefs are written by hand, not computed by the page rule (tag%2Bx, x%3Fcc%3Da%26bcc%3Db, a%2Cb) and four malformed addresses must be text without a link. My own run of the real renderClient with exactly these eight addresses: on 947a04f it gives the four expected hrefs and four text-only addresses; on 4482171 it gives 8 links and tag+x, so the step would fail before 02i. (6) Banner and footer, PP-4, PP-7, TX-4, M2P-2: the released banner stays pinned byte for byte, three ways: the constant TEST_MODE is untouched, PP-7 still asserts that TEXTS.test_mode.ru equals it plus its sha-256 check, and TX-4 now also pins test_mode kk and en; the six M1 pages must hold the released text and the key test_mode, the fourteen M2 pages the new text and the key test_mode_m2 (bannerOf splits by page; 6 + 14 = the 20 pages of PAGES); test_mode_m2 ru and en are pinned and its three languages go through the public text rules; the footer expectation follows the REQ-117 micro-amendment (Anthropic in the USA) in ru and en. WEAKENING SEARCH: counts at fb2afa1 then 947a04f: tests 2 to 2, 6 to 7, 8 to 9, 13 to 14, 5 to 5, 7 to 7, 12 to 12; assert calls 37 to 45, 91 to 108, 76 to 90, 165 to 173, 38 to 38, 48 to 49, 118 to 124; every removed line is one of the intended replacements above; no skip, todo, only, eslint-disable, ts-ignore or || true in the added lines. INDEPENDENCE: each new test builds its own world (fresh harness and its own users, no shared data); TT-9 and BRD-3b use the injected clock (h.tick, h.now); no secret. GREEN LINES, read with gh run view 46194077195 --log (head 85b8138, tree equal to 947a04f): ok 4 BRD-3b (int), ok 65 TT-9 (int), ok 139 PRJ-14 (int), ok 1 ACC-1 (e2e); unit 178/178, int 175/175, e2e 17/17, pg 28/28, no not ok. LIMIT, stated plainly: I did not execute the test bodies against mutated code on this PC (decisions 0110 and 0127; the permission check also refused a one-test runner); the fail-before evidence above is by reading the assertions against the code paths and by my own differential probes of the changed code, not by a red run. No finding blocks.",
+    "findings": [
+      {
+        "id": "T1",
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/test/int/projects.test.js PRJ-14",
+        "what": "It is a guard and has no red state before the change, so the claim 'fails before the change it covers' does not apply to it. Its power rests on the oracle (its own address list and shape, self-checked).",
+        "fix": "None; a mutant run elsewhere (leak an address into the me answer or into a version author) would prove it red."
+      }
+    ],
+    "self_check": [
+      "git diff fb2afa1 947a04f --stat -- app/test: 7 files changed, 468 insertions, 18 deletions; git diff --quiet 947a04f HEAD -- app: equal; the repository was not changed by this pass.",
+      "Counts of tests and assert calls per file at fb2afa1 and 947a04f (git show, grep): see the summary; none is lower.",
+      "grep over the added lines of the test diff for .skip|todo|only(|eslint-disable|ts-ignore|ts-nocheck|'|| true': no match.",
+      "gh run view 46194077195 --log (snapshot 85b8138): lines ok 4 BRD-3b, ok 65 TT-9, ok 139 PRJ-14 (check job, int), ok 1 ACC-1 (e2e job); '# tests 178, # pass 178, # fail 0, # skipped 0, # todo 0' (unit), 175/175 (int), 17/17 (e2e), 28/28 (pg).",
+      "Own probes under <scratch>: renderClient on the eight addresses of ACC-1 8b (947a04f: 4 expected links, 4 text; 4482171: 8 links, tag+x); readCardMembers on PGlite with an active, a deleted and a disabled member (947a04f 2 of 4; old statement 4 of 4).",
+      "prettier --check and eslint --max-warnings 0 on the 7 test files in a clean clone of 947a04f: clean."
+    ],
+    "issues": [
+      {
+        "kind": "NOTE",
+        "text": "No mutant run of the test files was made on this PC; if ORCH wants one for TT-9, BRD-3b and PRJ-14, it needs a machine where the decisions allow running tests."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

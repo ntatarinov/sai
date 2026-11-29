@@ -1,0 +1,54 @@
+{
+  "handoff_id": "step03e-M2PROJ-20261124-01",
+  "run_id": "M2PROJ-20261124-01",
+  "workflow_id": "WF-02",
+  "step": "03e",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M2PROJ-20261124-01/step-03e-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-116",
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2PROJ-20261124-01/step-09-release-validator.json (FAIL RV-F1: these edits had no gate pass)",
+      "handoffs/M2PROJ-20261124-01/step-02i-*.json"
+    ],
+    "base_tag": "base/M2PROJ-20261124-01",
+    "write_set": [
+      "handoffs/M2PROJ-20261124-01/step-03e-security-reviewer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "Narrow SECURITY-REVIEWER pass over the code edits of 02i (git diff 4482171 947a04f -- app/server app/public): the card lists only active members (one condition, parameters unchanged), the mailto percent-encoded with no link for a malformed address. Probe on a clone of 947a04f if useful. Name the exact sha range you read in your result. PASS or FAIL. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-28T22:44:05Z",
+  "started_at": "2026-11-29T08:34:50Z",
+  "completed_at": "2026-11-29T08:42:59Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Scope read: git diff 4482171 947a04f -- app/server app/public (two files: app/server/db/project-store.js, app/public/js/admin/admin-request.js; nothing else under app/server or app/public changed in the range). The app tree of the working copy equals 947a04f (git diff --quiet). MAP OF SURFACES. app/public/js/admin/admin-request.js: goes to the browser (the owner's card page; the e-mail comes from the server answer and is placed into a link and into text). app/server/db/project-store.js: customer data (the one statement readCardMembers). No file writes, no secret held, no outgoing request, no input from outside in the range (no route, no argument, no service changed; the card route and the card service are untouched by this range). Photos: none. ITEMS. Q7 applicable, met: the added lines hold no secret (search for secret, token, apikey, password, innerHTML, insertAdjacent, outerHTML, document.write, eval: 0 matches); the change adds no log line or error text. Q8 applicable, met: the statement is still scoped by m.org_id = $1, the organisation id of the project's own row (services/projects.js card(), unchanged); the change only adds a condition, so it can only remove rows; the route stays admin-only (unchanged; its 404 matrix was probed on 4482171 in step 03d). Probe on a PGlite copy of 947a04f with the real migrations (own script, 5 users in 2 organisations, 4 reads): the organisation with two active, one deleted and one disabled member returns exactly the two active ones in membership order; the other organisation returns only its own member; an unknown id returns []; a hostile id string is refused as a value (E_DB_QUERY), not read as SQL. The same probe with the statement of 4482171 returns all four, so the filter is what removes the placeholder accounts. Q9 applicable, met: the changed statement keeps one parameter ($1) and the new condition is a constant literal; no concatenation. Q10 applicable, met: no new external call or network input; the page code does only string operations on String(m.email) (cannot throw) and the read stays inside the card's request transaction. Q11 not applicable (no outgoing request). R3 not applicable (decision 0033, no photos). R2 not applicable (Pixel Office files not touched). EXTRA CHECK, goes to the browser (F1 of step 03d, the mailto): the href is the fixed literal mailto: plus encodeURIComponent(local part), a literal @, and encodeURIComponent(domain); an address that does not split on @ into exactly two non-empty parts gets no link and is shown as a text node; the visible text is the text option (textContent) or a text node, never markup (no innerHTML family in the file). Hostile probe: the real source of renderClient run with stub el and byId on 20 addresses, with my own oracle (not the code's expression): exactly one literal @ after mailto:, none of ? & , # ; whitespace, quote or angle bracket in the rest, no control or bidi character, and the decoded rest splits into exactly two parts, and the link text equals the address. Cases: normal, plus tag, dotted, ? & , # in the local part and in the domain, two or three @, no @, empty parts, quoted local part, CR LF header injection, encoded %40 and %0d%0a, an angle-bracket script, a right-to-left override, an IP literal, the empty string. Result: 12 got a link and all 12 pass the oracle (0 bad); 8 got plain text with the full address visible (0 lost); the same script on 4482171 gives 12 bad links of 20, so F1 is closed. AP-014: the neighbouring places that put server data into a link (admin.js, projects.js) already use encodeURIComponent, and this is the only mailto link in app/public/js; nothing left uncompared. No finding.",
+    "findings": [],
+    "self_check": [
+      "git hash-object, same before and after the check: app/server/db/project-store.js a8a3fbb26f6b3ab9389343c6d091567b82e2a4ef, app/public/js/admin/admin-request.js da2b0b3c40e0bcd7783c970e99f84c182f0882f1 (both equal the blobs of 947a04f by git ls-tree); git diff --quiet 947a04f -- app/server app/public: equal, before and after. Changed files of the range 4482171..947a04f: 16 (2 code, 6 test, 2 design, 6 handoff).",
+      "Probe 1 (own script under <scratch>, node 22, no test runner): mailto, 20 addresses, 2 source versions: 947a04f links=12 plain=8 bad=0; 4482171 links=20 plain=0 bad=12.",
+      "Probe 2 (own script, PGlite with migrations 0001-0003): readCardMembers on 947a04f returns the 2 active members of 4; the old statement on the same data returns 4; the other organisation returns its own 1; an unknown id returns []; a hostile id is refused as a value.",
+      "Search over the added lines of the range for secret|token|apikey|password|innerHTML|insertAdjacent|outerHTML|document.write|eval(|skip|todo|eslint-disable|ts-ignore: no output (grep exit 1).",
+      "In a clean clone of 947a04f (npm ci in app): prettier --check, eslint --max-warnings 0 and tsc --noEmit -p jsconfig.json on the two files, and node scripts/check-public.js: all exit 0.",
+      "No npm run check, no node --test, no e2e, no test file run (decisions 0110, 0127, 0129)."
+    ],
+    "issues": [
+      {
+        "kind": "NOTE",
+        "text": "Behaviour note, not security: a plus sign in a local part now reads %2B in the link (both address the same mailbox). The second note of step 03d (the card showed accounts that are not active) is closed by the active-only condition; a disabled account's real address is therefore no longer on the card either, which is the owner's choice to confirm, not a defect."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
