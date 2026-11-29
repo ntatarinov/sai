@@ -1,6 +1,6 @@
 import { iso } from "./auth-store.js";
 
-// Every statement of the job queue and the spend ledger (REQ-118; the code design M2WORK, 4.6.2, S1-S11): named
+// Every statement of the job queue and the spend ledger (REQ-118; the code design M2WORK, 4.6.2, S1-S12): named
 // functions that take the query `q` of the caller's transaction and parameters. Every text is a constant with
 // bound parameters (Q9); every time is a parameter from the app's clock, never now(); the kinds and their lease
 // lengths are two bound arrays, read by the kind's position, so no lease length stands in a text. The worker
@@ -16,15 +16,17 @@ import { iso } from "./auth-store.js";
 
 /**
  * S1: the expired leases (locked with skip locked, so parallel claimers do not queue behind one sweep): a build
- * becomes interrupted, a text kind at its last attempt failed, any other queued again with run_after = now +
- * 30 s × 2^(attempts − 1). The lease token and expiry are cleared; lease_worker_id and lease_epoch are kept (the
- * holder of the last epoch may still post spend).
+ * becomes interrupted (timeout); a text kind that has booked spend and whose total is at or over its cap failed
+ * with budget (the sweep's requeue is a retryable fail, and a retryable fail at the cap ends the job:
+ * decisions/0142 Addition 9); one at its last attempt failed (timeout); any other queued again with run_after = now + 30 s × 2^(attempts − 1).
+ * The lease token and expiry are cleared; lease_worker_id and lease_epoch are kept (the holder of the last epoch
+ * may still post spend).
  * @param {Q} q
  * @param {number} now
  */
 export async function sweepExpired(q, now) {
   await q.query(
-    "update jobs set status = case when kind = 'build' then 'interrupted' when attempts >= max_attempts then 'failed' else 'queued' end, run_after = case when kind <> 'build' and attempts < max_attempts then $1::timestamptz + 30 * power(2, attempts - 1) * interval '1 second' else run_after end, finished_at = case when kind = 'build' or attempts >= max_attempts then $1::timestamptz else finished_at end, error_category = case when kind = 'build' or attempts >= max_attempts then 'timeout' else error_category end, lease_token_hash = null, lease_expires_at = null where id in (select id from jobs where status = 'leased' and lease_expires_at < $1::timestamptz for update skip locked)",
+    "update jobs j set status = case when j.kind = 'build' then 'interrupted' when t.capped or j.attempts >= j.max_attempts then 'failed' else 'queued' end, run_after = case when j.kind <> 'build' and not t.capped and j.attempts < j.max_attempts then $1::timestamptz + 30 * power(2, j.attempts - 1) * interval '1 second' else j.run_after end, finished_at = case when j.kind = 'build' or t.capped or j.attempts >= j.max_attempts then $1::timestamptz else j.finished_at end, error_category = case when j.kind = 'build' then 'timeout' when t.capped then 'budget' when j.attempts >= j.max_attempts then 'timeout' else j.error_category end, lease_token_hash = null, lease_expires_at = null from (select x.id, exists (select 1 from spend_ledger l where l.job_id = x.id having sum(l.usd) > 0 and sum(l.usd) >= x.cap_usd) as capped from jobs x where x.status = 'leased' and x.lease_expires_at < $1::timestamptz for update of x skip locked) t where j.id = t.id",
     [iso(now)],
   );
 }
@@ -33,16 +35,18 @@ export async function sweepExpired(q, now) {
  * S2: one claim in one UPDATE. The row is chosen by a sub-select `for update of jobs skip locked limit 1` in the
  * order priority, run_after, created_at, under the whole filter: queued, due, a kind of `kinds`, an organisation
  * with ai_allowed, the api branch (a build only for the owner organisation or a container worker) or the fake
- * branch (the owner organisation, or any with `fakeAllowed`), and no kill switch (a platform_settings row
- * kill_switch whose value is anything but jsonb false). The lease length is the entry of `leaseMs` at the kind's
- * position in `kinds`. The claimed job, or null.
+ * branch (the owner organisation, or any with `fakeAllowed`), no booked spend that has reached the job's cap (the
+ * sum of its spend_ledger rows, when above 0, at or over cap_usd: such a job is never claimed again, decisions/0142
+ * Addition 9; a job that has booked nothing has used none of its cap, also when the cap is 0), and no kill switch
+ * (a platform_settings row kill_switch whose value is anything but jsonb false). The lease length is the entry of
+ * `leaseMs` at the kind's position in `kinds`. The claimed job, or null.
  * @param {Q} q
  * @param {{ workerId: string, tokenHash: string, now: number, kinds: string[], leaseMs: number[], mode: string, isolation: string, fakeAllowed: boolean }} c
  * @returns {Promise<{ id: string, kind: string, org_kind: string, attempts: number, lease_epoch: number, lease_expires_at: unknown, payload: unknown } | null>}
  */
 export async function claimOne(q, c) {
   const r = await q.query(
-    "update jobs j set status = 'leased', lease_worker_id = $1, lease_token_hash = $2, lease_epoch = j.lease_epoch + 1, lease_expires_at = $3::timestamptz + ($5::int[])[array_position($4::text[], j.kind)] * interval '1 millisecond', attempts = j.attempts + 1, claimed_at = $3::timestamptz from orgs o where o.id = j.org_id and j.status = 'queued' and j.id = (select j2.id from jobs j2 join orgs o2 on o2.id = j2.org_id where j2.status = 'queued' and j2.run_after <= $3::timestamptz and j2.kind = any($4::text[]) and o2.ai_allowed and (($6::text = 'api' and (j2.kind <> 'build' or o2.kind = 'owner' or $7::text = 'container')) or ($6::text = 'fake' and (o2.kind = 'owner' or $8::boolean))) and not exists (select 1 from platform_settings s where s.key = 'kill_switch' and s.value is distinct from 'false'::jsonb) order by j2.priority, j2.run_after, j2.created_at limit 1 for update of j2 skip locked) returning j.id, j.kind, o.kind as org_kind, j.attempts, j.lease_epoch, j.lease_expires_at, j.payload",
+    "update jobs j set status = 'leased', lease_worker_id = $1, lease_token_hash = $2, lease_epoch = j.lease_epoch + 1, lease_expires_at = $3::timestamptz + ($5::int[])[array_position($4::text[], j.kind)] * interval '1 millisecond', attempts = j.attempts + 1, claimed_at = $3::timestamptz from orgs o where o.id = j.org_id and j.status = 'queued' and j.id = (select j2.id from jobs j2 join orgs o2 on o2.id = j2.org_id where j2.status = 'queued' and j2.run_after <= $3::timestamptz and j2.kind = any($4::text[]) and o2.ai_allowed and (($6::text = 'api' and (j2.kind <> 'build' or o2.kind = 'owner' or $7::text = 'container')) or ($6::text = 'fake' and (o2.kind = 'owner' or $8::boolean))) and not exists (select 1 from spend_ledger l where l.job_id = j2.id having sum(l.usd) > 0 and sum(l.usd) >= j2.cap_usd) and not exists (select 1 from platform_settings s where s.key = 'kill_switch' and s.value is distinct from 'false'::jsonb) order by j2.priority, j2.run_after, j2.created_at limit 1 for update of j2 skip locked) returning j.id, j.kind, o.kind as org_kind, j.attempts, j.lease_epoch, j.lease_expires_at, j.payload",
     [
       c.workerId,
       c.tokenHash,
@@ -164,15 +168,15 @@ export async function insertSpend(q, s) {
 /**
  * S8: the job whose last epoch is `epoch` and whose holder of it is the worker, whatever its status (the spend of
  * a lost or finished lease), under a row lock (`for update`), so two spend posts of one job, or a post and a
- * complete or fail, check the cap on the job's total one after the other. Its organisation, project and cap, or
- * null.
+ * complete or fail, check the cap on the job's total one after the other. Its organisation, project, cap, status
+ * and lease expiry (whether the caller still holds the current live lease), or null.
  * @param {Q} q
  * @param {{ id: string, workerId: string, epoch: number }} e
- * @returns {Promise<{ org_id: string, project_id: string, cap_usd: unknown } | null>}
+ * @returns {Promise<{ org_id: string, project_id: string, cap_usd: unknown, status: string, lease_expires_at: unknown } | null>}
  */
 export async function readLastEpoch(q, e) {
   const r = await q.query(
-    "select org_id, project_id, cap_usd from jobs where id = $1 and lease_worker_id = $2 and lease_epoch = $3 for update",
+    "select org_id, project_id, cap_usd, status, lease_expires_at from jobs where id = $1 and lease_worker_id = $2 and lease_epoch = $3 for update",
     [e.id, e.workerId, e.epoch],
   );
   return r.rows[0] ?? null;
@@ -192,6 +196,23 @@ export async function bookedSpend(q, s) {
     [s.jobId, s.refs],
   );
   return r.rows[0];
+}
+
+/**
+ * S12: the job of a current live lease ends failed with category budget (a spend post of /spend that crossed the
+ * job's cap, decisions/0142 Addition 9), under the fence of the lease without its token (the body of /spend carries
+ * none: the worker and the epoch of S8, leased, not expired), after the row lock of S8 in the same transaction.
+ * The lease token and expiry are cleared. Whether one row changed.
+ * @param {Q} q
+ * @param {{ id: string, workerId: string, epoch: number, now: number }} f
+ * @returns {Promise<boolean>}
+ */
+export async function failOverCap(q, f) {
+  const r = await q.query(
+    "update jobs set status = 'failed', error_category = 'budget', finished_at = $4::timestamptz, lease_token_hash = null, lease_expires_at = null where id = $1 and lease_worker_id = $2 and lease_epoch = $3 and status = 'leased' and lease_expires_at > $4::timestamptz returning id",
+    [f.id, f.workerId, f.epoch, iso(f.now)],
+  );
+  return r.rows.length === 1;
 }
 
 /**
@@ -227,7 +248,8 @@ export async function insertJob(q, j) {
 }
 
 /**
- * S10: the facts of the poll hint, under the filter of S2 without run_after: whether a job the worker could take
+ * S10: the facts of the poll hint, under the filter of S2 without run_after (with its cap condition, so a job at
+ * its cap, which no claim takes, keeps no worker at the busy hint): whether a job the worker could take
  * is queued or leased (and the kill switch is off), and the newest finished_at of a job of the same filter.
  * @param {Q} q
  * @param {{ kinds: string[], mode: string, isolation: string, fakeAllowed: boolean }} p
@@ -235,7 +257,7 @@ export async function insertJob(q, j) {
  */
 export async function pollFacts(q, p) {
   const r = await q.query(
-    "select exists (select 1 from jobs j join orgs o on o.id = j.org_id where j.status in ('queued', 'leased') and j.kind = any($1::text[]) and o.ai_allowed and (($2::text = 'api' and (j.kind <> 'build' or o.kind = 'owner' or $3::text = 'container')) or ($2::text = 'fake' and (o.kind = 'owner' or $4::boolean))) and not exists (select 1 from platform_settings s where s.key = 'kill_switch' and s.value is distinct from 'false'::jsonb)) as busy, (select max(j.finished_at) from jobs j join orgs o on o.id = j.org_id where j.kind = any($1::text[]) and o.ai_allowed and (($2::text = 'api' and (j.kind <> 'build' or o.kind = 'owner' or $3::text = 'container')) or ($2::text = 'fake' and (o.kind = 'owner' or $4::boolean)))) as last_done",
+    "select exists (select 1 from jobs j join orgs o on o.id = j.org_id where j.status in ('queued', 'leased') and j.kind = any($1::text[]) and o.ai_allowed and (($2::text = 'api' and (j.kind <> 'build' or o.kind = 'owner' or $3::text = 'container')) or ($2::text = 'fake' and (o.kind = 'owner' or $4::boolean))) and not exists (select 1 from spend_ledger l where l.job_id = j.id having sum(l.usd) > 0 and sum(l.usd) >= j.cap_usd) and not exists (select 1 from platform_settings s where s.key = 'kill_switch' and s.value is distinct from 'false'::jsonb)) as busy, (select max(j.finished_at) from jobs j join orgs o on o.id = j.org_id where j.kind = any($1::text[]) and o.ai_allowed and (($2::text = 'api' and (j.kind <> 'build' or o.kind = 'owner' or $3::text = 'container')) or ($2::text = 'fake' and (o.kind = 'owner' or $4::boolean)))) as last_done",
     [p.kinds, p.mode, p.isolation, p.fakeAllowed],
   );
   return r.rows[0];

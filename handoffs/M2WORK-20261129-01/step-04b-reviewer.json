@@ -1,0 +1,112 @@
+{
+  "handoff_id": "step04b-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "04b",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M2WORK-20261129-01/step-04b-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-04-reviewer.json (your first pass: its findings)",
+      "handoffs/M2WORK-20261129-01/step-05a-code-fixer.json (the fixes: finding -> change -> proof; its issues I2-I5; trials in <scratch>/../m2work-05a/trials)",
+      "decisions/0142 Additions 7 and 8 (what ORCH asked to fix and the choices taken)",
+      "docs/design/M2WORK-queue-worker.md section 'Changes after the reviews (step 05a)'",
+      "the code: git diff 978d0a0..2de0037 -- app (and the whole files it touches)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "rework_of": "handoffs/M2WORK-20261129-01/step-04-reviewer.json",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-04b-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer re-checks the same diff"
+    ]
+  },
+  "task": {
+    "description": "WF-02, REVIEWER re-check of task M2.4 after the CODE-FIXER round (commit 2de0037). On a fresh clone in <scratch>: check that every finding of your first pass (and, for both of you, decisions/0142 Addition 7's list) is really fixed — re-run your own reproductions from <scratch>/../m2work-04 — and that the fixes introduced no new defect: read the whole diff 978d0a0..2de0037 critically (the job-total cap and the new row lock in S8/S11 under concurrency, the per-address count of unknown tokens and how the client address is taken in production on Vercel behind its proxy, the stop path timings, the guard re-checks, the strict secret-file rules on Linux file modes, the shared spend rule served to the browser). prettier, eslint, tsc over app/. Numbered findings with severity, file:line and fix. PASS or FAIL. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T20:17:01Z",
+  "started_at": "2026-11-29T20:17:14Z",
+  "completed_at": "2026-11-29T20:31:59Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-29T20:31:07Z",
+    "verdict": "PASS",
+    "summary": "WF-02 step 4 re-check (04b) of task M2.4 after the CODE-FIXER round, commit 2de0037, against my first pass (step 04, findings 1-10), decisions/0142 Additions 7 and 8 and the design section 'Changes after the reviews (step 05a)'. The whole diff 978d0a0..2de0037 -- app was read (15 files, 1 new: app/public/shared/ai/spend.js) with the whole functions it touches. PASS: every Medium of the first pass is fixed and re-measured on a fresh clone; no Critical, High or Medium finding is new; four Low remarks (1-4) go to the next step. First-pass findings: 1 (Medium, injected registry) fixed: services/jobs.js:162 validatePayload(kind, payload, kinds), :348 complete takes { now, mac, jobs } and :357 validateResult(job.kind, result, jobs.kinds); the route passes ctx.jobs (routes/worker.js deps). 2 (Medium, false contact loss) fixed: loop.js failingSince/failingFor replace lastContact everywhere (pause :950, handBack :644, runJob :741-761); my rev-loop T1 now gives 0 health probes, 0 contact_lost (was 6/6). 3 (Medium, stop path) fixed: pause() returns at once while stopping (:352), handBack keeps the spend instead of retrying a 5xx/0/429 once stopping (:633-646), no heartbeat in the last REQUEST_TIMEOUT_MS of the grace (:767-773); rev-loop T2 exit 0 ms after the stop (was 60 000), T3 exit at 100 s with one fail (was 165 s, 6 fails); my worst case P3 (every request takes the full 15 s, every answer 503, SIGTERM at the job start) ends 115 s after the stop with the unbooked file written, below the compose stop_grace_period 120 s. 4 (Medium, contract comment) fixed: contract.js:17-24. 5 (Low) fixed by one served rule public/shared/ai/spend.js used by checkSpend and re-exported by the provider contract; POLL_HEADER imported in app.js; one KindRegistry typedef; APP_CODES stays a copy (the worker imports nothing of app/server) to be pinned by TEST-DESIGNER. 6 fixed (key_refused in OWN_CODES, loop.js:888-890). 7 fixed (app.js:18-21). 8-10 unchanged as Addition 7 says (admin.js and schemas.js not in the diff). The new code read critically: (a) the job-total cap and the row lock: transactions are a plain BEGIN, so READ COMMITTED; S4 (complete, fail) and S8 (spend, now for update) lock the same jobs row, so the S11 read that follows the lock is a new statement that sees the other request's committed ledger rows: two posts of one job cannot pass the cap together; the lock order in T2 is the workers row (touchWorker) then the jobs row for every worker route, the claim and the sweep use skip locked, so no lock cycle is introduced; overCap counts a ref booked at any epoch or repeated in the body once, exactly like book() with on conflict (job_id, ref) do nothing; the comparison is in whole micro-dollars (Math.round of a value of at most 6 decimals). Proved only by reasoning and PGlite (one connection) on this PC: the concurrent pg case listed by the fixer is needed at step 5. (b) unknown tokens: bearerOf refuses a missing or malformed token before any statement (worker-mw.js:63-64), so only a token of the worker form that names no live worker is counted; T1 commits that count and then throws the same 401 (workers.js:166-188, NO_WORKER after commit); T2 has no unknown step, so a token revoked between T1 and T2 is a plain 401 with T2 rolled back; a live worker is never counted under worker_unknown. The client address is the same rule as the session pipeline: clientIpOf(c.env) (app.js:55-63), on Vercel the one x-forwarded-for value that the platform overwrites, given by api/index.js:57 as env.clientIp, normalised, keyed by addressKey (IPv6 by /64); a request without an address shares the bucket 'unknown'. (c) guard re-checks: verifyGuard (claude-guard.js:249-279) adds logs/ and quarantine/ (not a link, a directory, mode 0700, owner of bin/) and logs/guard.log (absent or a regular file of that owner); an lstat error is guard_tampered; the script's folder quarantine/<UTC>-<pid>/ by mkdir without -p, mv -n, and 126 when the source is still there (which also covers a mv -n that skips silently). (d) secret files: mode & 0o077 refuses any group or other bit; the CI token is written with umask 077 and chowned to 1000 (app.yml:151-161), so the CI start stays valid; outsideHome normalises both paths (config.js:118-132). (e) spend.js served to the browser: plain data and a pure function over MODELS of limits.js (already served), no secret, no price; check-public clean; it is inside the Dockerfile.worker allowlist (!app/public/shared) and the .vercelignore allowlist (!public). (f) providers/api.js:156-157: an answer without a usable id is invalid_output with no spend entry (the residual of Addition 8). Five questions: (1) cause fixed, no symptom hidden; (2) code matches Additions 7 and 8 and the 05a design section; (3) no file outside the 05a write set, no test or tools file; (4) the erosion search is empty; (5) idioms as the neighbouring code. For TEST-DESIGNER especially: the concurrent pg case of the cap (two posts, and a post with a complete, of one job), the 115 s worst stop path of P3, a 422 invalid_spend on the grace fail (P4: exit 5, file written, 115 s), the abort 150 s after the first failing heartbeat (P6), and Low 1 and 2 below if ORCH takes them.",
+    "findings": [
+      {
+        "id": 1,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/worker/loop.js:28-32 (the doc of CONTACT_PAUSE_MS) with :363-386 (note, failingFor) and :971-979 (the STOP step)",
+        "what": "The doc says a worker behind the STOP file never loses contact. It does when the last request before the STOP file was a failure: failingSince stays at that failure while the STOP file sends no request, so when the file goes, step (3) logs contact_lost, sends one /api/health and logs contact_back. Measured (<scratch>/m2work-04b/trials/rev2.mjs P1b: one claim 503, then STOP for 10 min, then 204): 1 health probe, contact_lost and contact_back; with a 204 between the 503 and the STOP (P1) none. One probe and two lines, not the per-minute false alarm of first-pass finding 2.",
+        "fix": "Either clear failingSince when the STOP file is first seen (a new run of failures then starts with the next request), or write the doc as it behaves ('an idle wait or a STOP file after a good answer never loses contact'). TEST-DESIGNER: one WLS case for the chosen form."
+      },
+      {
+        "id": 2,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/worker/loop.js:905-913 (onClaim) and :693-736 (runJob)",
+        "what": "A claim that is in flight when SIGTERM comes and answers a job still runs the job: the provider starts after the stop and runs to the end of the grace (100 s), then the fail timeout is sent. Measured (rev2.mjs P2): events start, stopping, claimed, failed:timeout, exit; 1 provider run after the stop; exit 100 s after the stop. Within the 120 s bound, so not a defect of finding 3, but in mode api it is a paid model call begun after the owner asked the worker to stop. Not introduced by 2de0037 (my first-pass T3 shows the same order).",
+        "fix": "In runJob, when stopping is already true at the claim, hand the job back at once (fail with a retryable category, empty spend) without starting the provider. ORCH decides whether now or with M5."
+      },
+      {
+        "id": 3,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/server/services/jobs.js:78 (the doc of checkSpend)",
+        "what": "The doc says 'capRefusal checks it on the job's total'; no function of that name exists: the check is overCap through checkSpendOf (:98-141).",
+        "fix": "'overCap (through checkSpendOf) checks it on the job's total'."
+      },
+      {
+        "id": 4,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/server/services/jobs.js:98-141 (overCap, checkSpendOf) with app/worker/loop.js ANSWERS rows complete/fail 422 invalid_spend -> exit 5",
+        "what": "The total cap of Addition 7 also refuses an honest hand-back: when a later attempt's real spend takes the job's total over the cap (the worker does not know the cap), complete or fail is refused 422 invalid_spend, the worker writes the spend to the unbooked file and exits 5, the job stays leased until its lease expires, and the sweep queues it again while attempts are left, so a further paid attempt can follow whose spend cannot be booked either. The money is never dropped silently (unbooked file, exit 5) and the behaviour is the one Addition 7 chose; no real call is made before G2 and G6.",
+        "fix": "No change in this task (decisions/0142 Addition 7: nothing else of M5's caps is pulled forward). Recorded as issue I1 for M5: refuse the claim of a job whose booked total has reached its cap, or give the worker the remaining budget."
+      }
+    ],
+    "self_check": [
+      "fresh clone: git clone -q -c core.autocrlf=false of the Sai repository into <scratch>/m2work-04b/sai; HEAD 2de0037 (git rev-parse HEAD -> 2de003783f341d54870d9b67be3f7aafbd02ed70); Node first on PATH: node -v -> v22.23.4; cd app && npm ci --no-audit --no-fund -> added 110 packages",
+      "cd app: npx prettier --check . -> All matched files use Prettier code style!; npx eslint . --max-warnings 0 -> exit 0; npx tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> check-public: app/public is clean (0); node scripts/vendored.js -> vendored: 1 file matches its source (0)",
+      "my first-pass reproduction <scratch>/m2work-04/trials/rev-loop.mjs on the clone: 'T1 exit 4 claims 7 health probes 0 contact_lost lines 0 contact_back lines 0' (first pass 6/6/6); 'T2 exit 0 ms from the stop to the exit 0 sleeps []' (was 60000); 'T3 exit 0 virtual s from the stop to the exit 100 fail calls 1 first fail at s 100 last fail at s 100 events [start, stopping, claimed, backoff:db_unavailable, unbooked_kept:unposted, exit]' (was 165 s, 6 fails)",
+      "own new probes <scratch>/m2work-04b/trials/rev2.mjs (injected client, virtual clock): P1 (503, 204, STOP 10 min) 0 health, no contact_lost; P1b (503, then STOP 10 min) 1 health, contact_lost and contact_back (Low 1); P2 SIGTERM during a claim answering a job: 1 provider run after the stop, exit 100 s (Low 2); P3 every request 15 s and 503, SIGTERM at the job start: calls claim, run@0, heartbeat@20, heartbeat@55, fail@100, exit 115 s after the stop, 1 unbooked file; P4 the grace fail answered 422 invalid_spend: exit 5, unbooked_kept:refused, 115 s; P5 one failing heartbeat then good ones: the job completes, no contact_lost; P6 every heartbeat 503: 8 heartbeats over 140 s, abort, no complete, contact_lost, contact_back, spend_posted:booked",
+      "finding 1 by grep on the clone: server/services/jobs.js:162 validatePayload(kind, payload, kinds); :357 validateResult(job.kind, result, jobs.kinds); and the fixer's fix-server.mjs R1 (planted registry with build: enqueue, claim, refused result 422, good result done) inside 25/25",
+      "the fixer's trials re-run on my clone (outputs in <scratch>/m2work-04b/out): fix-loop ALL OK 9/9; fix-server ALL OK 25/25; fix-worker ALL OK 21/21; fix-guard ALL OK 18/18 (Node given the Windows form of the paths and the sh form of the work folder with MSYS_NO_PATHCONV=1, an artefact of this PC)",
+      "the developers' trials on my clone: trial-db 54 ok ALL OK; trial-app 173 ok ALL OK; trial-loop 22 ok ALL OK; trial-units ALL OK (110); trial-guard 20 ok, 1 FAIL: WG-4 asserts the old quarantine/<UTC>/ form, the intended change of SECURITY F3; trial-guard-stamp-pid (the same trial with only that regex changed) ALL OK (21)",
+      "compose: the fixer's compose-net.cjs with yaml 2.8.1 over the clone's app/compose.yaml -> db (default), web (default), worker [worker-net], top-level networks {worker-net: null}; docker compose config not run on this PC (no Docker)",
+      "reading: server/db/pg.js transaction() runs a plain begin (READ COMMITTED); S4 lockLease and S8 readLastEpoch both 'for update' on jobs; insertSpend on conflict (job_id, ref) do nothing; api/index.js:57 env.clientIp = vercelClientIp(headers); rate-limit.js addressKey for worker_unknown (not in SUBJECT_LIMITS); .github/workflows/app.yml:151-161 the CI token file umask 077 and chown 1000; Dockerfile.worker.dockerignore keeps !app/public/shared; .vercelignore keeps !public",
+      "erosion search: grep -nE '\\.skip\\(|\\.todo\\(|todo|TODO|FIXME|eslint-disable|@ts-ignore|@ts-nocheck|\\|\\| true|continue-on-error|set \\+e' over the 15 changed app files -> empty (exit 1); a CR in any changed file -> none; secret search of git diff 978d0a0..2de0037 -- app (sk-ant-, swk_ with 20+ signs, ghp_, AKIA, BEGIN ... PRIVATE) -> empty; git diff --stat 978d0a0..2de0037 -- app/test tools .github -> empty",
+      "gh run list --workflow app.yml --limit 5 -> newest 46255001820 (success, main); no run on 2de0037 yet: its CI proof (incl. the compose worker-net and the stricter secret mode) is still to come",
+      "cd tools && npm run -s traces -> exit 0; npm run -s handoffs-check -> exit 0 (run after this result was written)"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "FOR_ORCH",
+        "text": "Low 4: with the job-total cap of Addition 7, an honest hand-back whose real spend crosses the cap is refused (exit 5, unbooked file) and the job is queued again by the sweep while attempts are left. Name it with the M5 residuals: refuse the claim of a job whose booked total has reached its cap, or pass the remaining budget to the worker before the call."
+      },
+      {
+        "id": "I2",
+        "kind": "FOR_ORCH",
+        "text": "Low 1 and Low 2 are small loop changes; if ORCH takes them now, they go with the next CODE-FIXER touch and TEST-DESIGNER adds one WLS case each; otherwise they are recorded for the report. Low 3 is a one-word comment fix."
+      },
+      {
+        "id": "I3",
+        "kind": "FOR_ORCH",
+        "text": "The cap under concurrency is proved here by reading (READ COMMITTED, one row lock taken by S4 and S8) and by PGlite, which has one connection; the real proof is the concurrent pg case the fixer listed for TEST-DESIGNER (two spend posts, and a post with a complete, of one job on the cap). The Docker side (worker-net, the 0600 token file of CI) is proved by CI only: no run on 2de0037 yet."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

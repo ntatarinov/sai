@@ -10,6 +10,7 @@ import { msOf } from "../db/auth-store.js";
 import {
   bookedSpend,
   claimOne,
+  failOverCap,
   finishDone,
   finishFail,
   insertJob,
@@ -75,7 +76,7 @@ const leaseArrays = (kinds, names) => ({
 /**
  * The first rule a list of spend entries breaks, or null (4.6.1): each entry by the one shared rule of
  * public/shared/ai/spend.js (its keys, ref, the worker's mode and a model of it, usd, accounted, tokens). The cap
- * of the job is not a rule of one entry: capRefusal checks it on the job's total. Pure.
+ * of the job is not a rule of one entry: spendAgainstCap checks it on the job's total. Pure.
  * @param {unknown} entries
  * @param {{ worker: { mode: string } }} ctx
  * @returns {null | { index: number, rule: string }}
@@ -98,46 +99,52 @@ export function checkSpend(entries, { worker }) {
 const microUsd = (value) => Math.round(Number(value) * 1000000);
 
 /**
- * Whether booking `spend` (entries checked by checkSpend) would take the job's total booked spend above its cap
- * (decisions/0142 Addition 7: the cap of a job is checked on its total, not per entry). The entries
- * whose ref is booked already, at any epoch, and a ref repeated in the body after its first entry add no row and
- * are not counted. Read in the request's transaction before its first write.
+ * Where the job's total booked spend would stand against its cap once `spend` is booked (decisions/0142
+ * Additions 7 and 9: the cap of a job is checked on its total, not per entry): `over` when the post adds spend
+ * and the total would then exceed the cap (a post that adds nothing, a replay or entries of 0, never crosses it,
+ * also once an honest crossing has taken the total past the cap), `reached` when the total would be above 0 and
+ * at or over it (a job that has booked nothing has used none of its cap, also a cap of 0). The entries whose ref is booked already, at any epoch, and a ref repeated in the body after its first entry
+ * add no row and are not counted. Read in the request's transaction after the row lock on the job and before its
+ * first write.
  * @param {Q} q
  * @param {{ cap_usd: unknown }} job
  * @param {string} jobId
  * @param {readonly { ref: string, usd: number }[]} spend
- * @returns {Promise<boolean>}
+ * @returns {Promise<{ over: boolean, reached: boolean }>}
  */
-async function overCap(q, job, jobId, spend) {
-  if (spend.length === 0) return false;
+async function capStanding(q, job, jobId, spend) {
   const facts = await bookedSpend(q, {
     jobId,
     refs: spend.map((e) => e.ref),
   });
   const seen = new Set(facts.booked);
-  let total = microUsd(facts.total);
+  let added = 0;
   for (const e of spend) {
     if (seen.has(e.ref)) continue;
     seen.add(e.ref);
-    total += microUsd(e.usd);
+    added += microUsd(e.usd);
   }
-  return total > microUsd(job.cap_usd);
+  const total = microUsd(facts.total) + added;
+  const cap = microUsd(job.cap_usd);
+  return { over: added > 0 && total > cap, reached: total > 0 && total >= cap };
 }
 
 /**
- * The content check of the spend of a request, before its first write: the form of each entry, then the cap on
- * the job's total; either refusal is 422 invalid_spend and nothing is written.
+ * The content check of the spend of a request, before its first write: the form of each entry (a refusal is 422
+ * invalid_spend and nothing is written), then where the job's total would stand against its cap. What a post over
+ * the cap leads to is decided by its caller (decisions/0142 Addition 9): from the holder of the current live
+ * lease it is booked and the job ends failed with category budget; any other post over the cap is refused whole.
  * @param {Q} q
  * @param {LiveWorker} worker
  * @param {{ cap_usd: unknown }} job
  * @param {string} jobId
  * @param {unknown[]} spend
+ * @returns {Promise<{ over: boolean, reached: boolean }>}
  */
-async function checkSpendOf(q, worker, job, jobId, spend) {
+async function spendAgainstCap(q, worker, job, jobId, spend) {
   if (checkSpend(spend, { worker }) !== null)
     throw new HttpError("invalid_spend");
-  if (await overCap(q, job, jobId, /** @type {any[]} */ (spend)))
-    throw new HttpError("invalid_spend");
+  return capStanding(q, job, jobId, /** @type {any[]} */ (spend));
 }
 
 /**
@@ -331,14 +338,16 @@ async function book(q, job, jobId, epoch, spend, now) {
 /**
  * Complete (row W3): a done job of the same lease answers again with no write (C9); a live lease is checked
  * (the result by the schema of the kind of the injected registry, the demo flag equal to the worker's mode, the
- * spend entries and the cap on the job's total), then done under the full fence and its spend booked. The demo
- * flag stored is the worker's mode, never the body's.
+ * spend entries), then done under the full fence and its spend booked. The demo flag stored is the worker's mode,
+ * never the body's. Spend that would take the job's total over its cap is the honest spend of the current lease
+ * (decisions/0142 Addition 9): it is booked, and in the same transaction the job ends failed with category budget
+ * instead of done (terminal, never retried; the result is not stored); the answer says so with `budget: true`.
  * @param {Q} q
  * @param {LiveWorker} worker
  * @param {string} jobId
  * @param {{ leaseToken: string, epoch: number, result: unknown, demo: boolean, spend: unknown[] }} input
  * @param {{ now: number, mac: (label: string, text: string) => string, jobs: JobsContext }} ctx
- * @returns {Promise<{ ok: true }>}
+ * @returns {Promise<{ ok: true, budget?: true }>}
  */
 export async function complete(
   q,
@@ -356,32 +365,34 @@ export async function complete(
   const fake = worker.mode === "fake";
   if (validateResult(job.kind, result, jobs.kinds) !== null || demo !== fake)
     throw new HttpError("invalid_output");
-  await checkSpendOf(q, worker, job, jobId, spend);
-  const done = await finishDone(q, {
-    id: jobId,
-    workerId: worker.id,
-    epoch,
-    tokenHash,
-    now,
-    result,
-    demo: fake,
-  });
-  if (!done) throw new HttpError("lease_lost");
+  const cap = await spendAgainstCap(q, worker, job, jobId, spend);
+  const fence = { id: jobId, workerId: worker.id, epoch, tokenHash, now };
+  const ended = cap.over
+    ? await finishFail(q, {
+        ...fence,
+        category: "budget",
+        requeue: false,
+        runAfter: null,
+      })
+    : await finishDone(q, { ...fence, result, demo: fake });
+  if (!ended) throw new HttpError("lease_lost");
   await book(q, job, jobId, epoch, spend, now);
-  return { ok: true };
+  return cap.over ? { ok: true, budget: true } : { ok: true };
 }
 
 /**
- * Fail (row W4): on a live lease, a category of the two closed sets and good spend entries within the cap of the
- * job's total, the job is queued again (a retryable category with attempts left; run_after = now + max(30 s ×
- * 2^(attempts − 1), retry_after_s)) or failed, under the full fence, and its spend booked. The server decides
- * retryability, never the worker.
+ * Fail (row W4): on a live lease, a category of the two closed sets and good spend entries, the job is queued
+ * again (a retryable category with attempts left; run_after = now + max(30 s × 2^(attempts − 1), retry_after_s))
+ * or failed, under the full fence, and its spend booked. The server decides retryability, never the worker. The
+ * cap of the job's total (decisions/0142 Addition 9): spend that would take the total over the cap is booked and
+ * the job ends failed with category budget, whatever the category; a retryable fail whose total is then at or
+ * over the cap also ends failed with budget instead of being queued again. The answer says so with `budget: true`.
  * @param {Q} q
  * @param {LiveWorker} worker
  * @param {string} jobId
  * @param {{ leaseToken: string, epoch: number, category: string, retryAfterS: number | null, spend: unknown[] }} input
  * @param {{ now: number, mac: (label: string, text: string) => string, jobs: JobsContext }} ctx
- * @returns {Promise<{ requeued: boolean, runAfter: string | null }>}
+ * @returns {Promise<{ requeued: boolean, runAfter: string | null, budget: boolean }>}
  */
 export async function fail(
   q,
@@ -398,9 +409,10 @@ export async function fail(
   const retryable = RETRYABLE.includes(category);
   if (!retryable && !NOT_RETRYABLE.includes(category))
     throw new HttpError("invalid_category");
-  await checkSpendOf(q, worker, job, jobId, spend);
+  const cap = await spendAgainstCap(q, worker, job, jobId, spend);
+  const budget = cap.over || (retryable && cap.reached);
   const attempts = Number(job.attempts);
-  const requeue = retryable && attempts < Number(job.max_attempts);
+  const requeue = !budget && retryable && attempts < Number(job.max_attempts);
   const runAfter = requeue
     ? now +
       Math.max(BACKOFF_BASE_MS * 2 ** (attempts - 1), (retryAfterS ?? 0) * 1000)
@@ -411,27 +423,30 @@ export async function fail(
     epoch,
     tokenHash,
     now,
-    category,
+    category: budget ? "budget" : category,
     requeue,
     runAfter,
   });
   if (!failed) throw new HttpError("lease_lost");
   await book(q, job, jobId, epoch, spend, now);
-  return { requeued: requeue, runAfter: isoOrNull(runAfter) };
+  return { requeued: requeue, runAfter: isoOrNull(runAfter), budget };
 }
 
 /**
  * Spend (row W5; the rules (a)-(d) of 4.6.2): the job is read by id under its row lock, the caller as the holder
  * of the epoch it names and that epoch as the job's last one, whatever the status; else 409 lease_lost. The
- * entries are checked (each entry's form, then the cap on the job's total, so the last epoch cannot book past the
- * cap after done), then booked with that epoch; a ref already booked (at any epoch, or earlier in the body) is a
- * replay and is not counted.
+ * entries are checked by their form, then booked with that epoch; a ref already booked (at any epoch, or earlier
+ * in the body) is a replay and is not counted. Entries that would take the job's total over its cap
+ * (decisions/0142 Addition 9): from the holder of the current live lease (the job leased to this worker and epoch,
+ * not expired) they are booked and the job ends failed with category budget in the same transaction (S12), the
+ * answer saying `budget: true`; any other such post (after done or failed, after a requeue, an expired lease) is
+ * refused whole with 422 invalid_spend and nothing is booked, so the last epoch cannot book past the cap after done.
  * @param {Q} q
  * @param {LiveWorker} worker
  * @param {string} jobId
  * @param {{ epoch: number, spend: unknown[] }} input
  * @param {{ now: number, jobs: JobsContext }} ctx
- * @returns {Promise<{ booked: number }>}
+ * @returns {Promise<{ booked: number, budget?: true }>}
  */
 export async function bookSpend(q, worker, jobId, { epoch, spend }, { now }) {
   if (!UUID.test(jobId)) throw new HttpError("lease_lost");
@@ -441,6 +456,16 @@ export async function bookSpend(q, worker, jobId, { epoch, spend }, { now }) {
     epoch,
   });
   if (job === null) throw new HttpError("lease_lost");
-  await checkSpendOf(q, worker, job, jobId, spend);
-  return { booked: await book(q, job, jobId, epoch, spend, now) };
+  const cap = await spendAgainstCap(q, worker, job, jobId, spend);
+  if (!cap.over)
+    return { booked: await book(q, job, jobId, epoch, spend, now) };
+  const expires = msOf(job.lease_expires_at);
+  if (job.status !== "leased" || expires === null || expires <= now)
+    throw new HttpError("invalid_spend");
+  if (!(await failOverCap(q, { id: jobId, workerId: worker.id, epoch, now })))
+    throw new HttpError("lease_lost");
+  return {
+    booked: await book(q, job, jobId, epoch, spend, now),
+    budget: true,
+  };
 }

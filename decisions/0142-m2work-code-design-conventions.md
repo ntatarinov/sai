@@ -79,3 +79,21 @@ One CODE-FIXER round (step 05a) fixes all of this; both reviewers check it again
 - An API answer without a usable id books no usage: a named residual until M5 (no real call before G2 and G6).
 - The older design texts the fixes supersede (S8 «a plain read», the per-entry cap of О18, 4.10.3 `0o004`, 4.10.4 step (3), 4.10.5 the quarantine name, WPA-7 `x-api-key`) are read through the section «Changes after the reviews (step 05a)»; DOC-UPDATER marks them as history at step 10, and adds to security-invariants row 23 that the one 401 holds within the per-address limit.
 - Both reviewers check the fixes again (steps 03b and 04b) before TEST-DESIGNER.
+
+## Addition 9 — ORCH's answers to the re-checks of steps 03b and 04b (both PASS), 2026-11-30
+
+A job must never be paid for again and again because it reached its cap (REVIEWER 04b Low 4, SECURITY 03b F6). One small CODE-FIXER round (step 05b), then a narrow re-check by both reviewers:
+
+- **Honest spend that crosses the cap.** A post (complete, fail or `/spend`) from the holder of the job's CURRENT active lease whose entries would take the job's total over its cap is booked (the money was really spent and the ledger must show it), and in the same transaction the job becomes `failed` with category `budget`, terminal, never retried; the answer says so and the worker goes on to its next turn normally (no exit 5). The overshoot is bounded by one post.
+- **Every other crossing post is refused whole (422), nothing booked:** after `done` or `failed`, from an older epoch, from another worker. This keeps the protection of Addition 7 (no 45 USD after done).
+- **The claim never takes a job whose booked total is at or over its cap,** and a retryable fail at or over the cap ends as `failed` with category `budget`.
+- **REVIEWER 04b Low 2:** a job that a claim returns after the stop began is handed back at once as interrupted, with no provider call and no spend.
+- **REVIEWER 04b Low 1 and 3:** the comments of `loop.js` and `jobs.js` corrected (or the failing time cleared when STOP is first seen).
+- **SECURITY 03b I1-I4:** accepted as residuals or as written; the load limit of unknown tokens belongs with M5.
+
+## Addition 10 — ORCH's answers to the second fix round (step 05b), 2026-11-30
+
+- Taken: the cap counts only booked spend above 0 (a cap-0 job with nothing booked is still claimed); the sweep's requeue of an expired lease counts as a retryable fail; posts from an older epoch or another worker keep 409 (Addition 3), the other crossings 422; `SPEND_USD_MAX` 999999.999999 so no value reaches the insert as a 500.
+- The overshoot «one post» may in theory hold 20 entries of the largest value. A booking is a record, not a payment: it cannot spend money, and the real API bills by tokens. Named as a residual of M5's caps (a sane bound per entry from the price list), not a per-entry cap now.
+- Two gaps, both Low, opened as defects for later, not in this run: a late `/spend` that takes a requeued job exactly to its cap leaves it queued forever (it never runs, nothing is lost); a job claimed by the start check before the first turn is not handed back at a stop that comes before that turn (it waits for the sweep). DOC-UPDATER opens them at step 10.
+- Both reviewers check this round narrowly (steps 03c, 04c) before TEST-DESIGNER.

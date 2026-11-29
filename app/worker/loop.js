@@ -19,7 +19,10 @@ import { spendRecordOf } from "./providers/contract.js";
 // closed table, ANSWERS (route × status → action, log line, exit): a refused hand-back stops the worker with a
 // closed exit code after its spend entries are written to an unbooked file of logs/ (fail closed: never dropped,
 // never repeated). Every exit first writes the entries still pending to the unbooked file (each entry in the closed
-// form of spendRecordOf). After a stop (SIGINT, SIGTERM) no wait is taken and no failed request is repeated, so the
+// form of spendRecordOf). A hand-back or spend post answered 200 with `budget: true` (the job's cap ended the job,
+// failed with category budget; decisions/0142 Addition 9) is logged with the code budget and the loop goes on. After
+// a stop (SIGINT, SIGTERM) no wait is taken and no failed request is repeated, and a job that a claim answers after
+// the stop began is handed back at once (a fail of category timeout with no spend) without a provider call, so the
 // whole stop path ends below the compose grace of 120 s. The clock, the timers, the client, the file system, the
 // provider and the log are injected.
 
@@ -29,7 +32,10 @@ export { BACKOFF_MAX_MS };
  * When the requests to the app have been failing (a 5xx or no answer, with no other answer between) for this long
  * since the first of them, no claim and no spend post is sent (C18; decisions/0142 Addition 7: «60 s without
  * contact» is counted from the first failing request, never from the last success, so an idle worker that waits
- * the app's poll hint, or one behind the STOP file, never loses contact).
+ * the app's poll hint, or one behind the STOP file after an answer that was not a failure, never loses contact).
+ * The STOP file sends no request and leaves the time of failing as it was: when the last request before the file
+ * failed, the worker logs contact_lost once the file goes, sends one health probe and logs contact_back on its
+ * answer.
  */
 export const CONTACT_PAUSE_MS = 60000;
 
@@ -552,7 +558,12 @@ export function createWorker(deps) {
         log.line({
           event: "spend_posted",
           job_id: e.jobId,
-          code: booked === e.spend.length ? "booked" : "spend_replay",
+          code:
+            /** @type {any} */ (a).body?.budget === true
+              ? "budget"
+              : booked === e.spend.length
+                ? "booked"
+                : "spend_replay",
         });
         return {};
       case "unbookable":
@@ -620,7 +631,16 @@ export function createWorker(deps) {
       const r = decide(route, a);
       switch (r.action) {
         case "ok":
-          if (route === "complete")
+          // The job's cap ended the job (failed, budget): the spend is booked and the loop goes on.
+          if (/** @type {any} */ (a).body?.budget === true)
+            log.line({
+              level: "warn",
+              event: "failed",
+              job_id: job.id,
+              kind: job.kind,
+              code: "budget",
+            });
+          else if (route === "complete")
             log.line({ event: "completed", job_id: job.id, kind: job.kind });
           else
             log.line({
@@ -700,6 +720,12 @@ export function createWorker(deps) {
       kind: provider.kinds.includes(job.kind) ? job.kind : undefined,
     });
     try {
+      // A job that a claim answers after the stop began goes back at once: no provider call, no spend.
+      if (stopping)
+        return await handBack("fail", job, lease, {
+          category: "timeout",
+          spend: [],
+        });
       // The worker's half of the demo rule (decisions/0127 Ж): no run of a customer's job in mode fake.
       if (
         config.mode === "fake" &&

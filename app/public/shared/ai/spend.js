@@ -29,6 +29,13 @@ export const SPEND_ACCOUNTED = Object.freeze(["reported", "assumed"]);
 /** The form of the ref of an entry, unique per job (the key of the ledger). */
 export const SPEND_REF = /^[A-Za-z0-9._:-]{1,80}$/;
 
+/**
+ * The largest usd of one entry: the largest value the ledger column (numeric(12, 6)) holds. The server books the
+ * honest spend of a post that crosses a job's cap, so an entry's value must be one the ledger can store: a larger
+ * one is refused as a form, never answered by a database error.
+ */
+export const SPEND_USD_MAX = 999999.999999;
+
 /** The largest token count of one key. */
 export const SPEND_TOKENS_MAX = 1000000000;
 
@@ -41,8 +48,8 @@ const isPlainObject = (value) =>
 
 /**
  * The rule a spend entry of a worker of `mode` breaks, or null: exactly the keys of SPEND_ENTRY_KEYS; ref of
- * the form SPEND_REF; the worker's mode and a model of that mode; usd a finite number of at least 0 with at
- * most 6 decimals, and 0 in mode fake; accounted one of SPEND_ACCOUNTED; tokens an object of only the keys of
+ * the form SPEND_REF; the worker's mode and a model of that mode; usd a finite number from 0 to SPEND_USD_MAX
+ * with at most 6 decimals, and 0 in mode fake; accounted one of SPEND_ACCOUNTED; tokens an object of only the keys of
  * SPEND_TOKEN_KEYS, each a safe integer from 0 to SPEND_TOKENS_MAX.
  * @param {unknown} e
  * @param {string} mode
@@ -66,6 +73,7 @@ export function spendEntryRule(e, mode) {
     typeof usd !== "number" ||
     !Number.isFinite(usd) ||
     usd < 0 ||
+    usd > SPEND_USD_MAX ||
     Number(usd.toFixed(6)) !== usd ||
     (mode === "fake" && usd !== 0)
   )

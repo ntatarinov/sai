@@ -13,7 +13,9 @@ import {
 // server/http/worker-mw.js (meta.worker): the bearer token of a live worker, the count of 600 a minute, the strict
 // body by the shape of each row (a shape error is 400 bad_body), then the handler in the worker transaction. The
 // services check the content (422) and fence every write (409 lease_lost, a body with no field of the job). The
-// organisation of a job always comes from the job row, never from a body.
+// organisation of a job always comes from the job row, never from a body. A hand-back or a spend post whose
+// honest spend took the job over its cap and ended it (failed, category budget; decisions/0142 Addition 9) answers
+// 200 with the one extra field `budget: true`; every other answer keeps its form.
 
 /** @typedef {import("../http/auth-mw.js").AuthContext} AuthContext */
 /** @typedef {import("../services/jobs.js").JobsContext} JobsContext */
@@ -87,7 +89,7 @@ export function workerRoutes(ctx) {
 
   /** POST /api/worker/jobs/:id/complete (W3). @param {WorkerRequest} req @returns {Promise<RouteAnswer>} */
   async function done(req) {
-    await complete(
+    const r = await complete(
       req.q,
       req.worker,
       req.params.id ?? "",
@@ -100,7 +102,10 @@ export function workerRoutes(ctx) {
       },
       deps(req),
     );
-    return { status: 200, body: { ok: true } };
+    return {
+      status: 200,
+      body: r.budget === true ? { ok: true, budget: true } : { ok: true },
+    };
   }
 
   /** POST /api/worker/jobs/:id/fail (W4). @param {WorkerRequest} req @returns {Promise<RouteAnswer>} */
@@ -118,9 +123,10 @@ export function workerRoutes(ctx) {
       },
       deps(req),
     );
+    const body = { requeued: r.requeued, run_after: r.runAfter };
     return {
       status: 200,
-      body: { requeued: r.requeued, run_after: r.runAfter },
+      body: r.budget ? { ...body, budget: true } : body,
     };
   }
 
@@ -133,7 +139,13 @@ export function workerRoutes(ctx) {
       { epoch: req.body.epoch, spend: req.body.spend },
       deps(req),
     );
-    return { status: 200, body: { booked: r.booked } };
+    return {
+      status: 200,
+      body:
+        r.budget === true
+          ? { booked: r.booked, budget: true }
+          : { booked: r.booked },
+    };
   }
 
   const row = (
