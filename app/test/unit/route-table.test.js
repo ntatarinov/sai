@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { AUTH_CODES } from "../../server/http/errors.js";
+import { AUTH_CODES, WORKER_CODES } from "../../server/http/errors.js";
 import { blank } from "../fixtures/blank.js";
 import { APP } from "../fixtures/helpers.js";
 
@@ -29,8 +29,20 @@ function scannedFiles() {
     "server/routes/admin-projects.js",
     "server/services/orgs.js",
     "server/services/projects.js",
+    // M2.4 (REQ-118, guard row G4 of the code design M2WORK): the admin worker routes answer the pages.
+    "server/routes/admin-workers.js",
   ];
 }
+
+/**
+ * The files of the worker routes, whose codes a worker reads and no page shows (M2WORK 4.5, guard row G4):
+ * their codes are checked against WORKER_CODES and AUTH_CODES together.
+ */
+const WORKER_FILES = Object.freeze([
+  "server/routes/worker.js",
+  "server/services/jobs.js",
+  "server/services/workers.js",
+]);
 
 /** Every .js file of server/ and api/, by its path from app/. */
 function codeFiles() {
@@ -194,6 +206,42 @@ test("RT-6 every code literal of new HttpError(…), { error: … }, refusal(…
     counted.map(([c]) => c),
     ["bad_encoding"],
   );
+  // M2.4 (guard row G4): every code literal of the worker route file and the two services is a code a worker
+  // can be answered (WORKER_CODES) or a page code (AUTH_CODES); the scan finds the four new codes, and a planted
+  // code outside both in a copy of routes/worker.js is red.
+  const workerTexts = Object.fromEntries(WORKER_FILES.map((f) => [f, read(f)]));
+  const known = (/** @type {string} */ c) =>
+    WORKER_CODES.includes(/** @type {any} */ (c)) ||
+    AUTH_CODES.includes(/** @type {any} */ (c));
+  const workerCodes = answeredCodes(workerTexts, all);
+  assert.deepEqual(
+    [...workerCodes].filter(([c]) => !known(c)),
+    [],
+    "codes of the worker routes outside WORKER_CODES and AUTH_CODES",
+  );
+  for (const c of [
+    "lease_lost",
+    "invalid_output",
+    "invalid_spend",
+    "invalid_category",
+    "auth_required",
+  ])
+    assert.ok(workerCodes.has(c), `the worker scan finds ${c}`);
+  const plantedWorker = {
+    ...workerTexts,
+    "server/routes/worker.js": workerTexts["server/routes/worker.js"].replace(
+      "export function workerRoutes(ctx) {",
+      'export function workerRoutes(ctx) {\n  if (ctx === null) throw new HttpError("nonsense");',
+    ),
+  };
+  const foundWorker = [...answeredCodes(plantedWorker, all)].filter(
+    ([c]) => !known(c),
+  );
+  assert.deepEqual(
+    foundWorker.map(([c]) => c),
+    ["nonsense"],
+  );
+  assert.match(foundWorker[0][1][0], /^server\/routes\/worker\.js:\d+$/);
 });
 
 // ---------------------------------------------------------------------------------------------------------
@@ -225,6 +273,8 @@ const RATE_LIMITS = [
   "user",
   "invite",
   "invite_view",
+  // M2.4 (guard row G1 of the code design M2WORK): the limit of the worker routes, 600 a minute per worker.
+  "worker",
   null,
 ];
 // The re-auth purposes of the closed table of 4.9.4, written here.
@@ -302,7 +352,7 @@ async function realTable(t) {
 
 test("RT-1 every route of the real table has a frozen meta object with exactly the six keys, each of its type", async (t) => {
   const rows = await realTable(t);
-  assert.ok(rows.length >= 29, `${rows.length} routes`);
+  assert.ok(rows.length >= 37, `${rows.length} routes`);
   assert.deepEqual(metaFindings(rows), []);
   // The design's values of the admin routes: admin, a user rate limit, the session, and their purposes (the
   // five of M2.2 and the seven of M2.3, rows N4-N10 of the code design M2PROJ, 4.3).
@@ -320,6 +370,10 @@ test("RT-1 every route of the real table has a frozen meta object with exactly t
     "GET /api/admin/projects/:id": null,
     "POST /api/admin/projects/:id/idea": null,
     "GET /api/admin/audit": null,
+    // M2.4 (rows A1-A3 of the code design M2WORK, 4.4.1; guard row G2).
+    "GET /api/admin/workers": null,
+    "POST /api/admin/workers": "worker_token",
+    "DELETE /api/admin/workers/:id": "worker_token",
   };
   // The four real tenant routes (rows N11-N14): the only rows whose tenant is true.
   const tenant = [
@@ -328,7 +382,15 @@ test("RT-1 every route of the real table has a frozen meta object with exactly t
     "GET /api/projects/:id",
     "POST /api/projects/:id/idea",
   ];
-  for (const k of [...Object.keys(admin), ...tenant])
+  // The five worker routes (rows W1-W5 of M2WORK 4.4.1): the only rows whose worker is true.
+  const worker = [
+    "POST /api/worker/claim",
+    "POST /api/worker/jobs/:id/heartbeat",
+    "POST /api/worker/jobs/:id/complete",
+    "POST /api/worker/jobs/:id/fail",
+    "POST /api/worker/jobs/:id/spend",
+  ];
+  for (const k of [...Object.keys(admin), ...tenant, ...worker])
     assert.ok(
       rows.some((r) => `${r.method} ${r.path}` === k),
       `the table has ${k}`,
@@ -338,7 +400,7 @@ test("RT-1 every route of the real table has a frozen meta object with exactly t
     assert.equal(r.meta.admin, key in admin, key);
     if (key in admin) assert.equal(r.meta.reauth, admin[key], key);
     else assert.equal(r.meta.reauth, null, key);
-    assert.equal(r.meta.worker, false, key);
+    assert.equal(r.meta.worker, worker.includes(key), key);
     assert.equal(r.meta.tenant, tenant.includes(key), key);
   }
 });
@@ -523,4 +585,23 @@ test("RT-7 a plan belongs to a tenant row, and withPlan refuses any other row, t
     () => withPlan(plantedRow({ tenant: true }), /** @type {any} */ ("plan")),
     TypeError,
   );
+});
+
+test("RT-8 the worker's copies of the app's contract are equal to it: APP_CODES of worker/client.js is WORKER_CODES of server/http/errors.js, and POLL_HEADER of worker/client.js is the one of server/routes/worker.js", async () => {
+  // The worker imports nothing of app/server (REQ-119 criterion 11), so it keeps copies; this pin keeps them
+  // equal (the row REVIEWER 5 of «Changes after the reviews (step 05a)» of the code design M2WORK).
+  const client = await import("../../worker/client.js");
+  const routes = await import("../../server/routes/worker.js");
+  assert.deepEqual([...client.APP_CODES], [...WORKER_CODES]);
+  assert.equal(new Set(WORKER_CODES).size, WORKER_CODES.length);
+  assert.ok(WORKER_CODES.length >= 15, `${WORKER_CODES.length} codes`);
+  for (const c of [
+    "lease_lost",
+    "invalid_output",
+    "invalid_spend",
+    "invalid_category",
+  ])
+    assert.ok(WORKER_CODES.includes(/** @type {any} */ (c)), c);
+  assert.equal(client.POLL_HEADER, routes.POLL_HEADER);
+  assert.equal(routes.POLL_HEADER, "Sai-Next-Poll-Ms");
 });

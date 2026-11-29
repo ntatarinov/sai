@@ -1,0 +1,85 @@
+{
+  "handoff_id": "step01e-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "01e",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGNER",
+  "file": "handoffs/M2WORK-20261129-01/step-01e-code-designer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-01d-code-design-validator.json (the pass-2 FAIL: findings 1-5, issues I1, I2)",
+      "handoffs/M2WORK-20261129-01/step-01c-code-designer.json (your pass-2 result)",
+      "decisions/0142 with Additions 1, 2 and 3 (Addition 3 answers findings 1 and 2 exactly)",
+      "docs/design/M2WORK-queue-worker.md; the validator's trials in <scratch>/../m2work-01d",
+      "app/ at main 6f80008; .github/workflows/app.yml and the CI image rules"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "rework_of": "handoffs/M2WORK-20261129-01/step-01c-code-designer.json",
+    "write_set": [
+      "docs/design/M2WORK-queue-worker.md",
+      "handoffs/M2WORK-20261129-01/step-01e-code-designer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 1 rework, pass 3 — THE LAST gate pass: a third FAIL stops the run and goes to the owner (decisions/0079 item 4). Fix findings 1-5 of step 01d exactly as decisions/0142 Addition 3 decides: (1) the spend rules (a)-(d) with the epoch column in the ledger, the replay answer and its closed log code, the last-epoch-after-done rule, JOB-18 cases for each, and О24 recorded as answered; (2) the fail-closed worker action and closed exit code for each refused answer of /spend, complete and fail, the checks that keep running while spend is pending, WL/WLS cases; (3) the four docker-job steps as exact lines, with the CI rule (3) and '||' traps named and the token passed through GITHUB_ENV masked; (4) PB-1, PW-5, KZ-6, FW-8 in section 9.1 and the kk demo-label constraint; (5) the SELECT-then-INSERT safety sentence in section 6. Re-run on PGlite in <scratch> the spend trial of the validator (another worker, epoch 0, older epoch after re-claim, a ref repeated across epochs, the last epoch after done) and record the results as facts. Then read the WHOLE design once more as the gate would: every new rule has a test, a mutant and a row in the 'Changes of pass 3' table; nothing contradicts another section. No implementation code. Verify traces 0, handoffs-check 0. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T17:24:00Z",
+  "started_at": "2026-11-29T17:24:01Z",
+  "completed_at": "2026-11-29T17:45:14Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Pass 3 (the last gate pass) of docs/design/M2WORK-queue-worker.md: findings 1-5 of step 01d fixed exactly as decisions/0142 Addition 3 decides, with a section «Changes of pass 3» at the top (finding -> rule -> test -> mutant -> sections) and four new facts F30-F33 measured on my own fresh clone of base/M2WORK-20261129-01 in <scratch>. (1) The spend rules (a)-(d) in 4.6.2 with S7/S8: (a) only the holder of the epoch it names, else 409 (epoch 0: 400 by the body, 409 by S8); (b) the new column spend_ledger.epoch (12 columns; the seed, JPG-1, the CI poll D3); (c) the key stays (job_id, ref): a repeat at any epoch is a replay, 200 booked 0, the stored epoch kept, the worker logs spend_posted with spend_replay; (d) the last epoch's holder may post after done, failed, a requeue or an interrupt, no earlier epoch; the residual of a lease re-claimed before its spend post is named; JOB-18 has a case per rule; О24 recorded as answered (C25, Q12, sections 13, 15). (2) C26 and the closed table «Answers of the app» in 4.10.4: 400/404/413/415/422 of /spend -> exit 5 spend_refused, of complete or fail -> exit 6 result_refused (5 for invalid_spend), of claim or heartbeat -> exit 7 request_refused; 429 waits Retry-After; a 409 on /spend keeps the entry; the entries go to logs/unbooked-<stamp>-<job>-<epoch>.json (closed shape, all-or-nothing, never a result); the turn order guard, idle exit, contact, pending post, STOP, claim, so the checks keep running while spend is pending; WLS-7, WLS-8, WL-7. (3) The four docker steps as exact lines D1-D4 with the traps (node:crypto, || also in SQL, a line starting with '! ', the mask line) and SAI_CI_WORKER_TOKEN, SAI_CI_WORKER_HASH masked through GITHUB_ENV; G19 gains four damaged copies. (4) PB-1, PW-5, KZ-6, FW-8 in 9.1 and the kk constraint (no kk-only value «Тест ЖИ», «ЖИ», «Тест») in 4.7 and 4.9. (5) The S8-then-S7 safety sentence in section 6. Counts now: 26 criteria, 94 new tests (unit 41, int 43, pg 9, e2e 1; unit 221 and int 219 at the final check), 86 mutants (M74-M86 new), 29 guard rows, 24 questions all answered. No implementation code.",
+    "changes": [
+      "Top: a «Pass 3» paragraph and the section «Changes of pass 3» (each new rule with its test, its mutant and its sections); section 0 two new hard points and the counts.",
+      "Finding 1 (decisions/0142 Addition 3): F30 (PGlite trial with four mutants); C8 rewritten; C25 answered; 4.2.3 the column epoch (integer >= 1) and the key note; 4.2.5 the seed's spend rows epoch 1; 4.4.3 W5 (epoch 1-2147483647, rules (a)-(d), the replay) and the W3/W4 inserts with the epoch; 4.6.1/4.6.2 S7 (epoch; a returned id = booked, none = replay), S8 (no status predicate), the table of rules (a)-(d) and the named residual; section 5 rows (older epoch, after done, a replay at two epochs, a lease re-claimed before the post); 7.1 c1 JPG-3 (+ another epoch, epoch 0 -> 23514), c8 JOB-18 (one case per rule); 11 M74-M77, M46 noted; 12 Plan amendments (spend_ledger with epoch); 13 О24 answered; 8 Q5, Q12; 15.",
+      "Finding 2 (decisions/0142 Addition 3): C26; 4.10.1 EXIT_CODES and ANSWERS; 4.10.3 exit codes 5, 6, 7 and the first claim's other answers (a start refusal, exit 2, a WSC-1 row for 400); 4.10.4 «Pending spend first» rewritten (200, 409), «Each turn of the loop» (a fixed order; the checks keep running while spend is pending; every exit writes the pending entries first), «The unbooked file», the table «Answers of the app» (route x status -> action, log code, exit); 4.10.9 the events spend_posted, refused, unbooked_kept and the closed codes, the one kind of file the worker writes; section 5 five rows; 7.2 c2 WL-7, c3 WLS-7 and WLS-8, c8 WLG-1 reads the unbooked file; 7.3, 7.4 counts; 8 Q5, Q7, Q10; 11 M78-M82, M86.",
+      "Finding 3: 4.11.4 the rows of the four steps point to the exact blocks D1-D4 (one-line or run: | as DOCKER_STEPS reads them), the traps (a)-(d) named, the token and its hash masked and passed through GITHUB_ENV as SAI_CI_WORKER_TOKEN and SAI_CI_WORKER_HASH, the pepper decoding (F32); D3 also counts the spend rows of the last epoch, and «What this job proves» names it; G19 four new damaged copies; 7.2 c10; F31, F32; M83.",
+      "Finding 4: F33; 4.7 the PB-1 constraint (the kk-less open build serves DEMO_LABEL.kk «Тест ЖИ: »; no kk-only value «Тест ЖИ», «ЖИ», «Тест»); 4.9 the constraints of PB-1, PW-5 (no minlength on #worker-password and #worker-name), KZ-6 (formatDateTime only in js/admin), FW-8; 9.1 rows PB-1, PW-5, KZ-6, FW-8 and its heading; M84, M85.",
+      "Finding 5: section 6 the sentence that S8 (a plain SELECT) then S7 in one transaction is safe against a claim committed between them, and why it is not «check now, act later».",
+      "Stale references (AP-005): section 0 counts and questions; Q2 (F30-F33), Q12 (C1-C26, О24 answered); section 11 header and «counted in the 86»; 14 the pass-3 sketch; 15 tests, mutants, questions; the pass-2 sentence «a 409 on that post is logged lease_lost and the entry dropped» replaced."
+    ],
+    "self_check": [
+      "Read: CLAUDE.md, .claude/agents/code-designer.md, docs/quality-bar.md, docs/workflows/handoffs.md, WF-02, my handoff, step-01d (findings 1-5, I1, I2), step-01c (my pass-2 result), decisions/0142 with Additions 1-3, the design whole before the edits (1302 lines, sha256 d061b75546ee3dd00c1b43d37aef07972b89de5265a1fc53c59a8649c4306433) and every changed section again after them; the REQ-118 and REQ-119 blocks for the criteria (REQ-118 c1 compares the columns with «the list of the code design», so the new column needs no amendment).",
+      "git clone -q -c core.autocrlf=false -b base/M2WORK-20261129-01 <repository> <scratch>/base -> 6f80008; Node v22.23.4 first on PATH; npm ci in app -> added 102 packages.",
+      "node <scratch>/trials/spend-trial.mjs <scratch>/base/app none (17:30Z) -> A claims 1; A e1 booked 1; the repeat 0; B e1 409; A e0 409; sweep 1; A e1 after the loss (queued) booked 1; A re-claims 2; A e1 409; A e2 with the ref of e1 booked 0 (one row, epoch 1); A completes e2; A e2 after done 1, a new ref 1; B e2 409; A e1 after done 409; B fails j2; B e1 after failed 1; A on j2, never held, 409; the ledger 5 rows, each with its epoch (F30). Mutants: key3 -> the repeated ref books a second row; leasedOnly -> after the sweep, done and failed 409; anyWorker -> B books at e1 and e2, A books on j2; anyEpoch -> A books e1 after its re-claim and after done, e0 reaches the insert and is refused 23514.",
+      "node <scratch>/trials/ci-steps.mjs <scratch>/base (17:32Z; the code of ci-workflow.test.js up to its first test copied at run time, not run as a test) -> base app.yml []; with the new steps and G20 []; without G20 [\"image of docker run\"]; traps: require(\"node:crypto\") -> [\"image node:crypto\", the line]; docker volume rm ... || true -> [the line, \"a hidden exit code\"]; a SQL || in the poll -> [the line, \"a hidden exit code\"]; a line starting with '! ' -> [the line, \"a negated command\"]; no add-mask line -> [the line] (F31).",
+      "bash <scratch>/trials/token-step.sh <scratch>/base/app (17:32Z) -> token shape ok, length 47; worker hash shape ok; session hash shape ok; the node -e form equals makeKeys().mac for the label session (F32).",
+      "node <scratch>/trials/pb1-scan.mjs <scratch>/base/app (17:29Z) -> leak values 461, hits in the draft of limits.js []; «Тест ЖИ», «ЖИ», «Тест» as kk-only values would be found; the 18 kk-only values with «ЖИ» are not; read PB-1 leakFindings, PW-5, KZ-6, FW-8 on the clone (F33).",
+      "Design checks: every criterion of both blocks keeps its row in 7.1/7.2; every new test (WL-7, WLS-7, WLS-8) has a criterion and a mutant; every new rule of pass 3 has a test, a mutant and a row of «Changes of pass 3»; section 8 names Q1-Q14 and R1-R3; no implementation code (signatures, rules, tables; D1-D4 are the CI lines the test pins); a grep for stale forms (О24 open, the counts 73, 91, 219/218 of pass 2, spend_ledger 11, WLS-1…6, WL-1…6, «the entry dropped») -> only intended mentions; LF only (0 CR); no path of this computer, no name of the reference product.",
+      "Not run (decisions/0110, 0127, 0129): no npm run check, no app or tools test script, no node --test, no e2e, no Docker engine, no real model call, no API key; no git commit, push, pull, checkout, stash, reset or tag in the repository; no port bound; docs/requirements.yaml not touched.",
+      "2026-11-29T17:42Z: sha256 of docs/design/M2WORK-queue-worker.md after pass 3 = dfbc9c238abc2c7e0e5eea790efce3235866b861d3441efced91d3a66cc4e23c (1508 lines, 0 CR).",
+      "cd tools && npm run -s traces before writing this result (17:41Z) -> файлов проверено 3252, следов 0.",
+      "After writing this result (2026-11-29T17:44Z): cd tools && npm run -s traces -> файлов проверено 3252, следов 0, exit 0; npm run -s handoffs-check -> файлов проверено 1734, нарушений 0, exit 0; the design sha256 still dfbc9c238abc2c7e0e5eea790efce3235866b861d3441efced91d3a66cc4e23c."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Addition 3 says «keeping the entry in its local state for the owner to read». A memory copy is lost at the exit the same Addition demands, so the design keeps it in a file of the kept volume, logs/unbooked-<stamp>-<job>-<epoch>.json (closed shape, all-or-nothing, never a result or customer text), and the owner's guide (M3.4) must say how to read it (section 12). A 409 on /spend (another worker re-claimed the job) also writes this file instead of dropping the entry with a log line, so no booking is lost silently; the loop goes on in that case."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "Finding 2 asked for every 4xx other than 401 and 409. The table «Answers of the app» also defines 429 (wait Retry-After, repeat, never an exit), claim and heartbeat refusals (exit 7 request_refused) and the first claim's other answers (a start refusal, exit 2, WSC-1), so no answer is left to the developer; these go a little beyond the words of Addition 3 and are named here (AP-019)."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "As in the earlier passes: the old tests were not run on this PC. The CI rules and the PB-1 leak rule were repeated from their code in my own scripts; whether the guards are red or green after the change is read, not run, and stays for TEST-RUNNER on a ci/* snapshot. The spend trial used reduced tables on PGlite; the real migration with the epoch column is proved by JPG-1 and JPG-3 in the pg job and by the docker step D3."
+      }
+    ],
+    "prototype": "Outside the project, in <scratch> (my own folder): base/ a fresh clone of the tag base/M2WORK-20261129-01 with npm ci in app/; trials/spend-trial.mjs (F30), trials/ci-steps.mjs and its generated rules copy (F31), trials/token-step.sh (F32), trials/pb1-scan.mjs (F33); the outputs beside them (*.out). Nothing of it is copied into Sai.",
+    "artifacts_out": [
+      "docs/design/M2WORK-queue-worker.md"
+    ]
+  }
+}

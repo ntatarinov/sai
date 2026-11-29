@@ -15,6 +15,8 @@ on:
       - "tools/src/pixel-office/public/office-sim.js"
       - "tools/src/picker/**"
       - "tools/src/node-floor.js"
+      - "tools/src/platform-guard.js"
+      - "tools/src/pixel-office/public/schema.js"
       - ".github/workflows/app.yml"
 
 permissions:
@@ -88,7 +90,7 @@ jobs:
 
   docker:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Get the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,6 +139,64 @@ jobs:
           if echo "$rows" | grep -qx postgres; then exit 1; fi
       - name: Smoke against the container
         run: node app/scripts/smoke.js --base http://127.0.0.1:8080 --preview http://localhost:8080
+      # The worker container (REQ-119 criterion 10; the code design M2WORK, 4.11.4): the image built here and run only
+      # by its local tag with --pull=never, a token made in this run (masked before anything prints it), one queued
+      # fake job of the owner organisation, then the checks of the running container and the removal.
+      - name: Build the worker image
+        run: docker build -f app/Dockerfile.worker -t sai-worker:ci .
+      - name: Validate the worker service
+        run: POSTGRES_PASSWORD=unused-on-worker-host APP_DB_PASSWORD=unused-on-worker-host SECRET_PEPPER=unused-on-worker-host SAI_WORKER_SECRETS_DIR="$RUNNER_TEMP/sai-secrets" docker compose -f app/compose.yaml --profile worker config worker --quiet
+      - name: Make the worker token of this run
+        run: |
+          install -d -m 0700 "$RUNNER_TEMP/sai-secrets"
+          tok="swk_$(openssl rand 32 | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+          echo "::add-mask::$tok"
+          echo "$tok" | grep -qxE 'swk_[A-Za-z0-9_-]{43}'
+          hash="$(TOK="$tok" node -e 'const c = require("crypto"); process.stdout.write(c.createHmac("sha256", Buffer.from(process.env.SECRET_PEPPER, "base64url")).update("worker\u0000" + process.env.TOK, "utf8").digest("hex"))')"
+          echo "::add-mask::$hash"
+          echo "$hash" | grep -qxE '[0-9a-f]{64}'
+          echo "SAI_CI_WORKER_TOKEN=$tok" >> "$GITHUB_ENV"
+          echo "SAI_CI_WORKER_HASH=$hash" >> "$GITHUB_ENV"
+          (umask 077; printf '%s\n' "$tok" > "$RUNNER_TEMP/sai-secrets/worker_token")
+          sudo chown -R 1000:1000 "$RUNNER_TEMP/sai-secrets"
+      - name: Seed the worker job
+        run: docker compose -f app/compose.yaml exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d sai -v token_hash="$SAI_CI_WORKER_HASH" -f - < app/test/fixtures/ci/worker-job.sql
+      - name: Start the worker
+        run: docker run -d --name sai-worker-ci --pull=never --network host --read-only --tmpfs /tmp --cap-drop ALL --security-opt=no-new-privileges:true --pids-limit 256 --mount type=volume,src=sai-worker-ci-home,dst=/var/lib/sai-worker -v "$RUNNER_TEMP/sai-secrets:/run/secrets/sai:ro" -e SAI_APP_URL=http://127.0.0.1:8080 -e NODE_ENV=test -e SAI_WORKER_MODE=fake -e SAI_WORKER_HOME=/var/lib/sai-worker -e SAI_WORKER_TOKEN_FILE=/run/secrets/sai/worker_token -e SAI_WORKER_IDLE_EXIT_MIN=5 sai-worker:ci
+      - name: The job is done with a demo result and zero spend
+        run: |
+          for i in $(seq 1 60); do test "$(docker compose -f app/compose.yaml exec -T db psql -U postgres -d sai -Atc "select j.status, j.demo, j.result->>'kind', (select count(*) from spend_ledger s where s.job_id = j.id and s.epoch = j.lease_epoch), (select coalesce(sum(s.usd), 0) from spend_ledger s where s.job_id = j.id) from jobs j where j.idempotency_key = 'ci:worker:1'")" = "done|t|question|1|0.000000" && exit 0; sleep 2; done
+          exit 1
+      - name: The worker container is running
+        run: test "$(docker inspect -f '{{.State.Running}}' sai-worker-ci)" = "true"
+      - name: The worker container runs as the user node
+        run: test "$(docker exec sai-worker-ci id -u)" = "1000"
+      - name: The root file system is read-only
+        run: |
+          docker exec sai-worker-ci touch /tmp/probe
+          test "$(docker exec sai-worker-ci sh -c 'stat -c %u "$HOME"')" = "1000"
+          if docker exec sai-worker-ci sh -c 'touch "$HOME/probe"'; then exit 1; fi
+      - name: Stop the worker
+        run: docker stop sai-worker-ci
+      - name: The hardening of the worker container
+        run: test "$(docker inspect -f '{{json .HostConfig.CapDrop}} {{.HostConfig.ReadonlyRootfs}} {{json .HostConfig.SecurityOpt}} {{.HostConfig.PidsLimit}}' sai-worker-ci)" = '["ALL"] true ["no-new-privileges:true"] 256'
+      - name: No token in the environment or the logs
+        run: |
+          docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' sai-worker-ci > "$RUNNER_TEMP/worker-env.txt"
+          docker logs sai-worker-ci > "$RUNNER_TEMP/worker-log.txt" 2>&1
+          grep -qx 'SAI_WORKER_MODE=fake' "$RUNNER_TEMP/worker-env.txt"
+          grep -qF '"event":"completed"' "$RUNNER_TEMP/worker-log.txt"
+          if grep -qF "$SAI_CI_WORKER_TOKEN" "$RUNNER_TEMP/worker-env.txt"; then exit 1; fi
+          if grep -qF "$SAI_CI_WORKER_TOKEN" "$RUNNER_TEMP/worker-log.txt"; then exit 1; fi
+      - name: The core bridge in the image
+        run: |
+          out="$(docker run --rm --pull=never --entrypoint node sai-worker:ci -e 'import("./worker/core-bridge.js").then(async (m) => { console.log(Object.keys(m).sort().join(",")); console.log(Object.keys(await m.loadCore()).sort().join(",")); })')"
+          test "$out" = "$(printf '%s\n%s' loadCore createEngine,createProject,maskSecrets,readEvents,readProject)"
+      - name: Remove the worker
+        if: always()
+        run: |
+          if docker container inspect sai-worker-ci > /dev/null 2>&1; then docker rm -f sai-worker-ci; fi
+          if docker volume inspect sai-worker-ci-home > /dev/null 2>&1; then docker volume rm sai-worker-ci-home; fi
       - name: Logs of the containers
         if: always()
         run: docker compose -f app/compose.yaml logs --no-color --tail 50

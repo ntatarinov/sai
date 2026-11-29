@@ -25,3 +25,11 @@ The requirements of the program that are checked and not yet done, and REQ-102 (
 | REQ-110 | R0.2 | ISS-0092-20261117-01 |
 | REQ-111 | R1.2 | M1SITE-20261119-01 |
 | REQ-112 | R1.3 | M1SITE-20261119-01 |
+| REQ-114 | R2.1 | M2ACCT-20261123-01 |
+| REQ-115 | R2.3 | M2ACCT-20261123-01 |
+| REQ-116 | R2.2 | M2ACCT-20261123-01 |
+| REQ-117 | R2.4 | M2ACCT-20261123-01 |
+| REQ-118 | R2.5 | M2ACCT-20261123-01 |
+| REQ-119 | R2.6 | M2ACCT-20261123-01 |
+| REQ-120 | stage 7a (backup) | M2ACCT-20261123-01 |
+| REQ-121 | — (the owner's page «что происходит», decisions/0140 item 2; its build starts only after his «да», and its first build step is the REQ-103 micro-amendment with the gate's Low remarks N1-N4) | PAGE-20261129-01 |

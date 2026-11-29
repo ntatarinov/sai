@@ -1,0 +1,209 @@
+{
+  "handoff_id": "step01-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "01",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGNER",
+  "file": "handoffs/M2WORK-20261129-01/step-01-code-designer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/requirements.yaml blocks REQ-118 and REQ-119 (READ THEM WHOLE; they are built together as task M2.4; REQ-119 depends on REQ-118)",
+      "docs/design/M2AUTH-accounts-tenancy-backup.md and docs/design/M2PROJ-invites-projects.md (the designs whose code is on main: the route table and its metadata keys, withTenant/withPlatform/switchToTenant, the audit writer and the plan-before-switchToTenant rule of decisions/0138, the re-auth tokens, AUTH_CODES, grants.sql re-applied by migrate, the rehearsal seeds, the guard tests, the admin pages pattern)",
+      "decisions/0133, 0134 (worker = Linux container via Docker, no POSIX core port), 0136 (V1 worker modes api and fake; secrets only from files; R7.1 after M4), 0137, 0138, 0139, 0140",
+      "docs/program/public-v1/PLAN.md §5 M2 (R2.5, R2.6, task 4, AC2.8, AC2.9) and ARCHITECTURE §2, §2.2, §8 (§8.3 the claim filter and the demo rule, §8.7), §9, §14; the «Plan amendments» rows of PROGRESS.md (they override PLAN and ARCHITECTURE where they differ)",
+      "docs/workflows/WF-02-development.md step 1; .claude/agents/code-designer.md; docs/anti-patterns.md (AP-178 … AP-187 at least)",
+      "app/ at main 6f80008 (read it: the code is the fact); .github/workflows/app.yml (the CI jobs, the docker job)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "docs/design/M2WORK-queue-worker.md (new: one design for REQ-118 and REQ-119)",
+      "handoffs/M2WORK-20261129-01/step-01-code-designer.json (result only)"
+    ],
+    "route": "ORCH 0 (tag base/M2WORK-20261129-01 on main 6f80008) -> CODE-DESIGNER 01 -> ORCH 1a (decision record of the open questions) -> CODE-DESIGN-VALIDATOR 1b -> BACKEND-DEV (+ FRONTEND-DEV for the «Исполнители» section) 2 -> SECURITY-REVIEWER 3 + REVIEWER 4 -> TEST-DESIGNER 5 -> TEST-DESIGN-VALIDATOR 5b -> TEST-RUNNER 6 (GitHub) -> UAT-RUNNER 8 -> RELEASE-VALIDATOR 9 -> DOC-UPDATER 10 -> ORCH pushes main after green checks on the exact tree",
+    "parallel_work_now": [
+      "a WF-01 requirement run for the owner's read-only page «что происходит» may run in parallel; it touches docs/requirements.yaml only as a new block and never app/"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 1, CODE-DESIGNER, task M2.4 (run M2WORK-20261129-01): write docs/design/M2WORK-queue-worker.md, the one design for REQ-118 (migration 0004 with workers, jobs and spend_ledger and its grants and RLS; worker tokens made by the admin with a re-auth and stored only as a digest; claim with the filter of ARCH §8.3 and the demo rule; lease epochs and fencing; heartbeat with its control; complete and fail; idempotency; spend booked once even after a lost lease; poll hints; the kill switch; the server re-validates every worker field; the admin section «Исполнители») and REQ-119 (app/worker: loop, config, start checks, fail-safe and STOP file, the provider contract and registry with scripted and api, the workspace guard adapted to the container, core-bridge.js, one image app/Dockerfile.worker proved in CI). Include everything WF-02 step 1 lists: interfaces and data shapes (tables, columns, constraints, indexes, RLS policies, grants; the route table rows with their metadata; every route with request, answer and error codes; the worker token and its auth path, separate from the browser session and CSRF), every failure path (lost lease, stale epoch, double complete, kill switch mid-job, database errors, clock skew), protection in the same operation as the action, the table criterion -> test for EVERY criterion of both blocks, the bar section (Q1-Q14, R1-R3), the replacement table of earlier guard tests (search app/test and tools/test), the build sub-steps in small parts with the tests each turns red, the list of mutants (at least one per criterion; at least 30), checked facts about the current system (command, output, date), a trial sketch outside the project (result.prototype; the claim race may be sketched on PGlite), what becomes outdated for DOC-UPDATER, and open questions О1… with recommendations. Constraints: NO real model call and no API key anywhere (G2, G6 are the owner's: the api provider is proved only against a local stub server); Docker does not run on this PC (BIOS virtualization is off), so the image is proved only by the CI docker job; the only new dependency allowed is the one REQ-119 names (@anthropic-ai/sdk, exact version at least 14 days old, licence recorded) — say if it can be avoided. No implementation code. Verify traces 0, handoffs-check 0. Be thorough but economical: the gate fails a design with gaps. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T15:35:39Z",
+  "started_at": "2026-11-29T15:40:00Z",
+  "completed_at": "2026-11-29T16:12:47Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "One code design for REQ-118 and REQ-119 (task M2.4): docs/design/M2WORK-queue-worker.md. Server side: migration 0004_jobs.sql (workers global; jobs and spend_ledger tenant tables with forced RLS; per-organisation idempotency keys; cascades from projects), three grants.sql blocks, the 0004 rehearsal seed, withWorker, a separate worker request pipeline (bearer swk_ token as HMAC, one 401 body, 600/min per worker), 5 worker routes (claim, heartbeat, complete, fail, spend) and 3 admin routes (list, create with re-auth and a token shown once, revoke), the claim filter, the demo rule and the kill switch in one UPDATE with FOR UPDATE SKIP LOCKED, the fence on every worker write, idempotent complete, spend booked once for the last epoch, poll hints, server re-validation (422 codes), the shared ai/schemas.js and ai/limits.js, the section «Исполнители» on admin.html. Worker side: app/worker (config, start checks, loop with fail-safe, STOP file and halt, the provider contract and frozen registry with api and scripted, the POSIX-sh workspace guard written at start, the core bridge typed by core-bridge.d.ts), app/Dockerfile.worker, the compose service under the profile worker, the docker-job steps of app.yml, @anthropic-ai/sdk 1.8.0. 26 of 26 criteria mapped to 89 new tests; 62 mutants; replacement table G1-G26; 23 open questions with recommendations. Measured on fresh clones outside the project: the trial 0004 and the claim, fence, sweep, spend and cascade statements on PGlite, the core-bridge image layout, the tsc twin, the 204 limit, the SDK pin. No real model call, no API key, no app test, no Docker on this PC.",
+    "changes": [
+      "docs/design/M2WORK-queue-worker.md (new, the only file written besides this result): 0 summary and the hard points; 1 checked facts F1-F22 (command, output, date) and what this PC cannot measure; 2 choices C1-C24",
+      "3 files, owners (BACKEND-DEV, FRONTEND-DEV, TEST-DESIGNER) and order; 4.1 body field kinds int, list, json; 4.2 migration 0004 (columns, checks, keys, indexes, RLS, the action check, grants, the rehearsal seed); 4.3 withWorker",
+      "4.4 the route table rows A1-A3 and W1-W5 with metadata, the worker pipeline step by step, every route's body, answer and refusals; 4.5 error codes (lease_lost 409, invalid_output, invalid_spend, invalid_category 422; WORKER_CODES; AUTH_CODES unchanged); 4.6 services, stores and the statements S1-S10 as rules",
+      "4.7 the shared AI modules (models, prices, categories, the interview_turn payload and result shapes, apiSchema); 4.8 server configuration allowFake; 4.9 the admin section and its element contract; 4.10 the worker package (modules, config, start checks, loop, guard, api and scripted providers, prompt, fixtures, logs); 4.11 the image, compose, the static rules and the docker-job steps; 4.12 the dependency",
+      "5 failure paths; 6 protection in the same operation; 7 criterion -> test for all 26 criteria, the new tests by file (unit 37, int 42, pg 9, e2e 1), the counts of the final check (unit 217, int 218, pg 37, e2e 18), the contracts of the guard suites; 8 quality bar Q1-Q14, R1-R3; 9 replacement table G1-G26; 10 build sub-steps B1-B6, F1-F2, W1-W6, T1-T5 with the tests each turns red; 11 mutants M1-M62; 12 post-deploy, Plan amendments rows and proposed anti-patterns for DOC-UPDATER; 13 questions О1-О23 and issues I1-I2; 14 the sketch; 15 counts"
+    ],
+    "self_check": [
+      "git rev-parse base/M2WORK-20261129-01 HEAD -> 6f80008cd84af4fac74e37036019a6681d1d3fbb twice (2026-11-29T15:37Z)",
+      "gh run list --workflow app.yml --limit 6 -> 46255001820 success on 6f80008; gh run view 46255001820 --json jobs -> five jobs success; gh run view 46255001820 --log | grep '# (tests|fail|skipped|todo) ' -> pg 28/0/0/0, e2e 17/0/0/0, check unit 180/0/0/0 and int 176/0/0/0 (2026-11-29T15:58Z)",
+      "grep -rnE 'withWorker\\(' app/server | wc -l -> 0; grep -rn 'child_process' app/server | wc -l -> 0; ls app/worker app/Dockerfile.worker -> no such file; REQ-118 and REQ-119 status pending (2026-11-29T15:45Z)",
+      "node <scratch>/sketch/walk.mjs -> walked 34 files, outside team and mask.js: tools/src/node-floor.js, tools/src/pixel-office/public/schema.js, tools/src/platform-guard.js (2026-11-29T15:47Z)",
+      "image layout without tools/package.json: node -e import of a bridge sketch -> the four core exports load, nothing on stderr (2026-11-29T15:48Z)",
+      "tsc --noEmit -p jsconfig.json with worker/**/*.js included and worker/core-bridge.js excluded, a core-bridge.d.ts twin -> exit 0, no tools/src file in the program; without the twin 1272 errors (2026-11-29T15:49Z)",
+      "node r204.mjs -> Response with status 204 and a body: TypeError; Hono c.body(text, 204) -> 500; c.body(null, 204, header) -> 204 with the header (2026-11-29T15:50Z)",
+      "node sk1.mjs on a PGlite migrated 0001-0004 (trial) -> the column lists, the check refusals 23514/23503/23505, the claim order of F11, heartbeat fence rows [1,0,0,0,0], the sweep result, spend [1,0,1], tenant isolation 0/0, RLS enabled and forced, the grants, the cascade purge {j:0,s:0}, sai_app DELETE on jobs 42501, the kill-switch predicate [true,false,true,true,true] (2026-11-29T15:52Z)",
+      "npm view @anthropic-ai/sdk time --json -> 1.8.0 2026-11-10T16:38:44Z, 1.9.0 2026-11-16; npm view @anthropic-ai/sdk@1.8.0 license -> Apache-2.0; npm install @anthropic-ai/sdk@1.8.0 --save-exact --before=2026-11-15T00:00:00Z in <scratch>/appdep -> 8 packages added to the production tree (fast-sha256 Unlicense), no existing lockfile entry changed; npm audit --omit=dev -> 0 vulnerabilities (2026-11-29T15:44Z)",
+      "the claude-api skill read for the model ids, prices, output_config.format json_schema, stop reasons and the typed errors (cached 2026-11-03); the SDK 1.8.0 typings read for fetch, timeout, maxRetries, baseURL, signal, OutputConfig, StopReason and the error classes",
+      "grep -cE '^!(worker|Dockerfile)' app/.vercelignore -> 0; grep -rln 'app/worker|Dockerfile.worker|0004_jobs' tools/test tools/src app/test -> app/test/unit/import-boundaries.test.js only; git diff --stat <R> 6f80008 -- tools/src tools/test -> empty for 40235db, 6e62db1, c0f8da8 (2026-11-29T16:09Z)",
+      "no npm run check, no app test, no node --test, no e2e, no Docker, no real model call and no API key on this PC; no git commit, push, checkout or tag; no port bound",
+      "cd tools && npm run -s traces -> files 3244, traces 0, exit 0; cd tools && npm run -s handoffs-check -> files 1727, violations 0, exit 0 (2026-11-29T16:10Z)"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "text": "REQ-118 and REQ-119 are still `pending` in docs/requirements.yaml (F2); WF-02 step 0 moves them to `in_progress` (ORCH; a repeat of AP-185)."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "REQ-118 c2's grep may print lines of services/jobs.js, services/workers.js and db/tx.js only; by this design it prints tx.js and services/workers.js (the one withWorker call), which the word «only» allows. Comments in other files must not write `withWorker(` or `child_process` (both greps read comments)."
+      },
+      {
+        "id": "I3",
+        "kind": "DISCREPANCY",
+        "text": "REQ-119 guard row (4) says worker/ files were read «with the server's package rule»; the code gives worker/ files no path or package rule at all (F17). The design's guard row G9 adds the worker rules; the requirement text is outdated, no criterion changes."
+      },
+      {
+        "id": "О1",
+        "kind": "QUESTION",
+        "text": "REQ-118 c5 claims a `build` row while `build` has no registered schema in M2. Recommended: inject the kind registry (deps.jobs.kinds) so the tests plant `build`; the production registry keeps interview_turn only (design C2)."
+      },
+      {
+        "id": "О2",
+        "kind": "QUESTION",
+        "text": "A 204 cannot carry {next_poll_ms} in Node 22 (F12). Recommended: the 204 of the claim carries the header Sai-Next-Poll-Ms, the 200 keeps it in the body; a Plan amendments row for ARCH §8.2 (C3)."
+      },
+      {
+        "id": "О3",
+        "kind": "QUESTION",
+        "text": "REQ-118 c3 says «no session (401)» for the admin worker routes; every admin route answers an anonymous caller the uniform 404 (F4, RT-3, the golden matrix). Recommended: a micro-amendment of c3 to the uniform 404."
+      },
+      {
+        "id": "О4",
+        "kind": "QUESTION",
+        "text": "The CI digest rule refuses `docker run sai-worker:ci` (F15). Recommended: one narrow exception (the exact tag, --pull=never, the build step in the same job) with three damaged copies in CIW-2 (guard row G20)."
+      },
+      {
+        "id": "О5",
+        "kind": "QUESTION",
+        "text": "The import walk reaches tools/src/pixel-office/public/schema.js (F7), not named in REQ-119 and not in app.yml paths, nor is platform-guard.js. Recommended: COPY it, add both to paths, and align REQ-119's description sentence by a micro-amendment (the criterion already reads the walk at test time)."
+      },
+      {
+        "id": "О6",
+        "kind": "QUESTION",
+        "text": "workers.isolation check `host` only in 0004, widened by R7.1? Recommended: yes (C16)."
+      },
+      {
+        "id": "О7",
+        "kind": "QUESTION",
+        "text": "jobs unique (org_id, idempotency_key) instead of ARCH's global unique? Recommended: yes (C14)."
+      },
+      {
+        "id": "О8",
+        "kind": "QUESTION",
+        "text": "on delete cascade from projects to jobs and spend rows, so deleting a customer organisation removes its jobs (customer text) and spend history? Recommended: yes (C15; measured F11)."
+      },
+      {
+        "id": "О9",
+        "kind": "QUESTION",
+        "text": "complete without `outcome` (joins with build), with a server-checked `demo`; fail without the worker's `retryable`, with retry_after_s and spend? Recommended: yes (C10); a Plan amendments row."
+      },
+      {
+        "id": "О10",
+        "kind": "QUESTION",
+        "text": "The fail-safe probe after 60 s without contact is GET /api/health, never a claim? Recommended: yes (C18)."
+      },
+      {
+        "id": "О11",
+        "kind": "QUESTION",
+        "text": "Worker secrets through one read-only bind mount /run/secrets/sai/ instead of compose secrets (a fake worker has no API key file); Docker Desktop's bind-mount permissions on Windows and macOS are unverified, so the guide keeps the secrets folder inside WSL. Recommended: yes (C19), the host check as a post-deploy step."
+      },
+      {
+        "id": "О12",
+        "kind": "QUESTION",
+        "text": "No server-side refusal fallback in M2 although the claude-api skill recommends one by default (it changes model and price mid-request; REQ-119 c5 wants `refused`). Recommended: none now, revisit with G6."
+      },
+      {
+        "id": "О13",
+        "kind": "QUESTION",
+        "text": "Also refuse the start on ANTHROPIC_AUTH_TOKEN and ANTHROPIC_BASE_URL (the SDK reads both)? Recommended: yes (C23)."
+      },
+      {
+        "id": "О14",
+        "kind": "QUESTION",
+        "text": "The files lists of REQ-118 and REQ-119 name fewer files than the build needs (keys.js, errors.js, schema.js, rate-limit.js, auth-mw.js, audit.js, config.js, node-main.js, app.js, jsconfig.json, the stores, worker-mw.js, admin-workers.js, the ignore file, the CI seed, worker/log.js, errors.js, text/customer-data.js). Recommended: take design section 3 as the write set of the run, no requirement amendment."
+      },
+      {
+        "id": "О15",
+        "kind": "QUESTION",
+        "text": "Add rows 20-24 to docs/security-invariants.md (token as HMAC WK-2, the fence JOB-13, the claim filter and demo rule JOB-4, one 401 WA-1, secrets from files WSC-1)? Recommended: yes."
+      },
+      {
+        "id": "О16",
+        "kind": "QUESTION",
+        "text": "ALLOW_FAKE with NODE_ENV=production refuses the server start (E_CONFIG_TEST_ONLY, the form of PGLITE_DIR)? Recommended: yes."
+      },
+      {
+        "id": "О17",
+        "kind": "QUESTION",
+        "text": "«Исполнители» as a section of admin.html, not its own page? Recommended: yes (C22; REQ-118 names the admin page and script)."
+      },
+      {
+        "id": "О18",
+        "kind": "QUESTION",
+        "text": "The cap of an interview_turn job 1.5 USD (ARCH §15) and the cap rule per spend entry, not per job sum, until the caps of M5? Recommended: yes."
+      },
+      {
+        "id": "О19",
+        "kind": "QUESTION",
+        "text": "The kill switch is on for any value but jsonb false (fail closed)? Recommended: yes (C12)."
+      },
+      {
+        "id": "О20",
+        "kind": "QUESTION",
+        "text": "An aborted api call whose usage never came back books nothing in M2 (no `assumed` entry), a named residual until M5? Recommended: yes."
+      },
+      {
+        "id": "О21",
+        "kind": "QUESTION",
+        "text": "The image installs the whole production tree of app/ (one package.json, no second lockfile)? Recommended: yes."
+      },
+      {
+        "id": "О22",
+        "kind": "QUESTION",
+        "text": "The CI worker container runs with NODE_ENV=test only to reach the CI web at http://127.0.0.1:8080? Recommended: yes."
+      },
+      {
+        "id": "О23",
+        "kind": "QUESTION",
+        "text": "The worker's refusal line in English (`sai-worker: refused: …`, like the app's configuration errors), explained in Russian in the owner's guide? Recommended: yes."
+      },
+      {
+        "id": "U1",
+        "kind": "NOT_VERIFIED",
+        "text": "Not measurable on this PC and left to the CI jobs or the host: the claim race on real Postgres (CR-1…CR-3, pg job); the image build, the container hardening, the copy-up of the image folder's owner and mode into a new named volume, compose's handling of the worker profile and of an unset secrets folder (docker job, 4.11.4); Docker Desktop bind-mount permissions on Windows and macOS (post-deploy); every real SDK request (none made: G2, G6)."
+      }
+    ],
+    "prototype": "Outside the project, in <scratch>: base/ a fresh clone of the tag base/M2WORK-20261129-01 (git clone -c core.autocrlf=false) with npm ci in app/; tsc/ a copy with a trial app/db/migrations/0004_jobs.sql, three trial blocks in app/db/grants.sql, app/sk1.mjs (the PGlite trial of F10, F11) and app/worker/{core-bridge.js,core-bridge.d.ts,user.js} (the tsc twin, F9); img/sai/ the image layout of F8 with app/worker/bridge-sketch.js; sketch/walk.mjs (the import walk, F7) and sketch/r204.mjs (F12); sdk/ the packed @anthropic-ai/sdk 1.8.0 and appdep/ the trial install of F13. Nothing of it is copied into Sai.",
+    "artifacts_out": [
+      "docs/design/M2WORK-queue-worker.md"
+    ]
+  }
+}

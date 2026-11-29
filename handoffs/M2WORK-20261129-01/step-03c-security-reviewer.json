@@ -1,0 +1,113 @@
+{
+  "handoff_id": "step03c-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "03c",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M2WORK-20261129-01/step-03c-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-05b-code-fixer.json (the round: change -> file -> proof; its questions)",
+      "decisions/0142 Additions 9 and 10",
+      "handoffs/M2WORK-20261129-01/step-03b-security-reviewer.json (your previous pass)",
+      "docs/design/M2WORK-queue-worker.md section 'Changes after the re-checks (step 05b)'",
+      "the code: git diff 2de0037..575ccf3 -- app"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "rework_of": "handoffs/M2WORK-20261129-01/step-03b-security-reviewer.json",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-03c-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer re-checks the same diff"
+    ]
+  },
+  "task": {
+    "description": "WF-02, SECURITY-REVIEWER narrow re-check of fix round 2 of task M2.4 (diff 2de0037..575ccf3 only, plus whatever it touches): on a fresh clone in <scratch> verify that Addition 9 is met exactly (an honest crossing by the live holder is booked and ends the job failed/budget in the same transaction, answered 200 with budget true; every other crossing refused with nothing booked; capped jobs never claimed; a retryable fail at the cap ends budget; a claim returned after the stop handed back with no provider call), that no earlier protection regressed (the 45 USD after done, the fence 409s, concurrent posts under the row lock, the one 401, the unknown-token limit), and that the new SPEND_USD_MAX and the budget answer leak nothing and break no shared rule. Re-run your previous reproductions. prettier, eslint, tsc over app/. Numbered findings, PASS or FAIL. result.status COMPLETED. Be economical: this is a narrow pass. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T21:12:52Z",
+  "started_at": "2026-11-29T21:12:55Z",
+  "completed_at": "2026-11-29T21:24:19Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-29T21:23:32Z",
+    "verdict": "PASS",
+    "summary": "Narrow re-check of fix round 2 of M2.4 (2de0037..575ccf3 -- app: jobs.js, job-store.js, routes/worker.js, worker/loop.js, public/shared/ai/spend.js) on a fresh clone in <scratch> (git clone -c core.autocrlf=false, checkout 575ccf3 inside the clone, npm ci, Node 22.23.4, PGlite, app.request in-process, the loop in-process; no network, no key, no model call). Addition 9 is met as written and as read by Addition 10: an honest crossing by the holder of the current live lease (complete, fail or /spend) is booked and in the same transaction ends the job failed/budget, answered 200 with budget true; every other crossing is refused with nothing booked (422 after done/failed/requeue/expiry on /spend; 409 for another worker, an older epoch, an expired lease on complete/fail, a wrong lease token); a job whose booked total is above 0 and at or over its cap is never claimed and gives no busy hint; a retryable fail or a sweep at the cap ends failed/budget; a claim answered after the stop is handed back as fail timeout with spend [] and no provider call. No earlier protection regressed: 45 USD after done still refused (ledger 0.020000), concurrent posts serialise under the row lock (all three paths lock the job row before the cap read and the insert), the one byte-equal 401, the per-address unknown-token limit (429). SPEND_USD_MAX is a public constant (no secret), the budget answer is one boolean given only to the lease holder, the worker logs only the closed code budget; check-public and vendored pass. prettier, eslint, tsc over app/ exit 0. No finding; three notes for the record. Verdict PASS.",
+    "addition_9_checked": {
+      "honest_crossing_live_lease": "met: the F6 path (recheck-server F) complete 0.2 on 1.4 of 1.5 -> 200 {\"ok\":true,\"budget\":true}, job failed (attempts 2), ledger 1.600000 in 2 rows, no second claim; fix2-loop L5 end to end exit 0 (was exit 5), 0 unbooked files; own Q2: result not stored, token and expiry cleared, heartbeat and fail afterwards 409, nothing more booked.",
+      "other_crossings_refused": "met: own Q1 at the exact expiry before any sweep: complete 409, fail 409, /spend 422, 0 rows; Q2 bad entry -> 422 invalid_spend, bad result -> 422 invalid_output, wrong lease token -> 409, each 0 rows and the job still leased; Q3 another worker on a live lease (its epoch, a newer one) -> 409, epoch 0 -> 400, nothing booked, the holder then completes normally; Q5 the last epoch after the sweep -> 422; fix2-server X1, X2, X5 ALL OK.",
+      "capped_never_claimed": "met: S1, S2 and S10 gain a constant subquery with no new parameter; Q5 a live /spend of exactly the cap is booked without budget, the expired lease is swept to failed/budget and the next claim is 204; fix2-server X6, X8 (cap 0 with nothing booked still claimed).",
+      "retryable_fail_at_cap": "met: fix2-server X4 (network at cap -> budget; refused at exactly the cap -> refused); Q6 a within-cap non-retryable fail keeps its category and the old answer bytes.",
+      "claim_after_stop": "met: fix2-loop L1/L1b ALL OK (0 provider runs, one fail {timeout, spend []}, exit 0); loop.js diff read: the stop check is the first statement of the try of runJob."
+    },
+    "regressions_checked": {
+      "45_usd_after_done": "held: server-attack 'after done the last-epoch holder booked 0 more entries; ledger 0.020000'; fix2-server X2 30 x 422.",
+      "fence_409": "held: server-attack heartbeat staleEpoch/otherToken 409 equal to a missing job; own Q1, Q2, Q3.",
+      "concurrent_posts_row_lock": "held: recheck-server B (expectation set to Addition 9 in the copy) two booked, one budget answer, one 409, total 2.0; by reading, lockLease (S4) and readLastEpoch (S8) are 'for update' and precede bookedSpend (S11) and the insert; S12 and the finish updates carry the full fence.",
+      "one_401": "held: server-attack 13 forms byte-equal 401 with the same headers; timing unknown 1.47 / revoked 1.36 ms.",
+      "unknown_token_limit": "held: recheck-server E (IPv4-mapped, IPv6 /64 -> 429, another /64 -> 401, revoked at a limited address -> 429)."
+    },
+    "findings": [],
+    "notes": [
+      "N1 (Q10, the accepted residual of Addition 10): one honest crossing post can book 20 x SPEND_USD_MAX; own Q4: 200 budget, 20 rows, ledger 19999999.999980 on a 1.5 cap, a second such post 422, later claims and the sweep work (no 5xx: sum(usd) is unbounded numeric). A later reader that totals spend (M5 budgets, the admin view) must expect such a total.",
+      "N2: after a budget end the last-epoch holder can still book new entries of usd 0 (a post that adds 0 never crosses); 20 per post under the per-worker request limit, no cost. The same class as before this round.",
+      "N3: the two Low gaps of Addition 10 (a requeued job taken exactly to its cap stays queued; the start-check claim before the first turn is not handed back at an early stop) confirmed by reading; no cost; DOC-UPDATER opens them at step 10."
+    ],
+    "self_check": [
+      {
+        "command": "git clone -q -c core.autocrlf=false <repository> <scratch>/repo; git checkout 575ccf3 (inside the clone); cd app; npm ci --no-audit --no-fund; node -v",
+        "output": "added 110 packages; v22.23.4"
+      },
+      {
+        "command": "git diff --name-only 2de0037..575ccf3 -- app | xargs git ls-tree 575ccf3 | sha256sum (repository and clone)",
+        "output": "ad799c14a80ba209a49beaf153c8cc992065186832a33416ba363e5d27439dee both; repository git status: only the untracked handoffs 03c and 04c; clone clean"
+      },
+      {
+        "command": "cd <scratch>/repo/app; npx prettier --check .; npx eslint . --max-warnings 0; npx tsc --noEmit -p jsconfig.json; node scripts/check-public.js; node scripts/vendored.js",
+        "output": "All matched files use Prettier code style; eslint 0; tsc 0; app/public is clean; 1 file matches its source"
+      },
+      {
+        "command": "node <scratch>/../m2work-03b/attacks/{server-attack,worker-attack,loop-attack,abort,recheck-server,recheck-worker}.mjs <scratch>/repo/app (the unchanged step 03/03b scripts)",
+        "output": "worker-attack 54/54, loop-attack 14/14 (spendLeak OK), recheck-worker ALL OK, abort as before; server-attack 74/92 and recheck-server 3 FAIL: each first failure is the old expectation 'a crossing post of the live lease -> 422' (spendOverCap; A 999999.999999; B) that Addition 9 changes, the rest the same sequential script hitting the ended job"
+      },
+      {
+        "command": "the same two scripts with only that step changed (copies of the fixer's patched files in <scratch>/attacks, diff read: one line removed in server-attack; in recheck-server 999999.999999 -> 1000000 and the expectation of B set to Addition 9)",
+        "output": "server-attack 87/91 with exactly the 4 failures of step 03b (3 own-oracle, 1 per-address limit of 05a); recheck-server ALL OK (A 1000000 -> 422, the ledger holds only the -0 entry; F the budget end)"
+      },
+      {
+        "command": "node <scratch>/../m2work-05b/trials/fix2-server.mjs and fix2-loop.mjs; <scratch>/../m2work-05a/trials/fix-server.mjs",
+        "output": "fix2-server ALL OK (52 ok); fix2-loop ALL OK (L1-L5); fix-server 3 FAIL, all I2 old expectations changed by Addition 9 (as the fixer listed)"
+      },
+      {
+        "command": "node <scratch>/attacks/recheck3.mjs <scratch>/repo/app (own new probes Q1-Q6)",
+        "output": "ALL OK (22 checks)"
+      },
+      {
+        "command": "git diff 2de0037..575ccf3 -- app | grep '^+' for secret forms, 64-hex, innerHTML, eval, storage, console.log, paths of this PC, eslint-disable, ts-ignore, TODO; CR bytes of the 5 changed files at 575ccf3",
+        "output": "0 matches; 0 CR"
+      },
+      {
+        "command": "gh run list --workflow app.yml --limit 3 (read-only)",
+        "output": "newest 46255001820 success on main (the base); no CI run of this round yet"
+      },
+      {
+        "command": "not run on this PC (decisions/0110, 0127, 0129): npm run check, cd app && npm run ..., node --test, the tools test scripts, e2e",
+        "output": "not run"
+      },
+      {
+        "command": "cd tools && npm run -s traces; npm run -s handoffs-check (after this result was written)",
+        "output": "traces: 3300 files checked, 0 traces, 77 binary files skipped (exit 0); handoffs-check: 1746 files checked, 0 violations, 110 of 110 exceptions used (exit 0)"
+      }
+    ],
+    "issues": []
+  }
+}

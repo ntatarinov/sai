@@ -164,7 +164,7 @@ export async function me() {
 /**
  * A call of the JSON API. A csrf_refused answer reads the session once more and sends the request
  * again, once.
- * @param {"GET" | "POST"} method
+ * @param {"GET" | "POST" | "DELETE"} method
  * @param {string} path
  * @param {unknown} [body]
  * @param {{ reauth?: string }} [options] the re-auth token of the action

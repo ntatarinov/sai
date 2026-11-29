@@ -81,6 +81,19 @@ const MASKED = {
       shape: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     },
   ],
+  // M2.4 (guard row G6 of the code design M2WORK, 7.5): the worker token shown once and the id of the new worker,
+  // and the lease token of a claim.
+  "POST /api/admin/workers": [
+    { field: "token", kind: "token", shape: /^swk_[A-Za-z0-9_-]{43}$/ },
+    {
+      field: "id",
+      kind: "id",
+      shape: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    },
+  ],
+  "POST /api/worker/claim": [
+    { field: "lease_token", kind: "token", shape: /^[A-Za-z0-9_-]{43}$/ },
+  ],
 };
 
 /**
@@ -508,8 +521,62 @@ async function canonical(base, w, route) {
       "utf8",
     ),
   );
-  /** @type {{ method: string, path: string, as: Actor | null, body?: Record<string, unknown>, reauth?: string | null }} */
+  /** @type {{ method: string, path: string, as: Actor | null, body?: Record<string, unknown>, reauth?: string | null, headers?: Record<string, string> }} */
   const r = { method, path: template, as: null };
+  // M2.4 (7.5 of the code design M2WORK): a fake worker made in this world, a queued job of the owner
+  // organisation, and for W2-W5 that job claimed with the worker's token.
+  const worker = async () => {
+    const token = `swk_${crypto.randomBytes(32).toString("base64url")}`;
+    const at = new Date(base.shared.clock.now).toISOString();
+    const [owner] = await w.sql("select id from orgs where kind = 'owner'");
+    await w.sql(
+      "insert into workers (name, mode, isolation, token_hash, created_by, created_at) values ('Canon worker', 'fake', 'host', $1, $2, $3::timestamptz)",
+      [
+        crypto
+          .createHmac("sha256", base.shared.pepper)
+          .update(`worker\u0000${token}`, "utf8")
+          .digest("hex"),
+        admin.id,
+        at,
+      ],
+    );
+    const project = await plantProject(
+      w,
+      owner.id,
+      admin.id,
+      "canonical worker project",
+    );
+    const [job] = await w.sql(
+      "insert into jobs (org_id, project_id, kind, payload, status, priority, run_after, attempts, max_attempts, cap_usd, idempotency_key, created_at) values ($1, $2, 'interview_turn', $3::jsonb, 'queued', 100, $4::timestamptz, 0, 3, 1.5, $5, $4::timestamptz) returning id",
+      [
+        owner.id,
+        project,
+        JSON.stringify({
+          language: "ru",
+          idea: "A canonical idea",
+          quick_facts: { what: "site", whom: "customers", lang: "ru" },
+          transcript: [],
+          question_count: 0,
+        }),
+        at,
+        `canon:${crypto.randomBytes(4).toString("hex")}`,
+      ],
+    );
+    return { headers: { authorization: `Bearer ${token}` }, job: job.id };
+  };
+  const claimed = async () => {
+    const wk = await worker();
+    const c = await w.call("POST", "/api/worker/claim", {
+      origin: null,
+      headers: wk.headers,
+      body: { version: "ci", kinds: ["interview_turn"] },
+    });
+    assert.equal(c.status, 200, c.text);
+    return {
+      ...wk,
+      lease: { lease_token: c.json.lease_token, epoch: c.json.epoch },
+    };
+  };
   switch (route) {
     case "GET /api/demo/questionnaire":
     case "GET /api/health":
@@ -672,6 +739,69 @@ async function canonical(base, w, route) {
       r.as = member;
       if (method === "POST") r.body = ideaBody();
       break;
+    // M2.4 (7.5 of the code design M2WORK): rows A1-A3 and W1-W5.
+    case "GET /api/admin/workers":
+      r.as = admin;
+      break;
+    case "POST /api/admin/workers":
+      r.body = { name: "Canon worker", mode: "fake" };
+      r.as = admin;
+      r.reauth = await w.reauthToken(admin, "worker_token");
+      break;
+    case "DELETE /api/admin/workers/:id": {
+      await worker();
+      const [made] = await w.sql(
+        "select id from workers where revoked_at is null order by created_at desc, id limit 1",
+      );
+      r.path = template.replace(":id", made.id);
+      r.body = {};
+      r.as = admin;
+      r.reauth = await w.reauthToken(admin, "worker_token");
+      break;
+    }
+    case "POST /api/worker/claim": {
+      const wk = await worker();
+      r.headers = wk.headers;
+      r.body = { version: "ci", kinds: ["interview_turn"] };
+      break;
+    }
+    case "POST /api/worker/jobs/:id/heartbeat":
+    case "POST /api/worker/jobs/:id/complete":
+    case "POST /api/worker/jobs/:id/fail":
+    case "POST /api/worker/jobs/:id/spend": {
+      const c = await claimed();
+      r.path = template.replace(":id", c.job);
+      r.headers = c.headers;
+      if (route.endsWith("/heartbeat")) r.body = c.lease;
+      else if (route.endsWith("/complete"))
+        r.body = {
+          ...c.lease,
+          result: {
+            kind: "question",
+            text: "A canonical question?",
+            options: ["One", "Two"],
+          },
+          demo: true,
+          spend: [],
+        };
+      else if (route.endsWith("/fail"))
+        r.body = { ...c.lease, category: "network", spend: [] };
+      else
+        r.body = {
+          epoch: c.lease.epoch,
+          spend: [
+            {
+              ref: "canon:1",
+              mode: "fake",
+              model: "scripted",
+              usd: 0,
+              accounted: "reported",
+              tokens: {},
+            },
+          ],
+        };
+      break;
+    }
     default:
       throw new Error(`no canonical request for ${route}`);
   }
@@ -830,7 +960,7 @@ const CASES = {
 test("IS-1 every tenant route of the real table that takes an object id answers a foreign object byte-equal to a missing one (404) and an anonymous caller 401; a tenant route without a case fails", async (t) => {
   const w = await freshWorld(t);
   const table = realRoutes(w);
-  assert.ok(table.length >= 29, `${table.length} routes`);
+  assert.ok(table.length >= 37, `${table.length} routes`);
   const r = await isolationSuite(
     w,
     table.filter((x) => x.path.includes(":id")),
@@ -999,23 +1129,31 @@ test("IS-4 every route of the real table that takes a JSON body refuses an added
     .filter((r) => r.method !== "GET")
     .map((r) => `${r.method} ${r.path}`);
   t.diagnostic(`isolation IS-4: ${routes.length} routes with a body`);
-  assert.ok(routes.length >= 18, routes.join(", "));
+  assert.ok(routes.length >= 25, routes.join(", "));
   /** @type {string[]} */
   const wrong = [];
   for (const route of routes) {
     // Each route on its own clone of the world, so no earlier route's action decides it.
     const x = await cloneOf(t, w);
     const req = await canonical(w, x, route);
+    // A refused request of a worker route is counted in its worker's window (M2WORK 4.4.2, 7 header): the
+    // rate_limits rows are left out of the comparison for those routes; every other table is compared.
+    const kept = async () => {
+      const d = await x.digest();
+      if (route.startsWith("POST /api/worker/")) delete d.rate_limits;
+      return JSON.stringify(d);
+    };
     for (const key of ["org_id", "orgId"]) {
-      const before = await x.digest();
+      const before = await kept();
       const a = await x.call(req.method, req.path, {
         as: req.as,
         body: { ...req.body, [key]: w.orgX },
         reauth: req.reauth ?? null,
+        headers: req.headers,
       });
       if (a.status !== 400 || a.json?.error !== "bad_body")
         wrong.push(`${route} ${key}: ${a.status} ${a.text}`);
-      if (JSON.stringify(await x.digest()) !== JSON.stringify(before))
+      if ((await kept()) !== before)
         wrong.push(`${route} ${key}: the state changed`);
     }
     // The same request without the key is taken (the refusal is the key's, not the request's).
@@ -1023,6 +1161,7 @@ test("IS-4 every route of the real table that takes a JSON body refuses an added
       as: req.as,
       body: req.body,
       reauth: req.reauth ?? null,
+      headers: req.headers,
     });
     if (
       route !== "POST /api/auth/setup" &&
@@ -1053,6 +1192,7 @@ test("IS-5 a query org_id and a header x-sai-org of another organisation change 
       as: req.as,
       body: req.body,
       reauth: req.reauth ?? null,
+      headers: req.headers,
       ...(req.method === "GET" ? { origin: null } : {}),
     });
     const b = await planted.call(
@@ -1062,7 +1202,7 @@ test("IS-5 a query org_id and a header x-sai-org of another organisation change 
         as: req.as,
         body: req.body,
         reauth: req.reauth ?? null,
-        headers: { "x-sai-org": w.orgX },
+        headers: { ...req.headers, "x-sai-org": w.orgX },
         ...(req.method === "GET" ? { origin: null } : {}),
       },
     );

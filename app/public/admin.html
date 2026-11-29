@@ -81,12 +81,164 @@
               <a class="lnk" href="/admin-audit.html" data-t="adm_to_audit"
                 >Журнал действий</a
               >
+              <a class="lnk" href="#workers" data-t="wrk_h">Исполнители</a>
             </div>
             <p class="msg-text" id="empty" data-t="adm_board_empty" hidden>
               Заявок пока нет. Чтобы клиент мог подать заявку, отправьте ему
               приглашение на странице «Приглашения».
             </p>
             <div class="board" id="board"></div>
+            <section class="msg" id="workers" aria-labelledby="workers-h">
+              <h2 class="sec" id="workers-h" data-t="wrk_h">Исполнители</h2>
+              <p class="msg-text" data-t="wrk_lead">
+                Исполнитель — это программа на вашем компьютере или сервере,
+                которая делает работу ИИ-агентов. Чтобы она могла брать задания,
+                создайте для неё токен.
+              </p>
+              <p class="msg-text" id="workers-empty" data-t="wrk_empty" hidden>
+                Исполнителей пока нет.
+              </p>
+              <table class="rows" id="workers-list" hidden>
+                <thead id="workers-head">
+                  <tr>
+                    <th scope="col" data-t="wrk_col_name">Название</th>
+                    <th scope="col" data-t="wrk_col_mode">Режим</th>
+                    <th scope="col" data-t="wrk_col_isolation">Где работает</th>
+                    <th scope="col" data-t="wrk_col_version">Версия</th>
+                    <th scope="col" data-t="wrk_col_seen">
+                      Последний раз на связи
+                    </th>
+                    <th scope="col" data-t="wrk_col_state">Состояние</th>
+                  </tr>
+                </thead>
+                <tbody id="workers-rows"></tbody>
+              </table>
+              <p class="msg-text" data-t="wrk_revoke_note">
+                Отозванный токен сразу перестаёт работать, вернуть его нельзя.
+                Для отзыва тоже нужен ваш пароль.
+              </p>
+              <form
+                class="msg"
+                id="worker-form"
+                method="post"
+                action="/admin.html"
+                novalidate
+              >
+                <span class="lbl" data-t="wrk_new_h">Новый исполнитель</span>
+                <input
+                  class="sr"
+                  type="text"
+                  autocomplete="username"
+                  tabindex="-1"
+                  aria-hidden="true"
+                />
+                <div class="msg">
+                  <label
+                    class="msg-text"
+                    for="worker-name"
+                    data-t="wrk_name_label"
+                    >Название (например, Ноутбук дома)</label
+                  >
+                  <input
+                    class="fld"
+                    id="worker-name"
+                    name="worker-name"
+                    type="text"
+                    autocomplete="off"
+                    maxlength="60"
+                  />
+                </div>
+                <div class="msg">
+                  <label
+                    class="msg-text"
+                    for="worker-mode"
+                    data-t="wrk_mode_label"
+                    >Режим работы</label
+                  >
+                  <select class="fld" id="worker-mode" name="worker-mode">
+                    <option value="fake" data-t="wrk_mode_fake">
+                      Тестовый ИИ (готовые ответы)
+                    </option>
+                    <option value="api" data-t="wrk_mode_api">
+                      Настоящий ИИ
+                    </option>
+                  </select>
+                </div>
+                <div class="msg">
+                  <label
+                    class="msg-text"
+                    for="worker-password"
+                    data-t="wrk_password_label"
+                    >Ваш пароль для подтверждения</label
+                  >
+                  <input
+                    class="fld"
+                    id="worker-password"
+                    name="worker-password"
+                    type="password"
+                    autocomplete="current-password"
+                    maxlength="128"
+                  />
+                  <p class="msg-text" data-t="wrk_password_hint">
+                    Пароль нужен и чтобы создать токен, и чтобы отозвать его.
+                  </p>
+                </div>
+                <div class="msg" id="worker-code-row" hidden>
+                  <p class="msg-text" id="worker-prompt" role="status"></p>
+                  <label class="msg-text" for="worker-code" data-t="auth_f_code"
+                    >Код из приложения или резервный код</label
+                  >
+                  <input
+                    class="fld"
+                    id="worker-code"
+                    name="worker-code"
+                    type="text"
+                    autocomplete="one-time-code"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    maxlength="24"
+                  />
+                </div>
+                <div class="msg-acts">
+                  <button
+                    type="submit"
+                    class="btn"
+                    id="worker-create"
+                    data-t="wrk_create"
+                  >
+                    Создать
+                  </button>
+                </div>
+              </form>
+              <div class="msg" id="worker-result" hidden>
+                <span class="lbl" data-t="wrk_token_label"
+                  >Токен нового исполнителя</span
+                >
+                <code class="fld wrap-any" id="worker-token" hidden></code>
+                <p
+                  class="msg-text"
+                  id="worker-token-note"
+                  data-t="wrk_token_once"
+                >
+                  Скопируйте токен сейчас: больше он показан не будет.
+                </p>
+                <p class="msg-text" data-t="wrk_token_use">
+                  Он нужен программе-исполнителю. Не пересылайте его в чатах и
+                  никому не показывайте.
+                </p>
+                <div class="msg-acts">
+                  <button
+                    type="button"
+                    class="btn"
+                    id="worker-token-copy"
+                    data-t="wrk_token_copy"
+                  >
+                    Скопировать токен
+                  </button>
+                </div>
+                <p class="msg-text" id="worker-copy-note" role="status"></p>
+              </div>
+            </section>
           </div>
           <div class="msg" hidden>
             <span class="lbl" data-t="auth_label_error">Не получилось</span>

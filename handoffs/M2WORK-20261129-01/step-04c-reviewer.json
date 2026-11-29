@@ -1,0 +1,87 @@
+{
+  "handoff_id": "step04c-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "04c",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M2WORK-20261129-01/step-04c-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-05b-code-fixer.json (the round: change -> file -> proof; its questions)",
+      "decisions/0142 Additions 9 and 10",
+      "handoffs/M2WORK-20261129-01/step-04b-reviewer.json (your previous pass)",
+      "docs/design/M2WORK-queue-worker.md section 'Changes after the re-checks (step 05b)'",
+      "the code: git diff 2de0037..575ccf3 -- app"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "rework_of": "handoffs/M2WORK-20261129-01/step-04b-reviewer.json",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-04c-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer re-checks the same diff"
+    ]
+  },
+  "task": {
+    "description": "WF-02, REVIEWER narrow re-check of fix round 2 of task M2.4 (diff 2de0037..575ccf3 only, plus whatever it touches): on a fresh clone in <scratch> verify that Addition 9 is met exactly (an honest crossing by the live holder is booked and ends the job failed/budget in the same transaction, answered 200 with budget true; every other crossing refused with nothing booked; capped jobs never claimed; a retryable fail at the cap ends budget; a claim returned after the stop handed back with no provider call), that no earlier protection regressed (the 45 USD after done, the fence 409s, concurrent posts under the row lock, the one 401, the unknown-token limit), and that the new SPEND_USD_MAX and the budget answer leak nothing and break no shared rule. Re-run your previous reproductions. prettier, eslint, tsc over app/. Numbered findings, PASS or FAIL. result.status COMPLETED. Be economical: this is a narrow pass. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T21:12:54Z",
+  "started_at": "2026-11-29T21:12:55Z",
+  "completed_at": "2026-11-29T21:20:31Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-29T21:19:03Z",
+    "verdict": "PASS",
+    "summary": "WF-02 step 4 narrow re-check (04c) of fix round 2 of task M2.4, commit 575ccf3, against decisions/0142 Additions 9 and 10, the design section 'Changes after the re-checks (step 05b)' and my previous pass (04b). The whole diff 2de0037..575ccf3 -- app (5 files) was read with the functions it touches. PASS: Addition 9 is met as Addition 10 reads it, no earlier protection regressed, nothing new leaks; two Low remarks and one note for ORCH. Addition 9 point by point: (1) honest crossing: capStanding (services/jobs.js) gives over = added > 0 and total > cap in whole micro-dollars (a booked or repeated ref adds nothing); complete over the cap runs finishFail(budget, no requeue) under the full fence instead of finishDone, books, answers 200 {ok:true,budget:true}; fail over the cap stores budget whatever the category, requeued false; /spend over the cap books only when S8's row is leased to this worker and epoch and not expired, then S12 failOverCap ends it failed/budget in the same transaction; measured X1/X3/X5 (fix2-server ALL OK) and end to end through the real client and loop (fix2-loop L5: exit 0, failed:budget, ledger 1.6, no unbooked file). (2) every other crossing refused whole: after done or failed, after the sweep's requeue and on an expired lease 422 invalid_spend, nothing booked; another worker or an older epoch 409 lease_lost before the cap is read (Addition 10 keeps 409). (3) the claim (S2) and the poll hint (S10) exclude a job whose booked total is above 0 and at or over its cap; a retryable fail at the cap ends budget; the sweep (S1) ends an expired lease at its cap failed/budget (Addition 10). (4) a claim answered after the stop is handed back by fail timeout with spend [] before the demo rule, the guard and the provider: rev2 P2 now 0 provider runs and exit 0 s (was 1 run, 100 s). (5) both comments fixed. No regression: the 45 USD after done still refused (X2: 30 x 422, ledger 0.02; 20 x 1.5 in one post 422); the fence 409s (X1 repeat complete 409, X5 older epoch and other worker 409); concurrent posts under the row lock (X3: three posts of 1.0 on cap 1.5 in all 6 orders, one booked crossing, one refusal); the one 401 and the unknown-token limit (05a fix-server F2: 60 x the byte-equal 401, the 61st 429 with Retry-After, another address and a malformed token 401, the next minute 401); the stop path bounds (P3 115 s, P4 exit 5 at 115 s, T1/T2 unchanged). SPEND_USD_MAX (999999.999999 = the largest value of numeric(12,6)) is plain data in the served rule; no page of app/public imports spend.js; check-public clean; it turns the 500 of a huge usd into the 422 'usd' (X7); the worker's api prices cannot produce an entry near it. The budget answer is one boolean, sent only with a 200 to the caller whose post ended the job (the lease holder, or the last epoch's holder whose 422/200 split existed already); it names no cap, total or other job.",
+    "findings": [
+      {
+        "id": 1,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/worker/loop.js:723-728 (runJob, the stop hand-back) with app/server/services/jobs.js:409-416 (fail: requeue = retryable and attempts < max_attempts)",
+        "what": "Addition 9 says the job is handed back 'as interrupted'; the code hands it back as a fail of category timeout (the worker routes have no interrupted category). The claim already counted an attempt, so the owner's stop costs the job one attempt with no run: at its last attempt the job ends failed/timeout although nothing ran; a build (not claimable with the real registry today) would end failed/timeout where the sweep gives interrupted. Not a regression: before 575ccf3 the same job ran to the end of the grace and ended the same way. The fixer did not list it as a reading.",
+        "fix": "ORCH: accept timeout as the nearest form and record it, or later (with M5 or the build milestone) give the hand-back of a stop its own server rule (the attempt returned, interrupted for a build). TEST-DESIGNER: assert the category timeout and the attempts after the stop hand-back as built."
+      },
+      {
+        "id": 2,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/server/services/jobs.js:462-464 (bookSpend: expired lease -> 422) with app/worker/loop.js ANSWERS (complete 409 -> keep; spend 422 -> exit 5)",
+        "what": "An honest crossing whose lease expired before its hand-back (contact lost longer than the lease) still ends the old way: complete 409 lease_lost, the entries kept, the /spend of the last epoch refused 422, the worker exits 5 with the unbooked file; the sweep, which sees only the booked total below the cap, requeues the job and one more paid attempt may follow. As Addition 9 writes it (an expired lease is refused) and bounded: that next attempt's crossing is booked and ends the job budget. Found by reading with X5 (expired crossing /spend -> 422) and the ANSWERS rows; not measured end to end.",
+        "fix": "No change now. Name it with the M5 residuals of Addition 10 (a sane bound per entry, the late /spend at exactly the cap)."
+      }
+    ],
+    "self_check": [
+      "fresh clone: git clone -q -c core.autocrlf=false of the Sai repository into <scratch>/m2work-04c/sai; git rev-parse HEAD -> 575ccf31a8cb2bff56551d5f3fc807672c8b1ee8; node -v -> v22.23.4 (Node 22 first on PATH); cd app && npm ci --no-audit --no-fund -> added 110 packages",
+      "cd app: npx prettier --check . -> All matched files use Prettier code style!; npx eslint . --max-warnings 0 -> exit 0; npx tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> app/public is clean; node scripts/vendored.js -> 1 file matches its source",
+      "my reproductions re-run on the clone (outputs in <scratch>/m2work-04c/out): rev-loop T1 exit 4, 0 health, 0 contact_lost; T2 exit 0 ms after the stop; T3 exit 0 s, one fail, no unbooked file (the job is handed back before the provider, the intended change of Low 2); rev2 P1 0 health; P1b 1 health, contact_lost, contact_back (as the corrected comment says); P2 0 provider runs after the stop, exit 0 s, events [start, stopping, claimed, failed:timeout, exit]; P3 115 s, 1 unbooked file; P4 exit 5 at 115 s; P5 completes; P6 8 heartbeats over 140 s, abort",
+      "the fixer's trials on my clone: fix2-server 52 checks ALL OK (X1-X8); fix2-loop 6 ALL OK (L1-L5); 05a fix-server (the copy with only the intended over-cap step changed) 23 ALL OK incl. F2; trial-app (patched the same way) 172 ALL OK; recheck-server (patched) 18 ALL OK; server-attack (patched) 87 of 91 with the same 4 failures it had before this round (toString category 400, revoked worker 429 under the per-address limit, the log tag, ALLOW_FAKE config); trial-db 54 ALL OK; trial-loop 22 ALL OK; 05a fix-loop 9 ALL OK",
+      "reading: S2 and S10 cap subquery 'not exists (select 1 from spend_ledger l where l.job_id = j2.id having sum(l.usd) > 0 and sum(l.usd) >= j2.cap_usd)' runs on PGlite under the migrated roles (X6 proves the skip), served by the (job_id, ref) key; S1 'for update of x skip locked' in the FROM subquery; S8 for update then capStanding then S12 or S5/S6 then the inserts in one transaction (READ COMMITTED, the order of 04b unchanged); microUsd of 20 x SPEND_USD_MAX is 2e13, a safe integer",
+      "erosion and trace search over the added lines of git diff 2de0037..575ccf3 -- app (.skip(, .todo(, TODO, FIXME, eslint-disable, ts-ignore, ts-nocheck, || true, secret forms, paths of this computer) -> empty (exit 1); 0 CR in the 10 files of the commit; the commit touches only the 05b write set plus records",
+      "gh run list --workflow app.yml --limit 4 -> newest 46255001820 (success, main); no CI run on 575ccf3 yet; the concurrent pg case (real connections) is proved here only by reading and PGlite",
+      "cd tools && npm run -s traces -> exit 0; npm run -s handoffs-check -> exit 0 (run after this result was written)"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "FOR_ORCH",
+        "text": "Low 1 (the stop hand-back as timeout spends an attempt; 'interrupted' of Addition 9 is not a worker category) and Low 2 (a late honest crossing on an expired lease still exits 5 and may be paid once more) are recorded for ORCH's decision; neither blocks TEST-DESIGNER."
+      },
+      {
+        "id": "I2",
+        "kind": "FOR_ORCH",
+        "text": "The concurrency of the crossing (two /spend posts, a /spend with a complete, two claimers with a late /spend at the cap) is proved on PGlite (one connection) and by reading; the CR (pg) cases of the 05b design section are the real proof at step 5, and no CI run exists on 575ccf3 yet."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
