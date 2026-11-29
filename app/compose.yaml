@@ -26,5 +26,38 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  # The worker container (REQ-119; the code design M2WORK, 4.11.2): started only with `--profile worker`. Its secrets
+  # are files in one read-only folder of the host named by SAI_WORKER_SECRETS_DIR (worker_token, and
+  # anthropic_api_key in mode api); no token or key is a variable. On a host that runs only the worker, compose
+  # still reads db and web, so the guide sets POSTGRES_PASSWORD, APP_DB_PASSWORD and SECRET_PEPPER to the
+  # placeholder unused-on-worker-host on the same command line (they reach no service of the worker).
+  worker:
+    profiles: ["worker"]
+    build:
+      context: ..
+      dockerfile: app/Dockerfile.worker
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    restart: "no"
+    stop_grace_period: 120s
+    environment:
+      SAI_APP_URL: ${SAI_APP_URL:-}
+      SAI_WORKER_MODE: ${SAI_WORKER_MODE:-fake}
+      SAI_WORKER_HOME: /var/lib/sai-worker
+      SAI_WORKER_TOKEN_FILE: /run/secrets/sai/worker_token
+      SAI_ANTHROPIC_API_KEY_FILE: /run/secrets/sai/anthropic_api_key
+      SAI_MODEL: ${SAI_MODEL:-}
+    volumes:
+      - worker-home:/var/lib/sai-worker
+      - type: bind
+        source: ${SAI_WORKER_SECRETS_DIR:-/nonexistent-sai-worker-secrets}
+        target: /run/secrets/sai
+        read_only: true
+        bind:
+          create_host_path: false
 volumes:
   db-data:
+  worker-home:

@@ -108,21 +108,20 @@ export const KINDS = Object.freeze({
 });
 
 /**
- * Whether `name` is a registered kind.
- * @param {unknown} name
- * @returns {boolean}
+ * A registry of kinds: the frozen KINDS above by default; the server and the worker may pass their own (the code
+ * design M2WORK, C2: the tests plant one that also holds build).
+ * @typedef {Readonly<Record<string, Kind>>} KindRegistry
  */
-export function isKind(name) {
-  return typeof name === "string" && Object.hasOwn(KINDS, name);
-}
 
 /**
- * The registered kind of a name.
- * @param {string} name
- * @returns {Kind}
+ * Whether `name` is a kind of the registry.
+ * @param {unknown} name
+ * @param {KindRegistry} [kinds]
+ * @returns {boolean}
  */
-const kindOf = (name) =>
-  /** @type {Readonly<Record<string, Kind>>} */ (KINDS)[name];
+export function isKind(name, kinds = KINDS) {
+  return typeof name === "string" && Object.hasOwn(kinds, name);
+}
 
 /**
  * @param {unknown} value
@@ -208,25 +207,27 @@ function check(value, shape, path) {
 }
 
 /**
- * The first finding of a payload of a kind, or null when the payload is good.
+ * The first finding of a payload of a kind of the registry, or null when the payload is good.
  * @param {string} kind
  * @param {unknown} value
+ * @param {KindRegistry} [kinds]
  * @returns {Finding | null}
  */
-export function validatePayload(kind, value) {
-  if (!isKind(kind)) return { path: "$", rule: "kind" };
-  return check(value, kindOf(kind).payload, "$");
+export function validatePayload(kind, value, kinds = KINDS) {
+  if (!isKind(kind, kinds)) return { path: "$", rule: "kind" };
+  return check(value, kinds[kind].payload, "$");
 }
 
 /**
- * The first finding of a result of a kind, or null when the result is good.
+ * The first finding of a result of a kind of the registry, or null when the result is good.
  * @param {string} kind
  * @param {unknown} value
+ * @param {KindRegistry} [kinds]
  * @returns {Finding | null}
  */
-export function validateResult(kind, value) {
-  if (!isKind(kind)) return { path: "$", rule: "kind" };
-  return check(value, kindOf(kind).result, "$");
+export function validateResult(kind, value, kinds = KINDS) {
+  if (!isKind(kind, kinds)) return { path: "$", rule: "kind" };
+  return check(value, kinds[kind].result, "$");
 }
 
 /**
@@ -279,12 +280,14 @@ function schemaOf(shape) {
 }
 
 /**
- * The JSON Schema of the result of a kind, for the structured answer of the model. A name that is not a
- * registered kind throws a RangeError.
+ * The JSON Schema of the result of a kind of the registry, for the structured answer of the model. A name that
+ * is not a kind of the registry throws a RangeError.
  * @param {string} kind
+ * @param {KindRegistry} [kinds]
  * @returns {Record<string, unknown>}
  */
-export function apiSchema(kind) {
-  if (!isKind(kind)) throw new RangeError(`not a registered kind: ${kind}`);
-  return schemaOf(kindOf(kind).result);
+export function apiSchema(kind, kinds = KINDS) {
+  if (!isKind(kind, kinds))
+    throw new RangeError(`not a registered kind: ${kind}`);
+  return schemaOf(kinds[kind].result);
 }

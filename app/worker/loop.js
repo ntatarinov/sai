@@ -1,0 +1,979 @@
+import { KINDS } from "../public/shared/ai/schemas.js";
+import {
+  APP_CODES,
+  backoffMs,
+  BACKOFF_MAX_MS,
+  retryAfterWaitMs,
+  WORKER_VERSION,
+} from "./client.js";
+import { WorkerError } from "./errors.js";
+
+// The loop of the worker (REQ-119 criteria 2 and 3; the code design M2WORK, 4.10.4; decisions/0142 Addition 3). One
+// job at a time: claim with the kinds of the mode's provider, run it with a heartbeat, hand back the result or the
+// failure with its spend, post the spend of a lost lease to /spend. Each turn runs the same checks in a fixed order,
+// also while spend is pending: (1) the guard, (2) the idle exit, (3) the contact rule (no claim and no post while
+// the app has not answered for CONTACT_PAUSE_MS; a health probe instead), (4) the pending spend post, (5) the STOP
+// file, (6) the claim, sent only with nothing pending. Every answer of the app is read by one closed table, ANSWERS
+// (route × status → action, log line, exit): a refused hand-back stops the worker with a closed exit code after
+// its spend entries are written to an unbooked file of logs/ (fail closed: never dropped, never repeated). Every
+// exit first writes the entries still pending to the unbooked file. The clock, the timers, the client, the file
+// system, the provider and the log are injected.
+
+export { BACKOFF_MAX_MS };
+
+/** With no successful answer of the app for this long, no claim and no spend post is sent (C18). */
+export const CONTACT_PAUSE_MS = 60000;
+
+/** With no successful answer of the app for this long, the running job is aborted and not completed. */
+export const CONTACT_ABORT_MS = 150000;
+
+/** The interval of the heartbeat of a running job. */
+export const HEARTBEAT_MS = 20000;
+
+/**
+ * After SIGINT or SIGTERM a running job may finish for this long; then it is aborted and failed as retryable
+ * (below the stop_grace_period of 120 s of the compose service, so the fail is sent before the kill).
+ */
+export const STOP_GRACE_MS = 100000;
+
+/** The wait between claims before the app has named one. */
+export const DEFAULT_POLL_MS = 30000;
+
+/** The exit codes of the worker (4.10.3), a closed list. */
+export const EXIT_CODES = Object.freeze({
+  stopped: 0,
+  unexpected: 1,
+  start_refused: 2,
+  guard_tampered: 3,
+  token_refused: 4,
+  spend_refused: 5,
+  result_refused: 6,
+  request_refused: 7,
+});
+
+/** The statuses of a refused request (no content rule involved). */
+const REFUSED = Object.freeze([400, 404, 413, 415]);
+
+/**
+ * One row of the table of the app's answers.
+ * @typedef {object} AnswerRow
+ * @property {"any" | "claim" | "heartbeat" | "complete" | "fail" | "spend"} route
+ * @property {readonly number[] | "server" | "other"} statuses "server": a 5xx or status 0 (no answer)
+ * @property {string | null} appCode the error code of the body the row asks for, or any
+ * @property {"exit" | "retry_after" | "backoff" | "ok" | "lease_lost" | "unbookable" | "refuse"} action
+ * @property {string | null} event the log event
+ * @property {string | null} code the log code; null: the code of the answer
+ * @property {number | null} exit the exit code, or none
+ */
+
+/**
+ * @param {AnswerRow["route"]} route
+ * @param {AnswerRow["statuses"]} statuses
+ * @param {string | null} appCode
+ * @param {AnswerRow["action"]} action
+ * @param {string | null} event
+ * @param {string | null} code
+ * @param {number | null} exit
+ * @returns {Readonly<AnswerRow>}
+ */
+const row = (route, statuses, appCode, action, event, code, exit) =>
+  Object.freeze({ route, statuses, appCode, action, event, code, exit });
+
+/**
+ * The answers of the app (the table of 4.10.4), read from the top: the first row of the route (or of "any")
+ * whose statuses and code match decides. The last row of each route is «any other status».
+ */
+export const ANSWERS = Object.freeze([
+  row("any", Object.freeze([401]), null, "exit", "exit", "token_refused", 4),
+  row(
+    "any",
+    Object.freeze([429]),
+    null,
+    "retry_after",
+    "backoff",
+    "rate_limited",
+    null,
+  ),
+  row("any", "server", null, "backoff", "backoff", null, null),
+  row("claim", Object.freeze([200, 204]), null, "ok", "claimed", null, null),
+  row("claim", REFUSED, null, "refuse", "refused", "request_refused", 7),
+  row("heartbeat", Object.freeze([200]), null, "ok", null, null, null),
+  row(
+    "heartbeat",
+    Object.freeze([409]),
+    null,
+    "lease_lost",
+    "lease_lost",
+    "lease_lost",
+    null,
+  ),
+  row("heartbeat", REFUSED, null, "refuse", "refused", "request_refused", 7),
+  row("complete", Object.freeze([200]), null, "ok", "completed", null, null),
+  row("fail", Object.freeze([200]), null, "ok", "failed", null, null),
+  row(
+    "complete",
+    Object.freeze([409]),
+    null,
+    "lease_lost",
+    "lease_lost",
+    "lease_lost",
+    null,
+  ),
+  row(
+    "fail",
+    Object.freeze([409]),
+    null,
+    "lease_lost",
+    "lease_lost",
+    "lease_lost",
+    null,
+  ),
+  row(
+    "complete",
+    Object.freeze([422]),
+    "invalid_spend",
+    "refuse",
+    "refused",
+    "spend_refused",
+    5,
+  ),
+  row(
+    "fail",
+    Object.freeze([422]),
+    "invalid_spend",
+    "refuse",
+    "refused",
+    "spend_refused",
+    5,
+  ),
+  row(
+    "complete",
+    Object.freeze([...REFUSED, 422]),
+    null,
+    "refuse",
+    "refused",
+    "result_refused",
+    6,
+  ),
+  row(
+    "fail",
+    Object.freeze([...REFUSED, 422]),
+    null,
+    "refuse",
+    "refused",
+    "result_refused",
+    6,
+  ),
+  row("spend", Object.freeze([200]), null, "ok", "spend_posted", null, null),
+  row(
+    "spend",
+    Object.freeze([409]),
+    null,
+    "unbookable",
+    "lease_lost",
+    "spend_unbookable",
+    null,
+  ),
+  row(
+    "spend",
+    Object.freeze([...REFUSED, 422]),
+    null,
+    "refuse",
+    "refused",
+    "spend_refused",
+    5,
+  ),
+  row("claim", "other", null, "refuse", "refused", "request_refused", 7),
+  row("heartbeat", "other", null, "refuse", "refused", "request_refused", 7),
+  row("complete", "other", null, "refuse", "refused", "result_refused", 6),
+  row("fail", "other", null, "refuse", "refused", "result_refused", 6),
+  row("spend", "other", null, "refuse", "refused", "spend_refused", 5),
+]);
+
+/** @typedef {import("./client.js").Answer} Answer */
+/** @typedef {import("./client.js").Client} Client */
+/** @typedef {import("./providers/contract.js").Provider} Provider */
+/** @typedef {import("./providers/contract.js").SpendEntry} SpendEntry */
+/** @typedef {import("./providers/contract.js").Job} Job */
+/** @typedef {import("./log.js").LogEntry} LogEntry */
+
+/**
+ * The row of the table that decides an answer. `malformed` (a 200 whose body is not of its form) reads the
+ * answer as «any other status» of its route.
+ * @param {"claim" | "heartbeat" | "complete" | "fail" | "spend"} route
+ * @param {Answer} answer
+ * @param {boolean} [malformed]
+ * @returns {Readonly<AnswerRow>}
+ */
+export function decide(route, answer, malformed = false) {
+  const status = answer.status;
+  const code = "code" in answer ? answer.code : undefined;
+  for (const r of ANSWERS) {
+    if (r.route !== route && r.route !== "any") continue;
+    if (malformed) {
+      if (r.statuses === "other" && r.route === route) return r;
+      continue;
+    }
+    const fits =
+      r.statuses === "other" ||
+      (r.statuses === "server"
+        ? status === 0 || status >= 500
+        : r.statuses.includes(status));
+    if (fits && (r.appCode === null || r.appCode === code)) return r;
+  }
+  throw new TypeError("the table of answers has no row");
+}
+
+/**
+ * @typedef {object} LoopFs
+ * @property {(p: string) => Promise<boolean>} exists whether a name exists (a link counts; never followed)
+ * @property {(p: string, text: string) => Promise<void>} writeNew an exclusive create (`wx`), never through a link;
+ *   rejects with code EEXIST when the name exists
+ * @property {(from: string, to: string) => Promise<void>} rename
+ */
+
+/**
+ * @typedef {object} LoopDeps
+ * @property {import("./config.js").WorkerConfig} config
+ * @property {Client} client
+ * @property {Provider} provider
+ * @property {import("./providers/contract.js").ProviderConfig} providerConfig
+ * @property {typeof fetch} fetch the transport of the provider's outbound call
+ * @property {() => number} clock ms since the epoch
+ * @property {{ sleep: (ms: number, signal: AbortSignal) => Promise<void> }} timers sleep resolves after ms or as
+ *   soon as the signal aborts
+ * @property {LoopFs} fs
+ * @property {{ line: (entry: LogEntry) => void }} log
+ * @property {() => Promise<null | "guard_tampered">} verifyGuard
+ * @property {Answer} [firstClaim] the 200 or 204 answer of the first claim of the start checks
+ * @property {import("../public/shared/ai/schemas.js").KindRegistry} [kinds]
+ */
+
+/**
+ * A spend post still to send: the entries of one job and epoch (at most 20).
+ * @typedef {{ jobId: string, epoch: number, spend: SpendEntry[], lastStatus: number, lastCode: string }} Pending
+ */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const LEASE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const SPEND_PER_POST = 20;
+const TICK = Symbol("tick");
+
+/**
+ * @param {unknown} v
+ * @param {number} min
+ * @param {number} max
+ */
+const wholeIn = (v, min, max) =>
+  typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
+
+/**
+ * Whether a 200 answer of the claim has the form of 4.4.3 W1.
+ * @param {any} b
+ */
+const claimForm = (b) =>
+  b !== null &&
+  typeof b === "object" &&
+  b.job !== null &&
+  typeof b.job === "object" &&
+  typeof b.job.id === "string" &&
+  UUID.test(b.job.id) &&
+  typeof b.job.kind === "string" &&
+  typeof b.job.org_kind === "string" &&
+  wholeIn(b.job.attempt, 1, 1000) &&
+  b.job.payload !== null &&
+  typeof b.job.payload === "object" &&
+  typeof b.lease_token === "string" &&
+  LEASE_TOKEN.test(b.lease_token) &&
+  wholeIn(b.epoch, 1, 2147483647) &&
+  wholeIn(b.next_poll_ms, 0, 3600000);
+
+/**
+ * The compact UTC stamp of a time: 20261129T183839Z.
+ * @param {number} ms
+ */
+const stampOf = (ms) =>
+  new Date(ms)
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+
+/**
+ * @param {LoopDeps} deps
+ * @returns {{ run: () => Promise<number>, stop: () => void }}
+ */
+export function createWorker(deps) {
+  const { config, client, provider, clock, fs, log } = deps;
+  const kinds = deps.kinds ?? KINDS;
+  const logs = `${config.home}/logs`;
+  const stopFile = `${config.home}/STOP`;
+  const idleMs = config.idleExitMin * 60000;
+  const claimBody = Object.freeze({
+    version: WORKER_VERSION,
+    kinds: [...provider.kinds],
+  });
+
+  let stopping = false;
+  /** @type {number | null} */
+  let stopAt = null;
+  /** @type {Set<AbortController>} */
+  const sleeping = new Set();
+  let lastContact = clock();
+  let contactLost = false;
+  let failures = 0;
+  let idleSince = clock();
+  let pollMs = DEFAULT_POLL_MS;
+  let stopSeen = false;
+  /** @type {number | null} */
+  let drainExit = null;
+  /** @type {Pending[]} */
+  let pending = [];
+  /** @type {Answer | null} */
+  let nextAnswer = deps.firstClaim ?? null;
+
+  /**
+   * A wait that a stop ends early.
+   * @param {number} ms
+   */
+  async function pause(ms) {
+    if (ms <= 0) return;
+    const c = new AbortController();
+    sleeping.add(c);
+    try {
+      await deps.timers.sleep(ms, c.signal);
+    } finally {
+      sleeping.delete(c);
+    }
+  }
+
+  /**
+   * Counts an answer for the contact and the backoff: a 5xx or no answer is a failure, any other answer is
+   * contact.
+   * @param {Answer} a
+   */
+  function note(a) {
+    if (a.status === 0 || a.status >= 500) {
+      failures += 1;
+      return;
+    }
+    failures = 0;
+    lastContact = clock();
+    if (contactLost) {
+      contactLost = false;
+      log.line({ event: "contact_back" });
+    }
+  }
+
+  /** @param {Answer} a */
+  const codeOf = (a) =>
+    "error" in a ? a.error : /** @type {any} */ (a.code ?? "other");
+
+  /** @param {Answer} a @returns {number} */
+  function backoff(a) {
+    const ms = backoffMs(failures);
+    log.line({
+      level: "warn",
+      event: "backoff",
+      code: codeOf(a),
+      status: a.status,
+      ms,
+    });
+    return ms;
+  }
+
+  /** @param {Answer} a @returns {number} */
+  function rateLimited(a) {
+    const ms = retryAfterWaitMs(/** @type {any} */ (a));
+    log.line({
+      level: "warn",
+      event: "backoff",
+      code: "rate_limited",
+      status: 429,
+      ms,
+    });
+    return ms;
+  }
+
+  /**
+   * Writes the entries of one job and epoch to `logs/unbooked-<stamp>-<job>-<epoch>.json`, whole or not at all
+   * (an exclusive create of a temporary name, then a rename); an existing name gets the suffix -2, -3 …
+   * @param {"refused" | "lease_lost" | "unposted"} reason
+   * @param {"spend" | "complete" | "fail"} route
+   * @param {number} status
+   * @param {string} code
+   * @param {string} jobId
+   * @param {number} epoch
+   * @param {SpendEntry[]} spend
+   */
+  async function writeUnbooked(
+    reason,
+    route,
+    status,
+    code,
+    jobId,
+    epoch,
+    spend,
+  ) {
+    const text = `${JSON.stringify(
+      {
+        ts: new Date(clock()).toISOString(),
+        reason,
+        route,
+        status,
+        code: APP_CODES.includes(code) ? code : "other",
+        job_id: jobId,
+        epoch,
+        spend,
+      },
+      null,
+      2,
+    )}\n`;
+    const base = `unbooked-${stampOf(clock())}-${jobId}-${epoch}`;
+    for (let n = 1; n <= 100; n += 1) {
+      const name = n === 1 ? base : `${base}-${n}`;
+      const final = `${logs}/${name}.json`;
+      const tmp = `${logs}/.${name}.tmp`;
+      try {
+        if (await fs.exists(final)) continue;
+        try {
+          await fs.writeNew(tmp, text);
+        } catch (err) {
+          if (/** @type {{ code?: unknown }} */ (err)?.code === "EEXIST")
+            continue;
+          throw err;
+        }
+        await fs.rename(tmp, final);
+        log.line({ event: "unbooked_kept", code: reason, job_id: jobId });
+        return;
+      } catch {
+        break;
+      }
+    }
+    log.line({
+      level: "warn",
+      event: "unbooked_kept",
+      code: "write_failed",
+      job_id: jobId,
+    });
+  }
+
+  /**
+   * Keeps the spend of a job and epoch for a post to /spend (at most 20 entries per post).
+   * @param {string} jobId
+   * @param {number} epoch
+   * @param {readonly SpendEntry[]} spend
+   */
+  function keep(jobId, epoch, spend) {
+    for (let i = 0; i < spend.length; i += SPEND_PER_POST)
+      pending.push({
+        jobId,
+        epoch,
+        spend: spend.slice(i, i + SPEND_PER_POST),
+        lastStatus: 0,
+        lastCode: "other",
+      });
+  }
+
+  /**
+   * Ends the run: the entries still pending go to the unbooked file as unposted, then the exit line.
+   * @param {number} code
+   * @param {string} [lineCode]
+   * @returns {Promise<number>}
+   */
+  async function finish(code, lineCode) {
+    const left = pending;
+    pending = [];
+    for (const e of left)
+      await writeUnbooked(
+        "unposted",
+        "spend",
+        e.lastStatus,
+        e.lastCode,
+        e.jobId,
+        e.epoch,
+        e.spend,
+      );
+    /** @type {LogEntry} */
+    const entry = {
+      level: code === 0 ? "info" : "error",
+      event: "exit",
+      exit_code: code,
+    };
+    if (lineCode !== undefined) entry.code = lineCode;
+    log.line(entry);
+    return code;
+  }
+
+  /** The exit of a stop or an idle exit: a heartbeat refusal before it keeps its code 7. */
+  const quietExit = () =>
+    drainExit === null ? finish(0) : finish(drainExit, "request_refused");
+
+  /**
+   * Posts the first pending entry (step 4).
+   * @returns {Promise<{ exit?: number, wait?: number }>}
+   */
+  async function postPending() {
+    const e = pending[0];
+    const a = await client.spend(e.jobId, { epoch: e.epoch, spend: e.spend });
+    note(a);
+    e.lastStatus = a.status;
+    e.lastCode = codeOf(a);
+    const booked =
+      a.status === 200 ? /** @type {any} */ (a).body?.booked : undefined;
+    const r = decide(
+      "spend",
+      a,
+      a.status === 200 && !wholeIn(booked, 0, SPEND_PER_POST),
+    );
+    switch (r.action) {
+      case "ok":
+        pending.shift();
+        log.line({
+          event: "spend_posted",
+          job_id: e.jobId,
+          code: booked === e.spend.length ? "booked" : "spend_replay",
+        });
+        return {};
+      case "unbookable":
+        pending.shift();
+        await writeUnbooked(
+          "lease_lost",
+          "spend",
+          a.status,
+          e.lastCode,
+          e.jobId,
+          e.epoch,
+          e.spend,
+        );
+        log.line({
+          level: "warn",
+          event: "lease_lost",
+          job_id: e.jobId,
+          code: "spend_unbookable",
+        });
+        return {};
+      case "retry_after":
+        return { wait: rateLimited(a) };
+      case "backoff":
+        return { wait: backoff(a) };
+      case "exit":
+        return { exit: await finish(4, "token_refused") };
+      default:
+        pending.shift();
+        await writeUnbooked(
+          "refused",
+          "spend",
+          a.status,
+          e.lastCode,
+          e.jobId,
+          e.epoch,
+          e.spend,
+        );
+        log.line({
+          level: "error",
+          event: "refused",
+          job_id: e.jobId,
+          code: "spend_refused",
+          status: a.status,
+        });
+        return { exit: await finish(5, "spend_refused") };
+    }
+  }
+
+  /**
+   * Hands a job back by complete or fail, by the table: retried on 5xx and no answer while the contact is fresh,
+   * after a 429 as it asks; a 409 keeps the spend for /spend; a refusal writes the spend to the unbooked file and
+   * ends the run.
+   * @param {"complete" | "fail"} route
+   * @param {Job} job
+   * @param {{ lease_token: string, epoch: number }} lease
+   * @param {Record<string, unknown> & { spend: SpendEntry[] }} body
+   * @returns {Promise<{ exit?: number }>}
+   */
+  async function handBack(route, job, lease, body) {
+    const payload = { ...lease, ...body };
+    for (;;) {
+      const a = await client[route](job.id, payload);
+      note(a);
+      const r = decide(route, a);
+      switch (r.action) {
+        case "ok":
+          if (route === "complete")
+            log.line({ event: "completed", job_id: job.id, kind: job.kind });
+          else
+            log.line({
+              event: "failed",
+              job_id: job.id,
+              kind: job.kind,
+              code: /** @type {string} */ (body.category),
+            });
+          return {};
+        case "retry_after":
+          await pause(rateLimited(a));
+          continue;
+        case "backoff": {
+          const ms = backoff(a);
+          if (clock() - lastContact >= CONTACT_PAUSE_MS) {
+            keep(job.id, lease.epoch, body.spend);
+            return {};
+          }
+          await pause(ms);
+          continue;
+        }
+        case "lease_lost":
+          log.line({
+            level: "warn",
+            event: "lease_lost",
+            job_id: job.id,
+            code: "lease_lost",
+          });
+          keep(job.id, lease.epoch, body.spend);
+          return {};
+        case "exit":
+          keep(job.id, lease.epoch, body.spend);
+          return { exit: await finish(4, "token_refused") };
+        default: {
+          const code = /** @type {string} */ (r.code);
+          if (body.spend.length > 0)
+            await writeUnbooked(
+              "refused",
+              route,
+              a.status,
+              codeOf(a),
+              job.id,
+              lease.epoch,
+              body.spend,
+            );
+          log.line({
+            level: "error",
+            event: "refused",
+            job_id: job.id,
+            code,
+            status: a.status,
+          });
+          return { exit: await finish(/** @type {number} */ (r.exit), code) };
+        }
+      }
+    }
+  }
+
+  /**
+   * Runs one claimed job with its heartbeat, then hands it back.
+   * @param {any} body the 200 answer of the claim
+   * @returns {Promise<{ exit?: number }>}
+   */
+  async function runJob(body) {
+    /** @type {Job} */
+    const job = body.job;
+    const lease = { lease_token: body.lease_token, epoch: body.epoch };
+    log.line({
+      event: "claimed",
+      job_id: job.id,
+      kind: provider.kinds.includes(job.kind) ? job.kind : undefined,
+    });
+    try {
+      // The worker's half of the demo rule (decisions/0127 Ж): no run of a customer's job in mode fake.
+      if (
+        config.mode === "fake" &&
+        job.org_kind !== "owner" &&
+        !config.allowFake
+      )
+        return await handBack("fail", job, lease, {
+          category: "mode_forbidden",
+          spend: [],
+        });
+      if (!provider.kinds.includes(job.kind))
+        return await handBack("fail", job, lease, {
+          category: "invalid_input",
+          spend: [],
+        });
+      if ((await deps.verifyGuard()) !== null) {
+        log.line({ level: "error", event: "guard_tampered" });
+        return { exit: await finish(3) };
+      }
+      const control = new AbortController();
+      const run = provider
+        .run(job, {
+          signal: control.signal,
+          config: deps.providerConfig,
+          fetch: deps.fetch,
+          clock,
+          kinds,
+        })
+        .then(
+          (outcome) => ({ outcome, error: null }),
+          (/** @type {unknown} */ error) => ({ outcome: null, error }),
+        );
+      /** @type {null | "lease_lost" | "halt" | "contact" | "token" | "refused" | "grace"} */
+      let reason = null;
+      let nextBeat = clock() + HEARTBEAT_MS;
+      /** @type {{ outcome: any, error: unknown } | null} */
+      let settled = null;
+      while (settled === null && reason === null) {
+        let until = Math.min(nextBeat, lastContact + CONTACT_ABORT_MS);
+        if (stopAt !== null) until = Math.min(until, stopAt + STOP_GRACE_MS);
+        const c = new AbortController();
+        sleeping.add(c);
+        const timer = deps.timers
+          .sleep(Math.max(0, until - clock()), c.signal)
+          .then(() => TICK);
+        const first = await Promise.race([run, timer]);
+        c.abort();
+        sleeping.delete(c);
+        if (first !== TICK) {
+          settled = /** @type {{ outcome: any, error: unknown }} */ (first);
+          break;
+        }
+        if (clock() - lastContact >= CONTACT_ABORT_MS) {
+          reason = "contact";
+          break;
+        }
+        if (stopAt !== null && clock() - stopAt >= STOP_GRACE_MS) {
+          reason = "grace";
+          break;
+        }
+        if (clock() < nextBeat) continue;
+        const a = await client.heartbeat(job.id, lease);
+        note(a);
+        const control2 =
+          a.status === 200 ? /** @type {any} */ (a).body?.control : undefined;
+        const r = decide(
+          "heartbeat",
+          a,
+          a.status === 200 && control2 !== "continue" && control2 !== "halt",
+        );
+        switch (r.action) {
+          case "ok":
+            if (control2 === "halt") {
+              log.line({ level: "warn", event: "halt", job_id: job.id });
+              reason = "halt";
+            } else nextBeat = clock() + HEARTBEAT_MS;
+            break;
+          case "retry_after":
+            nextBeat = clock() + rateLimited(a);
+            break;
+          case "backoff":
+            backoff(a);
+            nextBeat = clock() + HEARTBEAT_MS;
+            break;
+          case "lease_lost":
+            log.line({
+              level: "warn",
+              event: "lease_lost",
+              job_id: job.id,
+              code: "lease_lost",
+            });
+            reason = "lease_lost";
+            break;
+          case "exit":
+            reason = "token";
+            break;
+          default:
+            log.line({
+              level: "error",
+              event: "refused",
+              job_id: job.id,
+              code: "request_refused",
+              status: a.status,
+            });
+            reason = "refused";
+        }
+      }
+      if (reason !== null) {
+        control.abort();
+        settled = await run;
+      }
+      const done = /** @type {{ outcome: any, error: unknown }} */ (settled);
+      // The loop hands back what the provider answered; the app checks its content (a refusal is a closed exit).
+      // An outcome without its frame (ok, a spend list) is a program error of the provider.
+      if (
+        done.outcome !== null &&
+        (typeof done.outcome !== "object" ||
+          typeof done.outcome.ok !== "boolean" ||
+          !Array.isArray(done.outcome.spend))
+      )
+        throw new TypeError("a provider outcome outside its form");
+      /** @type {SpendEntry[]} */
+      const spend =
+        done.outcome !== null
+          ? done.outcome.spend
+          : done.error instanceof WorkerError
+            ? /** @type {SpendEntry[]} */ ([...done.error.spend])
+            : [];
+      if (
+        done.outcome === null &&
+        !(
+          reason !== null &&
+          done.error instanceof WorkerError &&
+          done.error.code === "E_ABORTED"
+        )
+      )
+        throw done.error;
+      if (
+        reason === "lease_lost" ||
+        reason === "halt" ||
+        reason === "contact"
+      ) {
+        keep(job.id, lease.epoch, spend);
+        return {};
+      }
+      if (reason === "token") {
+        keep(job.id, lease.epoch, spend);
+        return { exit: await finish(4, "token_refused") };
+      }
+      if (reason === "refused") {
+        keep(job.id, lease.epoch, spend);
+        drainExit = EXIT_CODES.request_refused;
+        return {};
+      }
+      if (reason === "grace")
+        return await handBack("fail", job, lease, {
+          category: "timeout",
+          spend,
+        });
+      const outcome = done.outcome;
+      if (outcome.ok)
+        return await handBack("complete", job, lease, {
+          result: outcome.result,
+          demo: outcome.demo,
+          spend,
+        });
+      /** @type {Record<string, unknown> & { spend: SpendEntry[] }} */
+      const failBody = { category: outcome.category, spend };
+      if (outcome.retryAfterMs !== undefined)
+        failBody.retry_after_s = Math.min(
+          Math.ceil(outcome.retryAfterMs / 1000),
+          3600,
+        );
+      const r = await handBack("fail", job, lease, failBody);
+      if (r.exit === undefined && outcome.stopWorker === true)
+        return { exit: await finish(4, "token_refused") };
+      return r;
+    } finally {
+      idleSince = clock();
+    }
+  }
+
+  /**
+   * Reads the answer of a claim (step 6).
+   * @param {Answer} a
+   * @returns {Promise<{ exit?: number, wait?: number }>}
+   */
+  async function onClaim(a) {
+    note(a);
+    const body = a.status === 200 ? /** @type {any} */ (a).body : null;
+    const r = decide("claim", a, a.status === 200 && !claimForm(body));
+    switch (r.action) {
+      case "ok": {
+        if (a.status === 204) {
+          pollMs = /** @type {any} */ (a).nextPollMs ?? DEFAULT_POLL_MS;
+          return { wait: pollMs };
+        }
+        const out = await runJob(body);
+        if (out.exit !== undefined) return out;
+        pollMs = body.next_poll_ms;
+        return { wait: pollMs };
+      }
+      case "retry_after":
+        return { wait: rateLimited(a) };
+      case "backoff":
+        return { wait: backoff(a) };
+      case "exit":
+        return { exit: await finish(4, "token_refused") };
+      default:
+        log.line({
+          level: "error",
+          event: "refused",
+          code: "request_refused",
+          status: a.status,
+        });
+        return { exit: await finish(7, "request_refused") };
+    }
+  }
+
+  /** @returns {Promise<number>} */
+  async function turns() {
+    log.line({ event: "start" });
+    for (;;) {
+      // (1) the guard.
+      if ((await deps.verifyGuard()) !== null) {
+        log.line({ level: "error", event: "guard_tampered" });
+        return finish(3);
+      }
+      if (stopping) return quietExit();
+      // (2) the idle exit.
+      if (nextAnswer === null && clock() - idleSince >= idleMs) {
+        log.line({ event: "idle_exit" });
+        return quietExit();
+      }
+      // (3) the contact rule: no claim and no post; a health probe at the backoff interval.
+      if (nextAnswer === null && clock() - lastContact >= CONTACT_PAUSE_MS) {
+        if (!contactLost) {
+          contactLost = true;
+          log.line({ level: "warn", event: "contact_lost" });
+        }
+        const h = await client.health();
+        if (h.status === 200) note(h);
+        else {
+          failures += 1;
+          await pause(backoff(h));
+        }
+        continue;
+      }
+      // (4) the pending spend, before any claim.
+      if (pending.length > 0) {
+        const out = await postPending();
+        if (out.exit !== undefined) return out.exit;
+        if (out.wait !== undefined) await pause(out.wait);
+        continue;
+      }
+      if (drainExit !== null) return finish(drainExit, "request_refused");
+      // (5) the STOP file: no claim while it stands.
+      if (nextAnswer === null && (await fs.exists(stopFile))) {
+        if (!stopSeen) {
+          stopSeen = true;
+          log.line({ event: "stop_file" });
+        }
+        await pause(pollMs);
+        continue;
+      }
+      stopSeen = false;
+      // (6) the claim.
+      const a = nextAnswer ?? (await client.claim(claimBody));
+      nextAnswer = null;
+      const out = await onClaim(a);
+      if (out.exit !== undefined) return out.exit;
+      if (out.wait !== undefined) await pause(out.wait);
+    }
+  }
+
+  return Object.freeze({
+    async run() {
+      try {
+        return await turns();
+      } catch (err) {
+        const left = pending;
+        pending = [];
+        for (const e of left)
+          await writeUnbooked(
+            "unposted",
+            "spend",
+            e.lastStatus,
+            e.lastCode,
+            e.jobId,
+            e.epoch,
+            e.spend,
+          );
+        throw err;
+      }
+    },
+    stop() {
+      if (!stopping) {
+        stopping = true;
+        stopAt = clock();
+        log.line({ event: "stopping" });
+      }
+      for (const c of sleeping) c.abort();
+    },
+  });
+}

@@ -54,3 +54,10 @@ The recommendation is taken for every question, О1 … О23, as written in sect
 - **I3:** the one line of `node-main.js` belongs to B5 (it needs `AppDeps.jobs`); the final tree is what CI proves.
 - **I4, I5, I6:** taken as the developer wrote them (the extra columns S4 returns, the kill switch read in S3, `minItems` in the json kind so an empty spend list is a 400, M49 equivalent); TEST-DESIGNER names them.
 - **FRONTEND-DEV I7:** the kind registry must be injectable (`deps.jobs.kinds`, design О1) for the server and the worker; the validators of `public/shared/ai/schemas.js` take the registry as an argument or the server passes its own. The worker step fixes this together with its own use.
+
+## Addition 6 — ORCH's answers to the build of the worker part (step 02b), 2026-11-30
+
+- **I2 (how the SDK sends the key):** measured against a local stub, the pinned SDK sent the key as `Authorization: Bearer`. REVIEWER and SECURITY-REVIEWER check that the worker passes the key as the SDK's `apiKey` (not as an auth token) and that the stub reflects the real SDK; the test then checks the header the pinned SDK really sends, whichever it is. No real call is made (G2, G6).
+- **I3:** REQ-119 criterion 4 wins over design 4.10.7: `scripted.check` refuses a missing config. Taken.
+- **I4, I6:** taken as written (no pre-check before hand-back; the named values).
+- **I5:** `services/jobs.js` must pass the injected kind registry to the validators (design О1, Addition 5); it goes to CODE-FIXER with the review findings, behaviour unchanged today.
