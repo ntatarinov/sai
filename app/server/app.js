@@ -12,12 +12,13 @@ import { newRequestId } from "./http/request-id.js";
 import { runWorkerPipeline } from "./http/worker-mw.js";
 import { loadIntake } from "./routes/demo.js";
 import { routeTable } from "./routes/index.js";
+import { POLL_HEADER } from "./routes/worker.js";
 
 // createApp(deps): the one Hono app of the Node server, Docker and the Vercel function (ARCH §0, §2).
 // Order: request id and log → headers → site gate (no database) → body limit → preview host → routes →
 // static files. The worker routes take the worker pipeline of http/worker-mw.js (the code design M2WORK, C1),
-// before any other rule; the routes that use the session cookie or a rate limit take the request pipeline of
-// http/auth-mw.js (the code design M2AUTH, 4.7); the others the path below as before.
+// before the session pipeline (takesPipeline); the routes that use the session cookie or a rate limit take the
+// request pipeline of http/auth-mw.js (the code design M2AUTH, 4.7); the others the path below as before.
 
 // The Vercel entry imports only this file and config.js (ARCH §2.2), so the address rule is re-exported here.
 export { vercelClientIp } from "./http/client-ip.js";
@@ -234,6 +235,7 @@ export function createApp(deps) {
             headers: c.req.raw.headers,
             params: c.req.param(),
             bodyBytes: c.get("body"),
+            clientIp: clientIpOf(c.env),
             startedAt,
             noteActor: (kind) => {
               tag.actor = kind;
@@ -242,7 +244,7 @@ export function createApp(deps) {
           // A 204 carries no body (Node's Response refuses one): the poll hint goes in its header.
           if (out.status === 204) {
             const hint = (out.headers ?? []).find(
-              ([name]) => name === "Sai-Next-Poll-Ms",
+              ([name]) => name === POLL_HEADER,
             );
             return c.body(null, 204, hint ? { [hint[0]]: hint[1] } : {});
           }

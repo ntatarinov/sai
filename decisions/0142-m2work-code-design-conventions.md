@@ -72,3 +72,10 @@ One CODE-FIXER round (step 05a) fixes all of this; both reviewers check it again
 - **SECURITY I2 — the cap (changes the О18 residual):** the cap of a job is checked against the job's total booked spend, not per entry: a spend post whose entries would take the job's total above the cap of its kind is refused as a whole (422), so the last epoch cannot book past the cap after `done`. The per-entry form of О18 is withdrawn; nothing else of M5's caps is pulled forward.
 - **SECURITY I3:** an API answer without a message id is a provider error (`invalid_output`), never a spend ref `msg:`.
 - **SECURITY I1:** the security-invariants rows name tests TEST-DESIGNER writes at step 5; the `TABLES` list of `app/test/fixtures/auth.js` gains the three tables there.
+
+## Addition 8 — ORCH's answers to the fixes of step 05a, 2026-11-30
+
+- The fixer's two choices are taken: unknown or revoked worker tokens are limited to 60 a minute per client address; `verifyGuard` compares the owner of `logs/`, `guard.log` and `quarantine/` with the owner of `bin/`.
+- An API answer without a usable id books no usage: a named residual until M5 (no real call before G2 and G6).
+- The older design texts the fixes supersede (S8 «a plain read», the per-entry cap of О18, 4.10.3 `0o004`, 4.10.4 step (3), 4.10.5 the quarantine name, WPA-7 `x-api-key`) are read through the section «Changes after the reviews (step 05a)»; DOC-UPDATER marks them as history at step 10, and adds to security-invariants row 23 that the one 401 holds within the per-address limit.
+- Both reviewers check the fixes again (steps 03b and 04b) before TEST-DESIGNER.

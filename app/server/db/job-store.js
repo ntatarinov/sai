@@ -1,6 +1,6 @@
 import { iso } from "./auth-store.js";
 
-// Every statement of the job queue and the spend ledger (REQ-118; the code design M2WORK, 4.6.2, S1-S10): named
+// Every statement of the job queue and the spend ledger (REQ-118; the code design M2WORK, 4.6.2, S1-S11): named
 // functions that take the query `q` of the caller's transaction and parameters. Every text is a constant with
 // bound parameters (Q9); every time is a parameter from the app's clock, never now(); the kinds and their lease
 // lengths are two bound arrays, read by the kind's position, so no lease length stands in a text. The worker
@@ -163,17 +163,35 @@ export async function insertSpend(q, s) {
 
 /**
  * S8: the job whose last epoch is `epoch` and whose holder of it is the worker, whatever its status (the spend of
- * a lost or finished lease); a plain read, no lock. Its organisation, project and cap, or null.
+ * a lost or finished lease), under a row lock (`for update`), so two spend posts of one job, or a post and a
+ * complete or fail, check the cap on the job's total one after the other. Its organisation, project and cap, or
+ * null.
  * @param {Q} q
  * @param {{ id: string, workerId: string, epoch: number }} e
  * @returns {Promise<{ org_id: string, project_id: string, cap_usd: unknown } | null>}
  */
 export async function readLastEpoch(q, e) {
   const r = await q.query(
-    "select org_id, project_id, cap_usd from jobs where id = $1 and lease_worker_id = $2 and lease_epoch = $3",
+    "select org_id, project_id, cap_usd from jobs where id = $1 and lease_worker_id = $2 and lease_epoch = $3 for update",
     [e.id, e.workerId, e.epoch],
   );
   return r.rows[0] ?? null;
+}
+
+/**
+ * S11: the spend booked for a job so far: the total of its rows (the text of the numeric sum, 0 with no row) and
+ * which of `refs` are booked already (at any epoch). Read by the cap check before the first write of a request,
+ * after the row lock of S4 or S8 on the job.
+ * @param {Q} q
+ * @param {{ jobId: string, refs: string[] }} s
+ * @returns {Promise<{ total: string, booked: string[] }>}
+ */
+export async function bookedSpend(q, s) {
+  const r = await q.query(
+    "select coalesce(sum(usd), 0)::text as total, coalesce(array_agg(ref) filter (where ref = any($2::text[])), '{}'::text[]) as booked from spend_ledger where job_id = $1",
+    [s.jobId, s.refs],
+  );
+  return r.rows[0];
 }
 
 /**

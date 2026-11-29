@@ -1,15 +1,27 @@
 import {
   MODELS,
+  MODES,
   NOT_RETRYABLE,
   RETRYABLE,
 } from "../../public/shared/ai/limits.js";
 import { KINDS, validateResult } from "../../public/shared/ai/schemas.js";
+import {
+  SPEND_ACCOUNTED,
+  SPEND_REF,
+  SPEND_TOKEN_KEYS,
+  spendEntryRule,
+} from "../../public/shared/ai/spend.js";
+
+export { spendEntryRule };
 
 // The provider contract (REQ-119 criterion 4; decisions/0127, audit R-8; the code design M2WORK, 4.10.1). A provider
 // has a code, the mode it serves, the job kinds it can run, its capabilities, check(config) and run(job, ctx). run
 // answers a RunOutcome: a result with its demo flag and spend entries, or a failure category of ARCH §8.5 with the
 // spend known so far; an aborted signal makes it reject a WorkerError E_ABORTED with no result. checkOutcome is
-// the shape the conformance suite and the loop read before a hand-back.
+// the shape the conformance suite reads; the loop does not call it: it hands back what the provider answered,
+// and the app checks the content again (a refusal is a closed exit). The form of a spend entry is the one rule of
+// public/shared/ai/spend.js, the same the app checks. spendRecordOf is the closed form in which the loop writes
+// an entry to its unbooked file: usage numbers and closed codes only.
 
 /**
  * @typedef {object} SpendTokens
@@ -69,18 +81,6 @@ import { KINDS, validateResult } from "../../public/shared/ai/schemas.js";
  * }>} Provider
  */
 
-const ENTRY_KEYS = Object.freeze(
-  ["accounted", "mode", "model", "ref", "tokens", "usd"].sort(),
-);
-const TOKEN_KEYS = Object.freeze([
-  "input",
-  "output",
-  "cache_read",
-  "cache_write",
-]);
-const REF = /^[A-Za-z0-9._:-]{1,80}$/;
-const TOKENS_MAX = 1000000000;
-
 /**
  * @param {unknown} value
  * @returns {value is Record<string, unknown>}
@@ -88,44 +88,48 @@ const TOKENS_MAX = 1000000000;
 const isPlainObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
+/** Every model name of every mode. */
+const ALL_MODELS = Object.freeze(Object.values(MODELS).flat());
+
 /**
- * The rule a spend entry breaks, or null.
- * @param {unknown} e
- * @param {string} mode
+ * @param {unknown} value
+ * @param {readonly string[]} closed
  * @returns {string | null}
  */
-export function spendEntryRule(e, mode) {
-  if (!isPlainObject(e)) return "entry";
-  if (JSON.stringify(Object.keys(e).sort()) !== JSON.stringify(ENTRY_KEYS))
-    return "keys";
-  if (typeof e.ref !== "string" || !REF.test(e.ref)) return "ref";
-  if (e.mode !== mode) return "mode";
-  const models = /** @type {Readonly<Record<string, readonly string[]>>} */ (
-    MODELS
-  )[mode];
-  if (typeof e.model !== "string" || !models?.includes(e.model)) return "model";
-  const usd = e.usd;
-  if (
-    typeof usd !== "number" ||
-    !Number.isFinite(usd) ||
-    usd < 0 ||
-    Number(usd.toFixed(6)) !== usd ||
-    (mode === "fake" && usd !== 0)
-  )
-    return "usd";
-  if (e.accounted !== "reported" && e.accounted !== "assumed")
-    return "accounted";
-  if (!isPlainObject(e.tokens)) return "tokens";
-  for (const [k, v] of Object.entries(e.tokens))
-    if (
-      !TOKEN_KEYS.includes(k) ||
-      typeof v !== "number" ||
-      !Number.isSafeInteger(v) ||
-      v < 0 ||
-      v > TOKENS_MAX
-    )
-      return "tokens";
-  return null;
+const closedOrNull = (value, closed) =>
+  typeof value === "string" && closed.includes(value) ? value : null;
+
+/**
+ * @param {unknown} value
+ * @returns {number | null}
+ */
+const numberOrNull = (value) =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+
+/**
+ * The closed record of a spend entry for the unbooked file (decisions/0142 Addition 4 and Addition 7): exactly
+ * the keys ref, mode, model, usd, accounted and tokens, whatever else the entry holds; each text kept only when
+ * it is of its closed form (the ref form, a mode, a model name, a way of accounting), else null; usd and each of
+ * the four token counts kept only as a finite number, else null; a token key the entry lacks stays out. No text
+ * a provider put into an entry reaches the file.
+ * @param {unknown} e
+ * @returns {{ ref: string | null, mode: string | null, model: string | null, usd: number | null, accounted: string | null, tokens: Record<string, number | null> }}
+ */
+export function spendRecordOf(e) {
+  const v = isPlainObject(e) ? e : {};
+  const t = isPlainObject(v.tokens) ? v.tokens : {};
+  /** @type {Record<string, number | null>} */
+  const tokens = {};
+  for (const k of SPEND_TOKEN_KEYS)
+    if (Object.hasOwn(t, k)) tokens[k] = numberOrNull(t[k]);
+  return {
+    ref: typeof v.ref === "string" && SPEND_REF.test(v.ref) ? v.ref : null,
+    mode: closedOrNull(v.mode, MODES),
+    model: closedOrNull(v.model, ALL_MODELS),
+    usd: numberOrNull(v.usd),
+    accounted: closedOrNull(v.accounted, SPEND_ACCOUNTED),
+    tokens,
+  };
 }
 
 /**

@@ -30,7 +30,9 @@ services:
   # are files in one read-only folder of the host named by SAI_WORKER_SECRETS_DIR (worker_token, and
   # anthropic_api_key in mode api); no token or key is a variable. On a host that runs only the worker, compose
   # still reads db and web, so the guide sets POSTGRES_PASSWORD, APP_DB_PASSWORD and SECRET_PEPPER to the
-  # placeholder unused-on-worker-host on the same command line (they reach no service of the worker).
+  # placeholder unused-on-worker-host on the same command line (they reach no service of the worker). The worker
+  # joins only its own network worker-net, which no other service joins, so db and web are not reachable from it;
+  # it reaches the app at SAI_APP_URL over https like any outside client.
   worker:
     profiles: ["worker"]
     build:
@@ -43,6 +45,7 @@ services:
     pids_limit: 256
     restart: "no"
     stop_grace_period: 120s
+    networks: [worker-net]
     environment:
       SAI_APP_URL: ${SAI_APP_URL:-}
       SAI_WORKER_MODE: ${SAI_WORKER_MODE:-fake}
@@ -61,3 +64,5 @@ services:
 volumes:
   db-data:
   worker-home:
+networks:
+  worker-net:

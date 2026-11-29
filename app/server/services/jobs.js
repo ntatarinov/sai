@@ -1,16 +1,14 @@
 import crypto from "node:crypto";
-import {
-  MODELS,
-  NOT_RETRYABLE,
-  RETRYABLE,
-} from "../../public/shared/ai/limits.js";
+import { NOT_RETRYABLE, RETRYABLE } from "../../public/shared/ai/limits.js";
 import {
   KINDS,
   validatePayload,
   validateResult,
 } from "../../public/shared/ai/schemas.js";
+import { spendEntryRule } from "../../public/shared/ai/spend.js";
 import { msOf } from "../db/auth-store.js";
 import {
+  bookedSpend,
   claimOne,
   finishDone,
   finishFail,
@@ -38,8 +36,9 @@ import { HttpError } from "../http/errors.js";
 /** @typedef {import("./workers.js").LiveWorker} LiveWorker */
 
 /**
- * The registry of the kinds a worker is served: kind → its lease length, attempts and cap (and its shapes).
- * @typedef {Readonly<Record<string, Readonly<{ leaseMs: number, maxAttempts: number, capUsd: number }>>>} KindRegistry
+ * The registry of the kinds a worker is served: kind → its shapes, lease length, attempts and cap (the one typedef
+ * of public/shared/ai/schemas.js).
+ * @typedef {import("../../public/shared/ai/schemas.js").KindRegistry} KindRegistry
  */
 
 /**
@@ -56,28 +55,6 @@ export const SLEEP_AFTER_MS = 600000;
 
 /** The base of the backoff of a requeued job: 30 s × 2^(attempts − 1). */
 export const BACKOFF_BASE_MS = 30000;
-
-const REF = /^[A-Za-z0-9._:-]{1,80}$/;
-const ENTRY_KEYS = Object.freeze([
-  "accounted",
-  "mode",
-  "model",
-  "ref",
-  "tokens",
-  "usd",
-]);
-const TOKEN_KEYS = Object.freeze([
-  "input",
-  "output",
-  "cache_read",
-  "cache_write",
-]);
-const ACCOUNTED = Object.freeze(["reported", "assumed"]);
-const TOKENS_MAX = 1000000000;
-
-/** @param {unknown} value @returns {value is Record<string, unknown>} */
-const isPlainObject = (value) =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** @param {unknown} value */
 const isoOrNull = (value) => {
@@ -96,59 +73,71 @@ const leaseArrays = (kinds, names) => ({
 });
 
 /**
- * The first rule a list of spend entries breaks, or null (4.6.1): exactly the keys ref, mode, model, usd,
- * accounted and tokens; ref of the ledger's form; the worker's mode and a model of that mode; usd a finite
- * number from 0 to the job's cap with at most 6 decimals, and 0 for a fake worker; accounted reported or assumed;
- * tokens an object of only input, output, cache_read and cache_write, each a safe integer from 0 to 10^9. Pure.
+ * The first rule a list of spend entries breaks, or null (4.6.1): each entry by the one shared rule of
+ * public/shared/ai/spend.js (its keys, ref, the worker's mode and a model of it, usd, accounted, tokens). The cap
+ * of the job is not a rule of one entry: capRefusal checks it on the job's total. Pure.
  * @param {unknown} entries
- * @param {{ worker: { mode: string }, capUsd: number }} ctx
+ * @param {{ worker: { mode: string } }} ctx
  * @returns {null | { index: number, rule: string }}
  */
-export function checkSpend(entries, { worker, capUsd }) {
+export function checkSpend(entries, { worker }) {
   if (!Array.isArray(entries)) return { index: -1, rule: "list" };
   for (let index = 0; index < entries.length; index += 1) {
-    const e = entries[index];
-    const rule = entryRule(e, worker.mode, capUsd);
+    const rule = spendEntryRule(entries[index], worker.mode);
     if (rule !== null) return { index, rule };
   }
   return null;
 }
 
 /**
- * @param {unknown} e
- * @param {string} mode
- * @param {number} capUsd
- * @returns {string | null}
+ * A whole number of micro-dollars (10^-6 USD) of a value of at most 6 decimals (a number, or the text of a
+ * numeric column): the unit in which a sum is compared with a cap without a rounding error.
+ * @param {unknown} value
+ * @returns {number}
  */
-function entryRule(e, mode, capUsd) {
-  if (!isPlainObject(e)) return "entry";
-  if (JSON.stringify(Object.keys(e).sort()) !== JSON.stringify(ENTRY_KEYS))
-    return "keys";
-  if (typeof e.ref !== "string" || !REF.test(e.ref)) return "ref";
-  if (e.mode !== mode) return "mode";
-  const models = /** @type {Readonly<Record<string, readonly string[]>>} */ (
-    MODELS
-  )[mode];
-  if (typeof e.model !== "string" || !models || !models.includes(e.model))
-    return "model";
-  const usd = e.usd;
-  if (typeof usd !== "number" || !Number.isFinite(usd)) return "usd";
-  if (usd < 0 || usd > capUsd || Number(usd.toFixed(6)) !== usd) return "usd";
-  if (mode === "fake" && usd !== 0) return "usd";
-  if (typeof e.accounted !== "string" || !ACCOUNTED.includes(e.accounted))
-    return "accounted";
-  const tokens = e.tokens;
-  if (!isPlainObject(tokens)) return "tokens";
-  for (const [k, v] of Object.entries(tokens))
-    if (
-      !TOKEN_KEYS.includes(k) ||
-      typeof v !== "number" ||
-      !Number.isSafeInteger(v) ||
-      v < 0 ||
-      v > TOKENS_MAX
-    )
-      return "tokens";
-  return null;
+const microUsd = (value) => Math.round(Number(value) * 1000000);
+
+/**
+ * Whether booking `spend` (entries checked by checkSpend) would take the job's total booked spend above its cap
+ * (decisions/0142 Addition 7: the cap of a job is checked on its total, not per entry). The entries
+ * whose ref is booked already, at any epoch, and a ref repeated in the body after its first entry add no row and
+ * are not counted. Read in the request's transaction before its first write.
+ * @param {Q} q
+ * @param {{ cap_usd: unknown }} job
+ * @param {string} jobId
+ * @param {readonly { ref: string, usd: number }[]} spend
+ * @returns {Promise<boolean>}
+ */
+async function overCap(q, job, jobId, spend) {
+  if (spend.length === 0) return false;
+  const facts = await bookedSpend(q, {
+    jobId,
+    refs: spend.map((e) => e.ref),
+  });
+  const seen = new Set(facts.booked);
+  let total = microUsd(facts.total);
+  for (const e of spend) {
+    if (seen.has(e.ref)) continue;
+    seen.add(e.ref);
+    total += microUsd(e.usd);
+  }
+  return total > microUsd(job.cap_usd);
+}
+
+/**
+ * The content check of the spend of a request, before its first write: the form of each entry, then the cap on
+ * the job's total; either refusal is 422 invalid_spend and nothing is written.
+ * @param {Q} q
+ * @param {LiveWorker} worker
+ * @param {{ cap_usd: unknown }} job
+ * @param {string} jobId
+ * @param {unknown[]} spend
+ */
+async function checkSpendOf(q, worker, job, jobId, spend) {
+  if (checkSpend(spend, { worker }) !== null)
+    throw new HttpError("invalid_spend");
+  if (await overCap(q, job, jobId, /** @type {any[]} */ (spend)))
+    throw new HttpError("invalid_spend");
 }
 
 /**
@@ -170,7 +159,7 @@ export async function enqueue(
     throw new TypeError("enqueue: an id that is not a uuid");
   if (!Object.hasOwn(kinds, kind))
     throw new TypeError("enqueue: a kind that is not registered");
-  if (validatePayload(kind, payload) !== null)
+  if (validatePayload(kind, payload, kinds) !== null)
     throw new TypeError("enqueue: a payload the kind's schema refuses");
   const length =
     typeof idempotencyKey === "string" ? [...idempotencyKey].length : 0;
@@ -341,8 +330,9 @@ async function book(q, job, jobId, epoch, spend, now) {
 
 /**
  * Complete (row W3): a done job of the same lease answers again with no write (C9); a live lease is checked
- * (the result by the kind's schema, the demo flag equal to the worker's mode, the spend entries), then done under
- * the full fence and its spend booked. The demo flag stored is the worker's mode, never the body's.
+ * (the result by the schema of the kind of the injected registry, the demo flag equal to the worker's mode, the
+ * spend entries and the cap on the job's total), then done under the full fence and its spend booked. The demo
+ * flag stored is the worker's mode, never the body's.
  * @param {Q} q
  * @param {LiveWorker} worker
  * @param {string} jobId
@@ -355,7 +345,7 @@ export async function complete(
   worker,
   jobId,
   { leaseToken, epoch, result, demo, spend },
-  { now, mac },
+  { now, mac, jobs },
 ) {
   const tokenHash = mac("lease", leaseToken);
   const job = await lockedLease(q, worker, jobId, tokenHash, epoch);
@@ -364,10 +354,9 @@ export async function complete(
   if (job.status !== "leased" || expires === null || expires <= now)
     throw new HttpError("lease_lost");
   const fake = worker.mode === "fake";
-  if (validateResult(job.kind, result) !== null || demo !== fake)
+  if (validateResult(job.kind, result, jobs.kinds) !== null || demo !== fake)
     throw new HttpError("invalid_output");
-  if (checkSpend(spend, { worker, capUsd: Number(job.cap_usd) }) !== null)
-    throw new HttpError("invalid_spend");
+  await checkSpendOf(q, worker, job, jobId, spend);
   const done = await finishDone(q, {
     id: jobId,
     workerId: worker.id,
@@ -383,9 +372,10 @@ export async function complete(
 }
 
 /**
- * Fail (row W4): on a live lease, a category of the two closed sets and good spend entries, the job is queued
- * again (a retryable category with attempts left; run_after = now + max(30 s × 2^(attempts − 1), retry_after_s))
- * or failed, under the full fence, and its spend booked. The server decides retryability, never the worker.
+ * Fail (row W4): on a live lease, a category of the two closed sets and good spend entries within the cap of the
+ * job's total, the job is queued again (a retryable category with attempts left; run_after = now + max(30 s ×
+ * 2^(attempts − 1), retry_after_s)) or failed, under the full fence, and its spend booked. The server decides
+ * retryability, never the worker.
  * @param {Q} q
  * @param {LiveWorker} worker
  * @param {string} jobId
@@ -408,8 +398,7 @@ export async function fail(
   const retryable = RETRYABLE.includes(category);
   if (!retryable && !NOT_RETRYABLE.includes(category))
     throw new HttpError("invalid_category");
-  if (checkSpend(spend, { worker, capUsd: Number(job.cap_usd) }) !== null)
-    throw new HttpError("invalid_spend");
+  await checkSpendOf(q, worker, job, jobId, spend);
   const attempts = Number(job.attempts);
   const requeue = retryable && attempts < Number(job.max_attempts);
   const runAfter = requeue
@@ -432,10 +421,11 @@ export async function fail(
 }
 
 /**
- * Spend (row W5; the rules (a)-(d) of 4.6.2): the job is read by id, the caller as the holder of the epoch it
- * names and that epoch as the job's last one, whatever the status; else 409 lease_lost. The entries are checked,
- * then booked with that epoch; a ref already booked (at any epoch, or earlier in the body) is a replay and is not
- * counted.
+ * Spend (row W5; the rules (a)-(d) of 4.6.2): the job is read by id under its row lock, the caller as the holder
+ * of the epoch it names and that epoch as the job's last one, whatever the status; else 409 lease_lost. The
+ * entries are checked (each entry's form, then the cap on the job's total, so the last epoch cannot book past the
+ * cap after done), then booked with that epoch; a ref already booked (at any epoch, or earlier in the body) is a
+ * replay and is not counted.
  * @param {Q} q
  * @param {LiveWorker} worker
  * @param {string} jobId
@@ -451,7 +441,6 @@ export async function bookSpend(q, worker, jobId, { epoch, spend }, { now }) {
     epoch,
   });
   if (job === null) throw new HttpError("lease_lost");
-  if (checkSpend(spend, { worker, capUsd: Number(job.cap_usd) }) !== null)
-    throw new HttpError("invalid_spend");
+  await checkSpendOf(q, worker, job, jobId, spend);
   return { booked: await book(q, job, jobId, epoch, spend, now) };
 }

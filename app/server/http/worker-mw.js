@@ -11,7 +11,9 @@ import { bodyShapeOf, parseBody } from "./schema.js";
 // token and counts the request in the worker's window of 600 a minute, and commits; T2 finds the worker again
 // (a token revoked in between answers 401 here), marks it seen, checks the media type and the body, and runs the
 // handler. A refusal of T2 rolls back T2 only, so every request of a known worker is counted, a refused one too.
-// The answer of a missing, malformed, unknown or revoked token is one and the same 401 auth_required.
+// A token of the worker form that names no live worker (unknown or revoked) is counted by T1 under the limit of
+// its client address, 60 a minute (decisions/0142 Addition 7; 429 past it), and T1 commits that count before the
+// 401. The answer of a missing, malformed, unknown or revoked token is one and the same 401 auth_required.
 
 /** @typedef {import("./auth-mw.js").AuthContext} AuthContext */
 /** @typedef {import("../db/index.js").Q} Q */
@@ -53,7 +55,7 @@ export function bearerOf(header) {
  * @param {AuthContext & { jobs: JobsContext }} ctx
  * @param {import("../db/index.js").Db | null} db
  * @param {WorkerRoute} route
- * @param {{ method: string, headers: Headers, params: Record<string, string>, bodyBytes: Uint8Array, startedAt: number, noteActor: (kind: "worker") => void }} req
+ * @param {{ method: string, headers: Headers, params: Record<string, string>, bodyBytes: Uint8Array, clientIp: string | null, startedAt: number, noteActor: (kind: "worker") => void }} req
  * @returns {Promise<RouteAnswer>}
  */
 export async function runWorkerPipeline(ctx, db, route, req) {
@@ -66,7 +68,8 @@ export async function runWorkerPipeline(ctx, db, route, req) {
   const keys = ctx.keys;
   const now = ctx.clock();
   const deadlineAt = req.startedAt + ctx.txDeadlineMs;
-  // 3 (T1): the live worker and the count of its request; T1 writes nothing else and commits.
+  // 3 (T1): the live worker and the count of its request, or the count of an unknown token under its address;
+  // T1 writes nothing else and commits.
   await workerTransaction(
     db,
     keys,
@@ -77,6 +80,14 @@ export async function runWorkerPipeline(ctx, db, route, req) {
       req.noteActor("worker");
       await countRequest(q, keys.mac, "worker", worker.id, now);
     },
+    (q) =>
+      countRequest(
+        q,
+        keys.mac,
+        "worker_unknown",
+        req.clientIp ?? "unknown",
+        now,
+      ),
   );
   // 4-7 (T2): the live worker again, seen, the media type and the body, the handler.
   return workerTransaction(

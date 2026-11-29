@@ -5,11 +5,14 @@ import { WorkerError } from "../errors.js";
 // The workspace guard in the container (REQ-119 criterion 7; ARCH §9.4 adapted; the code design M2WORK, 4.10.5 and
 // C20). At every start the worker writes the POSIX sh script `$SAI_WORKER_HOME/bin/claude-guard` itself (LF only,
 // whatever the checkout: no shell file is stored under app/worker), sets the file and `bin/` to mode 0500 and keeps
-// the sha256 of the bytes; before every job verifyGuard reads them again. The script refuses a working folder
-// outside `<home>/orgs/` and `<home>/oneshot/`, moves the agent settings of the folder and of each parent up to
-// the home into `<home>/quarantine/<UTC stamp>/<depth>/` with one JSON line per move in `<home>/logs/guard.log`,
-// then `exec`s the real binary (the pid stays). In M2 the real CLI is not in the image (R3.3): the guard is proved
-// with fake binaries only. The install never follows a link and never removes anything but its own old file.
+// the sha256 of the bytes; before every job verifyGuard reads them again, and checks that `logs/`,
+// `logs/guard.log` and `quarantine/` are still no link and still belong to the worker's user (decisions/0142
+// Addition 7). The script refuses a working folder outside `<home>/orgs/` and `<home>/oneshot/`, moves the agent
+// settings of the folder and of each parent up to the home into `<home>/quarantine/<UTC stamp>-<pid>/<depth>/` (a
+// folder of its own run: made without -p, so an existing one refuses; `mv -n` never overwrites) with one JSON line
+// per move in `<home>/logs/guard.log`, then `exec`s the real binary (the pid stays). In M2 the real CLI is not in
+// the image (R3.3): the guard is proved with fake binaries only. The install never follows a link and never removes
+// anything but its own old file.
 
 /** The path of the real CLI in the image (it enters with R3.3). */
 export const CLAUDE_BIN = "/usr/local/bin/claude";
@@ -87,14 +90,17 @@ export function guardScript({ home, realBin }) {
     '  "$home/orgs/"?*|"$home/oneshot/"?*) ;;',
     '  *) echo "claude-guard: refused: the working folder is outside orgs/ and oneshot/ of the home" >&2; exit 126 ;;',
     "esac",
-    'stamp="$(date -u +%Y%m%dT%H%M%SZ)"',
+    'q="$home/quarantine/$(date -u +%Y%m%dT%H%M%SZ)-$$"',
+    "made=0",
     'dir="$cwd"',
     "depth=0",
     "while :; do",
     `  for name in ${GUARDED_NAMES.join(" ")}; do`,
     '    if [ -e "$dir/$name" ] || [ -L "$dir/$name" ]; then',
-    '      mkdir -p "$home/quarantine/$stamp/$depth" || exit 126',
-    '      mv "$dir/$name" "$home/quarantine/$stamp/$depth/$name" || exit 126',
+    '      if [ "$made" = 0 ]; then mkdir "$q" || exit 126; made=1; fi',
+    '      [ -d "$q/$depth" ] || mkdir "$q/$depth" || exit 126',
+    '      mv -n "$dir/$name" "$q/$depth/$name" || exit 126',
+    '      if [ -e "$dir/$name" ] || [ -L "$dir/$name" ]; then exit 126; fi',
     `      printf '{"ts":"%s","event":"guard_moved","name":"%s","depth":%d}\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$depth" >> "$home/logs/guard.log" || exit 126`,
     "    fi",
     "  done",
@@ -219,8 +225,22 @@ export async function installGuard(fs, home, realBin, uid) {
 }
 
 /**
+ * Whether a folder of the home is still as the install left it: a folder (not a link) of mode 0700 owned by `uid`.
+ * @param {GuardStat} st
+ * @param {number} uid
+ */
+const ownFolderNow = (st, uid) =>
+  !st.isSymbolicLink() &&
+  st.isDirectory() &&
+  st.uid === uid &&
+  (st.mode & 0o777) === 0o700;
+
+/**
  * Checks the guard again (before every job): `bin/` a folder of mode 0500 holding only the guard file, the file
- * a regular file of mode 0500 whose bytes have the kept sha256. Any change, or any error, is "guard_tampered".
+ * a regular file of mode 0500 whose bytes have the kept sha256; and the places the script writes to (decisions/0142
+ * Addition 7): `logs/` and `quarantine/` folders (not links) of mode 0700, `logs/guard.log` absent or a regular file
+ * (not a link), all three owned by the user that owns `bin/` (the worker's user, checked by the install). Any
+ * change, or any error, is "guard_tampered".
  * @param {GuardFs} fs
  * @param {string} home
  * @param {string} expected the sha256 installGuard answered
@@ -238,9 +258,21 @@ export async function verifyGuard(fs, home, expected) {
     const f = await fs.lstat(file);
     if (f.isSymbolicLink() || !f.isFile() || (f.mode & 0o777) !== 0o500)
       return "guard_tampered";
-    return sha256(await fs.readFile(file)) === expected
-      ? null
-      : "guard_tampered";
+    if (sha256(await fs.readFile(file)) !== expected) return "guard_tampered";
+    for (const name of ["logs", "quarantine"])
+      if (!ownFolderNow(await fs.lstat(path.posix.join(home, name)), b.uid))
+        return "guard_tampered";
+    const log = await statOrNull(
+      fs,
+      path.posix.join(home, "logs", "guard.log"),
+      "guard_log",
+    );
+    if (
+      log !== null &&
+      (log.isSymbolicLink() || !log.isFile() || log.uid !== b.uid)
+    )
+      return "guard_tampered";
+    return null;
   } catch {
     return "guard_tampered";
   }

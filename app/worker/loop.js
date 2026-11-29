@@ -3,36 +3,47 @@ import {
   APP_CODES,
   backoffMs,
   BACKOFF_MAX_MS,
+  REQUEST_TIMEOUT_MS,
   retryAfterWaitMs,
   WORKER_VERSION,
 } from "./client.js";
 import { WorkerError } from "./errors.js";
+import { spendRecordOf } from "./providers/contract.js";
 
 // The loop of the worker (REQ-119 criteria 2 and 3; the code design M2WORK, 4.10.4; decisions/0142 Addition 3). One
 // job at a time: claim with the kinds of the mode's provider, run it with a heartbeat, hand back the result or the
 // failure with its spend, post the spend of a lost lease to /spend. Each turn runs the same checks in a fixed order,
 // also while spend is pending: (1) the guard, (2) the idle exit, (3) the contact rule (no claim and no post while
-// the app has not answered for CONTACT_PAUSE_MS; a health probe instead), (4) the pending spend post, (5) the STOP
-// file, (6) the claim, sent only with nothing pending. Every answer of the app is read by one closed table, ANSWERS
-// (route × status → action, log line, exit): a refused hand-back stops the worker with a closed exit code after
-// its spend entries are written to an unbooked file of logs/ (fail closed: never dropped, never repeated). Every
-// exit first writes the entries still pending to the unbooked file. The clock, the timers, the client, the file
-// system, the provider and the log are injected.
+// the requests to the app have been failing for CONTACT_PAUSE_MS; a health probe instead), (4) the pending spend
+// post, (5) the STOP file, (6) the claim, sent only with nothing pending. Every answer of the app is read by one
+// closed table, ANSWERS (route × status → action, log line, exit): a refused hand-back stops the worker with a
+// closed exit code after its spend entries are written to an unbooked file of logs/ (fail closed: never dropped,
+// never repeated). Every exit first writes the entries still pending to the unbooked file (each entry in the closed
+// form of spendRecordOf). After a stop (SIGINT, SIGTERM) no wait is taken and no failed request is repeated, so the
+// whole stop path ends below the compose grace of 120 s. The clock, the timers, the client, the file system, the
+// provider and the log are injected.
 
 export { BACKOFF_MAX_MS };
 
-/** With no successful answer of the app for this long, no claim and no spend post is sent (C18). */
+/**
+ * When the requests to the app have been failing (a 5xx or no answer, with no other answer between) for this long
+ * since the first of them, no claim and no spend post is sent (C18; decisions/0142 Addition 7: «60 s without
+ * contact» is counted from the first failing request, never from the last success, so an idle worker that waits
+ * the app's poll hint, or one behind the STOP file, never loses contact).
+ */
 export const CONTACT_PAUSE_MS = 60000;
 
-/** With no successful answer of the app for this long, the running job is aborted and not completed. */
+/** When the requests to the app have been failing for this long, the running job is aborted and not completed. */
 export const CONTACT_ABORT_MS = 150000;
 
 /** The interval of the heartbeat of a running job. */
 export const HEARTBEAT_MS = 20000;
 
 /**
- * After SIGINT or SIGTERM a running job may finish for this long; then it is aborted and failed as retryable
- * (below the stop_grace_period of 120 s of the compose service, so the fail is sent before the kill).
+ * After SIGINT or SIGTERM a running job may finish for this long; then it is aborted and failed as retryable. The
+ * fail is sent once (no wait and no repeat after a stop), and no heartbeat is sent that could still be under way
+ * when the grace ends, so the whole stop path ends within STOP_GRACE_MS + REQUEST_TIMEOUT_MS (115 s) and the write
+ * of the unbooked file: below the stop_grace_period of 120 s of the compose service, before the kill.
  */
 export const STOP_GRACE_MS = 100000;
 
@@ -318,7 +329,9 @@ export function createWorker(deps) {
   let stopAt = null;
   /** @type {Set<AbortController>} */
   const sleeping = new Set();
-  let lastContact = clock();
+  /** The time of the first failing request since the last answer that was not a failure, or null. */
+  /** @type {number | null} */
+  let failingSince = null;
   let contactLost = false;
   let failures = 0;
   let idleSince = clock();
@@ -332,11 +345,11 @@ export function createWorker(deps) {
   let nextAnswer = deps.firstClaim ?? null;
 
   /**
-   * A wait that a stop ends early.
+   * A wait that a stop ends early; after a stop no wait is taken at all.
    * @param {number} ms
    */
   async function pause(ms) {
-    if (ms <= 0) return;
+    if (ms <= 0 || stopping) return;
     const c = new AbortController();
     sleeping.add(c);
     try {
@@ -347,22 +360,30 @@ export function createWorker(deps) {
   }
 
   /**
-   * Counts an answer for the contact and the backoff: a 5xx or no answer is a failure, any other answer is
-   * contact.
+   * Counts an answer for the contact and the backoff: a 5xx or no answer is a failure (the first one of a row
+   * starts the time of failing), any other answer is contact.
    * @param {Answer} a
    */
   function note(a) {
     if (a.status === 0 || a.status >= 500) {
       failures += 1;
+      if (failingSince === null) failingSince = clock();
       return;
     }
     failures = 0;
-    lastContact = clock();
+    failingSince = null;
     if (contactLost) {
       contactLost = false;
       log.line({ event: "contact_back" });
     }
   }
+
+  /**
+   * Whether the requests to the app have been failing for at least `ms`.
+   * @param {number} ms
+   */
+  const failingFor = (ms) =>
+    failingSince !== null && clock() - failingSince >= ms;
 
   /** @param {Answer} a */
   const codeOf = (a) =>
@@ -423,7 +444,7 @@ export function createWorker(deps) {
         code: APP_CODES.includes(code) ? code : "other",
         job_id: jobId,
         epoch,
-        spend,
+        spend: spend.map(spendRecordOf),
       },
       null,
       2,
@@ -583,7 +604,8 @@ export function createWorker(deps) {
   /**
    * Hands a job back by complete or fail, by the table: retried on 5xx and no answer while the contact is fresh,
    * after a 429 as it asks; a 409 keeps the spend for /spend; a refusal writes the spend to the unbooked file and
-   * ends the run.
+   * ends the run. After a stop a 5xx, no answer or a 429 is not retried: the spend is kept (the exit writes it to
+   * the unbooked file) and the hand-back returns.
    * @param {"complete" | "fail"} route
    * @param {Job} job
    * @param {{ lease_token: string, epoch: number }} lease
@@ -608,12 +630,18 @@ export function createWorker(deps) {
               code: /** @type {string} */ (body.category),
             });
           return {};
-        case "retry_after":
-          await pause(rateLimited(a));
+        case "retry_after": {
+          const ms = rateLimited(a);
+          if (stopping) {
+            keep(job.id, lease.epoch, body.spend);
+            return {};
+          }
+          await pause(ms);
           continue;
+        }
         case "backoff": {
           const ms = backoff(a);
-          if (clock() - lastContact >= CONTACT_PAUSE_MS) {
+          if (stopping || failingFor(CONTACT_PAUSE_MS)) {
             keep(job.id, lease.epoch, body.spend);
             return {};
           }
@@ -710,7 +738,10 @@ export function createWorker(deps) {
       /** @type {{ outcome: any, error: unknown } | null} */
       let settled = null;
       while (settled === null && reason === null) {
-        let until = Math.min(nextBeat, lastContact + CONTACT_ABORT_MS);
+        let until =
+          failingSince === null
+            ? nextBeat
+            : Math.min(nextBeat, failingSince + CONTACT_ABORT_MS);
         if (stopAt !== null) until = Math.min(until, stopAt + STOP_GRACE_MS);
         const c = new AbortController();
         sleeping.add(c);
@@ -724,7 +755,7 @@ export function createWorker(deps) {
           settled = /** @type {{ outcome: any, error: unknown }} */ (first);
           break;
         }
-        if (clock() - lastContact >= CONTACT_ABORT_MS) {
+        if (failingFor(CONTACT_ABORT_MS)) {
           reason = "contact";
           break;
         }
@@ -733,6 +764,14 @@ export function createWorker(deps) {
           break;
         }
         if (clock() < nextBeat) continue;
+        // After a stop, no heartbeat that could still be under way when the grace ends (the stop path bound).
+        if (
+          stopAt !== null &&
+          stopAt + STOP_GRACE_MS - clock() < REQUEST_TIMEOUT_MS
+        ) {
+          nextBeat = stopAt + STOP_GRACE_MS;
+          continue;
+        }
         const a = await client.heartbeat(job.id, lease);
         note(a);
         const control2 =
@@ -846,8 +885,9 @@ export function createWorker(deps) {
           3600,
         );
       const r = await handBack("fail", job, lease, failBody);
+      // The Messages API refused the key (401 or 403): exit 4 like a refused worker token, with its own code.
       if (r.exit === undefined && outcome.stopWorker === true)
-        return { exit: await finish(4, "token_refused") };
+        return { exit: await finish(4, "key_refused") };
       return r;
     } finally {
       idleSince = clock();
@@ -907,7 +947,7 @@ export function createWorker(deps) {
         return quietExit();
       }
       // (3) the contact rule: no claim and no post; a health probe at the backoff interval.
-      if (nextAnswer === null && clock() - lastContact >= CONTACT_PAUSE_MS) {
+      if (nextAnswer === null && failingFor(CONTACT_PAUSE_MS)) {
         if (!contactLost) {
           contactLost = true;
           log.line({ level: "warn", event: "contact_lost" });

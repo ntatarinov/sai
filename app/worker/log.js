@@ -44,6 +44,7 @@ export const OWN_CODES = Object.freeze([
   "result_refused",
   "request_refused",
   "token_refused",
+  "key_refused",
   "refused",
   "lease_lost",
   "unposted",

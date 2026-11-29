@@ -105,7 +105,8 @@ const count = (value) =>
     : 0;
 
 /**
- * The spend entry of an answer with usage, or none.
+ * The spend entry of an answer with usage, or none. The ref is `msg:` + the answer's id (outcomeOf has checked
+ * that the id is a text that is not empty).
  * @param {any} answer
  * @param {string} model
  * @returns {SpendEntry[]}
@@ -129,10 +130,9 @@ function spendOf(answer, model) {
       tokens.cache_write * p.cache_write +
       tokens.cache_read * p.cache_read) /
     1000000;
-  const id = typeof answer.id === "string" ? answer.id : "";
   return [
     {
-      ref: `msg:${id}`,
+      ref: `msg:${answer.id}`,
       mode: "api",
       model,
       usd: Number(raw.toFixed(6)),
@@ -143,8 +143,9 @@ function spendOf(answer, model) {
 }
 
 /**
- * The outcome of a model answer: stop_reason first, then the one text block as JSON, checked by the kind's
- * schema.
+ * The outcome of a model answer: an answer without a message id (not a text, or empty) is invalid_output with no
+ * spend entry (decisions/0142 Addition 7: never a ref `msg:` alone); then stop_reason, then the one text block as
+ * JSON, checked by the kind's schema.
  * @param {any} answer
  * @param {string} kind
  * @param {string} model
@@ -152,6 +153,8 @@ function spendOf(answer, model) {
  * @returns {RunOutcome}
  */
 function outcomeOf(answer, kind, model, kinds) {
+  if (typeof answer?.id !== "string" || answer.id === "")
+    return { ok: false, category: "invalid_output", spend: [] };
   const spend = spendOf(answer, model);
   const stop = answer?.stop_reason;
   if (stop === "refusal") return { ok: false, category: "refused", spend };

@@ -135,10 +135,16 @@ export async function revokeWorker(
   return { revokedAt: /** @type {string} */ (isoOrNull(revoked)) };
 }
 
+/** The mark of a worker transaction that found no live worker and committed its `unknown` step. */
+const NO_WORKER = Object.freeze({ noWorker: true });
+
 /**
  * One worker transaction of a request (the code design M2WORK, 4.4.2 steps 3 and 4): worker settings, the live
  * worker of the token (a missing, unknown or revoked one throws 401 auth_required, the same for all), then `fn`
- * with the query of the transaction and the worker. A throw rolls the whole transaction back.
+ * with the query of the transaction and the worker. A throw rolls the whole transaction back. With `unknown`, a
+ * token that names no live worker first runs `unknown` in the same transaction, which commits (the count of the
+ * per-address limit of such tokens, decisions/0142 Addition 7), and then throws the same 401; a throw of
+ * `unknown` (429 past the limit) rolls it back.
  * @template T
  * @param {Db} db
  * @param {Keys} keys
@@ -146,16 +152,29 @@ export async function revokeWorker(
  * @param {number} now
  * @param {number} deadlineAt the request's deadline on the clock of performance.now()
  * @param {(q: Q, worker: LiveWorker) => Promise<T>} fn
+ * @param {(q: Q) => Promise<void>} [unknown]
  * @returns {Promise<T>}
  */
-export function workerTransaction(db, keys, token, now, deadlineAt, fn) {
-  return withWorker(
+export async function workerTransaction(
+  db,
+  keys,
+  token,
+  now,
+  deadlineAt,
+  fn,
+  unknown,
+) {
+  const out = await withWorker(
     db,
     async (q) => {
       const row = WORKER_TOKEN.test(token)
         ? await findLiveWorker(q, keys.mac("worker", token))
         : null;
-      if (!row) throw new HttpError("auth_required");
+      if (!row) {
+        if (unknown === undefined) throw new HttpError("auth_required");
+        await unknown(q);
+        return NO_WORKER;
+      }
       return fn(q, {
         id: row.id,
         mode: /** @type {"api" | "fake"} */ (row.mode),
@@ -165,4 +184,6 @@ export function workerTransaction(db, keys, token, now, deadlineAt, fn) {
     },
     { deadlineAt },
   );
+  if (out === NO_WORKER) throw new HttpError("auth_required");
+  return /** @type {T} */ (out);
 }

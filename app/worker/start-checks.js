@@ -149,8 +149,8 @@ async function statOrNull(fs, p, check, reason) {
 }
 
 /**
- * A secret file: a regular file (not a link), 1 to 4 096 bytes, not readable by others, of its shape. Its text
- * without the line end.
+ * A secret file: a regular file (not a link), 1 to 4 096 bytes, with no permission for its group or others
+ * (`mode & 0o077` is 0; decisions/0142 Addition 7), of its shape. Its text without the line end.
  * @param {StartFs} fs
  * @param {string} file
  * @param {string} check
@@ -168,8 +168,11 @@ async function secretFile(fs, file, check, name, shape, shapeText) {
     return refuse(check, `the file of ${name} is not a regular file`);
   if (st.size < 1 || st.size > SECRET_MAX_BYTES)
     return refuse(check, `the file of ${name} is empty or over 4096 bytes`);
-  if ((st.mode & 0o004) !== 0)
-    return refuse(check, `the file of ${name} is readable by others`);
+  if ((st.mode & 0o077) !== 0)
+    return refuse(
+      check,
+      `the file of ${name} gives a permission to its group or others (it must be 0600 or 0400)`,
+    );
   let text;
   try {
     text = Buffer.from(await fs.readFile(file)).toString("utf8");

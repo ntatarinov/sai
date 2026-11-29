@@ -1,11 +1,13 @@
+import path from "node:path";
 import { MODELS } from "../public/shared/ai/limits.js";
 import { WorkerError } from "./errors.js";
 
 // The configuration of the worker (REQ-119 criterion 1; the code design M2WORK, 4.10.2), read once from the
 // environment of the container. The secrets are never values of the environment: the worker token and the API
-// key are files under the read-only mount, named here by their paths only. A refusal names the variable and the
-// rule, never the value. A variable that is set to the empty text counts as not set (compose passes `${X:-}` as
-// an empty value), except for the refused names below, where any presence refuses the start.
+// key are files under the read-only mount, named here by their paths only, and a secret file that lies under
+// SAI_WORKER_HOME (the writable volume) refuses the start (decisions/0142 Addition 7). A refusal names the
+// variable and the rule, never the value. A variable that is set to the empty text counts as not set (compose
+// passes `${X:-}` as an empty value), except for the refused names below, where any presence refuses the start.
 
 /** The names that refuse the start when present at all (an empty value included). */
 export const REFUSED_ENV = Object.freeze([
@@ -114,6 +116,22 @@ function safePath(text, name) {
 }
 
 /**
+ * Refuses a secret file that is the home or lies under it: the home is the writable volume, the secrets come only
+ * from the read-only mount.
+ * @param {string} file
+ * @param {string} home
+ * @param {string} name
+ */
+function outsideHome(file, home, name) {
+  const h = path.posix.normalize(home).replace(/\/+$/, "");
+  const f = path.posix.normalize(file);
+  if (f === h || f.startsWith(`${h}/`))
+    refuse(
+      `${name} must not lie under SAI_WORKER_HOME; secrets come only from the read-only mount`,
+    );
+}
+
+/**
  * Reads the configuration of the worker from an environment. Throws E_CONFIG naming the variable.
  * @param {Record<string, string | undefined>} env
  * @returns {WorkerConfig}
@@ -135,6 +153,7 @@ export function readWorkerConfig(env) {
     given(env.SAI_WORKER_TOKEN_FILE),
     "SAI_WORKER_TOKEN_FILE",
   );
+  outsideHome(tokenFile, home, "SAI_WORKER_TOKEN_FILE");
   let keyFile = null;
   let model = null;
   if (mode === "api") {
@@ -142,6 +161,7 @@ export function readWorkerConfig(env) {
       given(env.SAI_ANTHROPIC_API_KEY_FILE),
       "SAI_ANTHROPIC_API_KEY_FILE",
     );
+    outsideHome(keyFile, home, "SAI_ANTHROPIC_API_KEY_FILE");
     model = given(env.SAI_MODEL);
     if (model === null || !MODELS.api.includes(model))
       refuse("SAI_MODEL must be one of the models of mode api");
