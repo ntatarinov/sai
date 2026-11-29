@@ -29,3 +29,21 @@ The recommendation is taken for every question, О1 … О23, as written in sect
 - **Finding 7 (refused worker requests are not counted).** Refused requests count: the per-worker limit of 600 a minute is taken outside the transaction of the request (or in its own short transaction that commits before the request's work), so a worker looping on 409 or 422 is limited. WA-3 gets that case.
 - **I3 (residuals not named here).** Added to item 3 and 4: the cap of an `interview_turn` job is checked per spend entry, not per job sum, until M5 (О18); the spend a revoked worker reports after its revocation is refused and so not booked, a named residual until M5. Both cost nothing while no real model call is made (G2, G6).
 - **Finding 14 (compose on a worker-only host).** The designer measures `docker compose config` with only the worker profile and an unset `SECRET_PEPPER`, and either fixes the compose file so a worker-only host needs none of the db/web secrets or names it in the guide; not left unmeasured.
+
+## Addition 2 — ORCH's answers to the design pass 2 (step 01c), 2026-11-29
+
+- **О24 (spend without `lease_token`).** The reading is taken without an amendment of REQ-118, on one condition the gate checks: a spend entry names the job and the lease epoch, the server books it only when the calling worker (by its token) is the worker that held that epoch, and a pair (job, epoch) is booked at most once. A worker can never book spend on a job or epoch it did not hold.
+- **I1 (every `ANTHROPIC_*` name refused at start).** The stricter form stays: it covers the four names of Addition 1 and also `ANTHROPIC_API_KEY`, which must come only from the secrets file (decisions/0136). Addition 1 is read as the minimum, not the whole list.
+- **I3 (the compose `worker` service is not started in CI).** Accepted: CI proves the image and `compose config`; the first `compose up` is the owner's host step, compared by the post-deploy record; the owner's guide (M3.4) uses the placeholder form, so the real db/web secrets never reach a worker host.
+
+## Addition 3 — ORCH's answers after the design gate pass 2 FAIL (step 01d), 2026-11-29
+
+- **Finding 1 — what «at most once» in Addition 2 means.** Each spend entry, identified by (job, ref), is booked at most once; an epoch may book any number of entries (the per-entry cap stays the О18 residual). Rules the server enforces: (a) the caller must be the worker that held the epoch it names, else 409 (as the design has it); (b) the ledger row stores that epoch (a new column, not only the ref); (c) a ref already booked answers 200 with `booked: 0` whatever epoch the repeat names — a replay, never a second row — and the worker log names it with a closed code; (d) the holder of the LAST epoch may still post after the job is `done` or `failed` (the spend of a lost or finished lease, REQ-118), no earlier epoch may. JOB-18 gets a case for each of (a)-(d).
+- **Finding 2 — the worker on a refused spend, complete or fail.** Fail closed, because money and results are involved: a 400 or 422 on `/spend`, and a 422 on complete or fail, make the worker stop claiming and exit with one closed code (e.g. `spend_refused`, `result_refused`), keeping the entry in its local state for the owner to read; it never drops the entry silently and never loops. While any spend is pending, the idle exit, the STOP file and the guard checks keep running at their normal times. A WL/WLS case for each answer.
+- **Findings 3-5 (Low):** as the validator wrote.
+
+## Addition 4 — ORCH's notes on the design pass 3 (step 01e), 2026-11-29
+
+- **I1:** «local state» of Addition 3 is a file on the kept volume (`logs/unbooked-<stamp>-<job>-<epoch>.json`, written whole or not at all, usage numbers only, never a result or customer text); a 409 on `/spend` writes it too. Taken. The owner's guide (M3.4) says how to read it.
+- **I2:** the closed table of the app's answers also covering 429, the refusals of claim and heartbeat and the first claim's other answers: taken.
+- The new residual (spend of a lease re-claimed by another worker before the post arrives is never booked) is named until M5, with the others of item 4; it costs nothing while no real model call is made.
