@@ -128,21 +128,23 @@ export function keysOf(ctx) {
 
 /**
  * @typedef {object} PipelineRoute
- * @property {Readonly<{ tenant: boolean, admin: boolean, reauth: string | null, worker: boolean, session: boolean, rateLimit: "setup" | "login" | "reset" | "user" | "invite" | "invite_view" | null }>} meta
+ * @property {Readonly<{ tenant: boolean, admin: boolean, reauth: string | null, worker: boolean, session: boolean, rateLimit: "setup" | "login" | "reset" | "user" | "invite" | "invite_view" | "worker" | null }>} meta
  * @property {(req: PipelineRequest) => RouteAnswer | Promise<RouteAnswer>} handler
  */
 
 /** @typedef {{ status: number, body: unknown, headers?: Array<[string, string]> }} RouteAnswer */
 
 /**
- * Whether a route takes the pipeline: it uses the session cookie or has a rate limit. Other routes (demo,
- * health) take the path of today unchanged.
+ * Whether a route takes the pipeline: it uses the session cookie or has a rate limit, and it is no worker route
+ * (a worker route has a rate limit but takes the worker pipeline of http/worker-mw.js, which never reads a
+ * cookie; the code design M2WORK, C1). Other routes (demo, health) take the path of today unchanged.
  * @param {{ meta: Partial<PipelineRoute["meta"]> }} route
  * @returns {boolean}
  */
 export const takesPipeline = (route) =>
-  route.meta.session === true ||
-  (route.meta.rateLimit !== null && route.meta.rateLimit !== undefined);
+  route.meta.worker !== true &&
+  (route.meta.session === true ||
+    (route.meta.rateLimit !== null && route.meta.rateLimit !== undefined));
 
 /**
  * Runs one request of a pipeline route. Throws HttpError for a thrown refusal and DbError for a database

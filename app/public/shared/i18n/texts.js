@@ -1744,10 +1744,177 @@ export const TEXTS = Object.freeze({
     kk: "Есептік жазба жойылды",
     en: "Account deleted",
   }),
+  adm_act_worker_create: Object.freeze({
+    ru: "Создан токен исполнителя",
+    kk: "Орындаушы токені жасалды",
+    en: "Worker token created",
+  }),
+  adm_act_worker_revoke: Object.freeze({
+    ru: "Токен исполнителя отозван",
+    kk: "Орындаушы токені қайтарып алынды",
+    en: "Worker token revoked",
+  }),
   adm_act_other: Object.freeze({
     ru: "Другое действие",
     kk: "Басқа әрекет",
     en: "Other action",
+  }),
+  // The section «Исполнители» of the request board: the list of the workers, a new worker token shown once,
+  // and its revocation; both actions ask for the admin's password.
+  wrk_h: Object.freeze({
+    ru: "Исполнители",
+    kk: "Орындаушылар",
+    en: "Workers",
+  }),
+  wrk_lead: Object.freeze({
+    ru: "Исполнитель — это программа на вашем компьютере или сервере, которая делает работу ИИ-агентов. Чтобы она могла брать задания, создайте для неё токен.",
+    kk: "Орындаушы — компьютеріңіздегі немесе серверіңіздегі бағдарлама, ол ЖИ-агенттердің жұмысын орындайды. Ол тапсырма ала алуы үшін оған токен жасаңыз.",
+    en: "A worker is a program on your computer or server that does the work of the AI agents. To let it take tasks, create a token for it.",
+  }),
+  wrk_empty: Object.freeze({
+    ru: "Исполнителей пока нет.",
+    kk: "Әзірге орындаушылар жоқ.",
+    en: "No workers yet.",
+  }),
+  wrk_col_name: Object.freeze({
+    ru: "Название",
+    kk: "Атауы",
+    en: "Name",
+  }),
+  wrk_col_mode: Object.freeze({
+    ru: "Режим",
+    kk: "Режимі",
+    en: "Mode",
+  }),
+  wrk_col_isolation: Object.freeze({
+    ru: "Где работает",
+    kk: "Қайда жұмыс істейді",
+    en: "Runs on",
+  }),
+  wrk_col_version: Object.freeze({
+    ru: "Версия",
+    kk: "Нұсқасы",
+    en: "Version",
+  }),
+  wrk_col_seen: Object.freeze({
+    ru: "Последний раз на связи",
+    kk: "Соңғы рет байланыста",
+    en: "Last seen",
+  }),
+  wrk_col_state: Object.freeze({
+    ru: "Состояние",
+    kk: "Күйі",
+    en: "Status",
+  }),
+  wrk_state_active: Object.freeze({
+    ru: "Действует",
+    kk: "Белсенді",
+    en: "Active",
+  }),
+  wrk_state_revoked: Object.freeze({
+    ru: "Отозван",
+    kk: "Қайтарып алынған",
+    en: "Revoked",
+  }),
+  wrk_mode_api: Object.freeze({
+    ru: "Настоящий ИИ",
+    kk: "Нақты жасанды интеллект",
+    en: "Real AI",
+  }),
+  wrk_mode_fake: Object.freeze({
+    ru: "Тестовый ИИ (готовые ответы)",
+    kk: "Сынақ режимі (дайын жауаптар)",
+    en: "Test AI (prepared answers)",
+  }),
+  wrk_isolation_host: Object.freeze({
+    ru: "Ваш компьютер или сервер",
+    kk: "Сіздің компьютеріңіз немесе серверіңіз",
+    en: "Your computer or server",
+  }),
+  wrk_seen_never: Object.freeze({
+    ru: "Ещё не выходил на связь",
+    kk: "Әлі байланысқа шыққан жоқ",
+    en: "Not connected yet",
+  }),
+  wrk_revoke: Object.freeze({
+    ru: "Отозвать",
+    kk: "Қайтарып алу",
+    en: "Revoke",
+  }),
+  wrk_revoke_note: Object.freeze({
+    ru: "Отозванный токен сразу перестаёт работать, вернуть его нельзя. Для отзыва тоже нужен ваш пароль.",
+    kk: "Қайтарып алынған токен бірден жұмысын тоқтатады, оны қайтару мүмкін емес. Қайтарып алу үшін де құпиясөзіңіз керек.",
+    en: "A revoked token stops working at once and cannot be brought back. Revoking also needs your password.",
+  }),
+  wrk_new_h: Object.freeze({
+    ru: "Новый исполнитель",
+    kk: "Жаңа орындаушы",
+    en: "New worker",
+  }),
+  wrk_name_label: Object.freeze({
+    ru: "Название (например, Ноутбук дома)",
+    kk: "Атауы (мысалы, Үйдегі ноутбук)",
+    en: "Name (for example, Home laptop)",
+  }),
+  wrk_mode_label: Object.freeze({
+    ru: "Режим работы",
+    kk: "Жұмыс режимі",
+    en: "Mode",
+  }),
+  wrk_password_label: Object.freeze({
+    ru: "Ваш пароль для подтверждения",
+    kk: "Растау үшін құпиясөзіңіз",
+    en: "Your password, to confirm",
+  }),
+  wrk_password_hint: Object.freeze({
+    ru: "Пароль нужен и чтобы создать токен, и чтобы отозвать его.",
+    kk: "Құпиясөз токен жасау үшін де, оны қайтарып алу үшін де керек.",
+    en: "The password is needed both to create a token and to revoke it.",
+  }),
+  wrk_create: Object.freeze({
+    ru: "Создать",
+    kk: "Жасау",
+    en: "Create",
+  }),
+  wrk_need_name: Object.freeze({
+    ru: "Введите название исполнителя.",
+    kk: "Орындаушының атауын енгізіңіз.",
+    en: "Enter a name for the worker.",
+  }),
+  wrk_need_password: Object.freeze({
+    ru: "Введите пароль, чтобы подтвердить действие.",
+    kk: "Әрекетті растау үшін құпиясөзді енгізіңіз.",
+    en: "Enter your password to confirm.",
+  }),
+  wrk_token_label: Object.freeze({
+    ru: "Токен нового исполнителя",
+    kk: "Жаңа орындаушының токені",
+    en: "Token of the new worker",
+  }),
+  wrk_token_once: Object.freeze({
+    ru: "Скопируйте токен сейчас: больше он показан не будет.",
+    kk: "Токенді қазір көшіріп алыңыз: ол енді көрсетілмейді.",
+    en: "Copy the token now: it will not be shown again.",
+  }),
+  wrk_token_use: Object.freeze({
+    ru: "Он нужен программе-исполнителю. Не пересылайте его в чатах и никому не показывайте.",
+    kk: "Ол орындаушы бағдарламаға керек. Оны чаттарда жібермеңіз және ешкімге көрсетпеңіз.",
+    en: "The worker program needs it. Do not send it in chats or show it to anyone.",
+  }),
+  wrk_token_copy: Object.freeze({
+    ru: "Скопировать токен",
+    kk: "Токенді көшіру",
+    en: "Copy token",
+  }),
+  wrk_copied: Object.freeze({
+    ru: "Токен скопирован.",
+    kk: "Токен көшірілді.",
+    en: "Token copied.",
+  }),
+  wrk_copy_failed: Object.freeze({
+    ru: "Не получилось скопировать. Выделите токен и скопируйте его вручную.",
+    kk: "Көшіру мүмкін болмады. Токенді белгілеп, қолмен көшіріңіз.",
+    en: "Could not copy. Select the token and copy it by hand.",
   }),
   adm_title_invites: Object.freeze({
     ru: "Новое приглашение — Sai",

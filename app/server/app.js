@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { KINDS } from "../public/shared/ai/schemas.js";
 import { PUBLIC_LANGS } from "../public/shared/i18n/lang.js";
 import { DbError } from "./db/index.js";
 import { authContext, runPipeline, takesPipeline } from "./http/auth-mw.js";
@@ -8,12 +9,14 @@ import { errorBody, HttpError, UNIFORM_404 } from "./http/errors.js";
 import { API_CACHE, securityHeaders } from "./http/headers.js";
 import { isPreviewHost } from "./http/origin.js";
 import { newRequestId } from "./http/request-id.js";
+import { runWorkerPipeline } from "./http/worker-mw.js";
 import { loadIntake } from "./routes/demo.js";
 import { routeTable } from "./routes/index.js";
 
 // createApp(deps): the one Hono app of the Node server, Docker and the Vercel function (ARCH §0, §2).
 // Order: request id and log → headers → site gate (no database) → body limit → preview host → routes →
-// static files. The routes that use the session cookie or a rate limit take the request pipeline of
+// static files. The worker routes take the worker pipeline of http/worker-mw.js (the code design M2WORK, C1),
+// before any other rule; the routes that use the session cookie or a rate limit take the request pipeline of
 // http/auth-mw.js (the code design M2AUTH, 4.7); the others the path below as before.
 
 // The Vercel entry imports only this file and config.js (ARCH §2.2), so the address rule is re-exported here.
@@ -34,6 +37,10 @@ export { vercelClientIp } from "./http/client-ip.js";
  *   of the configuration, Date.now, Math.random and the scrypt hasher of auth/password.js
  * @property {(deps: Parameters<typeof routeTable>[0]) => ReadonlyArray<import("./routes/index.js").Route>} [routeTable]
  *   another route table (tests plant rows); by default the real one
+ * @property {{ kinds?: import("./services/jobs.js").KindRegistry, allowFake?: boolean }} [jobs] the worker routes:
+ *   the kind registry (tests plant one that holds build; by default the registry of public/shared/ai/schemas.js)
+ *   and whether a fake worker may take a job of an organisation that is not the owner's (false by default; the
+ *   Node entry passes ALLOW_FAKE of the configuration)
  */
 
 const JSON_TYPE = "application/json; charset=utf-8";
@@ -63,7 +70,7 @@ export function createApp(deps) {
   // static map looks up (never decoded). Hono's own getPath decodes it, so `/%61pi/health` would reach the
   // health handler while the app classifies it as a page: no `Cache-Control: no-store`, and an answer that
   // tells an existing route from a missing one. Route parameters are still decoded by `c.req.param()`.
-  /** @type {Hono<{ Variables: { tag: { route: string, code?: string, actor?: "user" | "admin" }, body: Uint8Array } }>} */
+  /** @type {Hono<{ Variables: { tag: { route: string, code?: string, actor?: "user" | "admin" | "worker" }, body: Uint8Array } }>} */
   const app = new Hono({ getPath: (req) => new URL(req.url).pathname });
   const auth = authContext(
     deps.auth ?? {
@@ -72,18 +79,24 @@ export function createApp(deps) {
     },
     deps.origins.app,
   );
+  /** @type {import("./services/jobs.js").JobsContext} */
+  const jobs = {
+    kinds: deps.jobs?.kinds ?? KINDS,
+    allowFake: deps.jobs?.allowFake === true,
+  };
   const routes = (deps.routeTable ?? routeTable)({
     db: deps.db,
     migrations: deps.migrations,
     version: deps.config.version,
     demo: deps.demo,
     auth,
+    jobs,
   });
 
   app.use("*", async (c, next) => {
     const started = now();
     const reqId = newRequestId();
-    /** @type {{ route: string, code?: string, actor?: "user" | "admin" }} */
+    /** @type {{ route: string, code?: string, actor?: "user" | "admin" | "worker" }} */
     const tag = { route: "unknown" };
     c.set("tag", tag);
     await next();
@@ -181,7 +194,65 @@ export function createApp(deps) {
     return res;
   };
 
+  /**
+   * The answer of a pipeline's thrown error after the rollback: a refusal's status and stable code (and
+   * Retry-After for a 429); a database failure: 503 db_unavailable, or 500 server_error for a failed statement.
+   * No cookie is set on any of them. Any other exception goes to onError (500).
+   * @param {any} c
+   * @param {unknown} err
+   */
+  const refused = (c, err) => {
+    const tag = c.get("tag");
+    if (err instanceof HttpError) {
+      tag.code = err.code;
+      const res = json(c, err.status, errorBody(err.code));
+      if (err.retryAfter !== undefined)
+        res.headers.set("Retry-After", String(err.retryAfter));
+      return res;
+    }
+    if (err instanceof DbError) {
+      const code =
+        err.code === "E_DB_QUERY" ? "server_error" : "db_unavailable";
+      tag.code = code;
+      return json(c, code === "server_error" ? 500 : 503, errorBody(code));
+    }
+    throw err;
+  };
+
+  // The worker routes: the context of the accounts with the kind registry and the ALLOW_FAKE flag.
+  const workerCtx = { ...auth, jobs };
+
   for (const r of routes) {
+    if (r.meta.worker === true) {
+      app.on(r.method, r.path, async (c) => {
+        const startedAt = performance.now();
+        const tag = c.get("tag");
+        tag.route = r.path;
+        try {
+          const out = await runWorkerPipeline(workerCtx, deps.db, r, {
+            method: c.req.method,
+            headers: c.req.raw.headers,
+            params: c.req.param(),
+            bodyBytes: c.get("body"),
+            startedAt,
+            noteActor: (kind) => {
+              tag.actor = kind;
+            },
+          });
+          // A 204 carries no body (Node's Response refuses one): the poll hint goes in its header.
+          if (out.status === 204) {
+            const hint = (out.headers ?? []).find(
+              ([name]) => name === "Sai-Next-Poll-Ms",
+            );
+            return c.body(null, 204, hint ? { [hint[0]]: hint[1] } : {});
+          }
+          return answer(c, out);
+        } catch (err) {
+          return refused(c, err);
+        }
+      });
+      continue;
+    }
     if (takesPipeline(r)) {
       app.on(r.method, r.path, async (c) => {
         const startedAt = performance.now();
@@ -202,27 +273,7 @@ export function createApp(deps) {
           });
           return answer(c, out);
         } catch (err) {
-          // A thrown refusal after the rollback: its status and stable code (and Retry-After for a 429);
-          // a database failure: 503 db_unavailable, or 500 server_error for a failed statement. No cookie
-          // is set on any of them. Any other exception goes to onError (500).
-          if (err instanceof HttpError) {
-            tag.code = err.code;
-            const res = json(c, err.status, errorBody(err.code));
-            if (err.retryAfter !== undefined)
-              res.headers.set("Retry-After", String(err.retryAfter));
-            return res;
-          }
-          if (err instanceof DbError) {
-            const code =
-              err.code === "E_DB_QUERY" ? "server_error" : "db_unavailable";
-            tag.code = code;
-            return json(
-              c,
-              code === "server_error" ? 500 : 503,
-              errorBody(code),
-            );
-          }
-          throw err;
+          return refused(c, err);
         }
       });
       continue;

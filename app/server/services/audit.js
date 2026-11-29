@@ -44,6 +44,9 @@ export const ACTIONS = Object.freeze([
   "project.idea_version",
   "project.stage",
   "admin_read",
+  // The worker tokens (the code design M2WORK, 4.6.1): made and revoked by the platform admin.
+  "worker.create",
+  "worker.revoke",
 ]);
 
 const ACTOR_KINDS = Object.freeze(["user", "admin", "worker", "system"]);
@@ -75,6 +78,7 @@ const DETAILS = Object.freeze({
   role: (v) => typeof v === "string" && ROLES.includes(v),
   owner_identity: (v) => typeof v === "boolean",
   stage: (v) => typeof v === "string" && isStage(v),
+  mode: (v) => v === "api" || v === "fake", // the mode of a worker token (M2WORK, 4.6.1)
 });
 
 export const ZERO_HASH = "0".repeat(64);

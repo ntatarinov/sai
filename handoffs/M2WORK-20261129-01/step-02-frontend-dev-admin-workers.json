@@ -1,0 +1,195 @@
+{
+  "handoff_id": "step02-admin-workers-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "02",
+  "from_agent": "ORCH",
+  "to_agent": "FRONTEND-DEV",
+  "file": "handoffs/M2WORK-20261129-01/step-02-frontend-dev-admin-workers.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M2WORK-queue-worker.md (commit 7d66162; sections 3, 4.7 the shared AI modules, 4.9 the section «Исполнители», 9.1 the page guards PB-1, PB-5, PW-5, KZ-6, FW-8, TX-11/12, check-public; sub-steps F1-F2 of section 10)",
+      "decisions/0142 with Additions 1-4; decisions/0139 and 0140 (plain human texts, the owner's «не нейрослоп»)",
+      "docs/requirements.yaml REQ-118 (the admin section) and REQ-119 (the shared modules)",
+      "docs/workflows/WF-02-development.md step 2; .claude/agents/frontend-dev.md",
+      "the pages on main 6f80008: app/public/admin.html, js/admin/*.js, js/api.js, shared/i18n/texts.js (the style; the admin pages pattern of M2.2/M2.3)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "app/public/shared/ai/limits.js, app/public/shared/ai/schemas.js (F1)",
+      "app/public/js/api.js (only the method type gains DELETE), app/public/shared/i18n/texts.js (wrk_* and adm_act_worker_* keys, ru, en and kk drafts), app/public/admin.html (the section), app/public/js/admin/admin.js, app/public/js/admin/admin-audit.js (two ACTIONS rows) (F2)",
+      "handoffs/M2WORK-20261129-01/step-02-frontend-dev-admin-workers.json (result only)"
+    ],
+    "parallel_work_now": [
+      "BACKEND-DEV step 02 writes the server part B1-B6 (errors.js WORKER_CODES first; the API of section 4.4); read its errors.js when it exists, else the design"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 2, FRONTEND-DEV, task M2.4: write F1 (the pure browser-safe shared AI modules limits.js and schemas.js of section 4.7, imported later by the server and the worker; take the language list from OPTIONS.lang, never a literal list) and F2 (the method type of api.js gains DELETE first; the section «Исполнители» of admin.html: list the workers, create one with a re-auth and show the token ONCE with a plain warning, revoke with a confirmation; the audit page names worker.create and worker.revoke). Texts: plain everyday Russian a non-programmer owner understands at once, no internal words, short; en natural; kk a draft (ISS-0127) that must not equal «Тест ЖИ», «ЖИ» or «Тест» (PB-1). No test file. Prove with your own scripts under <scratch> on a copy of the tree: tsc, eslint, prettier --check from app/; the page in a real Chrome against an in-process server on a free high port with fake data, 390 and 1470 px, light and dark, ru and en, screenshots kept in <scratch> (one browser at a time; never ports 4780-4782, 4790). Verify traces 0, handoffs-check 0, LF. In result: artifacts_out, what was proved, the screenshot list, expected red tests, any divergence. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T17:57:41Z",
+  "started_at": "2026-11-29T17:57:42Z",
+  "completed_at": "2026-11-29T18:17:18Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-29T18:14:43Z",
+    "summary": "F1 and F2 of the code design M2WORK (sections 4.7, 4.9, 10) are written in the working tree. F1: app/public/shared/ai/limits.js (MODES, MODELS, PRICES_PER_MTOK, RETRYABLE, NOT_RETRYABLE, KIND_NAMES, TEXT, DEMO_LABEL, all frozen) and app/public/shared/ai/schemas.js (KINDS with interview_turn only: payload and result shapes as plain data, leaseMs 60000, maxAttempts 3, capUsd 1.5; isKind, validatePayload, validateResult returning null or {path, rule}, apiSchema deriving the JSON Schema subset type/enum/properties/required/items/anyOf/additionalProperties false); the payload languages are OPTIONS.lang of shared/project/quick-facts.js, texts are checked by forbiddenSign of shared/text-rules.js and their limits in code points; no zod, no address, no literal language list. F2: api.js — only the method type gains DELETE (first); texts.js — 33 new keys (31 wrk_* and adm_act_worker_create/revoke) with ru, en and kk drafts; admin.html — the section «Исполнители» under the board with every element of 4.9 (#workers, #workers-empty, #workers-list, #worker-name, #worker-mode, #worker-password, #worker-create, #worker-token, #worker-token-note, #worker-token-copy, button[data-revoke]) plus the code row for the second factor; admin.js — list, create with a re-auth of purpose worker_token, the token shown once only in the code element, revoke with a fresh re-auth through call(\"DELETE\", …), list read again after each action, times by formatDateTime; admin-audit.js — the two ACTIONS rows. The texts are plain short Russian for the owner, natural English, kk drafts. Proved on a fresh clone with the files copied in: prettier, eslint, tsc, check-public all exit 0; own guard and schema scripts with no finding; the page in real headless Chrome against an in-process fake server on a free port: the whole flow, 1470/390/320 px, light and dark, ru/en (and kk at 390), no horizontal overflow, 16 screenshots. No test file was written; no expected red test by reading (one conditional e2e note in issues).",
+    "changes": [
+      {
+        "file": "app/public/shared/ai/limits.js",
+        "what": "new (F1, design 4.7): the closed lists of the AI work exactly as 4.7 writes them; English comments only, no address, no REQ- before a digit, no banned word (check-public rule 1); DEMO_LABEL kk «Тест ЖИ: » as the design writes it"
+      },
+      {
+        "file": "app/public/shared/ai/schemas.js",
+        "what": "new (F1, design 4.7, C2): the kind registry and the pure validators; shapes text/enum/int/object/array/variants; finding rules type, unknown_key, missing_key, sign, length, value, range, count, distinct, kind; result options distinct, payload options not (4.7 says distinct only for the result); apiSchema throws RangeError for an unregistered kind; imports quick-facts.js (OPTIONS), text-rules.js (forbiddenSign), limits.js (TEXT) only"
+      },
+      {
+        "file": "app/public/js/api.js",
+        "what": "F2 first (design 3, 4.9, F28): the JSDoc type of call's method is \"GET\" | \"POST\" | \"DELETE\"; nothing else"
+      },
+      {
+        "file": "app/public/shared/i18n/texts.js",
+        "what": "F2 (4.9): adm_act_worker_create «Создан токен исполнителя» / «Worker token created», adm_act_worker_revoke «Токен исполнителя отозван» / «Worker token revoked» after adm_act_account_delete; the block of 31 wrk_* keys after adm_act_other, each with ru, kk (draft) and en"
+      },
+      {
+        "file": "app/public/admin.html",
+        "what": "F2 (4.9): a link «Исполнители» to #workers among the board's links; section#workers after #board: h2 (wrk_h), the lead line, #workers-empty, table#workers-list (thead#workers-head with the six column keys, tbody#workers-rows), the revoke note, form#worker-form (hidden username field as on the other password forms, #worker-name maxlength 60 and no minlength, #worker-mode with fake first, #worker-password maxlength 128 and its visible label, the hint, #worker-code-row with #worker-code and #worker-prompt, #worker-create), #worker-result (label, code#worker-token hidden, #worker-token-note, the use line, #worker-token-copy, #worker-copy-note); the static ru text equals the module"
+      },
+      {
+        "file": "app/public/js/admin/admin.js",
+        "what": "F2 (4.9): the board code unchanged in behaviour (the workers list loads after it); the section: GET /api/admin/workers, a row per worker with data-worker, closed key tables for mode and isolation, wrk_seen_never or formatDateTime, state key and button[data-revoke] on active rows; create: name check, password check, reauthToken(password, \"worker_token\", code) with the code row on totp_required, POST /api/admin/workers {name, mode} with the token in x-sai-reauth, the token written once into code#worker-token, the copy button (clipboard, else a selection and the copy command); revoke: a new re-auth from the same field, call(\"DELETE\", \"/api/admin/workers/<id>\", {}, {reauth}); the password and code fields emptied after each answer except totp_required; buttons held while an action runs; at the phone width (NARROW of dom.js) each worker is drawn as one stacked cell with the column names and the head row hidden, redrawn when the width crosses (issue I1); no toLocale…, Intl or getTimezoneOffset"
+      },
+      {
+        "file": "app/public/js/admin/admin-audit.js",
+        "what": "F2 (design 3, 4.9): ACTIONS gains \"worker.create\": \"adm_act_worker_create\" and \"worker.revoke\": \"adm_act_worker_revoke\""
+      }
+    ],
+    "texts_ru": {
+      "wrk_h": "Исполнители",
+      "wrk_lead": "Исполнитель — это программа на вашем компьютере или сервере, которая делает работу ИИ-агентов. Чтобы она могла брать задания, создайте для неё токен.",
+      "wrk_empty": "Исполнителей пока нет.",
+      "wrk_col_name": "Название",
+      "wrk_col_mode": "Режим",
+      "wrk_col_isolation": "Где работает",
+      "wrk_col_version": "Версия",
+      "wrk_col_seen": "Последний раз на связи",
+      "wrk_col_state": "Состояние",
+      "wrk_state_active": "Действует",
+      "wrk_state_revoked": "Отозван",
+      "wrk_mode_api": "Настоящий ИИ",
+      "wrk_mode_fake": "Тестовый ИИ (готовые ответы)",
+      "wrk_isolation_host": "Ваш компьютер или сервер",
+      "wrk_seen_never": "Ещё не выходил на связь",
+      "wrk_revoke": "Отозвать",
+      "wrk_revoke_note": "Отозванный токен сразу перестаёт работать, вернуть его нельзя. Для отзыва тоже нужен ваш пароль.",
+      "wrk_new_h": "Новый исполнитель",
+      "wrk_name_label": "Название (например, Ноутбук дома)",
+      "wrk_mode_label": "Режим работы",
+      "wrk_password_label": "Ваш пароль для подтверждения",
+      "wrk_password_hint": "Пароль нужен и чтобы создать токен, и чтобы отозвать его.",
+      "wrk_create": "Создать",
+      "wrk_need_name": "Введите название исполнителя.",
+      "wrk_need_password": "Введите пароль, чтобы подтвердить действие.",
+      "wrk_token_label": "Токен нового исполнителя",
+      "wrk_token_once": "Скопируйте токен сейчас: больше он показан не будет.",
+      "wrk_token_use": "Он нужен программе-исполнителю. Не пересылайте его в чатах и никому не показывайте.",
+      "wrk_token_copy": "Скопировать токен",
+      "wrk_copied": "Токен скопирован.",
+      "wrk_copy_failed": "Не получилось скопировать. Выделите токен и скопируйте его вручную.",
+      "adm_act_worker_create": "Создан токен исполнителя",
+      "adm_act_worker_revoke": "Токен исполнителя отозван"
+    },
+    "self_check": [
+      "Copy: git clone -c core.autocrlf=false of the local repository at HEAD 7d66162 into <scratch>/tree, the seven files of this step copied in (cmp: all seven equal to the working tree; 0 CR in each), cd app && npm ci → «added 102 packages».",
+      "From <scratch>/tree/app: npx prettier --check <the 7 files> → «All matched files use Prettier code style!» exit 0; npx prettier --check . → exit 0; npx eslint . --max-warnings 0 → exit 0; npx tsc --noEmit -p jsconfig.json → exit 0; node scripts/check-public.js → «check-public: app/public is clean» exit 0. (On this copy, without the BACKEND-DEV files; their imports of limits.js and schemas.js — MODELS, RETRYABLE, NOT_RETRYABLE, KIND_NAMES, KINDS, validatePayload, validateResult — were read in the working tree and all exist.)",
+      "node <scratch>/scripts/guards.mjs <scratch>/tree/app <scratch> → «new keys 33»; for every new key and language: non-empty, no forbidden sign, no phrase over 18 words, no ты, no brace, lintText of word-lists.js (all lists, В and Ц included) empty, textProblem null, no «кепілдейді»; no kk value «Тест ЖИ», «ЖИ», «Тест»; every data-t of admin.html has a key and its static ru text equals the module; every wrk_/adm_ literal of admin.js and admin-audit.js has a key; no toLocale/Intl/getTimezoneOffset (KZ-6); no literal [\"ru\",\"en\"], no PUBLIC_LANGS, no minlength, no «10 символов», no address, no $schema in the changed files; PB-1 replica: writePublicSet on a copy outside git («open build changed 19 removed examples.html», limits.js served), 493 leak values (461 of the base + 32 new kk-only), «guards: no finding»; controls: «Тест ЖИ», «ЖИ», «Тест» would be found in the built limits.js → true, true, true.",
+      "node <scratch>/scripts/schemas-trial.mjs <scratch>/tree/app → 45 cases ok, «schemas trial: all ok»: frozen data, KINDS = [interview_turn], lease/attempts/cap 60000/3/1.5, good payload, kk language refused, unknown and missing key, blank idea, 8000 vs 8001 code points (astral counted as one), U+200B and U+0007, option counts 1/2/4/5, distinct options, int -0/21/1.5/\"1\", transcript 21, unknown quick fact, array and null payloads, unknown kind, result question/done/extra key/no tag/unknown tag; apiSchema printed {\"anyOf\":[{question object…},{done object…}]} uses only the seven keywords with additionalProperties false on every object; apiSchema(\"build\") throws RangeError.",
+      "Live: node <scratch>/scripts/live.mjs <scratch>/tree/app <scratch>/shots — an in-process server on port 0 (it got a free high port, never 4780-4782 or 4790; it closes itself and its process ends) serving the copy's app/public with the app's CSP and a fake API of invented data (me, reauth with purpose check, requests, workers GET/POST/DELETE that demand the CSRF and a single-use re-auth token); one headless Chrome (channel chrome). Result «live: no finding»: 3 rows, revoke only on the 2 active rows, «Ещё не выходил на связь», «29.11.2026, 18:00», «Отозван», «—» for no version; empty name → «Введите название исполнителя.»; empty password → «Введите пароль, чтобы подтвердить действие.»; wrong password → «Неверная почта или пароль.» and the field emptied; right password → token matching ^swk_[A-Za-z0-9_-]{43}$, the once sentence, list reloaded to 4 rows, copy → «Токен скопирован.» and the clipboard holds the token; storage and address hold no token; POST carried x-sai-csrf, x-sai-reauth, application/json and exactly {\"name\":\"Рабочий ноутбук\",\"mode\":\"fake\"}; every reauth had purpose worker_token; after reload the token element is hidden and empty, the page source holds no token, the worker is listed; revoke without password → the message; with password → DELETE /api/admin/workers/<id> with CSRF, re-auth, application/json and body {}, the row shows «Отозван» and loses its button; totp_required → the code row, the password kept, code «123 456» sent as 123456, then the token; empty list → #workers-empty shown, table hidden; for 1470×784 and 390×844 (light, dark; ru, en; kk at 390 light) and 320×568 (light, dark, ru): document scrollWidth ≤ window, table and token box inside the section; heading ru/en/kk; the language switch redraws the rows in en; crossing from 1470 to 390 draws one stacked cell per row with the head hidden and back to six cells; console: no page error, no token, and the only error lines are the two «Failed to load resource … 401» of the two refusals the run asked for on purpose (wrong password, code needed).",
+      "cd tools && npm run -s traces → «traces: файлов проверено 3266, следов 0, пропущено 77» exit 0; npm run -s handoffs-check → «файлов проверено 1737, нарушений 0» exit 0.",
+      "Not run on this PC (decisions/0110, 0127, 0129): npm run check, node --test, the app test scripts, the e2e tests."
+    ],
+    "screenshots": [
+      "<scratch>/shots/01-list-1470-light-ru.png",
+      "<scratch>/shots/02-token-once-1470-light-ru.png",
+      "<scratch>/shots/03-revoked-1470-light-ru.png",
+      "<scratch>/shots/04-code-row-1470-light-ru.png",
+      "<scratch>/shots/05-empty-1470-light-ru.png",
+      "<scratch>/shots/10-1470-light-ru.png",
+      "<scratch>/shots/10-1470-light-en.png",
+      "<scratch>/shots/10-1470-dark-ru.png",
+      "<scratch>/shots/10-1470-dark-en.png",
+      "<scratch>/shots/10-390-light-ru.png",
+      "<scratch>/shots/10-390-light-en.png",
+      "<scratch>/shots/10-390-light-kk.png",
+      "<scratch>/shots/10-390-dark-ru.png",
+      "<scratch>/shots/10-390-dark-en.png",
+      "<scratch>/shots/10-320-light-ru.png",
+      "<scratch>/shots/10-320-dark-ru.png"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "text": "Design 4.9 makes #workers-list a six-column table on the existing styles, but site.css has no table rule and is not in this write_set. Measured: without breaking words the table needs 516 px at 390 and 320 px windows (the section is 334 / 268 px) and was clipped; with overflow-wrap anywhere it fits but breaks words mid-letter even at 1470 («Верси/я»). Done within the write_set: at the phone width (NARROW of dom.js, max-width 759px) each worker row is one cell (colspan 6) holding its facts one under another, each with its column name, and thead#workers-head is hidden; the row keeps data-worker, the state keys and button[data-revoke]. On wide screens the six columns stay, but the header cells are centred by the browser default and rows have no separators. Proposal for ORCH: one small rule set in app/public/css/site.css (th left-aligned, cell padding, a row border, the stacked form by CSS instead of a second drawing) by FRONTEND-DEV with site.css in a write_set, or the look judged at G21 on the UAT screens (decisions/0138 О9)."
+      },
+      {
+        "id": "I2",
+        "kind": "DISCREPANCY",
+        "text": "Additions beyond the element list of 4.9, none removing a listed element: #worker-code-row, #worker-code, #worker-prompt (the code of the second factor on totp_required — the same pattern as the invitation and deletion pages; without it an admin with two-step sign-in could neither create nor revoke), #worker-form, #worker-result, #worker-copy-note, #workers-rows, #workers-head, a link «Исполнители» to #workers among the board's links, and 10 keys not named in 4.9 (wrk_lead, wrk_revoke_note, wrk_new_h, wrk_password_hint, wrk_need_name, wrk_need_password, wrk_token_label, wrk_token_use, wrk_copied, wrk_copy_failed). The mode select lists «Тестовый ИИ» first, so a token for the paid mode is never made by default. The e2e WRK-1 of TEST-DESIGNER should select the mode explicitly."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "«Revoke with a confirmation» is the password re-auth of the design flow plus the visible line wrk_revoke_note; no browser confirm() dialog was added, because the design's flow «Отозвать» → re-auth → DELETE has none and a dialog would block the e2e written from it."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "admin-audit.js got exactly the two ACTIONS rows of the design; its TARGETS table has no `worker`, so a worker.create or worker.revoke row shows the target as «Запись» and the first eight signs of the worker id. A key adm_target_worker («Исполнитель») would name it; not added, as the design limits this file to two rows."
+      },
+      {
+        "id": "I5",
+        "kind": "FOR_NATIVE_SPEAKER",
+        "text": "The kk values of the 33 new keys are drafts (ISS-0127), e.g. wrk_h «Орындаушылар», wrk_mode_fake «Сынақ режимі (дайын жауаптар)», wrk_token_once «Токенді қазір көшіріп алыңыз: ол енді көрсетілмейді.», adm_act_worker_revoke «Орындаушы токені қайтарып алынды»; none is «Тест ЖИ», «ЖИ» or «Тест» (PB-1)."
+      },
+      {
+        "id": "I6",
+        "kind": "NOTE",
+        "text": "apiSchema(\"interview_turn\") has anyOf at its root (two object variants). anyOf is in the supported subset of F14, but whether the Messages API accepts anyOf at the root of output_config.format.schema is not proven: no real model call is allowed before G2 and G6. validateResult re-checks every answer, so a refused schema would show as a refused request, not as a bad result. If the API refuses it, the fallback is one object with kind as an enum and text and options both required (the server then refuses `done` with extra keys) — a design question, not taken here."
+      },
+      {
+        "id": "I7",
+        "kind": "NOTE",
+        "text": "validatePayload and validateResult take the kind name and read the module's own KINDS, as the 4.7 signatures say; a registry injected through deps.jobs.kinds (C2: the tests plant one with build) is not consulted by them, so services/jobs.js calling validateResult for a planted build job would get {path: \"$\", rule: \"kind\"}. REQ-118 c5 only claims build rows, so this is information for BACKEND-DEV and TEST-DESIGNER, not a change here."
+      },
+      {
+        "id": "I8",
+        "kind": "EXPECTED_RED",
+        "text": "By reading the assertions, no unit or int test turns red from these files (design 10, F1 and F2: none; TX-11/12 unchanged — api.js keeps its 31 AUTH_CODES; M2P-5 finds every data-t key; PP-2/PP-3 hold: one module script, #workers is an anchor of the page). One condition: admin.html now also calls GET /api/admin/workers, so the e2e ACC-1 (accounts.test.js, admin board, «no console error») is green only together with route A1 of BACKEND-DEV (present in the working tree as routes/admin-workers.js); on a snapshot without it the page would show «Страница не найдена.» in #err and Chrome would log the 404."
+      }
+    ],
+    "prototype": "<scratch>/tree (fresh clone at 7d66162 with the seven files copied in, npm ci), <scratch>/openbuild (the open build of a copy outside git), <scratch>/scripts/guards.mjs, schemas-trial.mjs, live.mjs (the in-process fake server and the Chrome run), <scratch>/shots (16 screenshots); outside the project, nothing of it in the repository",
+    "artifacts_out": [
+      "app/public/shared/ai/limits.js",
+      "app/public/shared/ai/schemas.js",
+      "app/public/js/api.js",
+      "app/public/shared/i18n/texts.js",
+      "app/public/admin.html",
+      "app/public/js/admin/admin.js",
+      "app/public/js/admin/admin-audit.js"
+    ]
+  },
+  "orch_note": {
+    "by": "ORCH",
+    "at": "2026-11-29T18:17:10Z",
+    "reason": "I6 (anyOf at the root of apiSchema) goes to REVIEWER and SECURITY-REVIEWER at steps 3/4 as an explicit question: the root of a structured-output schema should be a plain object (type object with a kind property) unless the design shows the API accepts anyOf at the root; I7 (KINDS not injectable) goes to BACKEND-DEV step 02 and TEST-DESIGNER; I1 (the table on a phone) is judged at G21 with a small site.css change by FRONTEND-DEV if needed."
+  }
+}

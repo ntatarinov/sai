@@ -47,3 +47,10 @@ The recommendation is taken for every question, О1 … О23, as written in sect
 - **I1:** «local state» of Addition 3 is a file on the kept volume (`logs/unbooked-<stamp>-<job>-<epoch>.json`, written whole or not at all, usage numbers only, never a result or customer text); a 409 on `/spend` writes it too. Taken. The owner's guide (M3.4) says how to read it.
 - **I2:** the closed table of the app's answers also covering 429, the refusals of claim and heartbeat and the first claim's other answers: taken.
 - The new residual (spend of a lease re-claimed by another worker before the post arrives is never booked) is named until M5, with the others of item 4; it costs nothing while no real model call is made.
+
+## Addition 5 — ORCH's answers to the build of the server part (step 02), 2026-11-29
+
+- **I2:** RT-7 turns red at B5 for the same reason as guard row G1 (the `RATE_LIMITS` literal gains `worker`); it joins the B5 row of design section 10 as a reading, and TEST-DESIGNER fixes it with G1. Not a stop: the cause is named and no code or design change is needed.
+- **I3:** the one line of `node-main.js` belongs to B5 (it needs `AppDeps.jobs`); the final tree is what CI proves.
+- **I4, I5, I6:** taken as the developer wrote them (the extra columns S4 returns, the kill switch read in S3, `minItems` in the json kind so an empty spend list is a 400, M49 equivalent); TEST-DESIGNER names them.
+- **FRONTEND-DEV I7:** the kind registry must be injectable (`deps.jobs.kinds`, design О1) for the server and the worker; the validators of `public/shared/ai/schemas.js` take the registry as an argument or the server passes its own. The worker step fixes this together with its own use.

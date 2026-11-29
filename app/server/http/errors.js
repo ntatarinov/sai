@@ -1,6 +1,6 @@
 // Stable error codes of the JSON API (ARCH §13): the body is always {"error": "<code>"}.
 
-/** @typedef {"not_found" | "bad_request" | "body_too_large" | "bad_encoding" | "site_closed" | "server_error" | "server_config" | "bad_json" | "bad_body" | "bad_answers" | "unknown_question" | "unknown_option" | "wrong_kind" | "demo_unavailable" | "auth_required" | "invalid_credentials" | "totp_required" | "totp_invalid" | "origin_refused" | "csrf_refused" | "reauth_required" | "unsupported_type" | "password_rules" | "unknown_purpose" | "reset_invalid" | "totp_state" | "locked" | "reauth_locked" | "rate_limited" | "db_unavailable" | "personal_data_gate" | "registration_closed" | "forbidden" | "owner_identity_required" | "consent_required" | "consent_stale" | "account_exists"} ErrorCode */
+/** @typedef {"not_found" | "bad_request" | "body_too_large" | "bad_encoding" | "site_closed" | "server_error" | "server_config" | "bad_json" | "bad_body" | "bad_answers" | "unknown_question" | "unknown_option" | "wrong_kind" | "demo_unavailable" | "auth_required" | "invalid_credentials" | "totp_required" | "totp_invalid" | "origin_refused" | "csrf_refused" | "reauth_required" | "unsupported_type" | "password_rules" | "unknown_purpose" | "reset_invalid" | "totp_state" | "locked" | "reauth_locked" | "rate_limited" | "db_unavailable" | "personal_data_gate" | "registration_closed" | "forbidden" | "owner_identity_required" | "consent_required" | "consent_stale" | "account_exists" | "lease_lost" | "invalid_output" | "invalid_spend" | "invalid_category"} ErrorCode */
 
 /** @type {Readonly<Record<ErrorCode, number>>} */
 export const ERROR_STATUS = Object.freeze({
@@ -46,6 +46,12 @@ export const ERROR_STATUS = Object.freeze({
   consent_required: 400,
   consent_stale: 400,
   account_exists: 409,
+  // The worker routes (the code design M2WORK, 4.5): a write on a lease the worker no longer holds, and the
+  // three content refusals of the services (a result, a spend entry, a failure category).
+  lease_lost: 409,
+  invalid_output: 422,
+  invalid_spend: 422,
+  invalid_category: 422,
 });
 
 /**
@@ -87,6 +93,30 @@ export const AUTH_CODES = Object.freeze([
   "consent_stale",
   "account_exists",
   "bad_request",
+]);
+
+/**
+ * Every code a worker route can answer (the code design M2WORK, 4.5), including the codes the app answers
+ * before any route (the body limit, the site gate) and the uniform 404 of a path the router does not know. No
+ * page shows them: a worker reads them, so they have no page text and AUTH_CODES stays as it is.
+ * @type {ReadonlyArray<ErrorCode>}
+ */
+export const WORKER_CODES = Object.freeze([
+  "auth_required",
+  "rate_limited",
+  "unsupported_type",
+  "bad_json",
+  "bad_body",
+  "body_too_large",
+  "site_closed",
+  "server_config",
+  "db_unavailable",
+  "server_error",
+  "not_found",
+  "lease_lost",
+  "invalid_output",
+  "invalid_spend",
+  "invalid_category",
 ]);
 
 export class HttpError extends Error {

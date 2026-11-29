@@ -8,7 +8,7 @@ import { HttpError } from "./errors.js";
 
 /** @typedef {import("../db/index.js").Q} Q */
 
-/** @typedef {"setup" | "login" | "reset" | "user" | "invite" | "invite_view" | "project"} LimitName */
+/** @typedef {"setup" | "login" | "reset" | "user" | "invite" | "invite_view" | "project" | "worker"} LimitName */
 
 /** @type {Readonly<Record<LimitName, { windowMs: number, max: number }>>} */
 export const LIMITS = Object.freeze({
@@ -21,10 +21,15 @@ export const LIMITS = Object.freeze({
   invite: { windowMs: 3600 * 1000, max: 10 },
   invite_view: { windowMs: 3600 * 1000, max: 60 },
   project: { windowMs: 24 * 3600 * 1000, max: 20 },
+  // The worker routes (ARCH §14.3; the code design M2WORK, 4.4.2): 600 a minute per worker, refused requests too.
+  worker: { windowMs: 60 * 1000, max: 600 },
 });
 
-/** The limits whose subject is not an address: a session id ("user") or a user id ("project"). */
-const SUBJECT_LIMITS = Object.freeze(["user", "project"]);
+/**
+ * The limits whose subject is not an address: a session id ("user"), a user id ("project") or a worker id
+ * ("worker").
+ */
+const SUBJECT_LIMITS = Object.freeze(["user", "project", "worker"]);
 
 /**
  * The address part of a limit key (decisions/0137 Addition 4, SEC F2): an IPv4 address whole, an IPv6 address
@@ -59,7 +64,8 @@ export const CLEANUP_SHARE = 0.01;
  * @param {Q} q
  * @param {(label: string, text: string) => string} mac
  * @param {LimitName} limit
- * @param {string} subject the normalised address or "unknown", the session id for "user", the user id for "project"
+ * @param {string} subject the normalised address or "unknown", the session id for "user", the user id for
+ *   "project", the worker id for "worker"
  * @param {number} now
  */
 export async function countRequest(q, mac, limit, subject, now) {
