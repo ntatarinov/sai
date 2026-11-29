@@ -54,3 +54,16 @@ In his request for the read-only page «что происходит» (`docs/own
 ## Basis
 
 The owner's request of 2026-11-29 (`docs/owner-requests/2026-11-29-what-is-happening-page.md`, sections «ОТКУДА БЕРУТСЯ СЛОВА», «КАК СО МНОЙ РАБОТАТЬ», «ГРАНИЦЫ»); decisions/0079, 0133, 0134, 0139, 0140; quality-bar R2.
+
+## Addition 1 — ORCH's answers to the open questions of REQ-121 (run PAGE-20261129-01, step 01), 2026-11-29
+
+- **О1 (the source of «Ждёт тебя»).** The owner said «Бери их из списка, который в Sai уже ведётся»; that list is «Owner actions pending» in `docs/program/public-v1/PROGRESS.md` («Now»). ORCH reads item 1 of this decision together with that sentence: the page may also read that one bullet. Each item of it gets one plain Russian line as its owner note (decisions/0139 item 1: Russian only in the field meant for the owner), next to the English text. Recorded as an assumption for the owner; he can correct it. The list is brought up to date by the next DOC-UPDATER.
+- **О2** a local command at the start of a session, a fixed port outside 4780-4782 and 4790, the link kept as a bookmark: taken. **О3** «ты», as his own heading: taken. **О4** «главный агент» for ORCH, an agent named by its stage: taken. **О6** the order check plus the live snapshots, no stronger proof: taken. **О7** one rule inside the existing `handoffs-check`, no new role or review step: taken (his words forbid new roles and checks «сверх обычного порядка Sai»; a rule of the existing check command is that order).
+- **О5** (a page for him or the first try of the client office) stays his: «Не решай сам». It is asked with the two-week question.
+- Process note: ORCH wrote a `started_at` a few minutes ahead of the clock in this handoff and in `handoffs/M2WORK-20261129-01/step-01-code-designer.json`; `handoffs-check` H6 caught it until the clock passed. Times are read from the clock from now on.
+
+## Addition 2 — ORCH's corrections after the REQ-VALIDATOR FAIL of REQ-121 (step 02, pass 1), 2026-11-29
+
+- **О1 corrected (finding F1, I1).** Addition 1 named a bullet «Owner actions pending» in `PROGRESS.md`; there is none. The list Sai keeps is the paragraph «Owner actions pending» of `STATE.md`, written by DOC-UPDATER under REQ-103 (checked by CD-2). The page may read that paragraph; DOC-UPDATER is its one writer and keeps it current at the end of every run; each item carries one plain Russian line as its owner note. Still an assumption for the owner.
+- **The time of ORCH's note (F3).** `context.owner_note.at` is ORCH's own clock reading when it fills the handoff: not earlier than `created_at`, not later than the agent's `understood.at`. `handoff new` is not changed for this.
+- **A local server on Windows (F4, I2).** decisions/0134 item 4 and REQ-110 make Windows a client for the team tools; the owner's newer and narrower words for this page («Я открываю её в браузере на Windows») ask for a page there. ORCH reads them as allowing ONE read-only local server for this page only, listed by name next to the thin tools; nothing else of `tools/` starts on Windows and Pixel Office stays not ported. Recorded as an assumption for the owner, easy to undo (the page can become a static file written by a command instead).
