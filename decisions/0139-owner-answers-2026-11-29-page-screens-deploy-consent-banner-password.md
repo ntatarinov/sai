@@ -36,3 +36,9 @@ After the release of M2.3 ORCH asked the owner six things: the two disputes abou
 ## Basis
 
 The owner's chat message of 2026-11-29 quoted above; decisions/0079, 0080, 0133, 0134, 0137, 0138.
+
+## Addition 1 — ORCH's answers to the design of run M2POL-20261129-01, 2026-11-29
+
+- **О1 (the common-password list)** The list keeps only entries of 12 characters or more (the 10-11 ones can never be reached at a minimum of 12); the module is filtered once from itself, its header says so, and traces runs over it. No new source.
+- **О2 (the longer banner on the released public pages)** The owner's «Баннер: да, меняй.» approves the sentence; ORCH adds the public home page with the new banner at 390 and 1470 px to the G21 page of M2.3 so he sees the final look before the deploy.
+- **О3** The kk banner stays a draft until a native speaker reads it (ISS-0127).
