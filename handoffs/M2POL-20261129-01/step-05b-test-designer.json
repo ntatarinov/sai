@@ -1,0 +1,65 @@
+{
+  "handoff_id": "step05b-M2POL-20261129-01",
+  "run_id": "M2POL-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "05b",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGNER",
+  "file": "handoffs/M2POL-20261129-01/step-05b-test-designer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-111",
+      "REQ-117"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "GitHub app run 46250922716 on ci/m2pol-1 (snapshot of 52a2369): job check red on one test only: M2P-4 in app/test/unit/m2-pages.test.js («the six pages of M1, demo.js and public/office keep the sha256 recorded from the base 60b10b7»). The banner change of decisions/0139 item 5 changes the five public pages by exactly the banner sentence; the design's replacement table missed this guard. Read: gh run view 46250922716 --log-failed (read only)",
+      "decisions/0139 item 5"
+    ],
+    "base_tag": "base/M2POL-20261129-01",
+    "rework_of": "handoffs/M2POL-20261129-01/step-05-test-designer.json",
+    "write_set": [
+      "app/test/unit/m2-pages.test.js (M2P-4 only)",
+      "handoffs/M2POL-20261129-01/step-05b-test-designer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "Rework of step 5: follow the owner's approved banner change in M2P-4 without weakening it: the M1 pages are compared with their bytes at 60b10b7 after the one banner sentence (ru static fallback) is replaced by the new one — every other byte must still be equal; demo.js and public/office stay pinned by their recorded sha256 unchanged. Write the reason (decisions/0139 item 5) in a comment. Prove with your harness on a clone of 52a2369 (green) and with one mutant (another byte changed in index.html → red). prettier, eslint; traces 0; handoffs-check 0. result.status COMPLETED. Be brief. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T10:19:23Z",
+  "started_at": "2026-11-29T10:19:24Z",
+  "completed_at": "2026-11-29T10:21:13Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Rework of step 5 (the guard the design missed): M2P-4 in app/test/unit/m2-pages.test.js now follows the approved banner change (decisions/0139 item 5) without weakening. For every .html file of the recorded base set, the page is read as bytes, the new two-line static banner sentence is found exactly once (none in gate.html) and put back as the base's two lines, and only then the sha256 is compared with the one recorded from the base 60b10b7. Every other byte of the five pages must still equal the base; gate.html, demo.js and the six files of public/office are compared unchanged. The reason is written in a comment above the two constants NEW_BANNER and OLD_BANNER. Only M2P-4 and these two constants changed in the file; no assertion removed, one added per page (the count of occurrences).",
+    "criterion_to_test": [
+      "REQ-117 c8 / the command of the criterion: the six pages of M1, demo.js and public/office keep the base bytes, except the one banner sentence of decisions/0139 item 5 -> unit/m2-pages.test.js M2P-4"
+    ],
+    "changes": [
+      {
+        "file": "app/test/unit/m2-pages.test.js",
+        "text": "M2P-4: the loop over BASE_SHA256 swaps the new banner block for the old one in each .html page (count 1, gate.html 0) before the hash; constants NEW_BANNER and OLD_BANNER with the reason comment."
+      }
+    ],
+    "self_check": [
+      "No npm run check, no app npm script, no node --test, no repository suite, no e2e (decisions 0110, 0127, 0129). Harness: the stand-in of node:test in <scratch>/pol-05 (t.sh, run.mjs); fresh clone n2 of 52a2369 (core.autocrlf=false, npm ci layout copied from the clone of the same lock file).",
+      "Clone of 52a2369 with the edited test: m2-pages.test.js 5 pass 0 fail (M2P-4 green; it was red before the edit, as GitHub run 46250922716 shows).",
+      "Mutants in that clone (each file restored from its saved copy, git status shows only the test file): A: index.html html lang changed (one other byte) -> M2P-4 red (1 failed); B: how.html banner sentence changed by one character -> M2P-4 red (1 failed); C: 404.html banner closing tag damaged -> M2P-4 red (1 failed).",
+      "prettier --check and eslint --max-warnings 0 over the file: clean. cd tools && npm run -s traces: files checked 3231, traces 0, skipped 77.",
+      "cd tools && npm run -s handoffs-check: files checked 1719, violations 0, exceptions used 110 of 110."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "The record of M2P-4 green is for TEST-RUNNER on GitHub (job check on a ci/* snapshot); here it ran through the own harness only."
+      }
+    ],
+    "artifacts_out": [
+      "app/test/unit/m2-pages.test.js"
+    ]
+  }
+}

@@ -187,6 +187,13 @@ const BASE_SHA256 = /** @type {Record<string, string>} */ ({
     "dd7effdbb2497b209df9b9d05351e77a74155691d6d2252e598bf29fa7aa11a1",
 });
 
+// The two lines of the banner's static text on the pages of M1: the new sentence (decisions/0139 item 5) and the one
+// at the base 60b10b7, as the formatter wraps them inside the page.
+const NEW_BANNER =
+  "        >Sai в закрытом тесте: вход только по приглашению, платные заказы пока\n        не принимаем.</span";
+const OLD_BANNER =
+  "        >Sai работает в тестовом режиме: вход по приглашению, заказы не\n        принимаются.</span";
+
 /** The files under app/public/office, as `office/<name>`. */
 const officeFiles = () => {
   /** @param {string} rel @returns {string[]} */
@@ -207,14 +214,18 @@ test("M2P-4 the six pages of M1, public/js/pages/demo.js and every file under pu
       .sort(),
     "the office holds the files of the base and no other",
   );
-  for (const [rel, want] of Object.entries(BASE_SHA256))
-    assert.equal(
-      createHash("sha256")
-        .update(fs.readFileSync(path.join(PUBLIC, rel)))
-        .digest("hex"),
-      want,
-      rel,
-    );
+  for (const [rel, want] of Object.entries(BASE_SHA256)) {
+    let bytes = fs.readFileSync(path.join(PUBLIC, rel));
+    if (rel.endsWith(".html")) {
+      // decisions/0139 item 5: the banner of the five public pages of M1 is the new sentence. The page is compared
+      // with its bytes at the base after exactly that one two-line static sentence is put back (once per page,
+      // none on gate.html); every other byte must still be equal to the base.
+      const parts = bytes.toString("utf8").split(NEW_BANNER);
+      assert.equal(parts.length - 1, rel === "gate.html" ? 0 : 1, rel);
+      bytes = Buffer.from(parts.join(OLD_BANNER), "utf8");
+    }
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), want, rel);
+  }
   // The six M1 pages of the closed list are all recorded.
   for (const name of M1_PAGES) assert.ok(`${name}.html` in BASE_SHA256, name);
 });

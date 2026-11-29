@@ -15,7 +15,7 @@ const SALT_BYTES = 16;
 const KEY_BYTES = 64;
 const FORM = /^scrypt\$17\$8\$1\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]{86})$/;
 
-export const MIN_LENGTH = 10;
+export const MIN_LENGTH = 12;
 export const MAX_LENGTH = 128;
 
 /**
@@ -73,7 +73,7 @@ export async function verify(pw, stored) {
 }
 
 /**
- * The rule of every new or changed password (setup, password change, reset): 10 to 128 code points, and not
+ * The rule of every new or changed password (setup, password change, reset): 12 to 128 code points, and not
  * in the common-password list after NFC and lower case.
  * @param {string} pw
  * @returns {"ok" | "password_rules"}

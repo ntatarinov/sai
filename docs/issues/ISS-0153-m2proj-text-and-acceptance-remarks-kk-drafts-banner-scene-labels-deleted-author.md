@@ -6,7 +6,7 @@
 ## Что не так
 
 - **(a) Step 04c R1.** The kk lines of M2 (`test_mode_m2` kk and the new kk keys of 02f and 02g) are drafts that no native speaker has read; they follow the ISS-0127 practice (hidden by G9).
-- **(b) Step 04c R3.** Check that no M2 design text still names the old banner (the banner of the public pages is not changed by this run, `decisions/0138` Addition 5).
+- **(b) Step 04c R3.** Check that no M2 design text still names the old banner (the banner of the public pages is not changed by this run, `decisions/0138` Addition 5). **Outdated 2026-11-29T10:43:49Z by the run M2POL-20261129-01:** the owner approved the new sentence (`decisions/0139` item 5), the five public pages carry it under the one key `test_mode`, and `test_mode_m2` is deleted; the design text that named the split now carries a history pointer (`docs/design/M2AUTH-accounts-tenancy-backup.md`). Nothing is left to check here; the item is not a defect any more.
 - **(c) R-1, acceptance.** On the released public pages `index`, `how` and `demo` the pixel-office scene puts the labels of desks 3 and 4 to the right of the window, inside the clipped scene, at 390 wide; the walk of RELEASE-VALIDATOR saw it also at 320 (12 of 20 public cells). The pages are not changed by this run (REQ-111, REQ-112).
 - **(d) R-2, acceptance.** «Открыта карточка заявки» is written to the audit for every card load; repeated loads are not folded.
 - **(e) R-3, acceptance.** In en the owner's version of an idea is signed «Тест Владелец (Sai team)» on the card, and the client page signs it «The Sai team».
@@ -20,7 +20,7 @@
 
 ## Как исправить
 
-1. (a) A person who knows Kazakh reads the kk lines (the same job as ISS-0127); (b) read the design texts once.
+1. (a) A person who knows Kazakh reads the kk lines (the same job as ISS-0127); (b) outdated, see item (b) above.
 2. (c) Place the labels of desks 3 and 4 inside the scene at 320 and 390 (REQ-111 micro-amendment and the owner's G21 on the scene).
 3. (d) Fold repeated loads of the same card in one session into one audit row, or accept it.
 4. (e) Use the same signature on both pages in en.
