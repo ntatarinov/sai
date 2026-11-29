@@ -25,6 +25,8 @@ is a column list with constraints, not the migration file). Values are marked **
 **[R]** required by a block, a decision or ARCH, **[P]** proposed here with its reason (a disputable [P] is a question of
 section 16). Nothing under `app/`, `tools/` or `docs/` but this file and the handoff's `result` was written by this step.
 
+**History pointer, 2026-11-29 (run `M2POL-20261129-01`, `decisions/0139` items 5 and 6):** the minimum length of a password is 12 (the lengths `10–128` of the three request tables, the PW-3 row and the ASVS 2.1.1 line below name the first version) and the banner of every page is the one key `test_mode`; the new rules are in `docs/design/M2POL-banner-password.md`. The lines below stay as the record of the first version.
+
 ---
 
 ## 0. Summary
@@ -547,7 +549,7 @@ The module, generated once by the developer from the named source and committed 
 - then exactly one export: `export const COMMON_PASSWORDS = Object.freeze([ … ]);` — one string literal per line with
   two spaces of indent and a trailing comma, in double quotes (the prettier form, measured: `prettier --check` passes on
   a generated sample, F32);
-- the entries: the source's entries of 10 to 128 code points, lower-cased, de-duplicated, sorted by code unit; an entry
+- the entries: the source's entries of 10 to 128 code points [history: since 2026-11-29 the module holds the entries of 12 to 128, 483 of the 2311, `decisions/0139` Addition 1 О1, `docs/design/M2POL-banner-password.md`], lower-cased, de-duplicated, sorted by code unit; an entry
   holding a character outside printable ASCII or a `"`, `'` or `\` is dropped (so every literal is plain, prettier
   keeps double quotes, and no escape is needed); **[R3]** before the commit the developer runs `cd tools && npm run -s
   traces` with the module in the tree and drops entries until traces reports 0 traces for the module, so the check of step 10 finds
@@ -805,7 +807,7 @@ No `node:child_process`, no Keychain (grep of REQ-114 c11).
 ### 5.1 Common
 
 Four pages at the root of `app/public`, the structure of the M1 pages (PP-2: doctype, `lang="ru"`, charset, viewport,
-color-scheme, `robots noindex`, one title, the icon; `#test-mode` and `#ai-disclosure` with their ru values, PP-4; the key of the banner on the M2 pages is `test_mode_m2`, changed 2026-11-29, decisions/0138 Addition 5, while the released public pages keep `test_mode`),
+color-scheme, `robots noindex`, one title, the icon; `#test-mode` and `#ai-disclosure` with their ru values, PP-4; the key of the banner on the M2 pages is `test_mode_m2`, changed 2026-11-29, decisions/0138 Addition 5, while the released public pages keep `test_mode` [history: undone the same day by `decisions/0139` item 5; one key `test_mode` serves every page and `test_mode_m2` is deleted, `docs/design/M2POL-banner-password.md`]),
 styles only from `css/tokens.css` and `css/site.css` (no new visual pattern; no inline style, no `innerHTML`, no
 external address, CSP of 14.1). Texts by `data-t` keys and `el()`/`textContent`. No link to these pages from the five
 public pages or gate (REQ-114 c13); the pages link each other only where said. Served files carry none of `REQ-`,
