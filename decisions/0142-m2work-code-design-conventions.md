@@ -61,3 +61,14 @@ The recommendation is taken for every question, О1 … О23, as written in sect
 - **I3:** REQ-119 criterion 4 wins over design 4.10.7: `scripted.check` refuses a missing config. Taken.
 - **I4, I6:** taken as written (no pre-check before hand-back; the named values).
 - **I5:** `services/jobs.js` must pass the injected kind registry to the validators (design О1, Addition 5); it goes to CODE-FIXER with the review findings, behaviour unchanged today.
+
+## Addition 7 — ORCH's answers to the reviews of step 03 (SECURITY-REVIEWER PASS, five Low) and step 04 (REVIEWER FAIL), 2026-11-30
+
+One CODE-FIXER round (step 05a) fixes all of this; both reviewers check it again.
+
+- **REVIEWER 1-4 (Medium):** fixed as the reviewer wrote: the injected kind registry passed at both calls of `services/jobs.js`; the contact loss counted from the first failing request (pause after 60 s of failing, abort after 150 s of failing), not from the last success — this is the meaning of «60 s without contact» in C18, ORCH confirms it, no new design pass; the stop path bounded under the 120 s compose grace (a pause returns at once while stopping, `handBack` keeps the spend in the unbooked file instead of retrying, the whole stop under 120 s); the comment of `contract.js` corrected.
+- **REVIEWER 5-7 (Low):** one shared spend-entry rule in `public/shared/ai/` used by the server and the worker; `APP_CODES` and the poll header taken from one place or pinned equal by a test; a separate log and exit reason `key_refused` for a refused API key; the comment of `app.js` corrected. **8-10:** no change (8 is judged at G21; 9: `anyOf` stays and is confirmed at the first real call under G6, an API refusal is `invalid_input` with no spend; 10 is accepted).
+- **SECURITY 1-5 (Low), all fixed now:** the unbooked file keeps only the fixed keys of a spend entry; unknown worker tokens are counted under a per-address limit in their own short transaction; `verifyGuard` re-checks `logs/`, `guard.log` and `quarantine/` before every job (not a link, own uid, mode), the quarantine folder name is unique and `mv -n` is used; the worker gets its own compose network with no other service; a secret file readable by group or others (`mode & 0o077`) or lying under `SAI_WORKER_HOME` refuses the start.
+- **SECURITY I2 — the cap (changes the О18 residual):** the cap of a job is checked against the job's total booked spend, not per entry: a spend post whose entries would take the job's total above the cap of its kind is refused as a whole (422), so the last epoch cannot book past the cap after `done`. The per-entry form of О18 is withdrawn; nothing else of M5's caps is pulled forward.
+- **SECURITY I3:** an API answer without a message id is a provider error (`invalid_output`), never a spend ref `msg:`.
+- **SECURITY I1:** the security-invariants rows name tests TEST-DESIGNER writes at step 5; the `TABLES` list of `app/test/fixtures/auth.js` gains the three tables there.

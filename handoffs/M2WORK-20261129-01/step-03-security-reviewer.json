@@ -1,0 +1,371 @@
+{
+  "handoff_id": "step03-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "03",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M2WORK-20261129-01/step-03-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M2WORK-queue-worker.md (the design as gated, commit 7d66162)",
+      "decisions/0142 with Additions 1-6",
+      "docs/requirements.yaml REQ-118 and REQ-119",
+      "handoffs/M2WORK-20261129-01/step-02-backend-dev.json, step-02-frontend-dev-admin-workers.json, step-02b-backend-dev-worker.json (what was built, proved and the divergences)",
+      "the code: git diff base/M2WORK-20261129-01..bdc5aff -- app .github docs/security-invariants.md",
+      ".claude/agents/security-reviewer.md; docs/security-invariants.md; docs/anti-patterns.md"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-03-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "REVIEWER step 04 reads the same diff"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 3, SECURITY-REVIEWER of task M2.4 at commit bdc5aff. Try to break it yourself on a fresh clone in <scratch> (npm ci; PGlite; app.request in-process; the worker in-process against a local server; a local stub for the Messages API, never the real API, no key): the worker token path (only an HMAC digest stored; one 401 bytes for every bad, revoked or foreign token; re-auth to create and revoke; the token never in a log, an audit row, the browser storage or the address); tenant isolation of claim (another organisation's build never claimed; the demo rule; fake only for the owner organisation); lease epochs and fencing; spend rules (a)-(d); the kill switch fail closed; refused requests counted (600/min); re-validation of every worker field; ALLOW_FAKE refused in production; the worker start checks (every ANTHROPIC_* refused, secrets only from the read-only mount), its logs (no customer text, no key, even at ANTHROPIC_LOG=debug), the guard (quarantine, tampering, symlinks), the unbooked file (usage numbers only); the Dockerfile and compose (non-root, read-only root, no secret in the image or env, placeholders); the CI steps (masked values, the narrow G20 exception, no secret in logs). Also judge: ORCH's open points — decisions/0142 Addition 6 I2 (is the key passed as the SDK's apiKey? which header does the pinned SDK really send?) and the FRONTEND-DEV I6 (anyOf at the root of apiSchema: should the root be a plain object?). Numbered findings with severity (Critical/High/Medium/Low), the file and line, a reproduction, and the fix. PASS or FAIL. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T19:23:04Z",
+  "started_at": "2026-11-29T19:23:26Z",
+  "completed_at": "2026-11-29T19:43:10Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": {
+      "plain": "Security check of M2.4 at bdc5aff (REQ-118 queue and worker API, REQ-119 worker container), done on a fresh clone in <scratch> with npm ci, PGlite, app.request in-process, the worker loop in-process against the app on a local HTTP server (port 0, closed by server.close()), and a local stub fetch for the Messages API (no network, no real key, no model call). 182 probes of my own: 178 as expected, 3 were errors of my own oracle or setup (named in probe_counts), 1 shows the Low finding F1; no defect in a blocking item. The token path, tenant isolation of claim, fencing, spend rules (a)-(d), the kill switch, the refused-request count, ALLOW_FAKE, the start checks, the worker logs, the guard and the CI/Docker files hold. Five Low findings (none blocks): the unbooked file does not re-project spend entries to their closed form; unknown tokens have no per-address limit; the guard re-checks only bin/ between jobs; the compose worker shares the default network with db; the secret-file check allows group-readable files and any path. Verdict PASS.",
+      "map_of_surfaces": [
+        {
+          "files": [
+            "app/server/http/worker-mw.js",
+            "app/server/routes/worker.js",
+            "app/server/http/schema.js",
+            "app/server/http/errors.js",
+            "app/server/http/rate-limit.js",
+            "app/server/http/auth-mw.js",
+            "app/server/app.js",
+            "app/server/routes/index.js",
+            "app/server/node-main.js",
+            "app/server/config.js"
+          ],
+          "surfaces": [
+            "comes from outside (worker requests)",
+            "goes to the browser (no: JSON for the worker only; admin page below)"
+          ],
+          "items": [
+            "Q7",
+            "Q8",
+            "Q10"
+          ]
+        },
+        {
+          "files": [
+            "app/server/services/workers.js",
+            "app/server/db/worker-store.js",
+            "app/server/auth/keys.js",
+            "app/server/routes/admin-workers.js",
+            "app/server/services/audit.js"
+          ],
+          "surfaces": [
+            "holds a secret (worker token, lease token: HMAC only)",
+            "comes from outside (admin routes)"
+          ],
+          "items": [
+            "Q7",
+            "Q8",
+            "Q9"
+          ]
+        },
+        {
+          "files": [
+            "app/server/services/jobs.js",
+            "app/server/db/job-store.js",
+            "app/server/db/tx.js",
+            "app/db/migrations/0004_jobs.sql",
+            "app/db/grants.sql"
+          ],
+          "surfaces": [
+            "customer data (jobs, spend_ledger of every organisation under the worker role)"
+          ],
+          "items": [
+            "Q8",
+            "Q9",
+            "Q10"
+          ]
+        },
+        {
+          "files": [
+            "app/public/shared/ai/schemas.js",
+            "app/public/shared/ai/limits.js"
+          ],
+          "surfaces": [
+            "comes from outside (result and payload validation)",
+            "goes to the browser (plain data, no secret)"
+          ],
+          "items": [
+            "Q7",
+            "Q10"
+          ]
+        },
+        {
+          "files": [
+            "app/public/admin.html",
+            "app/public/js/admin/admin.js",
+            "app/public/js/admin/admin-audit.js",
+            "app/public/js/api.js",
+            "app/public/shared/i18n/texts.js"
+          ],
+          "surfaces": [
+            "goes to the browser (the token shown once)"
+          ],
+          "items": [
+            "Q7",
+            "text display"
+          ]
+        },
+        {
+          "files": [
+            "app/worker/main.js",
+            "app/worker/config.js",
+            "app/worker/start-checks.js",
+            "app/worker/client.js",
+            "app/worker/loop.js",
+            "app/worker/log.js",
+            "app/worker/errors.js",
+            "app/worker/core-bridge.js",
+            "app/worker/core-bridge.d.ts"
+          ],
+          "surfaces": [
+            "holds a secret (token and key files)",
+            "the server goes by itself (the worker calls the app)",
+            "writes files (logs/unbooked-*.json)",
+            "comes from outside (app answers)"
+          ],
+          "items": [
+            "Q7",
+            "Q10",
+            "Q11",
+            "writes files"
+          ]
+        },
+        {
+          "files": [
+            "app/worker/providers/api.js",
+            "app/worker/providers/contract.js",
+            "app/worker/providers/registry.js",
+            "app/worker/providers/scripted.js",
+            "app/worker/text/customer-data.js",
+            "app/worker/prompts/interview-turn.md",
+            "app/worker/fixtures/ai/*.json",
+            "app/package.json",
+            "app/package-lock.json",
+            "app/jsconfig.json"
+          ],
+          "surfaces": [
+            "the server goes by itself (Messages API)",
+            "holds a secret (the API key)",
+            "customer data (payload into the prompt)"
+          ],
+          "items": [
+            "Q7",
+            "Q10",
+            "Q11"
+          ]
+        },
+        {
+          "files": [
+            "app/worker/guard/claude-guard.js"
+          ],
+          "surfaces": [
+            "writes files (bin/, logs/, quarantine/ of the home)"
+          ],
+          "items": [
+            "writes files"
+          ]
+        },
+        {
+          "files": [
+            "app/Dockerfile.worker",
+            "app/Dockerfile.worker.dockerignore",
+            "app/compose.yaml",
+            "app/.env.example",
+            ".github/workflows/app.yml",
+            "app/test/fixtures/ci/worker-job.sql",
+            "app/test/fixtures/rehearsal/0004_jobs.sql"
+          ],
+          "surfaces": [
+            "holds a secret (CI token and HMAC, secrets mount)"
+          ],
+          "items": [
+            "Q7"
+          ]
+        },
+        {
+          "files": [
+            "docs/security-invariants.md"
+          ],
+          "surfaces": [
+            "no surface: a document; its rows 20-24 were read against the code"
+          ],
+          "items": []
+        }
+      ],
+      "items": {
+        "Q7": "applicable, met. Search of the whole diff and of app/public for key, token, password and hex-secret forms: 4 matches, each examined — the pinned image digest, the placeholder scrypt hash of the CI fixture, the key-shape regex and its message; none is a secret. The worker token is generated 256-bit, returned once, stored only as HMAC (dump of all 19 tables after 1500+ requests: no worker or lease token text); app log lines (1501) hold no token (keys: ts,level,req_id,route,status,ms,code,actor_kind). Worker: every ANTHROPIC_* name and SAI_WORKER_TOKEN / CLAUDE_CODE_OAUTH_TOKEN refuse the start, also when empty, and the refusal names only the variable; token and key are read only from files (link, world-readable, bad shape refused, no value in the line). The key is passed as the SDK's apiKey; with ANTHROPIC_LOG=debug planted after the start check the SDK printed nothing on good and hostile answers (500/401/402/429/400/302/network error with the key and customer text echoed in the body or message): no key or customer text in the outcome or stdout. The loop's log lines and unbooked files of four in-process runs hold no token and no customer text (finding 1 is a defence-in-depth gap). Admin page: the token only in a code element by textContent; no innerHTML, storage or URL use in the changed page files. CI: token and hash masked before use, never on a command line of the container, checked absent from docker inspect env and docker logs; Dockerfile has no ARG/ENV secret; compose passes secrets only as a read-only bind.",
+        "Q8": "applicable, met. A fake worker claimed the owner job and never the higher-priority customer job (204 + Sai-Next-Poll-Ms); with allowFake only the ai_allowed customer job, never the ai_allowed=false one; an api worker never claimed the ai_allowed=false job. The claim answer carries no org or project id (only org_kind). Every 401 (missing, malformed, lowercase bearer, two spaces, extra character, unknown, revoked, session cookie only, Basic, unknown token with a wrong type, bad JSON or 60 KB body, revoked on heartbeat/spend/complete, revoked mid-lease) is byte-equal in status, body and headers; timing unknown 1.22 ms vs revoked 1.11 ms per request (malformed 0.21 ms: no statement, reveals only the form). A foreign job, a stale epoch, another token, another worker, a non-uuid id and a missing job answer one byte-equal 409 lease_lost. A worker token on an admin route, and anonymous GET/POST/DELETE of /api/admin/workers answer the uniform 404. RLS on jobs and spend_ledger is forced; a session of sai_app_login without app.role saw 0 job rows. The organisation of a booked row comes from the job row.",
+        "Q9": "applicable, met. Every statement of job-store.js, worker-store.js and tx.js is a constant text with bound parameters; the kinds and lease lengths are bound arrays; grep for template literals or concatenation in query calls of the new server files finds none (the one ${} is the token text in services/workers.js:60, not SQL). Hostile values (a quote in version, ref, category) were refused by shape before any statement.",
+        "Q10": "applicable, met. Every worker route answers a closed code; a DbError maps to 503/500 with no detail; a 70 KB body 413, a 20 000-deep JSON 400, a bad content type 415. The worker client has a 15 s timeout and redirect: error; the provider has a 120 s timeout, maxRetries 0, and maps every SDK error to a closed category (s302 → network, html body → invalid_output, abort → E_ABORTED). The loop handled 422 invalid_spend (exit 5, one unbooked file, job left leased) and 422 invalid_output (exit 6) with no crash and no second claim.",
+        "Q11": "applicable (outbound calls), met. The Messages API address is a constant https://api.anthropic.com (ANTHROPIC_BASE_URL refused; the stub saw only https://api.anthropic.com/v1/messages). SAI_APP_URL is operator configuration, not a user-set address: https only, an origin only (path, userinfo refused), http://127.0.0.1:<port> only with NODE_ENV=test; the client never follows a redirect. No customer-set address is called.",
+        "R2": "not applicable: no Pixel Office file is changed (the image copies tools/src/pixel-office/mask.js and public/schema.js unchanged for the core bridge).",
+        "R3": "not applicable: decision 0033; no photos of people are introduced.",
+        "writes_files": "applicable, met. The unbooked file name is built from a server-checked uuid, an integer epoch and a clock stamp, written with wx to a temporary name and renamed inside <home>/logs. The guard install refuses a link or a foreign uid for bin/, the guard file, logs/, quarantine/ and guard.log, writes the guard with wx and checks its bytes; verifyGuard re-checks bin/ before every job. Under Git Bash sh the generated script moved .claude, .claude.json, CLAUDE.md, .mcp.json and CLAUDE.local.md from depths 0-4 into quarantine/<stamp>/<depth>/ with one guard.log line each, exec'd the real binary with the arguments intact, and refused (126) the home itself, orgs/ itself, a sibling orgs-evil/ and a folder outside the home; a folder named we\"ird$(id) was handled as text. Home and bin paths with a quote or .. are refused before the script is written.",
+        "text_display": "met: the worker list is built with el(..., {text}) and the token with textContent."
+      },
+      "open_points": {
+        "decisions_0142_addition_6_I2": "Confirmed. app/worker/providers/api.js:253-261 passes the key as the SDK's `apiKey` (never authToken), with an explicit baseURL, logger and logLevel. The pinned @anthropic-ai/sdk 1.8.0 (node_modules/@anthropic-ai/sdk/client.js:450-454, apiKeyAuth) sends `Authorization: Bearer <key>` and no X-Api-Key, with anthropic-version 2026-10-21; measured with the real installed SDK and only fetch injected: authorization=Bearer <KEY>, x-api-key none. This matches the claude-api skill (the SDK releases that send 2026-10-21 send an API key as Authorization: Bearer; the API accepts either header). Because an explicit credential is passed, the SDK reads no ANTHROPIC_API_KEY / AUTH_TOKEN and starts no profile or federation chain (client.js:122-137). The test should assert the Bearer header and the absence of X-Api-Key.",
+        "frontend_dev_I6": "No security impact; not a finding. The root of apiSchema is {anyOf: [two objects]} with no sibling type/properties. The live structured-outputs page lists anyOf as supported and forbids anyOf only in the same schema object as type or properties; it neither confirms nor forbids a root-level anyOf. If the API refuses it, the 400 maps to invalid_input (not retryable, no usage, no spend): fail closed. Recommendation: keep it, and confirm with the owner's first real call at G6, or, if REVIEWER prefers the documented common form now, wrap it as an object root and unwrap in the provider (validateResult on the server stays the authority either way)."
+      },
+      "probe_counts": {
+        "server_in_process": 92,
+        "worker_config_start_provider": 54,
+        "worker_loop_in_process": 14,
+        "guard_shell": 7,
+        "config_allow_fake": 7,
+        "admin_body_path": 8,
+        "own_oracle_errors": "3: a category `toString` answered 400 bad_body (the shape ^[a-z_]{1,40}$ refuses the capital before the service, correct); my log check looked for `actor` while the app writes `actor_kind` (present); a readConfig probe lacked DATABASE_URL (re-run in cfg.mjs, all as expected)"
+      }
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "severity": "Low",
+        "item": "Q7 (defence in depth; decisions/0142 Addition 4: the unbooked file holds usage numbers only)",
+        "place": "app/worker/loop.js:408-433 (writeUnbooked serialises `spend` as given) and :797-802 (the spend of an outcome is taken without a form check)",
+        "what": "The unbooked file writes the provider's spend entries as they are; no projection to the closed keys. A provider that put any extra field into an entry would write it (customer text included) into logs/unbooked-*.json. Today's providers (api, scripted) build entries from fixed keys only, so it is not reachable now.",
+        "reproduction": "<scratch>/attacks/loop-attack.mjs case spendLeak: an injected provider returns spend [{ref,mode,model,usd:0,accounted,tokens:{},note:<payload idea>}] and an invalid result; the run exits 6 and the unbooked file contains \"note\": \"PLANTED-LOOP-IDEA-9090\".",
+        "fix": "Before writing (and before posting), map each entry to exactly {ref, mode, model, usd, accounted, tokens:{input, output, cache_read, cache_write}} with numbers only, or reject an outcome whose entries are not of the contract form (contract.js) as a provider program error; add a WL/WLS case with an extra field."
+      },
+      {
+        "id": "F2",
+        "severity": "Low",
+        "item": "Q10",
+        "place": "app/server/http/worker-mw.js:61-80",
+        "what": "Only a known worker is counted (600/min per worker). Unknown or revoked tokens of the right form are never limited: each runs T1 (HMAC + indexed lookup in a transaction) and answers 401. A flood from one address is unbounded load on the database path.",
+        "reproduction": "<scratch>/attacks/server-attack.mjs: 700 claims with fresh unknown swk_ tokens from one address → 0 answers 429.",
+        "fix": "When T1 finds no worker, count the request under a per-address limit (the rate-limit table, its own short committed transaction, like the login limits) and answer 429 past it; or name it as a residual with the other limits of M5. The 401 bytes for missing/unknown/revoked stay equal."
+      },
+      {
+        "id": "F3",
+        "severity": "Low",
+        "item": "writes files (path does not leave its folder through a link)",
+        "place": "app/worker/guard/claude-guard.js:96-99 (script: mkdir -p, mv, >> guard.log) and :229-247 (verifyGuard checks bin/ only)",
+        "what": "logs/, logs/guard.log and quarantine/ are checked for links and owner only at install; before each job only bin/ is re-checked. A link planted there between jobs (by the agent of an earlier job once the real CLI runs, R3.3) is followed by `mkdir -p`, `mv` and `>>`. Also the quarantine folder is per second: two guard runs in the same second with a CLAUDE.md at the same depth let `mv` overwrite the first quarantined copy. Not reachable in M2 (no CLI in the image).",
+        "reproduction": "Code reading; the script itself was run under sh (moves and refusals as expected).",
+        "fix": "Extend verifyGuard to lstat logs/, logs/guard.log and quarantine/ (not a link, folder/file, own uid, mode); in the script make the quarantine folder unique (stamp plus $$, or mkdir without -p and refuse on an existing one) and use `mv -n` or a refusal if the target exists. Before R3.3 at the latest."
+      },
+      {
+        "id": "F4",
+        "severity": "Low",
+        "item": "Q7 / isolation",
+        "place": "app/compose.yaml:34-61 (service worker, no networks key)",
+        "what": "The worker service joins the compose default network with db (Postgres 5432) and web (plain http 8080). On a host that runs all three, the worker container has a network path to the database; once agent code runs in it (R3.3) that widens what a compromised job can reach. The worker needs only SAI_APP_URL over https.",
+        "reproduction": "Design F25 output: `config worker` prints the service with the network `default`; db and web are on the same default network in compose.yaml.",
+        "fix": "Give the worker its own network (networks: [worker-net], declared with no other service), so db and web are not reachable from it; prove with `docker compose --profile worker config worker` in CI."
+      },
+      {
+        "id": "F5",
+        "severity": "Low",
+        "item": "Q7 (secrets only from the read-only mount)",
+        "place": "app/worker/start-checks.js:171 (only the others bit), app/worker/config.js:107-114 (any absolute path)",
+        "what": "A group-readable (0640) token or key file is accepted, and SAI_WORKER_TOKEN_FILE / SAI_ANTHROPIC_API_KEY_FILE may name a file inside the writable home volume; «only from the read-only mount» holds by compose's fixed paths, not by a check.",
+        "reproduction": "<scratch>/attacks/worker-attack.mjs: a 0640 token file → start passes; readWorkerConfig accepts any safe absolute path.",
+        "fix": "Refuse (mode & 0o077) != 0, and refuse a secret file under SAI_WORKER_HOME (or require that its folder is not writable: fs.access(dir, W_OK) fails). Add WSC cases."
+      }
+    ],
+    "self_check": [
+      {
+        "command": "git clone -c core.autocrlf=false <repo> <scratch>/repo; git checkout bdc5aff; cd app; npm ci --no-audit --no-fund (Node 22.23.4)",
+        "output": "exit 0"
+      },
+      {
+        "command": "git diff --name-only base/M2WORK-20261129-01..bdc5aff -- app .github docs/security-invariants.md | xargs git ls-tree bdc5aff | sha256sum (at the start and at the end)",
+        "output": "ee8476510d1b9f2397fc1a4e8c6d19d20dc98acfb8780b0460ecf6d1ee6461c9 both times; git status of the repository: only the two untracked handoffs of this run"
+      },
+      {
+        "command": "node <scratch>/attacks/server-attack.mjs <scratch>/repo/app",
+        "output": "probes: 92, ok 89, fail 3 (all three are own-oracle or setup errors named in summary.probe_counts). INFO residual О18: after done the last-epoch holder booked 30 more entries, ledger 45.02 USD on a job with cap_usd 1.5 (decisions/0142 Addition 3 (d) and item 4, named until M5). INFO 700 unknown-token requests → 0 × 429 (F2). INFO timing unknown 1.22 / revoked 1.11 / malformed 0.21 ms."
+      },
+      {
+        "command": "node <scratch>/attacks/cfg.mjs <scratch>/repo/app",
+        "output": "production ALLOW_FAKE=1, 0, true → E_CONFIG_TEST_ONLY; ALLOW_FAKE='' → ok allowFake=false; NODE_ENV=test ALLOW_FAKE=1 → allowFake=true; unset or 'Production' → allowFake=false"
+      },
+      {
+        "command": "node <scratch>/attacks/worker-attack.mjs <scratch>/repo/app",
+        "output": "probes: 54, ok 54, fail 0; auth headers sent: authorization=Bearer <KEY> x-api-key=(none) anthropic-version=2026-10-21; a group-readable (0640) token file is accepted (F5)"
+      },
+      {
+        "command": "node <scratch>/attacks/abort.mjs <scratch>/repo/app",
+        "output": "abort -> E_ABORTED; 3M input tokens → usd 6, server checkSpend at cap 1.5 → {index:0, rule:usd} (fail closed: exit 5, kept in the unbooked file); answer without id → ref \"msg:\""
+      },
+      {
+        "command": "node <scratch>/attacks/loop-attack.mjs <scratch>/repo/app <scratch>/homes",
+        "output": "probes: 14, ok 13, fail 1 (the spendLeak case of F1); scripted run: job done demo=true, exit 0; spendRefused exit 5, one unbooked file with only the entry, job still leased; resultRefused exit 6"
+      },
+      {
+        "command": "sh <scratch>/gh/guard.sh from 6 working folders (Git Bash sh; guardScript output, LF only, 0 CR)",
+        "output": "deep folder: 5 names moved to quarantine/<stamp>/0..4 with 5 guard.log lines, real binary exec'd with args `--flag a b`; home, orgs/, orgs-evil/a, outside → exit 126; oneshot/x → ran"
+      },
+      {
+        "command": "node <scratch>/attacks/small.mjs <scratch>/repo/app",
+        "output": "anon GET/POST/DELETE /api/admin/workers 404; worker token on admin route 404; 70 KB body 413; 20000-deep JSON 400; Application/JSON; charset=utf-8 accepted; encoded slash in id 409; logs hold token: false"
+      },
+      {
+        "command": "grep of the diff and app/public for secret forms (sk-ant-, swk_ 20+, ghp_, AKIA, BEGIN, password/api_key/secret literals, bearer, 64-hex)",
+        "output": "4 matches, none a secret (image digest, placeholder scrypt hash, KEY_SHAPE regex and its message); app/public: 0"
+      },
+      {
+        "command": "grep innerHTML|outerHTML|insertAdjacentHTML|document.write|eval|localStorage|sessionStorage|location. in the changed page files",
+        "output": "0 matches"
+      },
+      {
+        "command": "gh run list --limit 15",
+        "output": "no run for bdc5aff yet (read-only; nothing run on this PC beyond the probes above)"
+      },
+      {
+        "command": "cd tools && npm run -s traces; npm run -s handoffs-check",
+        "output": "see summary of the final message (run after this result was written)"
+      }
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "EXPECTED_RED",
+        "text": "docs/security-invariants.md rows 20-24 name test files that do not exist yet at bdc5aff (app/test/int/workers.test.js, jobs.test.js, worker-auth.test.js, app/test/unit/worker-start-checks.test.js); SI-1 of app/test/unit/security-invariants.test.js will be red until TEST-DESIGNER writes them. Also app/test/fixtures/auth.js TABLES lacks workers, jobs and spend_ledger, so digest/counts helpers do not cover the new tables (my probes used their own list)."
+      },
+      {
+        "id": "I2",
+        "kind": "residual",
+        "text": "Measured, already named (decisions/0142 item 4, Additions 1 and 3 (d)): the holder of the last epoch may book any number of new refs after done, each up to the per-entry cap: 30 entries of 1.5 USD → 45.02 USD on one job. A stolen or buggy worker token can inflate the ledger (bookkeeping, not money). Revisit with M5 caps."
+      },
+      {
+        "id": "I3",
+        "kind": "Low, for REVIEWER",
+        "text": "app/worker/providers/api.js:132-135: an answer without a string id gets ref \"msg:\"; two such answers of one job would collide and the second is booked 0. The real API always sends an id; an id outside ^[A-Za-z0-9._:-]{1,80}$ is refused by the server (fail closed, exit 5). Consider `msg:` + the job id + attempt as the fallback, or refusing such an answer as invalid_output."
+      },
+      {
+        "id": "I4",
+        "kind": "note",
+        "text": "My probes ran the app with a superuser session first: db_unavailable on every call (the selfcheck refused it) — a correct fail-closed property, then re-run under sai_app_login. Kill-switch values were planted per value in a fresh database by the owner role, since sai_app cannot write platform_settings (also correct)."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
