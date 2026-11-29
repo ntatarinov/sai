@@ -629,8 +629,11 @@ test("INV-5 each refused accept leaves users, orgs, org_members, audit_log, the 
   await refused(h, "a digest that is no hex", 400, "bad_body", () =>
     acc(acceptBody({ consent_sha256: "z".repeat(64) })),
   );
-  await refused(h, "a password of 9 characters", 400, "password_rules", () =>
-    acc(acceptBody({ password: "abcdef123" })),
+  await refused(h, "a password of 11 characters", 400, "password_rules", () =>
+    acc(acceptBody({ password: "abcdef12345" })),
+  );
+  await refused(h, "a password of the common list", 400, "password_rules", () =>
+    acc(acceptBody({ password: "password1234" })),
   );
   await refused(h, "a key organisation", 400, "bad_body", () =>
     acc({ ...acceptBody(), organisation: A.member.orgId }),

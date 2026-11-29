@@ -17,11 +17,8 @@ const CONTENT = path.join(APP, "content");
 
 // The exact ru values of the two places of every page (REQ-111 criterion 2; decisions/0123 О8) and the
 // text of the landing's title (REQ-108 criterion 4).
+// One banner on every page but the gate, under one key test_mode (decisions/0139 item 5).
 const TEST_MODE =
-  "Sai работает в тестовом режиме: вход по приглашению, заказы не принимаются.";
-// The banner of the fourteen M2 pages (decisions/0138 Addition 5): its own key test_mode_m2. The six pages of M1
-// keep the released text under the key test_mode (REQ-111 criterion 2): TEST_MODE above is never to change.
-const TEST_MODE_M2 =
   "Sai в закрытом тесте: вход только по приглашению, платные заказы пока не принимаем.";
 const AI_DISCLOSURE =
   "Работу в Sai выполняют ИИ-агенты (искусственный интеллект). Их ответы могут быть неточными.";
@@ -52,20 +49,6 @@ const PAGES = [
   "reset.html",
   "setup.html",
 ];
-// The pages of M1 (the released public ones; gate.html has no banner). Every other page of PAGES is a page of M2.
-const M1_PAGES = [
-  "404.html",
-  "demo.html",
-  "examples.html",
-  "gate.html",
-  "how.html",
-  "index.html",
-];
-/** The ru text and the key of the banner that a page must hold: the released pair on M1, the M2 pair on M2. @param {string} name */
-const bannerOf = (name) =>
-  M1_PAGES.includes(name)
-    ? { text: TEST_MODE, key: "test_mode" }
-    : { text: TEST_MODE_M2, key: "test_mode_m2" };
 // The five client pages of M2.3 load a module of js/pages, the five admin pages one of js/admin.
 const CLIENT_PAGES = [
   "account.html",
@@ -360,7 +343,7 @@ function pageFindings(name, html, site, o = {}) {
         : `${id === "test-mode" ? "test-mode" : "ai-disclosure"} place: #${id} does not hold its text`;
     };
     for (const f of [
-      place("test-mode", o.testMode ?? bannerOf(name).text),
+      place("test-mode", o.testMode ?? TEST_MODE),
       place("ai-disclosure", o.disclosure ?? AI_DISCLOSURE),
     ])
       if (f !== null) out.push(f);
@@ -484,7 +467,7 @@ test("PP-4 index.html holds «Sai — закрытое тестирование�
       doc.tags.filter((e) => e.attrs.get("id") === id);
     assert.equal(byId("test-mode").length, 1, f);
     assert.equal(byId("ai-disclosure").length, 1, f);
-    assert.equal(textOf(byId("test-mode")[0]), bannerOf(f).text, f);
+    assert.equal(textOf(byId("test-mode")[0]), TEST_MODE, f);
     assert.equal(textOf(byId("ai-disclosure")[0]), AI_DISCLOSURE, f);
     // The text of each place is the one its `data-t` key names (the span inside #test-mode, #ai-disclosure
     // itself), so the page script fills it in the language of the visitor and not with another text.
@@ -497,7 +480,7 @@ test("PP-4 index.html holds «Sai — закрытое тестирование�
         })
         .map((e) => e.attrs.get("data-t"))
         .filter((k) => k !== undefined);
-    assert.deepEqual(keysIn(byId("test-mode")[0]), [bannerOf(f).key], f);
+    assert.deepEqual(keysIn(byId("test-mode")[0]), ["test_mode"], f);
     assert.deepEqual(keysIn(byId("ai-disclosure")[0]), ["ai_disclosure"], f);
   }
   assert.ok(
@@ -889,10 +872,7 @@ async function builtFindings(dir) {
       site,
       {
         gate: f === "gate.html",
-        testMode: (M1_PAGES.includes(f)
-          ? mod.TEXTS.test_mode
-          : mod.TEXTS.test_mode_m2
-        ).ru,
+        testMode: mod.TEXTS.test_mode.ru,
         disclosure: mod.TEXTS.ai_disclosure.ru,
       },
     ))
@@ -909,7 +889,6 @@ test("PP-7 the rules of PP-1 to PP-4 hold on the public set of the open build; a
     `${pathToFileURL(path.join(built.out, "shared/i18n/texts.js")).href}?built`
   );
   assert.equal(mod.TEXTS.test_mode.ru, TEST_MODE);
-  assert.equal(mod.TEXTS.test_mode_m2.ru, TEST_MODE_M2);
   assert.equal(mod.TEXTS.ai_disclosure.ru, AI_DISCLOSURE);
   assert.equal(
     createHash("sha256")

@@ -47,7 +47,7 @@ export const ADMIN = Object.freeze({
   password: "owner-admin-pass-7Q",
 });
 
-/** The ten-plus character password of the ordinary users the tests make. */
+/** The twelve-plus character password of the ordinary users the tests make. */
 export const USER_PASSWORD = "member-pass-4Kd9";
 
 /**

@@ -277,7 +277,7 @@ test("TX-4 the exact values fixed by records; kk and en of the theme words; no n
   const ru = [
     [
       "test_mode",
-      "Sai работает в тестовом режиме: вход по приглашению, заказы не принимаются.",
+      "Sai в закрытом тесте: вход только по приглашению, платные заказы пока не принимаем.",
     ],
     [
       "ai_disclosure",
@@ -317,34 +317,23 @@ test("TX-4 the exact values fixed by records; kk and en of the theme words; no n
     ["demo_retry", "Повторить"],
   ];
   for (const [key, value] of ru) assert.equal(T[key]?.ru, value, key);
-  // The banner has two keys (decisions/0138 Addition 5). test_mode is the released one of the six pages of M1 and
-  // keeps its three values byte for byte (REQ-111 criterion 2); test_mode_m2 is the banner of the fourteen M2 pages.
+  // One banner key for every page but the gate (decisions/0139 item 5): the three values are pinned byte for byte.
+  // The kk value is the draft taken over unchanged from the former second key; no native speaker has read it yet
+  // (ISS-0127, ISS-0153 (a)), so the test pins the string and the public text rules, not a meaning.
   assert.equal(
     T.test_mode.kk,
-    "Sai сынақ режимінде жұмыс істейді: кіру шақыру бойынша, тапсырыстар қабылданбайды.",
+    "Sai жабық сынақта: кіру тек шақыру бойынша, ақылы тапсырыстарды әзірге қабылдамаймыз.",
   );
   assert.equal(
     T.test_mode.en,
-    "Sai is running in test mode: sign-in by invitation, orders are not accepted.",
-  );
-  assert.equal(
-    T.test_mode_m2?.ru,
-    "Sai в закрытом тесте: вход только по приглашению, платные заказы пока не принимаем.",
-  );
-  assert.equal(
-    T.test_mode_m2?.en,
     "Sai is in a closed test: sign-in by invitation only; we do not take paid orders yet.",
   );
-  assert.ok(
-    typeof T.test_mode_m2?.kk === "string" && T.test_mode_m2.kk.trim() !== "",
-    "test_mode_m2 has a kk text",
-  );
-  // The new banner follows the public text rules in every language, as the released one does.
+  // The banner follows the public text rules in every language.
   for (const lang of ["ru", "kk", "en"])
     assert.deepEqual(
-      valueFindings("test_mode_m2", lang, T.test_mode_m2?.[lang] ?? ""),
+      valueFindings("test_mode", lang, T.test_mode?.[lang] ?? ""),
       [],
-      `test_mode_m2 ${lang}`,
+      `test_mode ${lang}`,
     );
   // The theme words and the theme button's name in kk and en (decisions/0084 §3 item 15; decisions/0123 I4).
   /** @type {Array<[string, string, string]>} */
@@ -1711,4 +1700,48 @@ test("TX-12 the eight codes of REQ-116 and REQ-117 (the table of the code design
   // The two lists hold exactly the same codes and no code twice.
   assert.equal(new Set(AUTH_CODES).size, AUTH_CODES.length);
   assert.equal(new Set(pageCodes).size, pageCodes.length);
+});
+
+test("TX-13 the former second banner key is gone: no text file of app/ holds it, and the module has no such key", () => {
+  // The key is built from two parts, so this file does not hold it either (decisions/0139 item 5).
+  const gone = `${"test_mode"}${"_m2"}`;
+  const extensions = new Set([
+    ".js",
+    ".mjs",
+    ".html",
+    ".css",
+    ".json",
+    ".md",
+    ".yml",
+    ".yaml",
+    ".sql",
+    ".txt",
+  ]);
+  /** @param {string} dir @returns {string[]} */
+  const walk = (dir) =>
+    fs
+      .readdirSync(dir, { withFileTypes: true })
+      .flatMap((e) =>
+        e.name === "node_modules"
+          ? []
+          : e.isDirectory()
+            ? walk(path.join(dir, e.name))
+            : [path.join(dir, e.name)],
+      );
+  const files = walk(APP).filter((f) => extensions.has(path.extname(f)));
+  // An empty or cut walk would find nothing and stay green: the file list must be large.
+  assert.ok(files.length > 100, `files read: ${files.length}`);
+  const holding = files.filter((f) =>
+    fs.readFileSync(f, "utf8").includes(gone),
+  );
+  assert.deepEqual(
+    holding.map((f) => path.relative(APP, f)),
+    [],
+  );
+  assert.equal(Object.hasOwn(texts.TEXTS, gone), false);
+  assert.deepEqual(Object.keys(texts.TEXTS.test_mode).sort(), [
+    "en",
+    "kk",
+    "ru",
+  ]);
 });
