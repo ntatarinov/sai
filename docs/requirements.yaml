@@ -17776,6 +17776,7 @@ requirements:
         the run lists no open Critical or High finding (this handoff stands for the record
         docs/uat/<RUN-ID>-security.md that the audit, chapter 10 stage 2, names).
   # 2026-11-23T17:02:40Z, run M2ACCT-20261123-01, WF-01 step 1 lane B (REQ-ANALYST): R2.5 of PUBLIC-V1 (decisions/0091, 0133, 0134, 0135); English by the owner's answer G18; the open questions О1-О16 of this step (cited below as «lane-B question О<n>») are in handoffs/M2ACCT-20261123-01/step-01-req-analyst-lane-b.json, result.issues
+  # 2026-11-29T16:47:48Z, run M2WORK-20261129-01, WF-01 micro-amendment step 01a (REQ-ANALYST), by decisions/0142 item 1 (design docs/design/M2WORK-queue-worker.md section 13 question О3, fact F4) and only by it; title, owner, status, depends_on, original_request, the description and every other criterion unchanged, no criterion weakened; was -> now: criterion 3 «a non-admin session (uniform 404) and no session (401) are each refused» -> a non-admin session and no session are each refused with the uniform 404 of the admin routes (byte-equal to an unknown /api address), which every admin route answers an anonymous caller (app/server/http/auth-mw.js, RT-3 of app/test/unit/route-table.test.js), the unchanged-state check kept; the «before» lines are in handoffs/M2WORK-20261129-01/step-01a-req-analyst.json, result.before_copy
   - id: REQ-118
     title: The job queue and the worker API — migration 0004 with workers, jobs and spend_ledger, worker tokens made by the admin with a re-auth, claim with the filter of ARCH §8.3 and the demo rule, lease epochs and fencing, heartbeat with its control, complete and fail, idempotency, spend booked once even after a lost lease, poll hints, the kill switch, and the re-validation of every worker field by the server (PUBLIC-V1, R2.5)
     owner: BACKEND-DEV   # the migration, the services jobs and workers, withWorker, the worker routes and the admin worker routes; the section «Исполнители» of the admin pages by FRONTEND-DEV in the same run; lane FULL (PLAN §4.1, M2 «Lane: FULL»); task M2.4 together with REQ-119
@@ -17910,7 +17911,9 @@ requirements:
         no-store` and isolation `host`; the database (every text and bytea column of every table, read at test time)
         holds neither the token nor its hex or base64url forms, only its HMAC; one audit row is written and holds no
         token; mode `owner-local`, `container` isolation asked for, an unknown mode, a missing or used re-auth token, a
-        non-admin session (uniform 404) and no session (401) are each refused with unchanged state (row counts and the
+        non-admin session and no session (each answered the uniform 404 of the admin routes, byte-equal to an unknown
+        /api address, as every admin route answers an anonymous caller: RT-3 of app/test/unit/route-table.test.js) are
+        each refused with unchanged state (row counts and the
         sha256 of the workers and audit_log rows); after DELETE /api/admin/workers/:id with a re-auth token the next
         claim with that token answers 401 and one audit row is written.
       - >-
@@ -17981,6 +17984,7 @@ requirements:
         app/test/pg/claim-race.test.js and app/test/pg/jobs-pg.test.js with fail 0; `cd tools && npm run traces` → exit
         0; the SECURITY-REVIEWER result of the run lists no open Critical or High finding.
   # 2026-11-23T17:02:40Z, run M2ACCT-20261123-01, WF-01 step 1 lane B (REQ-ANALYST): R2.6 of PUBLIC-V1 (decisions/0091, 0133, 0134 item 4: the worker as a Linux container from its first version); English by the owner's answer G18; rescoping REQ-062 is a proposal in result.rescoped of the handoff
+  # 2026-11-29T16:47:48Z, run M2WORK-20261129-01, WF-01 micro-amendment step 01a (REQ-ANALYST), by decisions/0142 item 1 (design docs/design/M2WORK-queue-worker.md section 13 question О5, fact F7) and only by it; title, owner, status, depends_on, original_request, every criterion and the rest of the description unchanged, no criterion weakened (criterion 9 already takes the COPY list from the walk at test time); was -> now: the description sentence «today tools/src/node-floor.js, after the ISS-0132 fix also tools/src/platform-guard.js» -> at main 6f80008 the walk reaches outside tools/src/team and mask.js exactly tools/src/node-floor.js, tools/src/platform-guard.js and tools/src/pixel-office/public/schema.js (the last imported by mask.js), measured by a walk of the relative imports on 2026-11-29; the «before» lines are in handoffs/M2WORK-20261129-01/step-01a-req-analyst.json, result.before_copy
   - id: REQ-119
     title: The worker as a Linux container — app/worker with its loop, config, start checks, fail-safe and STOP file, the provider contract and registry with the providers scripted and api, the workspace guard adapted to the container, the core bridge, and one image app/Dockerfile.worker proved in CI that runs the same on Docker Desktop on Windows and macOS and on a Linux server (PUBLIC-V1, R2.6)
     owner: BACKEND-DEV   # app/worker, app/Dockerfile.worker, the compose profile, the CI steps; lane FULL (PLAN §4.1: app/worker/**, app/Dockerfile*, app/compose.yaml and .github/** are protected); task M2.4 together with REQ-118
@@ -18059,8 +18063,9 @@ requirements:
       base of app/Dockerfile (the same `node:22.23.4-bookworm-slim@sha256:` digest), `npm ci --omit=dev` in app,
       only app/{worker,public/shared,package.json,package-lock.json,.npmrc}, tools/src/team,
       tools/src/pixel-office/mask.js and the files of tools/src that they import (found by a walk of the relative
-      imports from every file of tools/src/team and from mask.js when the test of criterion 9 runs; today
-      tools/src/node-floor.js, after the ISS-0132 fix also tools/src/platform-guard.js), a non-root user, `CMD ["node", "worker/main.js"]`; no shell script under
+      imports from every file of tools/src/team and from mask.js when the test of criterion 9 runs; at main 6f80008 the
+      walk reaches outside tools/src/team and mask.js exactly tools/src/node-floor.js, tools/src/platform-guard.js and
+      tools/src/pixel-office/public/schema.js, the last imported by mask.js), a non-root user, `CMD ["node", "worker/main.js"]`; no shell script under
       app/worker. app/compose.yaml gets a service `worker` under the profile `worker` (read_only, tmpfs /tmp, cap_drop
       ALL, no-new-privileges, pids_limit 256, a named volume for the home, the secrets from files in a folder outside
       the repository named by an environment variable). The image is built by the owner from this Dockerfile at the

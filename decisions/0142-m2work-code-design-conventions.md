@@ -22,3 +22,10 @@ The recommendation is taken for every question, О1 … О23, as written in sect
 ## Basis
 
 `docs/design/M2WORK-queue-worker.md` section 13 and `handoffs/M2WORK-20261129-01/step-01-code-designer.json`; decisions/0001, 0079, 0110, 0134, 0136, 0139, 0140.
+
+## Addition 1 — ORCH's answers after the CODE-DESIGN-VALIDATOR FAIL (step 01b, pass 1), 2026-11-29
+
+- **Finding 6 (the SDK's own logger).** Both guards: the worker passes its own `logger` (the worker log, which never prints a request or answer body) and a fixed `logLevel` in the client options, AND the start check refuses when `ANTHROPIC_LOG` or `ANTHROPIC_CUSTOM_HEADERS` is set, next to `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` (О13). A test plants each variable and a debug level and finds no customer text in the captured output.
+- **Finding 7 (refused worker requests are not counted).** Refused requests count: the per-worker limit of 600 a minute is taken outside the transaction of the request (or in its own short transaction that commits before the request's work), so a worker looping on 409 or 422 is limited. WA-3 gets that case.
+- **I3 (residuals not named here).** Added to item 3 and 4: the cap of an `interview_turn` job is checked per spend entry, not per job sum, until M5 (О18); the spend a revoked worker reports after its revocation is refused and so not booked, a named residual until M5. Both cost nothing while no real model call is made (G2, G6).
+- **Finding 14 (compose on a worker-only host).** The designer measures `docker compose config` with only the worker profile and an unset `SECRET_PEPPER`, and either fixes the compose file so a worker-only host needs none of the db/web secrets or names it in the guide; not left unmeasured.
