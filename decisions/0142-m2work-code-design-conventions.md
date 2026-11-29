@@ -97,3 +97,9 @@ A job must never be paid for again and again because it reached its cap (REVIEWE
 - The overshoot «one post» may in theory hold 20 entries of the largest value. A booking is a record, not a payment: it cannot spend money, and the real API bills by tokens. Named as a residual of M5's caps (a sane bound per entry from the price list), not a per-entry cap now.
 - Two gaps, both Low, opened as defects for later, not in this run: a late `/spend` that takes a requeued job exactly to its cap leaves it queued forever (it never runs, nothing is lost); a job claimed by the start check before the first turn is not handed back at a stop that comes before that turn (it waits for the sweep). DOC-UPDATER opens them at step 10.
 - Both reviewers check this round narrowly (steps 03c, 04c) before TEST-DESIGNER.
+
+## Addition 11 — ORCH's notes on the narrow re-checks (steps 03c and 04c, both PASS), 2026-11-30
+
+- Accepted as Low residuals, opened as defects by DOC-UPDATER at step 10 together with the two of Addition 10: the stop hand-back is sent as a fail of category timeout and so uses one attempt of the job (REVIEWER 04c Low 1); an honest crossing on an already expired lease ends the old way, one more attempt may follow and the next crossing ends the job as budget (REVIEWER 04c Low 2).
+- SECURITY 03c N1: any code that totals spend later (M5 budgets, the admin view) must expect very large totals; this goes into the M5 residual of Addition 10. N2 (0 USD entries after a budget end) costs nothing.
+- Next: TEST-DESIGNER in two lanes (step 06): lane «server» writes every guard edit of design section 9 (G1-G29) and the server, page and e2e tests; lane «worker» writes only the new test files of `app/worker`. Then TEST-DESIGN-VALIDATOR, then the GitHub run.
