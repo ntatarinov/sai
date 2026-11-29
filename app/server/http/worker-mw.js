@@ -45,7 +45,7 @@ const BEARER = /^Bearer (swk_[A-Za-z0-9_-]{43})$/;
  * @returns {string | null}
  */
 export function bearerOf(header) {
-  const m = header === null ? null : BEARER.exec(header);
+  const m = header === null ? null : header.match(BEARER);
   return m ? m[1] : null;
 }
 

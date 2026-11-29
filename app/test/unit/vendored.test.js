@@ -47,10 +47,17 @@ test("VD-1 vendored.json lists exactly one entry; the sha256 of the copy, of its
 
 const SOURCE_EXT = /\.(?:js|mjs|cjs)$/;
 const ALLOWED_IMPORTERS = ["server/routes/demo.js"];
+// The three imports that leave app/ (REQ-119 criterion 11; guard row G27 of the code design M2WORK): the core
+// bridge of the worker and the exact texts of its three modules of tools/, compared as written.
+const OUTSIDE = Object.freeze([
+  ["worker/core-bridge.js", "../../tools/src/team/store.js"],
+  ["worker/core-bridge.js", "../../tools/src/team/engine/engine.js"],
+  ["worker/core-bridge.js", "../../tools/src/pixel-office/mask.js"],
+]);
 
 /**
  * The findings of VD-2 over the sources of app/ (path from app/ → text): the files that import the copy and
- * are not the demo code, and every relative import that leaves app/.
+ * are not the demo code, and every relative import that leaves app/ but the three pairs of OUTSIDE.
  * @param {Map<string, string>} files
  * @returns {string[]}
  */
@@ -64,13 +71,16 @@ function importFindings(files) {
       const target = path.resolve(APP, path.dirname(rel), spec);
       if (target === copyAbs && !ALLOWED_IMPORTERS.includes(rel))
         out.push(`${rel} imports the copy`);
-      if (path.relative(APP, target).startsWith(".."))
+      if (
+        path.relative(APP, target).startsWith("..") &&
+        !OUTSIDE.some(([file, text]) => file === rel && text === spec)
+      )
         out.push(`${rel} imports ${spec}, outside app/`);
     }
   return out;
 }
 
-test("VD-2 server/vendor holds no other .js file; the copy is imported only by server/routes/demo.js, by no file of public, api or scripts, and no file imports from outside app/", () => {
+test("VD-2 server/vendor holds no other .js file; the copy is imported only by server/routes/demo.js, by no file of public, api or scripts, and no file imports from outside app/ except the three imports of the core bridge", () => {
   const vendor = fs.readdirSync(path.join(APP, "server", "vendor")).sort();
   assert.deepEqual(vendor, ["picker-engine.d.ts", "picker-engine.js"]);
   assert.deepEqual(
@@ -158,6 +168,31 @@ test("VD-2 server/vendor holds no other .js file; the copy is imported only by s
       "public/office/x.js",
       'import "../../../tools/src/pixel-office/public/layout.js";',
       /outside app\//,
+    ],
+    // M2.4 (guard row G27): the exception is the three exact pairs of the core bridge and nothing more.
+    [
+      "the bridge importing a fourth outside file",
+      "worker/core-bridge.js",
+      `${files.get("worker/core-bridge.js") ?? ""}\nconst cli = () => import("../../tools/src/team/cli.js");`,
+      /worker\/core-bridge\.js imports \.\.\/\.\.\/tools\/src\/team\/cli\.js, outside app\//,
+    ],
+    [
+      "another worker file importing the engine",
+      "worker/loop.js",
+      'import { createEngine } from "../../tools/src/team/engine/engine.js";',
+      /worker\/loop\.js imports .*, outside app\//,
+    ],
+    [
+      "the bridge spelling a target another way",
+      "worker/core-bridge.js",
+      'const s = () => import("../../tools/src/team/./store.js");',
+      /imports \.\.\/\.\.\/tools\/src\/team\/\.\/store\.js, outside app\//,
+    ],
+    [
+      "a server file importing the store",
+      "server/a.js",
+      'import { createProject } from "../../tools/src/team/store.js";',
+      /server\/a\.js imports .*, outside app\//,
     ],
   ];
   for (const [name, rel, text, want] of red) {
@@ -358,6 +393,10 @@ test("VD-3 the step vendored on temporary copies: the real files pass; a changed
 
 const EXPORTED = /^export declare (?:const|function) ([A-Za-z_$][\w$]*)/gm;
 
+// What tsc leaves out (guard row G28 of the code design M2WORK): the dependencies, the copy, and the core bridge
+// of the worker, which imports tools/ (core-bridge.d.ts types it).
+const EXCLUDE = Object.freeze(["node_modules", COPY, "worker/core-bridge.js"]);
+
 /**
  * The findings of VD-4 over a declaration file's text, the export names of the copy and a parsed jsconfig.json.
  * @param {string} declaration
@@ -376,12 +415,12 @@ function declarationFindings(declaration, copyNames, jsconfig) {
   for (const n of names)
     if (!declared.includes(n)) out.push(`the declaration lacks ${n}`);
   const exclude = jsconfig.exclude;
-  if (JSON.stringify(exclude) !== JSON.stringify(["node_modules", COPY]))
+  if (JSON.stringify(exclude) !== JSON.stringify(EXCLUDE))
     out.push(`jsconfig.json excludes ${JSON.stringify(exclude)}`);
   return out;
 }
 
-test("VD-4 the export names of the declaration equal the copy's; jsconfig.json excludes exactly the copy", async () => {
+test("VD-4 the export names of the declaration equal the copy's; jsconfig.json excludes exactly the copy and the core bridge", async () => {
   const mod = await import(pathToFileURL(path.join(APP, COPY)).href);
   const names = Object.keys(mod).sort();
   assert.deepEqual(names, [
@@ -399,7 +438,7 @@ test("VD-4 the export names of the declaration equal the copy's; jsconfig.json e
     [...declaration.matchAll(EXPORTED)].map((m) => m[1]).sort(),
     names,
   );
-  assert.deepEqual(jsconfig.exclude, ["node_modules", COPY]);
+  assert.deepEqual(jsconfig.exclude, EXCLUDE);
   // The declaration's only other export line is the empty one that keeps its types local.
   const exports = declaration.split("\n").filter((l) => /^export\b/.test(l));
   assert.deepEqual(
@@ -430,19 +469,35 @@ test("VD-4 the export names of the declaration equal the copy's; jsconfig.json e
     [
       "jsconfig.json excludes server/vendor/**",
       declaration,
-      { ...jsconfig, exclude: ["node_modules", "server/vendor/**"] },
+      {
+        ...jsconfig,
+        exclude: ["node_modules", "server/vendor/**", "worker/core-bridge.js"],
+      },
       /jsconfig\.json excludes/,
     ],
     [
       "jsconfig.json does not exclude the copy",
       declaration,
-      { ...jsconfig, exclude: ["node_modules"] },
+      { ...jsconfig, exclude: ["node_modules", "worker/core-bridge.js"] },
       /jsconfig\.json excludes/,
     ],
     [
       "jsconfig.json excludes one file more",
       declaration,
-      { ...jsconfig, exclude: ["node_modules", COPY, "server/app.js"] },
+      { ...jsconfig, exclude: [...EXCLUDE, "server/app.js"] },
+      /jsconfig\.json excludes/,
+    ],
+    // M2.4 (guard row G28): the list of the base (no bridge), and the whole worker folder in place of the bridge.
+    [
+      "jsconfig.json does not exclude the core bridge",
+      declaration,
+      { ...jsconfig, exclude: ["node_modules", COPY] },
+      /jsconfig\.json excludes/,
+    ],
+    [
+      "jsconfig.json excludes worker/** in place of the bridge",
+      declaration,
+      { ...jsconfig, exclude: ["node_modules", COPY, "worker/**"] },
       /jsconfig\.json excludes/,
     ],
   ];

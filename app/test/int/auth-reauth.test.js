@@ -243,6 +243,17 @@ test("RA-5 every route of the real table marked reauth answers 403 reauth_requir
   const admin = await h.signIn(await h.setup());
   const target = await h.addUser();
   const victim = await h.addUser({ email: "victim@example.test" });
+  // A live worker, so that the revoke would act if the token were not checked.
+  const workerId = (
+    await h.sql(
+      "insert into workers (name, mode, isolation, token_hash, created_by, created_at) values ('A worker', 'fake', 'host', $1, $2, $3::timestamptz) returning id",
+      [
+        crypto.randomBytes(32).toString("hex"),
+        admin.id,
+        new Date(h.now()).toISOString(),
+      ],
+    )
+  )[0].id;
   // TOTP on, so that the switch-off route would act if the token were not checked.
   const enrol = await h.call("POST", "/api/admin/totp/enrol", {
     as: admin,
@@ -289,6 +300,15 @@ test("RA-5 every route of the real table marked reauth answers 403 reauth_requir
       path: `/api/admin/users/${victim.id}/delete`,
       body: {},
     }),
+    // REQ-118 (guard row G8 of the code design M2WORK): the create and the revoke of a worker token.
+    "POST /api/admin/workers": () => ({
+      path: "/api/admin/workers",
+      body: { name: "A worker", mode: "fake" },
+    }),
+    "DELETE /api/admin/workers/:id": () => ({
+      path: `/api/admin/workers/${workerId}`,
+      body: {},
+    }),
   };
   const marked = rows().filter((r) => r.meta.reauth !== null);
   t.diagnostic(`RA-5 routes marked reauth: ${marked.length}`);
@@ -297,6 +317,8 @@ test("RA-5 every route of the real table marked reauth answers 403 reauth_requir
   for (const key of [
     "POST /api/admin/invites",
     "POST /api/admin/users/:id/delete",
+    "POST /api/admin/workers",
+    "DELETE /api/admin/workers/:id",
   ])
     assert.ok(markedKeys.includes(key), `${key} is marked reauth`);
   for (const r of marked) {
@@ -315,4 +337,62 @@ test("RA-5 every route of the real table marked reauth answers 403 reauth_requir
       assert.deepEqual(await h.digest(), before, key);
     }
   }
+});
+
+test("RA-6 a worker_token re-auth token works once, only for its purpose, its session and its user, for 5 minutes, on the create and the revoke of a worker token; each refusal leaves every row unchanged", async (t) => {
+  const { h } = await harness(t);
+  const admin = await h.signIn(await h.setup());
+  const second = await h.signIn({ ...admin, cookie: null, csrf: null });
+  const user = await h.signIn(await h.addUser());
+  const create = (/** @type {any} */ as, /** @type {string} */ reauth) =>
+    h.call("POST", "/api/admin/workers", {
+      as,
+      reauth,
+      body: { name: "A worker", mode: "fake" },
+    });
+  const refused = async (
+    /** @type {() => Promise<any>} */ send,
+    /** @type {string} */ label,
+  ) => {
+    const before = await h.digest();
+    const r = await send();
+    assert.equal(r.status, 403, `${label}: ${r.text}`);
+    assert.deepEqual(r.json, { error: "reauth_required" }, label);
+    assert.deepEqual(await h.digest(), before, label);
+  };
+  // One use.
+  const once = await h.reauthToken(admin, "worker_token");
+  const made = await create(admin, once);
+  assert.equal(made.status, 201, made.text);
+  await refused(() => create(admin, once), "a second use");
+  // Another purpose, another session of the same user, after 5 minutes and 1 s.
+  const purpose = await h.reauthToken(admin, "settings");
+  await refused(() => create(admin, purpose), "another purpose");
+  const session = await h.reauthToken(admin, "worker_token");
+  await refused(() => create(second, session), "another session");
+  const late = await h.reauthToken(admin, "worker_token");
+  h.tick(300001);
+  await refused(() => create(admin, late), "after 5 minutes and 1 s");
+  // A token of an ordinary user is no token of the admin: the admin's call with it is refused.
+  const theirs = await h.reauthToken(user, "worker_token");
+  await refused(() => create(admin, theirs), "another user's token");
+  // The revoke: one use too.
+  const revokeOnce = await h.reauthToken(admin, "worker_token");
+  const r = await h.call("DELETE", `/api/admin/workers/${made.json.id}`, {
+    as: admin,
+    reauth: revokeOnce,
+    body: {},
+  });
+  assert.equal(r.status, 200, r.text);
+  const other = await create(admin, await h.reauthToken(admin, "worker_token"));
+  assert.equal(other.status, 201);
+  await refused(
+    () =>
+      h.call("DELETE", `/api/admin/workers/${other.json.id}`, {
+        as: admin,
+        reauth: revokeOnce,
+        body: {},
+      }),
+    "a second use on the revoke",
+  );
 });

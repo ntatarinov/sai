@@ -1,0 +1,172 @@
+{
+  "handoff_id": "step06d-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "06d",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGN-VALIDATOR",
+  "file": "handoffs/M2WORK-20261129-01/step-06d-test-design-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-06b-test-design-validator.json (your pass-1 FAIL: F1-F8; your mutants and harness in <scratch>/../m2work-06b)",
+      "handoffs/M2WORK-20261129-01/step-06c-test-designer.json (the added cases, the two readings: the trailing-space form replaced by 'Bearer <live> A', the F7 mutants Y2, Y3, X1)",
+      "git diff HEAD -- app/test (the four changed files) and app/server/http/worker-mw.js at HEAD+working tree"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "rework_of": "handoffs/M2WORK-20261129-01/step-06b-test-design-validator.json",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-06d-test-design-validator.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 5b, TEST-DESIGN-VALIDATOR pass 2 of at most 3 (narrow): on a fresh copy with your stand-in harness, re-apply your six surviving mutants V04, V10, V11, V18, V21, W12 and confirm each is now caught by the named new case; confirm the new cases are green on the real code; judge the designer's two readings (the trailing space stripped by the HTTP layer — measure it yourself; the F7 mutant choice); confirm no assertion was removed or loosened (counts per file against HEAD) and the expected counts unit 243, int 225, pg 39, e2e 18 still recompute. Apply 5 more mutants of your own on the areas of the new cases. PASS or FAIL. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T23:38:36Z",
+  "started_at": "2026-11-29T23:38:37Z",
+  "completed_at": "2026-11-29T23:55:58Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-29T23:55:18Z",
+    "verdict": "PASS",
+    "summary": "WF-02 step 5b, pass 2 (narrow) for REQ-118 and REQ-119 on my own fresh copy in <scratch> (git clone -c core.autocrlf=false of HEAD 20e629c, every app file of the working tree copied over it so the 05c worker-mw.js is in, npm ci, Node 22.23.4) with my pass-1 stand-in harness of node:test. PASS. (1) All six surviving mutants of pass 1 are now caught, each at the new assertion named by TEST-DESIGNER: V04 -> JOB-14 (jobs.test.js:589, the 409 on a done job with another token), V10 -> JOB-19 («the repeated ref counted once», :1178), V11 -> JOB-19 (:1195, the {\"ok\":true} of [0.02, 1.37, 0.11]), V18 -> WA-1 («the live token and a sign»), V21 -> JOB-13 («heartbeat not a uuid: {\"error\":\"server_error\"}»), W12 -> WLG-2 (the new deepEqual of OWN_CODES). (2) The four changed files are green on the real code, three runs in a row (run while the mutant runs loaded the PC) and each changed test on its own (WA-1, JOB-13, JOB-14, JOB-19, WLG-2, WL-1, WL-4). (3) Seven own mutants on the areas of the new cases, none in any earlier list, all caught (see mutants). (4) The two readings hold. The trailing space is stripped before the app reads the header, measured myself: new Headers and new Request give \"Bearer abc\" for \"Bearer abc \\t\" and \"Bearer abc  \", and the Node HTTP parser on a 127.0.0.1 port-0 server gives \"Bearer abc\" for the raw values \"Bearer abc \", \"Bearer abc\\t\" and \"Bearer abc \\t \"; so `Bearer <live> A` is the right replacement, and it alone kills my P07 (a form that accepts whitespace and anything after the token), which the `A`-suffix form does not. The F7 mutant choice is sound: V15 is caught by a kept line of WL-1, so it proves nothing for the new lines; my P04 (idle hint 60000) is red exactly at the new `claims[0].hint === 30000` line (worker-loop.test.js:69), P05 at the new `dr.unbooked.length === 0` of the 503 sub-case (:321), P06 at the new exact event order. (5) No assertion removed or loosened: the only removed line of the rework is the import of worker-logging.test.js, replaced by a superset (OWN_CODES added); test( / assert. counts step 06 -> now: worker-auth 5/41 -> 5/41 (the new forms run inside the WA-1 loop), jobs 32/315 -> 32/334 (grep of `test(`; 30 tests), worker-logging 3/21 -> 3/23 (2 tests), worker-loop 8/118 -> 8/131; no other app file changed since pass 1 (hash compare). (6) The expected counts recompute from the files: unit 243, int 223 top-level + 2 looped SC-2 = 225, pg 39, e2e 18. The new cases are deterministic (injected clocks, the world's `down` switch for the 503, port 0, no network, no real API).",
+    "mutants": {
+      "how": "<scratch>/mut.py on a second copy of my clone: one exact text replacement per mutant (the text must occur once), the named test file run through the stand-in harness, the original bytes written back and their sha256 compared; at the end the five touched source files of the copy are byte-equal to the repository and `git status --short app/server app/worker app/db app/public` of the copy shows only worker-mw.js (the 05c change, the same as the repository).",
+      "applied": 13,
+      "caught": 13,
+      "survived": 0,
+      "list": [
+        {
+          "id": "V04",
+          "what": "pass-1 survivor: S4 lockLease without the lease-token fence",
+          "red": [
+            "JOB-14 (new line 589)"
+          ]
+        },
+        {
+          "id": "V10",
+          "what": "pass-1 survivor: a ref repeated in one body counted twice",
+          "red": [
+            "JOB-19 (new line 1178)"
+          ]
+        },
+        {
+          "id": "V11",
+          "what": "pass-1 survivor: the cap in floating dollars",
+          "red": [
+            "JOB-19 (new line 1195)"
+          ]
+        },
+        {
+          "id": "V18",
+          "what": "pass-1 survivor: BEARER without the end anchor",
+          "red": [
+            "WA-1 (the live token and a sign)"
+          ]
+        },
+        {
+          "id": "V21",
+          "what": "pass-1 survivor: heartbeat without the uuid check",
+          "red": [
+            "JOB-13 (heartbeat not a uuid)"
+          ]
+        },
+        {
+          "id": "W12",
+          "what": "pass-1 survivor: one more own log code",
+          "red": [
+            "WLG-2 (new deepEqual)"
+          ]
+        },
+        {
+          "id": "P01",
+          "what": "own: complete and fail (lockedLease) without the uuid check",
+          "red": [
+            "JOB-13 (complete not a uuid: server_error)"
+          ]
+        },
+        {
+          "id": "P02",
+          "what": "own: /spend (bookSpend) without the uuid check",
+          "red": [
+            "JOB-13 (spend not a uuid: server_error)"
+          ]
+        },
+        {
+          "id": "P03",
+          "what": "own: the cap count ignores refs booked earlier (seen starts empty)",
+          "red": [
+            "JOB-19 (a replay of a booked ref)",
+            "JOB-29"
+          ]
+        },
+        {
+          "id": "P04",
+          "what": "own: the idle poll hint 60000 instead of 30000",
+          "red": [
+            "WL-1 (new line 69)"
+          ]
+        },
+        {
+          "id": "P05",
+          "what": "own: keep pushes an empty batch for an empty spend",
+          "red": [
+            "WL-4 (new line 321, the unbooked count of the 503 sub-case)"
+          ]
+        },
+        {
+          "id": "P06",
+          "what": "own: no claimed line for a job claimed after the stop",
+          "red": [
+            "WL-4 (the new exact event order)"
+          ]
+        },
+        {
+          "id": "P07",
+          "what": "own: the bearer form accepts the live token, whitespace and anything",
+          "red": [
+            "WA-1 (the live token, a space and a sign)"
+          ],
+          "note": "my first build of P07 lost its backslash and matched nothing (a harness error, not a survivor); rebuilt and run again"
+        }
+      ]
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "severity": "Info",
+        "place": "environment of this PC",
+        "what": "WSC-4 is red on my copy on the real code as with the mutant W12 (it needs the linux preload of my pass-1 harness, not applied to this copy; POSIX-only, F8 of pass 1). Not from this work and outside the four reworked files.",
+        "fix": "None; TEST-RUNNER reads it on the GitHub run."
+      },
+      {
+        "id": "F2",
+        "severity": "Info",
+        "place": "app/test/int/worker-auth.test.js WA-1",
+        "what": "Both added forms are needed: `Bearer <live>A` kills V18, `Bearer <live> A` kills P07; the comment there states the measured stripping truly.",
+        "fix": "None."
+      }
+    ],
+    "self_check": [
+      "date -u at the start 2026-11-29T23:39:16Z; Node v22.23.4 first on PATH; HEAD 20e629c.",
+      "Hashes before: sha256 of the 451 files of `git ls-files -co --exclude-standard app compose.yaml .github docs/design handoffs/M2WORK-20261129-01` (this handoff left out) -> <scratch>/hashes-before.txt; after the probe the same list, `diff` prints nothing (451 equal).",
+      "Fresh copy: git clone -q -c core.autocrlf=false of the repository, the working tree's app files copied over it, `git status --short app/server app/worker app/db` -> only `M app/server/http/worker-mw.js`; cd app && npm ci -> «added 110 packages».",
+      "Real code: worker-auth «# harness tests 5 pass 5 fail 0», jobs «30 pass 30 fail 0», worker-logging «2 pass 2 fail 0», worker-loop «8 pass 8 fail 0»; runs 1-3 the same; solo WA-1, JOB-13, JOB-14, JOB-19, WLG-2, WL-1, WL-4 each «1 pass 1 fail 0».",
+      "Mutants: 13 applied, 13 caught (failing lines in `mutants`); the touched files of the copy cmp-equal to the repository after the probe.",
+      "Whitespace measure (<scratch>/ws.mjs): Headers «Bearer abc», Request «Bearer abc», node http x3 «Bearer abc».",
+      "Counts: `grep -cE '^test\\('` per folder: unit 243, int 223, pg 39, e2e 18; SC-2 is a `test(` inside a loop of two in int/selfcheck.test.js:66 (+2 = 225).",
+      "Rework diff against the step-06 files of my pass-1 clone: one removed line (the import of worker-logging.test.js, now with OWN_CODES), every other change an addition.",
+      "cd tools && npm run -s traces -> «traces: файлов проверено 3328, следов 0, пропущено 77», exit 0; npm run -s handoffs-check -> «handoffs-check: файлов проверено 1754, нарушений 0, исключений использовано 110 из 110», exit 0 (before this result; run again after it, see the message to ORCH).",
+      "Not run here by rule: npm run check, node --test, e2e; the real node:test run is GitHub-only."
+    ],
+    "issues": [],
+    "artifacts_out": []
+  }
+}

@@ -1745,3 +1745,70 @@ test("TX-13 the former second banner key is gone: no text file of app/ holds it,
     "ru",
   ]);
 });
+
+test("TX-14 every wrk_ key and the two adm_act_worker_ keys have ru, kk and en values, none empty; every such key the admin page names exists; the keys of the design and the texts it fixes are there", () => {
+  const all = Object.keys(texts.TEXTS);
+  const keys = all.filter(
+    (k) => k.startsWith("wrk_") || k.startsWith("adm_act_worker_"),
+  );
+  // The keys of the section «Исполнители» and of the journal that the code design M2WORK names (4.9).
+  const named = [
+    "wrk_h",
+    "wrk_empty",
+    "wrk_col_name",
+    "wrk_col_mode",
+    "wrk_col_isolation",
+    "wrk_col_version",
+    "wrk_col_seen",
+    "wrk_col_state",
+    "wrk_state_active",
+    "wrk_state_revoked",
+    "wrk_mode_api",
+    "wrk_mode_fake",
+    "wrk_isolation_host",
+    "wrk_seen_never",
+    "wrk_name_label",
+    "wrk_mode_label",
+    "wrk_password_label",
+    "wrk_create",
+    "wrk_token_once",
+    "wrk_token_copy",
+    "wrk_revoke",
+    "adm_act_worker_create",
+    "adm_act_worker_revoke",
+  ];
+  for (const k of named) assert.ok(keys.includes(k), `the key ${k}`);
+  for (const k of keys) {
+    const v = /** @type {Record<string, unknown>} */ (texts.TEXTS)[k];
+    assert.deepEqual(Object.keys(v).sort(), ["en", "kk", "ru"], k);
+    for (const lang of ["ru", "kk", "en"]) {
+      const s = /** @type {Record<string, unknown>} */ (v)[lang];
+      assert.equal(typeof s, "string", `${k}.${lang}`);
+      assert.ok(String(s).trim().length > 0, `${k}.${lang} is empty`);
+    }
+  }
+  // The texts the design fixes word for word.
+  const t = /** @type {Record<string, Record<string, string>>} */ (texts.TEXTS);
+  assert.equal(
+    t.wrk_token_once.ru,
+    "Скопируйте токен сейчас: больше он показан не будет.",
+  );
+  assert.equal(t.adm_act_worker_create.ru, "Создан токен исполнителя");
+  assert.equal(t.adm_act_worker_create.en, "Worker token created");
+  assert.equal(t.adm_act_worker_revoke.ru, "Токен исполнителя отозван");
+  assert.equal(t.adm_act_worker_revoke.en, "Worker token revoked");
+  // Every such key that the admin page, its script or the journal script names is a key of the module.
+  for (const rel of [
+    "public/admin.html",
+    "public/js/admin/admin.js",
+    "public/js/admin/admin-audit.js",
+  ]) {
+    const src = fs.readFileSync(path.join(APP, rel), "utf8");
+    const used = [
+      ...new Set(src.match(/\b(?:wrk|adm_act_worker)_[a-z_]+\b/g) ?? []),
+    ];
+    for (const k of used) assert.ok(keys.includes(k), `${rel} names ${k}`);
+    if (rel !== "public/js/admin/admin-audit.js")
+      assert.ok(used.length > 5, `${rel} names ${used.length} keys`);
+  }
+});

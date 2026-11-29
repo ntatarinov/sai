@@ -103,3 +103,15 @@ A job must never be paid for again and again because it reached its cap (REVIEWE
 - Accepted as Low residuals, opened as defects by DOC-UPDATER at step 10 together with the two of Addition 10: the stop hand-back is sent as a fail of category timeout and so uses one attempt of the job (REVIEWER 04c Low 1); an honest crossing on an already expired lease ends the old way, one more attempt may follow and the next crossing ends the job as budget (REVIEWER 04c Low 2).
 - SECURITY 03c N1: any code that totals spend later (M5 budgets, the admin view) must expect very large totals; this goes into the M5 residual of Addition 10. N2 (0 USD entries after a budget end) costs nothing.
 - Next: TEST-DESIGNER in two lanes (step 06): lane «server» writes every guard edit of design section 9 (G1-G29) and the server, page and e2e tests; lane «worker» writes only the new test files of `app/worker`. Then TEST-DESIGN-VALIDATOR, then the GitHub run.
+
+## Addition 12 — ORCH's answers to TEST-DESIGNER lane «worker» (step 06), 2026-11-30
+
+- **I1:** while spend is pending the loop sends no claim and keeps posting (safe), but logs `stop_file` only after the pending entry ends. Accepted as a Low residual (the log line is late, the behaviour is right); opened as a defect at step 10; the test asserts the safe behaviour as built.
+- **I2:** `app/test/int/worker-loop.test.js` stays where it is: REQ-119 criteria 2 and 6 name it.
+- **I3, I6:** the test follows the 05a row (Bearer, no X-Api-Key) and the stop hand-back as built.
+
+## Addition 13 — ORCH's answers to TEST-DESIGNER lane «server» (step 06), 2026-11-30
+
+- **I1:** the guard DBC-1/2 reads `BEARER.exec(header)` in `app/server/http/worker-mw.js` as a database call. The guard is not widened; the code changes (the regex literal at the call or `header.match(BEARER)`). It touches the worker token check, so it is not the short path (WF-02 «Short path» item 4): CODE-FIXER step 05c, then narrow re-checks by both reviewers (03d, 04d), in parallel with TEST-DESIGN-VALIDATOR.
+- **I2:** both lanes wrote `app/test/int/worker-loop.test.js`; the worker lane's version, now in the tree, stays (both are green and both are killed by the loop mutants); the server lane's copy in its scratch folder is read by TEST-DESIGN-VALIDATOR for any case the kept one lacks.
+- **I4:** the expected counts of the final check after the fix: unit 243, int 225, pg 39, e2e 18, each with 0 fail, 0 skipped, 0 todo.

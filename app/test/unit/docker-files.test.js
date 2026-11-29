@@ -33,10 +33,12 @@ export function dockerFindings(d, c) {
   if (!/^HEALTHCHECK .*\/api\/health/m.test(d)) out.push("HEALTHCHECK");
   const services = [...c.matchAll(/^ {2}([a-z]+):$/gm)].map((m) => m[1]);
   const svcBlock = c.split("\nvolumes:")[0];
+  // M2.4 (guard row G11 of the code design M2WORK): the worker service joins db and web; its own rules are
+  // those of unit/worker-image.test.js (REQ-119 criterion 9).
   if (
     JSON.stringify(
       [...svcBlock.matchAll(/^ {2}([a-z]+):$/gm)].map((m) => m[1]),
-    ) !== '["db","web"]'
+    ) !== '["db","web","worker"]'
   )
     out.push("services");
   if (!/image: postgres:17@sha256:[0-9a-f]{64}\n/.test(c)) out.push("db image");
@@ -91,6 +93,8 @@ test("DF-2 each damaged copy is red", () => {
         "  cache:\n    image: x\nvolumes:\n  db-data:",
       ),
     ],
+    // M2.4 (guard row G11): the service list without the worker, or with it renamed.
+    [d, c.replace("\n  worker:\n", "\n  helper:\n")],
   ];
   for (const [dd, cc] of cases) assert.notDeepEqual(dockerFindings(dd, cc), []);
 });

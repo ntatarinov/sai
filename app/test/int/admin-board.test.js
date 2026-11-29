@@ -36,9 +36,13 @@ const ROW_KEYS = [
   "target_id",
   "target_kind",
 ];
-/** The closed keys of the details of a row (the design M2AUTH 4.11 and M2PROJ C16). */
+/**
+ * The closed keys of the details of a row (the design M2AUTH 4.11 and M2PROJ C16; `mode` of a worker token, the
+ * design M2WORK 4.6.1, guard row G29).
+ */
 const DETAIL_KEYS = [
   "method",
+  "mode",
   "owner_identity",
   "purpose",
   "reason",
