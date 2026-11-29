@@ -212,10 +212,10 @@ test("SU-5 a non-ASCII e-mail → 400 bad_body and a listed common password → 
     assert.deepEqual(r.json, { error: "bad_body" }, email);
   }
   for (const password of [
-    "1234567890",
-    "QWERTYUIOP",
-    "Password123",
-    "123456789",
+    "1234567890123",
+    "QWERTYUIOP12",
+    "Password1234",
+    "eleven-char",
     "x".repeat(129),
   ]) {
     const r = await post(h, { ...right(h), password });

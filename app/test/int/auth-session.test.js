@@ -288,19 +288,19 @@ test("SS-8 a password change ends every other session of the user and keeps the 
   assert.equal(oldLogin.status, 401);
 });
 
-test("PW-4 at the password change: a password of the common list (also in upper case) and one of 9 or 129 characters → 400 password_rules with every row unchanged", async (t) => {
+test("PW-4 at the password change: a password of the common list (also in upper case) and one of 11 or 129 characters → 400 password_rules with every row unchanged", async (t) => {
   const h = await authHarness(t);
   const u = await h.signIn(await h.addUser());
   const before = await h.digest();
   const listed = [
     COMMON_PASSWORDS[0],
     COMMON_PASSWORDS[COMMON_PASSWORDS.length - 1],
-    "password123",
+    "password1234",
   ];
   for (const next of [
     ...listed,
     ...listed.map((p) => p.toUpperCase()),
-    "nine-char",
+    "eleven-char",
     "x".repeat(129),
   ]) {
     const r = await h.call("POST", "/api/auth/password", {
@@ -395,4 +395,42 @@ test("SS-9 GET /api/auth/me answers the id, name, language, platform-admin flag,
     new Date(h.now()).toISOString(),
   );
   assert.equal((await me(h, admin)).json.deletion_requested_at, null);
+});
+
+test("PW-6 a stored password of 11 characters still signs in and can be changed to one of 12; a change to another of 11 is refused with every row unchanged", async (t) => {
+  const h = await authHarness(t);
+  const stored = "eleven-char";
+  assert.equal([...stored].length, 11);
+  const u = await h.addUser({ password: stored });
+  // The login does not apply the new minimum: the old password works.
+  const login = await h.call("POST", "/api/auth/login", {
+    ip: u.ip,
+    body: { email: u.email, password: stored },
+  });
+  assert.equal(login.status, 200, login.text);
+  assert.ok(login.cookie, "a session cookie is set");
+  await h.signIn(u);
+  // The change to another password of 11 characters is refused and changes no row.
+  const before = await h.digest();
+  const refused = await h.call("POST", "/api/auth/password", {
+    as: u,
+    body: { current: stored, next: "another-one" },
+  });
+  assert.equal(refused.status, 400, refused.text);
+  assert.deepEqual(refused.json, { error: "password_rules" });
+  assert.deepEqual(await h.digest(), before);
+  // The change to one of 12 characters works, and the new password signs in.
+  const next = "twelve-chars";
+  assert.equal([...next].length, 12);
+  const changed = await h.call("POST", "/api/auth/password", {
+    as: u,
+    body: { current: stored, next },
+  });
+  assert.equal(changed.status, 200, changed.text);
+  assert.deepEqual(changed.json, { ok: true });
+  const again = await h.call("POST", "/api/auth/login", {
+    ip: "192.0.2.66",
+    body: { email: u.email, password: next },
+  });
+  assert.equal(again.status, 200, again.text);
 });
