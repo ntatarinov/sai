@@ -110,7 +110,7 @@ test("RS-1 a link issued by the admin with a re-auth token holds a code shown on
   assert.equal((await use(h, second, "fresh-link-pass-13")).status, 200);
 });
 
-test("RS-2 a second use, a use after 30 minutes + 1 s, a password of 9 characters and a password of the common list are refused, and password_hash and the session rows stay unchanged", async (t) => {
+test("RS-2 a second use, a use after 30 minutes + 1 s, a password of 11 characters and a password of the common list are refused, and password_hash and the session rows stay unchanged", async (t) => {
   const h = await authHarness(t);
   const admin = await h.signIn(await h.setup());
   const u = await h.signIn(await h.addUser());
@@ -125,14 +125,14 @@ test("RS-2 a second use, a use after 30 minutes + 1 s, a password of 9 character
   };
   // Rules first: the code stays usable after a refused password.
   const code = await issue(h, admin, u.id);
-  await refused(code, "123456789", "password_rules", "9 characters");
+  await refused(code, "eleven-char", "password_rules", "11 characters");
   await refused(code, "x".repeat(129), "password_rules", "129 characters");
   for (const listed of [
     COMMON_PASSWORDS[0],
     COMMON_PASSWORDS[COMMON_PASSWORDS.length - 1],
-    "password123",
-    "PASSWORD123",
-    "QwErTyUiOp",
+    "password1234",
+    "PASSWORD1234",
+    "QwErTyUiOp12",
   ])
     await refused(code, listed, "password_rules", `listed ${listed}`);
   assert.equal(

@@ -1,0 +1,78 @@
+{
+  "handoff_id": "step04-M2POL-20261129-01",
+  "run_id": "M2POL-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "04",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M2POL-20261129-01/step-04-backend-dev.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-114"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M2POL-banner-password.md (THE design; build exactly it, your owner rows only)",
+      "decisions/0139 and its Addition 1"
+    ],
+    "base_tag": "base/M2POL-20261129-01",
+    "write_set": [
+      "the owner-B files of the design (app/server/auth/password.js MIN_LENGTH; app/server/auth/common-passwords.js filtered to 12-128 entries with the header sentence)",
+      "handoffs/M2POL-20261129-01/step-04-backend-dev.json (result only)"
+    ],
+    "parallel_work_now": [
+      "FRONTEND-DEV step 04 pages (app/public only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 2, BACKEND-DEV: build the owner-B part of the design (build step 1): MIN_LENGTH 12 and the list filtered once from itself to the entries of 12-128 characters (same order, same line form, header updated), then a traces run over the tree. Prove with your own script on a copy (no repository test suites): 483 entries, all 12-128, sorted and unique; a 11-character password refused and a 12-character one accepted by rules(); a stored 10-character password still signs in. prettier, eslint, tsc; handoffs-check 0. result.status COMPLETED. Be brief. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T09:46:31Z",
+  "started_at": "2026-11-29T09:46:34Z",
+  "completed_at": "2026-11-29T09:48:25Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Build step 1 of the design M2POL-banner-password (owner B) is done. MIN_LENGTH is 12 and the comment of rules() says 12 to 128 code points. common-passwords.js was filtered once from itself to the entries of 12 to 128 code points (2311 -> 483, same order, same line form, header sentence added, source and MIT notice unchanged). No other file written; tests and app/public untouched.",
+    "changes": [
+      {
+        "file": "app/server/auth/password.js",
+        "section": "3 (B)",
+        "what": "MIN_LENGTH 10 -> 12; the comment of rules() names 12 to 128 code points; rules() logic unchanged"
+      },
+      {
+        "file": "app/server/auth/common-passwords.js",
+        "section": "3, the common list",
+        "what": "filtered to 483 entries (first 000000000000, last zxcvbnmzxcvbnm); header: «of 10 to 128» -> «of 12 to 128» and one sentence on the dropped 10-11 character entries (decisions/0139 Addition 1)"
+      }
+    ],
+    "self_check": [
+      {
+        "cmd": "own script on a copy of app/ and tools/ in <scratch> (npm ci in app/)",
+        "out": "count 483, min length 12, max 20, sorted by code unit and unique, frozen, first/last as designed; rules(): 11 chars password_rules, 12 ok, 128 ok, 129 password_rules (ASCII); Cyrillic 11 refused / 12 ok; astral 11 refused / 12 ok; list entries (first, last, password1234, PASSWORD1234) refused; a 10-character password hashed and verified: verify true (login does not call rules())"
+      },
+      {
+        "cmd": "npx prettier --check, npx eslint --max-warnings 0, npx tsc --noEmit -p jsconfig.json (copy, app/)",
+        "out": "all three exit 0 (prettier: All matched files use Prettier code style!)"
+      },
+      {
+        "cmd": "cd tools && npm run -s traces (real tree)",
+        "out": "traces: files checked 3227, traces 0, skipped 75"
+      },
+      {
+        "cmd": "cd tools && npm run -s handoffs-check",
+        "out": "files checked 1715, violations 0, exceptions used 110 of 110"
+      }
+    ],
+    "issues": [
+      "Red until the test steps (design section 8, step 1): PW-3 (rows 10 and 11 expect ok) and PW-4 (list.length > 1000, n >= 10) of app/test/unit/auth-password.test.js; fixed by TEST-DESIGNER at step 2. No repository test, npm run check or e2e was run (decisions/0110, 0127, 0129).",
+      "The first run of traces in the scratch copy failed with E_TRACE_NOT_GIT (the copy has no .git); it was run in the real tree instead and gave 0 traces."
+    ],
+    "artifacts_out": [
+      "app/server/auth/password.js",
+      "app/server/auth/common-passwords.js"
+    ]
+  }
+}

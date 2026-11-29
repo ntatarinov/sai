@@ -26,11 +26,6 @@ export const TEXTS = Object.freeze({
   theme_light: Object.freeze({ ru: "Светлая", kk: "Ашық", en: "Light" }),
   theme_dark: Object.freeze({ ru: "Тёмная", kk: "Қараңғы", en: "Dark" }),
   test_mode: Object.freeze({
-    ru: "Sai работает в тестовом режиме: вход по приглашению, заказы не принимаются.",
-    kk: "Sai сынақ режимінде жұмыс істейді: кіру шақыру бойынша, тапсырыстар қабылданбайды.",
-    en: "Sai is running in test mode: sign-in by invitation, orders are not accepted.",
-  }),
-  test_mode_m2: Object.freeze({
     ru: "Sai в закрытом тесте: вход только по приглашению, платные заказы пока не принимаем.",
     kk: "Sai жабық сынақта: кіру тек шақыру бойынша, ақылы тапсырыстарды әзірге қабылдамаймыз.",
     en: "Sai is in a closed test: sign-in by invitation only; we do not take paid orders yet.",
@@ -946,9 +941,9 @@ export const TEXTS = Object.freeze({
     en: "That didn't work",
   }),
   auth_hint_password: Object.freeze({
-    ru: "Не короче 10 символов. Простые и известные пароли не подходят.",
-    kk: "Кемінде 10 таңба. Қарапайым және белгілі құпиясөздер жарамайды.",
-    en: "At least 10 characters. Common or easy-to-guess passwords are not allowed.",
+    ru: "Не короче 12 символов. Простые и известные пароли не подходят.",
+    kk: "Кемінде 12 таңба. Қарапайым және белгілі құпиясөздер жарамайды.",
+    en: "At least 12 characters. Common or easy-to-guess passwords are not allowed.",
   }),
   auth_b_setup: Object.freeze({
     ru: "Создать учётную запись",

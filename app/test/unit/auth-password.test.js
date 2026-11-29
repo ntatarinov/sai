@@ -4,7 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import * as listModule from "../../server/auth/common-passwords.js";
-import { DUMMY_HASH, hash, rules, verify } from "../../server/auth/password.js";
+import {
+  DUMMY_HASH,
+  hash,
+  MIN_LENGTH,
+  rules,
+  verify,
+} from "../../server/auth/password.js";
+import { TEXTS } from "../../public/shared/i18n/texts.js";
 import { blank } from "../fixtures/blank.js";
 import { APP } from "../fixtures/helpers.js";
 
@@ -130,15 +137,16 @@ test("PW-2b the right password against a stored hash whose last (or first) key b
   assert.equal(await verify(pw, stored), true);
 });
 
-test("PW-3 lengths 9 and 129 code points → password_rules, 10 and 128 → ok, for ASCII, Cyrillic and astral characters", () => {
+test("PW-3 lengths 11 and 129 code points → password_rules, 12 and 128 → ok, for ASCII, Cyrillic and astral characters", () => {
   const rnd = seeded(114003);
   for (const alphabet of [ASCII, CYRILLIC, ASTRAL]) {
     for (const [n, want] of /** @type {Array<[number, string]>} */ ([
       [0, "password_rules"],
       [1, "password_rules"],
-      [9, "password_rules"],
-      [10, "ok"],
-      [11, "ok"],
+      [10, "password_rules"],
+      [11, "password_rules"],
+      [12, "ok"],
+      [13, "ok"],
       [64, "ok"],
       [127, "ok"],
       [128, "ok"],
@@ -181,19 +189,21 @@ test("PW-4 a password of the bundled list, also in upper case, → password_rule
   assert.match(words, /\bcommit [0-9a-f]{40}\b/, "the commit");
   for (const part of MIT_NOTICE)
     assert.ok(words.includes(part), part.slice(0, 40));
-  // Exactly one export, frozen; every entry 10-128 code points, lower case, printable ASCII without
+  // Exactly one export, frozen; every entry 12-128 code points, lower case, printable ASCII without
   // " ' \, unique and sorted by code unit.
   assert.deepEqual(Object.keys(listModule), ["COMMON_PASSWORDS"]);
   const list = listModule.COMMON_PASSWORDS;
   assert.ok(Array.isArray(list) && Object.isFrozen(list));
-  assert.ok(list.length > 1000, `${list.length} entries`);
+  // The module is generated from the source list by keeping the entries of 12 to 128 code points (decisions/0139
+  // Addition 1): the exact count is red for a truncated, an emptied or an unfiltered list.
+  assert.equal(list.length, 483, `${list.length} entries`);
   const code = blank(src, true);
   assert.equal([...code.matchAll(/\bexport\b/g)].length, 1, "one export");
   for (let i = 0; i < list.length; i++) {
     const e = /** @type {string} */ (list[i]);
     assert.equal(typeof e, "string");
     const n = [...e].length;
-    assert.ok(n >= 10 && n <= 128, e);
+    assert.ok(n >= 12 && n <= 128, e);
     assert.equal(e, e.toLowerCase(), e);
     assert.match(e, /^[ -~]+$/, e);
     assert.doesNotMatch(e, /["'\\]/, e);
@@ -236,4 +246,56 @@ test("PW-4 a password of the bundled list, also in upper case, → password_rule
     walk(path.join(APP, "server")).filter((f) => f.endsWith(".txt")),
     [],
   );
+});
+
+/** The text of every file of one extension set under a folder, as [relative path, text]. @param {string} dir @param {string[]} ext @returns {Array<[string, string]>} */
+function textsUnder(dir, ext) {
+  /** @param {string} d @returns {string[]} */
+  const walk = (d) =>
+    fs
+      .readdirSync(d, { withFileTypes: true })
+      .flatMap((e) =>
+        e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)],
+      );
+  return walk(dir)
+    .filter((f) => ext.includes(path.extname(f)))
+    .map((f) => [path.relative(dir, f), fs.readFileSync(f, "utf8")]);
+}
+
+test("PW-5 every text that names the minimum length says MIN_LENGTH: the three values of the hint, the static hint of setup, reset and invite, and no page holds the old number or a minlength attribute", () => {
+  const hint = /** @type {Record<string, string>} */ (TEXTS.auth_hint_password);
+  assert.deepEqual(Object.keys(hint).sort(), ["en", "kk", "ru"]);
+  const own = String(MIN_LENGTH);
+  for (const lang of ["ru", "kk", "en"]) {
+    // The number is the only one in the text and stands as a whole word.
+    assert.deepEqual(hint[lang].match(/\d+/g), [own], lang);
+    assert.match(
+      hint[lang],
+      new RegExp(String.raw`(?<![\p{L}\p{N}])${own}(?![\p{L}\p{N}])`, "u"),
+      lang,
+    );
+  }
+  // The static ru text of the three pages is the ru value (white space folded), so the fallback before the
+  // script runs says the same.
+  const pages = ["setup.html", "reset.html", "invite.html"];
+  const publicDir = path.join(APP, "public");
+  for (const page of pages) {
+    const html = fs.readFileSync(path.join(publicDir, page), "utf8");
+    const found = [
+      ...html.matchAll(
+        /<p\b[^>]*\bdata-t="auth_hint_password"[^>]*>([\s\S]*?)<\/p>/g,
+      ),
+    ];
+    assert.equal(found.length, 1, `${page}: one hint`);
+    assert.equal(found[0][1].replace(/\s+/g, " ").trim(), hint.ru, page);
+  }
+  assert.equal(pages.length, 3);
+  // No file of the public pages names the old minimum, and no page holds a length attribute (the minimum
+  // lives only in rules()).
+  const files = textsUnder(publicDir, [".html", ".js", ".css"]);
+  assert.ok(files.length > 30, `files read: ${files.length}`);
+  for (const [name, text] of files) {
+    assert.doesNotMatch(text, /10 символов|10 таңба|10 characters/, name);
+    assert.doesNotMatch(text, /\bminlength\s*=/i, name);
+  }
 });

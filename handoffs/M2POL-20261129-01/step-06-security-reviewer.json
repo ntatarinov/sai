@@ -1,0 +1,48 @@
+{
+  "handoff_id": "step06-M2POL-20261129-01",
+  "run_id": "M2POL-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "06",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M2POL-20261129-01/step-06-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-111",
+      "REQ-114"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "git diff 9b1a6d9 af1ecf1 (the code of run M2POL: banner, password 12, list filtered)",
+      "docs/design/M2POL-banner-password.md"
+    ],
+    "base_tag": "base/M2POL-20261129-01",
+    "write_set": [
+      "handoffs/M2POL-20261129-01/step-06-security-reviewer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 3, SECURITY-REVIEWER (narrow): the password rule 12-128 enforced on every path that sets a password (setup, invite accept, change, reset) and not on login or re-auth; the filtered list keeps every 12+ entry, same source and licence; no secret or path added; the banner change touches texts only. Name the sha range you read. PASS or FAIL. result.status COMPLETED. Be brief. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T09:52:19Z",
+  "started_at": "2026-11-29T09:52:34Z",
+  "completed_at": "2026-11-29T09:55:33Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Read 9b1a6d9..af1ecf1 (HEAD af1ecf1, branch m0-records): 27 files. Map of surfaces: goes to the browser = app/public/shared/i18n/texts.js and the 19 banner pages (text only: 14 data-t renames test_mode_m2 -> test_mode, 5 pages static banner text, 3 pages static hint 10 -> 12; no markup, script or attribute added; gate.html untouched); comes from outside / customer data = app/server/auth/password.js (MIN_LENGTH 10 -> 12) and common-passwords.js (data only); no surface = the 2 G21 screenshots, docs/uat/.../index.html, two step-04 handoffs (documents). Items: Q7 applicable, met (no secret, key, token or computer path in the added lines of app, docs/uat or handoffs; the list header keeps its source and MIT notice; the page files were searched too). Q8 not applicable (no data path, no space restriction touched). Q9 not applicable (no query touched). Q10 applicable, met (a refused password is the same 400 password_rules path; no external call; 1 MB input checked in 7 ms, no ReDoS, length is tested before the list lookup). Q11 not applicable (no outgoing request). R3 not applicable (decision 0033, no photos). R2 not applicable (not Pixel Office). Password rule: rules() is called at exactly the 4 places that set a password (setup auth.js:450, change :526, reset :659, invite accept orgs.js:210) and each is followed by ctx.passwords.hash; all 4 hash() callers are covered; login (:363, :414), re-auth (:530, :572, :632) and verify do not call rules(), so MIN_LENGTH 12 does not touch them. MIN_LENGTH has one source; MAX_LENGTH 128 unchanged. List: 483 entries = exactly the old 2311 entries of 12 or more code points, same order and content (my own filter from the old file, JSON-equal), unique, frozen, same source and licence, no entry added. Hostile probes: 549 (6 character kinds incl. Cyrillic, astral and accented x 11 lengths 0..200 against my own oracle; every one of the 483 entries and its upper-case form refused): 0 mismatches.",
+    "findings": [],
+    "self_check": [
+      "git diff 9b1a6d9 af1ecf1 --stat -> 27 files; app/server has only password.js and common-passwords.js; the added lines of the 19 pages are only the data-t value, the banner text and the hint number",
+      "own probe on a clone of af1ecf1 (<scratch>/pol-06): old 2311, expected 483, new 483, identical order/content true, min length 12, unique 483, frozen true; MIN/MAX 12/128; probes 549, bad 0; 1 MB input 7 ms",
+      "grep of the callers of rules( and hash( -> 4 setters, all guarded; login and re-auth call only verify",
+      "search of added lines for secrets, keys, tokens, computer paths and names of other projects -> empty; cd tools && npm run -s traces -> files 3230, traces 0, skipped 77",
+      "sha of password.js, common-passwords.js, texts.js in the work tree equal the blobs of af1ecf1 (1ba74d3, 5d28f62, 6b9b47b) at the start and the end; nothing in app/server or app/public was edited by me (the two test files modified in the tree belong to the parallel TEST-DESIGNER step, outside my range)"
+    ],
+    "issues": [],
+    "artifacts_out": []
+  }
+}
