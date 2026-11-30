@@ -1,0 +1,83 @@
+{
+  "handoff_id": "step03e-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "03e",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M2WORK-20261129-01/step-03e-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-08b-frontend-dev-words.json (the round: texts, the new switch-off form under the row, the audit name lookup)",
+      "decisions/0142 Addition 14",
+      "the diff: git diff aa22ca1 -- app/public app/test (the working tree against the last commit)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-03e-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "a fresh text reader (08c) and TEST-DESIGNER (06e) work at the same time; do not use a browser"
+    ]
+  },
+  "task": {
+    "description": "WF-02, SECURITY-REVIEWER narrow check of the wording round 08b of task M2.4 (app/public/admin.html, js/admin/admin.js, js/admin/admin-audit.js, shared/i18n/texts.js and the two test edits): the switch-off form under the row still re-authenticates with password and, on totp_required, the code, and sends DELETE with the CSRF and re-auth headers; the key is still shown once and never stored (storage, address, cookie, console); the audit name lookup reads only the admin workers list the page already may read, escapes the name (no HTML injection from a worker name) and falls back safely; the two test edits keep their strength; no text pins weakened. Read the code; repeat what you need on a copy in <scratch> without a browser (tsc, eslint, prettier, check-public, a stand-in harness on the touched tests). PASS or FAIL with numbered findings. result.status COMPLETED. Be short. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T01:11:26Z",
+  "started_at": "2026-11-30T01:11:53Z",
+  "completed_at": "2026-11-30T01:16:32Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-30T01:15:59Z",
+    "verdict": "PASS",
+    "summary": "PASS, no blocking finding. Map of surfaces (all six changed files): app/public/admin.html, js/admin/admin.js, js/admin/admin-audit.js and shared/i18n/texts.js = goes to the browser, holds a secret (the one-time worker access key and the typed password and code), comes from outside (the answers of GET /api/admin/workers and DELETE); app/test/e2e/workers.test.js and app/test/unit/texts.test.js = no surface (tests), read only for strength. No server file, route, storage, secret store or outgoing call changed (git status shows only app/public and app/test). Items. Q7 applicable, met: the key stays only in code#worker-token (textContent) and the copy reads it back from there; there is no storage, address, cookie, history or console call in admin.js or admin-audit.js (grep, 0 hits); the key and the passwords are in no log line or text; the secret search over the diff and over all of app/public finds only names (Secrets, clearSecrets, the TOTP secret page, a text 'secret keys'), no value. Q8 applicable, met: the audit page adds one read of GET /api/admin/workers, a route that admin.js already calls; it is behind meta.admin (uniform 404 for everyone else, server/routes/admin-workers.js) and the page calls it only after me() says platform_admin; the server sends the same view as before (listWorkers: never the token hash); no id from the page goes to the server. Q9 not applicable: no query in the change. Q10 applicable, met: readWorkerNames and the switch-off call go through call(), which never throws (a network error is db_unavailable, a non-JSON body is empty); a failed or malformed list leaves the map empty and the rows keep the kind and the eight signs; the answer shape is checked (Array.isArray, typeof id and name). Q11 not applicable: no server-side outgoing request; the page calls only its own origin. R3 not applicable (decision 0033). R2 not applicable (not Pixel Office). Switch-off form: the submit handler calls revoke(pending), which re-authenticates with the form's own password field and, on totp_required, opens its own code row and asks again with the code (confirmPassword(offSecrets) is the same function as for the creation, now with the fields of one form); then DELETE through call() with the CSRF header (from me()) and the x-sai-reauth header; the purpose stays worker_token (same server route row); busy(true) disables the buttons inside #workers-rows, which includes the form under the row; the password and code fields are emptied after the answer, on Cancel and on every opening; the form is moved out of the rows before they are replaced, so it is never lost or duplicated; the typed password is in no attribute or address (method post, no name on the hidden username field, preventDefault on submit, the same pattern as worker-form). Hostile input: a worker name (any value of {name}) reaches the page only through frame.say, which sets textContent after fill(), and through el(..., {text}); there is no innerHTML, insertAdjacent, outerHTML, document.write or eval in the changed scripts (grep, 0 hits), so no HTML injection. 72 probes of fill() (three {name} texts x ru/kk/en x 8 hostile names: markup, dollar patterns, {name}, __proto__, a 100000-letter name, RLO and NUL, a closing script tag) against my own oracle (split/join): 0 mismatches; a 5-million-letter name fills in 1 ms (no ReDoS); the id-to-name Map is safe for __proto__ and constructor ids. The two test edits keep their strength: texts.test.js TX-14 changes only the four pinned values to the new words (same assert.equal calls, none removed); e2e WRK-1 keeps every assertion (re-auth, 200, x-sai-csrf, x-sai-reauth, content-type, the revoked row, the storage and address checks, the journal) and changes only the heading, the two journal texts, the note and the place of the password (the new form). Both texts.test.js and the other text guards ran green in the stand-in harness; WRK-1 was not run here (it needs a browser, not allowed); FRONTEND-DEV ran it in step 08b. No text pin is weakened: the old words of the section appear in app/test only in a comment.",
+    "findings": [
+      {
+        "id": 1,
+        "severity": "Low",
+        "place": "app/public/js/admin/admin-audit.js, me().then (await readWorkerNames() before await load())",
+        "item": "Q10",
+        "text": "The names are read before the first page of the journal and the read has no time limit (no page call has one, as before): a worker list that hangs delays the journal. Not blocking; a failed read is handled.",
+        "fix": "Optional: start both reads together (Promise.all), or draw the journal first and rename the worker rows when the list comes."
+      },
+      {
+        "id": 2,
+        "severity": "Low",
+        "place": "app/public/js/admin/admin.js, revoke, after a successful DELETE",
+        "item": "Q10 (display only)",
+        "text": "If the DELETE succeeds and the next GET /api/admin/workers fails, loadWorkers returns without draw(), so the switch-off form stays open on the row until the next draw although the worker is already off; the password field is already emptied. No data or secret is affected.",
+        "fix": "Optional: set pending to null and call draw() before loadWorkers."
+      }
+    ],
+    "changes": [],
+    "self_check": [
+      "Start: git diff aa22ca1 --stat -- app/public app/test: 6 files. sha256 of admin.html, the five scripts of js/admin, texts.js, workers.test.js and texts.test.js taken at the start and at the end: the five public files and workers.test.js are the same (admin.html 60c87ae6, admin.js cbbf896d, admin-audit.js 8e8f4c4a, texts.js fae5c2a2, workers.test.js 0ccd57ae). app/test/unit/texts.test.js changed in the middle of my check (a2d21d66 to 13778c0c): TEST-DESIGNER 06e works at the same time; the added lines (read in full) are only more assert.equal pins of the new texts and a longer key list, no weakening; my harness run used the first version.",
+      "Copy: git clone -c core.autocrlf=false at aa22ca1 into <scratch>/repo, cd app && npm ci, the six files copied in. From <scratch>/repo/app with Node 22: npx prettier --check . exit 0 (all files formatted); npx eslint . --max-warnings 0 exit 0; npx tsc --noEmit -p jsconfig.json exit 0; node scripts/check-public.js 'app/public is clean' exit 0; node scripts/vendored.js exit 0.",
+      "Stand-in harness on the copy: test/unit/texts.test.js 14/14, forbidden-words.test.js 10/10, m2-pages.test.js 5/5, public-pages.test.js 7/7, check-public.test.js 3/3, all pass. No browser, no server, no port used; no test script of the repository was run.",
+      "Search for secrets in the diff of app/public and app/test and in all of app/public: only identifier and text-name matches, no value. Search of admin.js and admin-audit.js for console, localStorage, sessionStorage, cookie, replaceState, pushState: one comment line only; for innerHTML, insertAdjacent, outerHTML, document.write, eval: none.",
+      "Hostile-input probe <scratch>/probe.mjs on public/js/dom.js fill() with the real TEXTS: 72 probes, 0 mismatches against the split/join oracle; 5 million letters in 1 ms; Map keys __proto__ and constructor safe.",
+      "Read in full: the diffs of admin.html, admin.js, admin-audit.js and both test files; api.js send, call, reauthToken, mountFrame; server/routes/admin-workers.js and services/workers.js listWorkers (no hash); the step 08b handoff.",
+      "cd tools && npm run -s traces -> exit 0; npm run -s handoffs-check -> exit 0 (run after this result was written)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Step 08b says the whole flow and 64 screens were run in a real Chrome; I did not repeat it (no browser by the task). My PASS rests on reading the code, the tools and the probes above."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "The kk texts of 08b are drafts (ISS-0127) and are not judged here."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

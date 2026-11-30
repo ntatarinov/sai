@@ -46,14 +46,15 @@ async function state(dir) {
   return { rows, tables, cols, settings };
 }
 
-// The tables of 0001, 0002 and 0003 (0002 has eleven, the code design M2AUTH, 4.2 and B7a; 0003 four, M2PROJ
-// 4.2.2 and guard row G13), sorted.
+// The tables of 0001 to 0004 (0002 has eleven, the code design M2AUTH, 4.2 and B7a; 0003 four, M2PROJ 4.2.2 and
+// guard row G13; 0004 three, M2WORK 4.2 and guard row G13), sorted.
 const TABLES = [
   "audit_log",
   "auth_sessions",
   "deletion_requests",
   "idea_versions",
   "invites",
+  "jobs",
   "login_delays",
   "login_failures",
   "org_members",
@@ -64,8 +65,10 @@ const TABLES = [
   "rate_limits",
   "reauth_tokens",
   "schema_migrations",
+  "spend_ledger",
   "user_consents",
   "users",
+  "workers",
 ];
 
 /** Every migration file in name order with the sha256 of its bytes, computed here. */
@@ -302,6 +305,11 @@ const APP_GRANTS = [
   ...["INSERT", "SELECT", "UPDATE"].map((p) => `deletion_requests ${p}`),
   ...["DELETE", "INSERT", "SELECT"].map((p) => `idea_versions ${p}`),
   ...["DELETE", "INSERT", "SELECT", "UPDATE"].map((p) => `invites ${p}`),
+  // The blocks of 0004 (4.2.4 of the code design M2WORK, guard row G13): no DELETE on jobs (cascade only), booking
+  // only on spend_ledger (its identity column needs no sequence grant).
+  ...["INSERT", "SELECT", "UPDATE"].map((p) => `jobs ${p}`),
+  ...["INSERT", "SELECT"].map((p) => `spend_ledger ${p}`),
+  ...["INSERT", "SELECT", "UPDATE"].map((p) => `workers ${p}`),
   ...["DELETE", "INSERT", "SELECT", "UPDATE"].map((p) => `login_delays ${p}`),
   ...["DELETE", "INSERT", "SELECT", "UPDATE"].map((p) => `login_failures ${p}`),
   ...["DELETE", "INSERT", "SELECT"].map((p) => `org_members ${p}`),

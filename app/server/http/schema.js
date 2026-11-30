@@ -12,8 +12,13 @@ import { HttpError } from "./errors.js";
  * - email: printable ASCII, exactly one "@", 1-64 before it and 1-189 after it (4.4, B6);
  * - enum: one of `values`;
  * - form: a string that matches `re` (anchored);
- * - bool: a JSON true or false and nothing else (the one kind that is not a string, the code design M2PROJ, C15).
- * @typedef {{ kind: "text", min?: number, max: number, optional?: boolean } | { kind: "email", optional?: boolean } | { kind: "enum", values: readonly string[], optional?: boolean } | { kind: "form", re: RegExp, optional?: boolean } | { kind: "bool", optional?: boolean }} Field
+ * - bool: a JSON true or false and nothing else (the code design M2PROJ, C15).
+ * The three kinds of the worker bodies (the code design M2WORK, 4.1): they check the shape only, and the services
+ * check the content (422):
+ * - int: a JSON number that is a safe integer in [min, max] (-0 is accepted as 0);
+ * - list: a JSON array of min to max distinct strings, each one of `values`;
+ * - json: the raw JSON value of `type` ("object" or "array"; an array of minItems to maxItems), passed on unchecked.
+ * @typedef {{ kind: "text", min?: number, max: number, optional?: boolean } | { kind: "email", optional?: boolean } | { kind: "enum", values: readonly string[], optional?: boolean } | { kind: "form", re: RegExp, optional?: boolean } | { kind: "bool", optional?: boolean } | { kind: "int", min: number, max: number, optional?: boolean } | { kind: "list", values: readonly string[], min: number, max: number, optional?: boolean } | { kind: "json", type: "object" | "array", minItems?: number, maxItems?: number, optional?: boolean }} Field
  */
 
 /** @typedef {Readonly<Record<string, Field>>} Shape */
@@ -38,6 +43,30 @@ export const emailNorm = (email) =>
  */
 function fits(value, field) {
   if (field.kind === "bool") return value === true || value === false;
+  if (field.kind === "int")
+    return (
+      typeof value === "number" &&
+      Number.isSafeInteger(value) &&
+      value >= field.min &&
+      value <= field.max
+    );
+  if (field.kind === "list")
+    return (
+      Array.isArray(value) &&
+      value.length >= field.min &&
+      value.length <= field.max &&
+      value.every((v) => typeof v === "string" && field.values.includes(v)) &&
+      new Set(value).size === value.length
+    );
+  if (field.kind === "json") {
+    if (field.type === "array")
+      return (
+        Array.isArray(value) &&
+        value.length >= (field.minItems ?? 0) &&
+        value.length <= (field.maxItems ?? Infinity)
+      );
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
   if (typeof value !== "string") return false;
   if (field.kind === "email")
     return EMAIL.test(value) && value.split("@").length === 2;
@@ -78,7 +107,8 @@ export function parseBody(bytes, shape) {
       throw new HttpError("bad_body");
     }
     if (!fits(body[key], field)) throw new HttpError("bad_body");
-    out[key] = body[key];
+    // An int field of -0 is the number 0 (`-0 + 0` is +0).
+    out[key] = field.kind === "int" ? Number(body[key]) + 0 : body[key];
   }
   return out;
 }

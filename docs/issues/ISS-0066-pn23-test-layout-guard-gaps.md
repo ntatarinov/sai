@@ -1,6 +1,6 @@
 # ISS-0066 — Тест PN-23 (раскладка шапки строки) не видит правил в @supports, @layer, @container и части раскладочных свойств
 
-Серьёзность: LOW. Статус: open. Найдено: TEST-DESIGN-VALIDATOR (прогон `ISS-0062-20261013-01`, шаг 7, находки F1–F4); подтверждено RELEASE-VALIDATOR (шаг 9, F2, принял без изменения), заведено DOC-UPDATER (шаг 10), 2026-10-13. Пункты планки: Q5, Q6. Требования: REQ-042 (критерий 14, способ проверки 1 — тест PN-23).
+Серьёзность: LOW. Статус: closed, 2026-11-30, won't fix (decisions/0140). Найдено: TEST-DESIGN-VALIDATOR (прогон `ISS-0062-20261013-01`, шаг 7, находки F1–F4); подтверждено RELEASE-VALIDATOR (шаг 9, F2, принял без изменения), заведено DOC-UPDATER (шаг 10), 2026-10-13. Пункты планки: Q5, Q6. Требования: REQ-042 (критерий 14, способ проверки 1 — тест PN-23).
 
 ## Что не так
 
@@ -24,3 +24,7 @@ WF-03 с шага 1 (по желанию, когда будут править `
 ## Маршрут
 
 TEST-DESIGNER (проект проверок) → TEST-DESIGN-VALIDATOR → TEST-RUNNER → RELEASE-VALIDATOR → DOC-UPDATER → RELEASE-FINALIZER. Код страницы не меняется.
+
+## Закрыто
+
+Закрыто 2026-11-30T02:39:23Z (время с часов), прогон `M2WORK-20261129-01` (WF-02, шаг 10, DOC-UPDATER), как «won't fix (decisions/0140)»: по `decisions/0140` пункт 5 местный инструмент Pixel Office (`tools/src/pixel-office/`) больше не развивается, ничего не удалено. Why: PN-23 guards only the style sheet of the local Pixel Office page; the tool is no longer developed, so the gaps of the test guard no file that changes. Nothing was changed and there is no regression test; the text above stays as the record. If the tool is developed again, this point is opened again under a new number.

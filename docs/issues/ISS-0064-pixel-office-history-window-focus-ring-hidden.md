@@ -1,6 +1,6 @@
 # ISS-0064 — Pixel Office: в окне «Просмотр истории» не видно кольца фокуса, когда фокус на теле окна
 
-Серьёзность: LOW. Статус: open. Найдено: UAT-RUNNER (прогон `REQ042-20261013-01`, шаг 8b, сценарий 39, находка «Ф5»); RELEASE-VALIDATOR (шаг 9, F3) клавиатурой сценарий не повторял, опирался на наблюдение UAT-RUNNER и на то, что CSS фокуса работой не менялся; заведено DOC-UPDATER (шаг 10), 2026-10-13. Пункт планки: Q3 (видимый фокус не проверялся ни тестом, ни приёмкой до этого сценария). Требования: REQ-008 (критерий 10: Esc, возврат фокуса, Tab по кругу — видимое кольцо в критерии не названо), REQ-042 (критериев о фокусе нет).
+Серьёзность: LOW. Статус: closed, 2026-11-30, won't fix (decisions/0140). Найдено: UAT-RUNNER (прогон `REQ042-20261013-01`, шаг 8b, сценарий 39, находка «Ф5»); RELEASE-VALIDATOR (шаг 9, F3) клавиатурой сценарий не повторял, опирался на наблюдение UAT-RUNNER и на то, что CSS фокуса работой не менялся; заведено DOC-UPDATER (шаг 10), 2026-10-13. Пункт планки: Q3 (видимый фокус не проверялся ни тестом, ни приёмкой до этого сценария). Требования: REQ-008 (критерий 10: Esc, возврат фокуса, Tab по кругу — видимое кольцо в критерии не названо), REQ-042 (критериев о фокусе нет).
 
 ## Что не так
 
@@ -19,3 +19,7 @@ WF-03 с шага 1. Предложение UAT-RUNNER и RELEASE-VALIDATOR: к�
 ## Маршрут
 
 ISSUE-FIXER → (REQ-ANALYST, если нужен критерий) → CODE-DESIGNER → CODE-DESIGN-VALIDATOR → TEST-DESIGNER → TEST-DESIGN-VALIDATOR → CODE-FIXER → TEST-RUNNER → RELEASE-VALIDATOR → DOC-UPDATER → RELEASE-FINALIZER.
+
+## Закрыто
+
+Закрыто 2026-11-30T02:39:23Z (время с часов), прогон `M2WORK-20261129-01` (WF-02, шаг 10, DOC-UPDATER), как «won't fix (decisions/0140)»: по `decisions/0140` пункт 5 местный инструмент Pixel Office (`tools/src/pixel-office/`) больше не развивается, ничего не удалено. Why: the focus ring is in the history window of the local Pixel Office page; the tool is no longer developed and no product page uses it. Nothing was changed and there is no regression test; the text above stays as the record. If the tool is developed again, this point is opened again under a new number.

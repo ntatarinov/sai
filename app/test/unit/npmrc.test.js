@@ -15,7 +15,15 @@ import {
 // REQ-108 criteria 1, 2 and 13 (.env.example), REQ-109 criteria 7 (the check-public step) and 10 (the grep
 // of the test selectors, the same text as in REQ-108 criterion 2).
 
-const ALLOWED_DEPS = ["hono", "@hono/node-server", "pg", "zod", "fflate"];
+// M2.4 (guard row G10 of the code design M2WORK): the SDK of the Messages API, for the worker (REQ-119 c12).
+const ALLOWED_DEPS = [
+  "hono",
+  "@hono/node-server",
+  "pg",
+  "zod",
+  "fflate",
+  "@anthropic-ai/sdk",
+];
 const ALLOWED_DEV = [
   "@electric-sql/pglite",
   "typescript",
@@ -65,6 +73,11 @@ const INT_FILES = [
   "projects",
   "admin-board",
   "tenant-plan",
+  // M2.4 (guard row G10 of the code design M2WORK): the files of REQ-118 and REQ-119.
+  "jobs",
+  "workers",
+  "worker-auth",
+  "worker-loop",
 ];
 const PG_FILES = [
   "migrate-pg",
@@ -75,15 +88,19 @@ const PG_FILES = [
   "auth-race-pg",
   "owner-org",
   "m2-race-pg",
+  // M2.4 (guard row G10): the migration and the claim race of REQ-118.
+  "jobs-pg",
+  "claim-race",
 ];
-// The e2e test files of REQ-111 criterion 12, REQ-112 criterion 6 and REQ-117 criterion 10, with the 17 named tests
-// of the code designs (the 15 of M1, ACC-1 and ACC-2 of M2.3)
+// The e2e test files of REQ-111 criterion 12, REQ-112 criterion 6, REQ-117 criterion 10 and REQ-118 criterion 12,
+// with the 18 named tests of the code designs (the 15 of M1, ACC-1 and ACC-2 of M2.3, WRK-1 of M2.4)
 // 10 that they hold (the e2e step is not in the check chain; this guard is what makes an emptied folder red).
-const E2E_FILES = ["landing", "stage", "accounts"];
+const E2E_FILES = ["landing", "stage", "accounts", "workers"];
 const E2E_TESTS = [
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `LD-${n}`),
   ...[1, 2, 3, 4, 5, 6].map((n) => `ST-${n}`),
   ...[1, 2].map((n) => `ACC-${n}`),
+  "WRK-1",
 ];
 
 // The regular expression of the grep of REQ-108 criterion 2 and REQ-109 criterion 10, as written there: the
@@ -243,11 +260,14 @@ export function envFindings(sources, example) {
   return out;
 }
 
-/** The code whose reads ENV-1 checks: every .js of server/, api/, scripts/ and the pg variables. */
+/**
+ * The code whose reads ENV-1 checks: every .js of server/, api/, scripts/, worker/ (guard row G10 of the code
+ * design M2WORK: every variable the worker reads by name is listed) and the pg variables.
+ */
 function envSources() {
   /** @type {Array<[string, string]>} */
   const out = [];
-  for (const dir of ["server", "api", "scripts"])
+  for (const dir of ["server", "api", "scripts", "worker"])
     for (const f of fs.readdirSync(path.join(APP, dir), { recursive: true }))
       if (String(f).endsWith(".js")) {
         const rel = `${dir}/${String(f).split(path.sep).join("/")}`;
@@ -435,7 +455,7 @@ test("NPM-4 check-public stands after tsc and before npm run test:unit; moved af
   assert.ok(checkScriptFindings(moved).includes("check-public place"));
 });
 
-test("NPM-5 app/test/int holds its 31 named test files and app/test/pg its 8; a copy without one is red", (t) => {
+test("NPM-5 app/test/int holds its 35 named test files and app/test/pg its 10; a copy without one is red", (t) => {
   assert.deepEqual(
     missingTestFiles(path.join(APP, "test", "int"), INT_FILES),
     [],
@@ -473,13 +493,13 @@ function e2eTests(dir) {
   for (const name of E2E_FILES) {
     const text = fs.readFileSync(path.join(dir, `${name}.test.js`), "utf8");
     calls += (text.match(/^test\(/gm) ?? []).length;
-    for (const m of text.matchAll(/^test\(\s*["`']((?:LD|ST|ACC)-\d+) /gm))
+    for (const m of text.matchAll(/^test\(\s*["`']((?:LD|ST|ACC|WRK)-\d+) /gm))
       ids.push(m[1]);
   }
   return { ids: ids.sort(), calls };
 }
 
-test("NPM-7 app/test/e2e holds landing, stage and accounts with their 17 named tests; an emptied folder, a copy without a file and a copy with a test skipped, renamed or missing are red", (t) => {
+test("NPM-7 app/test/e2e holds landing, stage, accounts and workers with their 18 named tests; an emptied folder, a copy without a file and a copy with a test skipped, renamed or missing are red", (t) => {
   const real = path.join(APP, "test", "e2e");
   assert.deepEqual(missingTestFiles(real, E2E_FILES), []);
   const want = [...E2E_TESTS].sort();
@@ -618,6 +638,16 @@ test("ENV-1 every variable the code reads is a line NAME= with an empty value in
     "SAI_PG_HOST",
     "SAI_PG_PORT",
     "SAI_PG_SUPERUSER_PASSWORD",
+    // M2.4 (guard row G10): the server's ALLOW_FAKE and the names the worker reads.
+    "ALLOW_FAKE",
+    "SAI_APP_URL",
+    "SAI_WORKER_MODE",
+    "SAI_WORKER_HOME",
+    "SAI_WORKER_TOKEN_FILE",
+    "SAI_ANTHROPIC_API_KEY_FILE",
+    "SAI_MODEL",
+    "SAI_WORKER_CONCURRENCY",
+    "SAI_WORKER_IDLE_EXIT_MIN",
   ])
     assert.ok(read.has(n), `the reader finds ${n}`);
   const planted = ["SAI", "PLANTED", "X"].join("_");
@@ -632,6 +662,13 @@ test("ENV-1 every variable the code reads is a line NAME= with an empty value in
       ),
       form,
     );
+  // A name the worker reads that .env.example does not list is red (the worker folder is read).
+  assert.ok(
+    envFindings(
+      [...sources, ["worker/planted.js", `const v = env.${planted};`]],
+      example,
+    ).includes(`unlisted ${planted} in worker/planted.js`),
+  );
   assert.ok(
     envFindings(
       sources,

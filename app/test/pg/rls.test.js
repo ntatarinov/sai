@@ -91,7 +91,8 @@ test("RLS-1 every table with org_id has row security enabled and forced with a p
   try {
     const r = await rlsFindings(c);
     t.diagnostic(`RLS-1: ${r.count} tables with org_id, and orgs`);
-    assert.ok(r.count >= 5, `${r.count}`);
+    // M2.4 (guard row G12 of the code design M2WORK): jobs and spend_ledger join the tenant tables.
+    assert.ok(r.count >= 7, `${r.count}`);
     assert.deepEqual(r.findings, []);
     for (const name of [
       "org_members",
@@ -99,6 +100,8 @@ test("RLS-1 every table with org_id has row security enabled and forced with a p
       "audit_log",
       "projects",
       "idea_versions",
+      "jobs",
+      "spend_ledger",
     ])
       assert.ok((await tenantTables(c)).includes(name), name);
   } finally {
@@ -148,7 +151,8 @@ const hex = (/** @type {string} */ ch) => ch.repeat(64);
 /**
  * Three organisations with rows in every tenant table (written as the owner, past row security): per
  * organisation a user with a membership, an invite, two audit rows, a project with two idea versions (the
- * second with its reason); and one user without a membership.
+ * second with its reason), a job of the project with one spend row (M2.4, guard row G12 of the code design
+ * M2WORK); and one user without a membership.
  * @param {import("pg").Client} c
  */
 async function fixture(c) {
@@ -156,6 +160,8 @@ async function fixture(c) {
   const users = {};
   /** @type {Record<string, string>} */
   const projects = {};
+  /** @type {Record<string, string>} */
+  const jobs = {};
   let n = 0;
   for (const org of ORGS) {
     n += 1;
@@ -198,6 +204,17 @@ async function fixture(c) {
         "insert into idea_versions (org_id, project_id, version, text, quick_facts, reason, created_by, created_at) values ($1, $2, $3, $4, '{}'::jsonb, $5, $6, now())",
         [org, p.id, version, `Idea ${n}.${version}`, reason, u.id],
       );
+    const [j] = (
+      await c.query(
+        "insert into jobs (org_id, project_id, kind, payload, run_after, max_attempts, cap_usd, idempotency_key, created_at) values ($1, $2, 'interview_turn', $3::jsonb, now(), 3, 1.5, $4, now()) returning id",
+        [org, p.id, JSON.stringify({ idea: `Job ${n}` }), `seed:${n}`],
+      )
+    ).rows;
+    jobs[org] = j.id;
+    await c.query(
+      "insert into spend_ledger (org_id, project_id, job_id, epoch, ref, mode, model, usd, accounted, tokens, created_at) values ($1, $2, $3, 1, 'seed:1', 'fake', 'scripted', 0, 'reported', '{}'::jsonb, now())",
+      [org, p.id, j.id],
+    );
   }
   const [free] = (
     await c.query(
@@ -205,7 +222,7 @@ async function fixture(c) {
       [HASH],
     )
   ).rows;
-  return { users, projects, free: /** @type {string} */ (free.id) };
+  return { users, projects, jobs, free: /** @type {string} */ (free.id) };
 }
 
 /** The column that names a row's organisation. @param {string} table */
@@ -252,7 +269,7 @@ test("RLS-2 three organisations: under withTenant(A) every tenant table shows on
   const m = await migrated(t);
   const c = await client(m.db);
   t.after(() => c.end());
-  const { users, projects, free } = await fixture(c);
+  const { users, projects, jobs, free } = await fixture(c);
   const tables = await tenantTables(c);
   // Every listed table has rows of each organisation (a table without its fixture rows fails here).
   for (const table of tables)
@@ -357,6 +374,28 @@ test("RLS-2 three organisations: under withTenant(A) every tenant table shows on
         [B, A],
       ],
     ],
+    // M2.4 (guard row G12): the two tenant tables of REQ-118. jobs has the UPDATE grant, so its update is refused
+    // by the policy; spend_ledger has none.
+    jobs: [
+      [
+        "insert",
+        "insert into jobs (org_id, project_id, kind, payload, run_after, max_attempts, cap_usd, idempotency_key, created_at) values ($1, $2, 'interview_turn', '{}'::jsonb, now(), 3, 1.5, 'planted', now())",
+        [B, projects[B]],
+      ],
+      ["update", "update jobs set org_id = $1 where org_id = $2", [B, A]],
+    ],
+    spend_ledger: [
+      [
+        "insert",
+        "insert into spend_ledger (org_id, project_id, job_id, epoch, ref, mode, model, usd, accounted, tokens, created_at) values ($1, $2, $3, 1, 'planted', 'fake', 'scripted', 0, 'reported', '{}'::jsonb, now())",
+        [B, projects[B], jobs[B]],
+      ],
+      [
+        "update",
+        "update spend_ledger set org_id = $1 where org_id = $2",
+        [B, A],
+      ],
+    ],
   };
   for (const table of tables.filter((x) => x !== "audit_log"))
     assert.ok(writes[table], `no refused writes for the tenant table ${table}`);
@@ -375,7 +414,10 @@ test("RLS-2 three organisations: under withTenant(A) every tenant table shows on
   try {
     for (const [table, list] of Object.entries(writes))
       for (const [kind, text, params] of list) {
-        if (kind === "update" && !["invites", "projects"].includes(table))
+        if (
+          kind === "update" &&
+          !["invites", "projects", "jobs"].includes(table)
+        )
           continue;
         await s.query("begin");
         await s.query("set local role sai_app");
@@ -523,6 +565,11 @@ const GRANTS = {
   schema_migrations: ["SELECT"],
   user_consents: ["INSERT", "SELECT"],
   users: ["INSERT", "SELECT", "UPDATE"],
+  // M2.4 (4.2.4 of the code design M2WORK, guard row G12): no DELETE on jobs (cascade only), booking only on
+  // spend_ledger.
+  jobs: ["INSERT", "SELECT", "UPDATE"],
+  spend_ledger: ["INSERT", "SELECT"],
+  workers: ["INSERT", "SELECT", "UPDATE"],
 };
 
 test("RLS-5 the grants of the app roles equal the table of the design: sai_app exactly those privileges and usage of audit_log_id_seq; sai_preview nothing on any table", async (t) => {

@@ -1,6 +1,6 @@
 # ISS-0117 — The Pixel Office spec: the tests «journal» and «mask» read `events.jsonl` before the stand stops, so a server that appends an invented event at its stop stays green
 
-Серьёзность: LOW. Статус: open. Найдено: ISSUE-FIXER (шаг 01, issue I5, пробы POj, POjf, POk), прогон `ISS-0116-20261117-01`, 2026-11-17; решение ORCH `decisions/0114`, Д5; заведено DOC-UPDATER (шаг 10), 2026-11-17T15:45:37Z. Пункт планки: Q5 (тест держит критерий и ловит поломку), R2 (в журнале только настоящие события, без записанных задним числом). Требования: REQ-106 (сделано; `tools/test/e2e/pixel-office.e2e.js`, критерии 3 и 4). Решение: `decisions/0114`, Д5 (найдено по пути; этот прогон не расширяется, WF-03, «Findings on the way»).
+Серьёзность: LOW. Статус: closed, 2026-11-30, won't fix (decisions/0140). Найдено: ISSUE-FIXER (шаг 01, issue I5, пробы POj, POjf, POk), прогон `ISS-0116-20261117-01`, 2026-11-17; решение ORCH `decisions/0114`, Д5; заведено DOC-UPDATER (шаг 10), 2026-11-17T15:45:37Z. Пункт планки: Q5 (тест держит критерий и ловит поломку), R2 (в журнале только настоящие события, без записанных задним числом). Требования: REQ-106 (сделано; `tools/test/e2e/pixel-office.e2e.js`, критерии 3 и 4). Решение: `decisions/0114`, Д5 (найдено по пути; этот прогон не расширяется, WF-03, «Findings on the way»).
 
 ## Что не так
 
@@ -31,3 +31,7 @@ A WF-03 run of TEST-DESIGNER (the spec only; Pixel Office itself is not changed)
 ## Маршрут
 
 WF-03 for TEST-DESIGNER (tests only), with TEST-DESIGN-VALIDATOR; small, not urgent; on ORCH's order. It can go together with ISS-0111 or ISS-0113 (the same spec and the same requirement).
+
+## Закрыто
+
+Закрыто 2026-11-30T02:39:23Z (время с часов), прогон `M2WORK-20261129-01` (WF-02, шаг 10, DOC-UPDATER), как «won't fix (decisions/0140)»: по `decisions/0140` пункт 5 местный инструмент Pixel Office (`tools/src/pixel-office/`) больше не развивается, ничего не удалено. Why: the detection gap is in the e2e spec of the local Pixel Office tool; the tool is no longer developed. Nothing was changed and there is no regression test; the text above stays as the record. If the tool is developed again, this point is opened again under a new number.

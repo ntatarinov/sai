@@ -416,8 +416,8 @@ export function findings(rel, raw) {
   const inShared = rel.startsWith("public/shared/");
   const inPage =
     rel.startsWith("public/js/") || rel.startsWith("public/office/");
-  if (!(inServer || inApi || inShared || inPage || rel.startsWith("worker/")))
-    return out;
+  const inWorker = rel.startsWith("worker/");
+  if (!(inServer || inApi || inShared || inPage || inWorker)) return out;
   const dir = path.posix.dirname(rel);
   // The calls on the blanked code and on the raw text; the import forms on the raw text (N1) and on the
   // text with its comments blanked.
@@ -451,6 +451,20 @@ export function findings(rel, raw) {
       if (inShared && !target.startsWith("public/shared/"))
         out.push(`import ${spec}`);
       if (inPage && !target.startsWith("public/")) out.push(`import ${spec}`);
+      // The worker package (REQ-119 criterion 11; guard row G9 of the code design M2WORK): its own files and
+      // the shared modules, and the core of tools/ (the team core and the mask of Pixel Office) only from the
+      // core bridge.
+      if (
+        inWorker &&
+        !(
+          target.startsWith("worker/") ||
+          target.startsWith("public/shared/") ||
+          (rel === "worker/core-bridge.js" &&
+            (target.startsWith("../tools/src/team/") ||
+              target === "../tools/src/pixel-office/mask.js"))
+        )
+      )
+        out.push(`import ${spec}`);
       continue;
     }
     if (inShared || inPage) {
@@ -459,6 +473,17 @@ export function findings(rel, raw) {
     }
     if (inApi) {
       out.push(`import ${spec}`);
+      continue;
+    }
+    // A worker file imports one package, the SDK of the Messages API, and the core modules of Node outside
+    // BANNED_NODE (no process, no network module, no code runner).
+    if (inWorker) {
+      if (spec.startsWith("node:")) {
+        const mod = spec.slice(5).split("/")[0];
+        if (BANNED_NODE.includes(mod) || mod.startsWith("_"))
+          out.push(`import ${spec}`);
+      } else if (pkgOf(spec) !== "@anthropic-ai/sdk")
+        out.push(`import ${spec}`);
       continue;
     }
     if (inServer) {
@@ -730,7 +755,11 @@ export function vendoredFiles(app) {
  * app/api and app/worker a file that is not a .js file (`.mjs`, `.cjs`, `.ts` and `.node` files load too).
  * The one narrow row (decisions/0124 О14): a declaration `<name>.d.ts` is no finding when it is no link and
  * its twin at the same path, `<name>.js`, is a plain file among the entries and one of `vendored`, the
- * `file` values of app/vendored.json. The suffix is exactly `.d.ts`; every other file stays red.
+ * `file` values of app/vendored.json. The suffix is exactly `.d.ts`; every other file stays red. Three
+ * narrow rows of the worker package (guard row G9 of the code design M2WORK), each a plain file: the
+ * declaration `worker/core-bridge.d.ts` when its twin `worker/core-bridge.js` is a plain file among the
+ * entries, a prompt `worker/prompts/<name>.md` and a recorded answer `worker/fixtures/ai/<name>.json`, one
+ * level deep (the worker reads them as data; they load no code).
  * @param {Array<[string, boolean]>} entries
  * @param {readonly string[]} [vendored]
  * @returns {string[]}
@@ -743,6 +772,14 @@ export function fileFindings(entries, vendored = []) {
     else if (/^(server|api|worker)\//.test(rel) && !rel.endsWith(".js")) {
       const twin = rel.endsWith(".d.ts") ? `${rel.slice(0, -5)}.js` : null;
       if (twin !== null && plain.has(twin) && vendored.includes(twin)) continue;
+      if (
+        rel === "worker/core-bridge.d.ts" &&
+        plain.has("worker/core-bridge.js")
+      )
+        continue;
+      if (/^worker\/prompts\/[a-z0-9][a-z0-9-]*\.md$/.test(rel)) continue;
+      if (/^worker\/fixtures\/ai\/[a-z0-9][a-z0-9-]*\.json$/.test(rel))
+        continue;
       out.push(`a file that is not .js: ${rel}`);
     }
   return out;
@@ -1376,9 +1413,93 @@ const RED = [
     "constructor read",
   ],
   ["server/a.js", 'const F = f?.["constructor"];', "constructor read"],
+  // The worker package (REQ-119 criterion 11; guard row G9 of the code design M2WORK, 7.2 c11): the core of
+  // tools/ outside the core bridge, a process, network or code-runner module, a package other than the SDK,
+  // a target outside worker/ and public/shared/; and the SDK from a server, api or page file.
+  [
+    "worker/loop.js",
+    'import { x } from "../../tools/src/team/x.js";',
+    "import ../../tools/src/team/x.js",
+  ],
+  [
+    "worker/providers/api.js",
+    'const m = await import("../../../tools/src/team/store.js");',
+    "import ../../../tools/src/team/store.js",
+  ],
+  [
+    "worker/core-bridge.js",
+    'import("../../tools/src/team/../cli.js");',
+    "import ../../tools/src/team/../cli.js",
+  ],
+  [
+    "worker/core-bridge.js",
+    'import("../../tools/src/pixel-office/server.js");',
+    "import ../../tools/src/pixel-office/server.js",
+  ],
+  [
+    "worker/loop.js",
+    'import { x } from "../server/http/errors.js";',
+    "import ../server/http/errors.js",
+  ],
+  [
+    "worker/loop.js",
+    'import { spawn } from "node:child_process";',
+    "import node:child_process",
+  ],
+  ["worker/a.js", 'import https from "node:https";', "import node:https"],
+  ["worker/a.js", 'import net from "node:net";', "import node:net"],
+  ["worker/a.js", 'import vm from "node:vm";', "import node:vm"],
+  [
+    "worker/a.js",
+    'import { Worker } from "node:worker_threads";',
+    "import node:worker_threads",
+  ],
+  [
+    "worker/a.js",
+    'import x from "node:_http_client";',
+    "import node:_http_client",
+  ],
+  ["worker/a.js", 'import cp from "child_process";', "import child_process"],
+  ["worker/a.js", 'import axios from "axios";', "import axios"],
+  ["worker/a.js", 'import { z } from "zod";', "import zod"],
+  [
+    "worker/a.js",
+    'const m = await import("@anthropic-ai/claude-code");',
+    "import @anthropic-ai/claude-code",
+  ],
+  [
+    "server/a.js",
+    'import Anthropic from "@anthropic-ai/sdk";',
+    "import @anthropic-ai/sdk",
+  ],
+  [
+    "api/index.js",
+    'import Anthropic from "@anthropic-ai/sdk";',
+    "import @anthropic-ai/sdk",
+  ],
+  [
+    "public/shared/a.js",
+    'import Anthropic from "@anthropic-ai/sdk";',
+    "import @anthropic-ai/sdk",
+  ],
+  [
+    "public/js/a.js",
+    'import Anthropic from "@anthropic-ai/sdk";',
+    "import @anthropic-ai/sdk",
+  ],
 ];
 
 const GREEN = [
+  // The worker package (guard row G9): its own files, the shared modules, the SDK and Node's own modules, and
+  // the three outside modules of the core bridge.
+  [
+    "worker/providers/api.js",
+    'import Anthropic, { APIError } from "@anthropic-ai/sdk";\nimport { readFile } from "node:fs/promises";\nimport { MODELS } from "../../public/shared/ai/limits.js";\nimport { WorkerError } from "../errors.js";',
+  ],
+  [
+    "worker/core-bridge.js",
+    'const [a, b, c] = await Promise.all([import("../../tools/src/team/store.js"), import("../../tools/src/team/engine/engine.js"), import("../../tools/src/pixel-office/mask.js")]);',
+  ],
   ["server/node-main.js", 'import { createServer } from "node:http";'],
   [
     "server/node-main.js",
@@ -1474,7 +1595,7 @@ const GREEN = [
 ];
 
 test("IB-2 every planted twin that breaks a rule is red with its own finding", (t) => {
-  assert.equal(RED.length, 161);
+  assert.equal(RED.length, 180);
   for (const [rel, text, label] of RED)
     assert.ok(
       findings(rel, text).includes(label),
@@ -1496,6 +1617,79 @@ test("IB-2 every planted twin that breaks a rule is red with its own finding", (
     ]),
     [],
   );
+  // The three narrow rows of the worker package (guard row G9): the declaration of the core bridge beside its
+  // plain twin, a prompt and a recorded answer one level deep are green; each damaged copy is red.
+  const bridge = /** @type {Array<[string, boolean]>} */ ([
+    ["worker/core-bridge.d.ts", false],
+    ["worker/core-bridge.js", false],
+    ["worker/prompts/interview-turn.md", false],
+    ["worker/fixtures/ai/api-refusal.json", false],
+  ]);
+  assert.deepEqual(fileFindings(bridge), []);
+  /** @type {Array<[string, Array<[string, boolean]>, string[]]>} */
+  const workerDamaged = [
+    [
+      "the bridge declaration with no twin",
+      [["worker/core-bridge.d.ts", false]],
+      ["a file that is not .js: worker/core-bridge.d.ts"],
+    ],
+    [
+      "the bridge declaration beside a twin that is a link",
+      [
+        ["worker/core-bridge.d.ts", false],
+        ["worker/core-bridge.js", true],
+      ],
+      [
+        "a link: worker/core-bridge.js",
+        "a file that is not .js: worker/core-bridge.d.ts",
+      ],
+    ],
+    [
+      "another declaration of the worker",
+      [
+        ["worker/loop.d.ts", false],
+        ["worker/loop.js", false],
+      ],
+      ["a file that is not .js: worker/loop.d.ts"],
+    ],
+    [
+      "a prompt one level deeper",
+      [["worker/prompts/x/a.md", false]],
+      ["a file that is not .js: worker/prompts/x/a.md"],
+    ],
+    [
+      "a prompt that is a link",
+      [["worker/prompts/a.md", true]],
+      ["a link: worker/prompts/a.md"],
+    ],
+    [
+      "a prompt of another suffix",
+      [["worker/prompts/a.mjs", false]],
+      ["a file that is not .js: worker/prompts/a.mjs"],
+    ],
+    [
+      "a recorded answer one level deeper",
+      [["worker/fixtures/ai/x/a.json", false]],
+      ["a file that is not .js: worker/fixtures/ai/x/a.json"],
+    ],
+    [
+      "a recorded answer in another folder",
+      [["worker/fixtures/a.json", false]],
+      ["a file that is not .js: worker/fixtures/a.json"],
+    ],
+    [
+      "a .md of the server",
+      [["server/prompts/a.md", false]],
+      ["a file that is not .js: server/prompts/a.md"],
+    ],
+    [
+      "a .cjs beside the prompts",
+      [["worker/prompts/a.cjs", false]],
+      ["a file that is not .js: worker/prompts/a.cjs"],
+    ],
+  ];
+  for (const [name, list, want] of workerDamaged)
+    assert.deepEqual(fileFindings(list).sort(), want.sort(), name);
   // The one narrow row of decisions/0124 О14: the declaration of the vendored engine beside its listed twin
   // is green, and each damaged copy of it is red with the finding of its own rule (the same path, the exact
   // suffix, a plain file, a twin that is listed and in the tree).

@@ -1629,6 +1629,16 @@ export const TEXTS = Object.freeze({
     kk: "Шақыру",
     en: "Invitation",
   }),
+  adm_target_worker: Object.freeze({
+    ru: "Исполнитель",
+    kk: "Орындаушы",
+    en: "Worker",
+  }),
+  adm_target_worker_named: Object.freeze({
+    ru: "Исполнитель «{name}»",
+    kk: "Орындаушы «{name}»",
+    en: "Worker “{name}”",
+  }),
   adm_target_other: Object.freeze({
     ru: "Запись",
     kk: "Жазба",
@@ -1744,10 +1754,203 @@ export const TEXTS = Object.freeze({
     kk: "Есептік жазба жойылды",
     en: "Account deleted",
   }),
+  adm_act_worker_create: Object.freeze({
+    ru: "Создан ключ доступа",
+    kk: "Кіру кілті жасалды",
+    en: "Access key created",
+  }),
+  adm_act_worker_revoke: Object.freeze({
+    ru: "Исполнитель отключён",
+    kk: "Орындаушы өшірілді",
+    en: "Worker turned off",
+  }),
   adm_act_other: Object.freeze({
     ru: "Другое действие",
     kk: "Басқа әрекет",
     en: "Other action",
+  }),
+  // The section «Программы-исполнители» of the request board: the list of the workers, a new access key shown
+  // once with the line of what to do with it until the next step, and switching a worker off in a form under its
+  // row, with the warning above its own password field.
+  wrk_h: Object.freeze({
+    ru: "Программы-исполнители",
+    kk: "Орындаушы бағдарламалар",
+    en: "Worker programs",
+  }),
+  wrk_lead: Object.freeze({
+    ru: "Программа-исполнитель выполняет работу ИИ-агентов на вашем компьютере или сервере. Каждой программе нужен свой ключ доступа.",
+    kk: "Орындаушы бағдарлама ЖИ-агенттердің жұмысын компьютеріңізде немесе серверіңізде орындайды. Әр бағдарламаға өз кіру кілті керек.",
+    en: "A worker program does the AI agents’ work on your own computer or server. Each one needs its own access key.",
+  }),
+  wrk_empty: Object.freeze({
+    ru: "Исполнителей пока нет.",
+    kk: "Әзірге орындаушылар жоқ.",
+    en: "No workers yet.",
+  }),
+  wrk_col_name: Object.freeze({
+    ru: "Название",
+    kk: "Атауы",
+    en: "Name",
+  }),
+  wrk_col_mode: Object.freeze({
+    ru: "Режим",
+    kk: "Режимі",
+    en: "Mode",
+  }),
+  wrk_col_isolation: Object.freeze({
+    ru: "Где работает",
+    kk: "Қайда жұмыс істейді",
+    en: "Runs on",
+  }),
+  wrk_col_version: Object.freeze({
+    ru: "Версия программы",
+    kk: "Бағдарлама нұсқасы",
+    en: "Program version",
+  }),
+  wrk_col_seen: Object.freeze({
+    ru: "Последний раз на связи",
+    kk: "Соңғы рет байланыста",
+    en: "Last seen",
+  }),
+  wrk_col_state: Object.freeze({
+    ru: "Состояние",
+    kk: "Күйі",
+    en: "Status",
+  }),
+  wrk_state_active: Object.freeze({
+    ru: "Включён",
+    kk: "Қосулы",
+    en: "Active",
+  }),
+  wrk_state_revoked: Object.freeze({
+    ru: "Отключён",
+    kk: "Өшірілген",
+    en: "Turned off",
+  }),
+  wrk_mode_api: Object.freeze({
+    ru: "Настоящий ИИ (платно, за ваш счёт)",
+    kk: "Нақты жасанды интеллект (ақылы, өз есебіңізден)",
+    en: "Real AI (paid, at your expense)",
+  }),
+  wrk_mode_fake: Object.freeze({
+    ru: "Тестовый ИИ (без оплаты, ответы-заготовки)",
+    kk: "Сынақ режимі (төлемсіз, дайын жауаптар)",
+    en: "Test AI (no charge, prepared answers)",
+  }),
+  wrk_isolation_host: Object.freeze({
+    ru: "на вашем оборудовании",
+    kk: "өз жабдығыңызда",
+    en: "your own machine",
+  }),
+  wrk_seen_never: Object.freeze({
+    ru: "Ещё не выходил на связь",
+    kk: "Әлі байланысқа шыққан жоқ",
+    en: "Never",
+  }),
+  wrk_revoke: Object.freeze({
+    ru: "Отключить",
+    kk: "Өшіру",
+    en: "Turn off",
+  }),
+  wrk_revoke_note: Object.freeze({
+    ru: "Отключённый исполнитель сразу теряет доступ. Включить его снова нельзя: программе понадобится новый ключ.",
+    kk: "Өшірілген орындаушы бірден қолжетімділігін жоғалтады. Оны қайта қосу мүмкін емес: бағдарламаға жаңа кілт керек болады.",
+    en: "A worker that is turned off loses access at once. This cannot be undone: the program will need a new key.",
+  }),
+  wrk_off_ask: Object.freeze({
+    ru: "Отключить «{name}»?",
+    kk: "«{name}» өшірілсін бе?",
+    en: "Turn off “{name}”?",
+  }),
+  wrk_off_password: Object.freeze({
+    ru: "Пароль, чтобы отключить «{name}»",
+    kk: "«{name}» өшіру үшін құпиясөз",
+    en: "Password to turn off “{name}”",
+  }),
+  wrk_off_cancel: Object.freeze({
+    ru: "Отмена",
+    kk: "Болдырмау",
+    en: "Cancel",
+  }),
+  wrk_off_done: Object.freeze({
+    ru: "Исполнитель «{name}» отключён: его ключ больше не работает.",
+    kk: "«{name}» орындаушысы өшірілді: оның кілті енді жұмыс істемейді.",
+    en: "“{name}” is turned off: its key no longer works.",
+  }),
+  wrk_new_h: Object.freeze({
+    ru: "Новый исполнитель",
+    kk: "Жаңа орындаушы",
+    en: "New worker",
+  }),
+  wrk_name_label: Object.freeze({
+    ru: "Название (например, Ноутбук дома)",
+    kk: "Атауы (мысалы, Үйдегі ноутбук)",
+    en: "Name (for example, Home laptop)",
+  }),
+  wrk_mode_label: Object.freeze({
+    ru: "Режим",
+    kk: "Режимі",
+    en: "Mode",
+  }),
+  wrk_password_label: Object.freeze({
+    ru: "Ваш пароль для подтверждения",
+    kk: "Растау үшін құпиясөзіңіз",
+    en: "Your password, to confirm",
+  }),
+  wrk_password_hint: Object.freeze({
+    ru: "Пароль нужен, чтобы создать ключ доступа.",
+    kk: "Кіру кілтін жасау үшін құпиясөз керек.",
+    en: "Your password is needed to create an access key.",
+  }),
+  wrk_create: Object.freeze({
+    ru: "Создать",
+    kk: "Жасау",
+    en: "Create",
+  }),
+  wrk_need_name: Object.freeze({
+    ru: "Введите название исполнителя.",
+    kk: "Орындаушының атауын енгізіңіз.",
+    en: "Enter a name for the worker.",
+  }),
+  wrk_need_password: Object.freeze({
+    ru: "Введите пароль, чтобы подтвердить действие.",
+    kk: "Әрекетті растау үшін құпиясөзді енгізіңіз.",
+    en: "Enter your password to confirm.",
+  }),
+  wrk_token_label: Object.freeze({
+    ru: "Ключ доступа нового исполнителя",
+    kk: "Жаңа орындаушының кіру кілті",
+    en: "New worker’s access key",
+  }),
+  wrk_token_once: Object.freeze({
+    ru: "Скопируйте ключ сейчас: больше он показан не будет.",
+    kk: "Кілтті қазір көшіріп алыңыз: ол енді көрсетілмейді.",
+    en: "Copy the key now: it will not be shown again.",
+  }),
+  wrk_token_use: Object.freeze({
+    ru: "Этот ключ нужен программе-исполнителю. Не пересылайте его в чатах и никому не показывайте.",
+    kk: "Бұл кілт орындаушы бағдарламаға керек. Оны чаттарда жібермеңіз және ешкімге көрсетпеңіз.",
+    en: "The worker program needs this key. Do not send it in chats or show it to anyone.",
+  }),
+  wrk_token_next: Object.freeze({
+    ru: "Как запустить программу с этим ключом, расскажем в одном из следующих обновлений Sai. А пока сохраните ключ в надёжном месте, например в менеджере паролей.",
+    kk: "Бағдарламаны осы кілтпен қалай іске қосу керектігін Sai-дың келесі жаңартуларының бірінде айтамыз. Әзірге кілтті сенімді жерде, мысалы құпиясөз менеджерінде сақтаңыз.",
+    en: "We will explain how to start the program with this key in a later update of Sai. Until then, keep the key somewhere safe, such as a password manager.",
+  }),
+  wrk_token_copy: Object.freeze({
+    ru: "Скопировать ключ",
+    kk: "Кілтті көшіру",
+    en: "Copy key",
+  }),
+  wrk_copied: Object.freeze({
+    ru: "Ключ скопирован.",
+    kk: "Кілт көшірілді.",
+    en: "Key copied.",
+  }),
+  wrk_copy_failed: Object.freeze({
+    ru: "Не получилось скопировать. Выделите ключ и скопируйте его вручную.",
+    kk: "Көшіру мүмкін болмады. Кілтті белгілеп, қолмен көшіріңіз.",
+    en: "Could not copy. Select the key and copy it by hand.",
   }),
   adm_title_invites: Object.freeze({
     ru: "Новое приглашение — Sai",

@@ -1,6 +1,6 @@
 # ISS-0063 — Pixel Office: слово «окончание не записано» в панели «Задачи» читается слабо — контраст 4,02 : 1 против 4,5 : 1
 
-Серьёзность: LOW. Статус: open. Найдено: UAT-RUNNER (прогон `REQ042-20261013-01`, шаг 8b, сценарий 38, находка «Ф4»), измерено заново RELEASE-VALIDATOR (шаг 9, F2), заведено DOC-UPDATER (шаг 10), 2026-10-13. Пункт планки: Q3 (читаемость слова состояния не проверялась). Требования: REQ-042 (критерий 5 — слова состояний; критерия о контрасте нет), REQ-007.
+Серьёзность: LOW. Статус: closed, 2026-11-30, won't fix (decisions/0140). Найдено: UAT-RUNNER (прогон `REQ042-20261013-01`, шаг 8b, сценарий 38, находка «Ф4»), измерено заново RELEASE-VALIDATOR (шаг 9, F2), заведено DOC-UPDATER (шаг 10), 2026-10-13. Пункт планки: Q3 (читаемость слова состояния не проверялась). Требования: REQ-042 (критерий 5 — слова состояний; критерия о контрасте нет), REQ-007.
 
 ## Что не так
 
@@ -23,3 +23,7 @@ WF-03 с шага 1. Предложение RELEASE-VALIDATOR: осветлит�
 ## Маршрут
 
 ISSUE-FIXER → CODE-DESIGNER → CODE-DESIGN-VALIDATOR → TEST-DESIGNER → TEST-DESIGN-VALIDATOR → CODE-FIXER → TEST-RUNNER → RELEASE-VALIDATOR → DOC-UPDATER → RELEASE-FINALIZER. Можно вместе с ISS-0062 (те же файлы страницы).
+
+## Закрыто
+
+Закрыто 2026-11-30T02:39:23Z (время с часов), прогон `M2WORK-20261129-01` (WF-02, шаг 10, DOC-UPDATER), как «won't fix (decisions/0140)»: по `decisions/0140` пункт 5 местный инструмент Pixel Office (`tools/src/pixel-office/`) больше не развивается, ничего не удалено. Why: the word is in the task panel of the local Pixel Office page (`tools/src/pixel-office/public/style.css`); the tool is no longer developed and no product page uses this style. Nothing was changed and there is no regression test; the text above stays as the record. If the tool is developed again, this point is opened again under a new number.

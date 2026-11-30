@@ -1,0 +1,277 @@
+{
+  "handoff_id": "step02b-worker-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "02b",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M2WORK-20261129-01/step-02b-backend-dev-worker.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-119",
+      "REQ-118"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M2WORK-queue-worker.md (commit 7d66162; THE design: sections 3, 4.10 the worker package (4.10.4 the closed table «Answers of the app», 4.10.9 log codes), 4.11 the image, compose and CI (D1-D4, G19, G20), 4.12 the dependency, 9 and 9.1 the guards, sub-steps W1-W6 of section 10)",
+      "handoffs/M2WORK-20261129-01/step-01f-code-design-validator.json (Low findings 1-3: YOU fix them in the code: network/timeout codes and the failed-event code in the closed log list, the redirect read as status 0 network, the exit code of a heartbeat refusal whose spend post keeps failing; the test rows are for TEST-DESIGNER)",
+      "decisions/0142 with Additions 1-5 (the logger and ANTHROPIC_* refusal, fail closed, the unbooked file, Addition 5 I7: the kind registry injectable)",
+      "handoffs/M2WORK-20261129-01/step-02-backend-dev.json and step-02-frontend-dev-admin-workers.json (what the server and shared modules now are; the server API you call)",
+      "docs/requirements.yaml REQ-119 (and REQ-118 for the API)",
+      "docs/workflows/WF-02-development.md step 2; .claude/agents/backend-dev.md; decisions/0001 (pins at least 14 days old, npm install --before, licences)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "every file of sub-steps W1-W6 of section 10: app/package.json and app/package-lock.json (the exact @anthropic-ai/sdk pin only), app/jsconfig.json, app/worker/**, app/Dockerfile.worker and its ignore file, app/compose.yaml, .github/workflows/app.yml, app/test/fixtures/ci/worker-job.sql",
+      "app/public/shared/ai/schemas.js ONLY for the injectable kind registry (Addition 5 I7), no other change there",
+      "handoffs/M2WORK-20261129-01/step-02b-backend-dev-worker.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 2, BACKEND-DEV, task M2.4, the WORKER part: write sub-steps W1-W6 of design section 10 in order, exactly as the design and decisions/0142 say: W1 the SDK pin (exact version of the design, installed with npm install --before so the lockfile comes from npmjs only; record the licence tree), jsconfig; W2 worker errors, config (secrets only from files under the read-only mount), log (closed codes incl. network, timeout and the failed-event code), start checks (every ANTHROPIC_* name refused, ALLOW_FAKE rules, one English refusal line, exit 2), client (redirect: error read as status 0 network); W3 providers contract/registry, scripted and api (own logger, logLevel warn, no real call is ever made here), prompts, AI fixtures, claude-guard; W4 the loop (the fixed turn order, the closed answers table, fail closed with exit codes 5/6/7, the unbooked file written whole, spend posted before the next claim), main, core-bridge.js and its .d.ts; W5 Dockerfile.worker (non-root uid 1000, read-only root, no secret in the image), its ignore file, the compose worker profile with the placeholder form; W6 app.yml paths, timeout and the docker-job steps D1-D4 exactly as written (the G20 exception, --pull=never, --security-opt=no-new-privileges:true, masked GITHUB_ENV values, no '||', no node:crypto). No test file. Prove with your own scripts under <scratch> on a copy of the tree: prettier, eslint, tsc over app/; the worker loop in-process against the server of step 02 started in-process on a free high port with PGlite and the scripted provider (claim -> complete; a refused spend -> the unbooked file and exit 5; STOP file; kill switch halt; a planted ANTHROPIC_LOG -> refusal); the api provider only against a local stub HTTP server (never the real API, no key); the copied CI rules over your app.yml. Docker does not run here: say exactly what only the docker job proves. Verify traces 0, handoffs-check 0, LF, no secret. In result: artifacts_out, per sub-step what was done and proved, expected red tests, must_be_proved_on_github, divergences. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T18:34:35Z",
+  "started_at": "2026-11-29T18:34:36Z",
+  "completed_at": "2026-11-29T19:22:49Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "WF-02 step 2, BACKEND-DEV, task M2.4, the worker part of REQ-119: sub-steps W1-W6 of design section 10 written in order by docs/design/M2WORK-queue-worker.md (7d66162), decisions/0142 Additions 1-5 and the Low findings 1-3 of step 01f. W1: @anthropic-ai/sdk 1.8.0 exact (npm install --save-exact --before=2026-11-15T00:00:00Z: 8 new production packages, all from registry.npmjs.org, none changed, no install script, npm audit --omit=dev 0) and jsconfig.json (include worker/**/*.js, exclude worker/core-bridge.js). W2: worker errors, config (secrets only as file paths; every ANTHROPIC_* name and SAI_WORKER_TOKEN, CLAUDE_CODE_OAUTH_TOKEN refused by one pass over the names), log (closed keys, events and codes, network/timeout and the failure categories among them), start checks (the nine checks in order, one English line, the fetch untouched until the first claim), client (timeout 15 s, redirect: \"error\" read as status 0 network, the token only in Authorization), customer-data. W3: the provider contract and frozen registry (no default), the scripted and api providers (own frozen SDK_LOGGER, logLevel warn, maxRetries 0, the constant https address), the English prompt, five hand-written fixtures, the guard (install table, verify, the POSIX sh script). W4: the loop with the fixed turn order and the closed table ANSWERS driving every answer, fail closed with exit codes 5/6/7, the unbooked file written whole (exclusive create, rename), spend posted before any claim; main.js; core-bridge.js and its .d.ts. W5: Dockerfile.worker (15 lines, the web's FROM byte for byte, USER node, no secret), its allowlist ignore file, the compose worker profile. W6: app.yml (two paths, docker timeout 30, the 14 steps of 4.11.4 with D1-D4 exactly) and app/test/fixtures/ci/worker-job.sql. Addition 5 I7: the schemas.js validators and apiSchema take the registry as an optional last argument (default KINDS); the worker passes its own. No test file. Proved on a fresh clone in <scratch> with my own scripts (no test runner, no app test, no check command): prettier, eslint, tsc over app/ exit 0 after each sub-step; the loop in-process against the real createApp of step 02 served over HTTP on 127.0.0.1 port 0 with PGlite and the scripted provider (22 checks: claim → complete, next_poll_ms waits, one job at a time, a refused spend → exit 5 and the unbooked file, kill switch halt, STOP, the demo rule both ways, 409 on complete → spend posted once, revoke → exit 4, SIGTERM); 110 unit checks (start checks with planted values, every row of the answers table, contact pause and abort, the client against a local server, the api provider against a local stub of the Messages API with a planted test key, the log, the providers, the core bridge); the guard on an in-memory POSIX tree and its script run for real by sh (21 checks); the image layout without Docker (the walk, the closure, main refusing at the platform check, the bridge line); the copied CI rules over app.yml with G20 written from its words and 15 traps; the whole CI chain D1 → seed → worker → D3 on PGlite (done|t|question|1|0.000000); 16 mutants killed. The step-02 server trial (173 checks) still passes with the schemas.js change. Expected red tests and divergences are in issues; what only GitHub proves is in must_be_proved_on_github.",
+    "changes": [
+      {
+        "file": "app/package.json, app/package-lock.json",
+        "section": "4.12, W1",
+        "change": "dependency @anthropic-ai/sdk 1.8.0 exact; the lockfile adds exactly node_modules/{@anthropic-ai/sdk 1.8.0 Apache-2.0, @babel/runtime 7.29.14 MIT, @opentelemetry/api 1.10.0 Apache-2.0, @stablelib/base64 1.0.1 MIT, fast-sha256 1.3.0 Unlicense, json-schema-to-ts 3.1.1 MIT, standardwebhooks 1.1.1 MIT, ts-algebra 2.0.0 MIT}, all production, all resolved from registry.npmjs.org; no entry changed or removed"
+      },
+      {
+        "file": "app/jsconfig.json",
+        "section": "F9, W1",
+        "change": "include gains worker/**/*.js; exclude gains worker/core-bridge.js (tsc lists no file of tools/src)"
+      },
+      {
+        "file": "app/worker/errors.js",
+        "section": "4.10.1, W2",
+        "change": "WorkerError {code, reason?, spend?} and the closed code list"
+      },
+      {
+        "file": "app/worker/config.js",
+        "section": "4.10.2, W2",
+        "change": "readWorkerConfig; REFUSED_ENV, REFUSED_PREFIX, refusedName (sorted, the first name only, never a value); https origin, or http://127.0.0.1:<port> only with NODE_ENV=test; mode api|fake; safe absolute paths without ..; mode api needs the key file and a model of MODELS.api; concurrency unset or 1; idle 1-1440 (default 60); allowFake = ALLOW_FAKE=1 and NODE_ENV=test; an empty value counts as unset (compose's ${X:-})"
+      },
+      {
+        "file": "app/worker/log.js",
+        "section": "4.10.9, W2, step 01f Low finding 1",
+        "change": "createLog(write, clock?) with the closed keys, EVENTS, and CODES = the app's codes + other + network + timeout + the own codes + RETRYABLE/NOT_RETRYABLE (the code of a failed line is its category) + the four sdk_log codes; anything else throws TypeError and writes nothing"
+      },
+      {
+        "file": "app/worker/start-checks.js",
+        "section": "4.10.3, W2",
+        "change": "CHECKS (node, platform, config, home, token file, key file, provider, guard, first claim), NODE_FLOOR 22.23.4 (own compare, no nodeFloorRefusal), runStartChecks(deps) → null or the one line; installGuard, getProvider, fetch and sleep injected; the first claim: 401 and every status but 200, 204, 429, 5xx and 0 refuse; 429, 5xx and 0 wait and claim again; onReady hands the facts to main"
+      },
+      {
+        "file": "app/worker/client.js",
+        "section": "4.10.1, 4.10.4, W2, step 01f Low finding 2",
+        "change": "createClient: timeout 15 s, redirect error (a redirect is status 0 network), the token only in Authorization of the worker routes, health without a token; APP_CODES (the copy of the server's WORKER_CODES), POLL_HEADER, WORKER_VERSION, backoffMs (2 s doubling, at most 60 s), retryAfterWaitMs (1-60 s)"
+      },
+      {
+        "file": "app/worker/text/customer-data.js",
+        "section": "4.10.1, W2",
+        "change": "customerBlock: the JSON text with & < > escaped inside <customer_data>…</customer_data>"
+      },
+      {
+        "file": "app/worker/providers/contract.js",
+        "section": "4.10.1, W3",
+        "change": "typedefs Provider, RunOutcome, SpendEntry, Job, RunContext; spendEntryRule; checkOutcome(kind, outcome, mode, kinds?)"
+      },
+      {
+        "file": "app/worker/providers/registry.js",
+        "section": "4.10.1, W3",
+        "change": "PROVIDERS {api, scripted} and PROVIDER_OF_MODE frozen; getProvider a lookup, E_PROVIDER for any other code"
+      },
+      {
+        "file": "app/worker/providers/scripted.js",
+        "section": "4.10.7, W3",
+        "change": "kinds interview_turn; check refuses a config whose mode is not fake (E_PROVIDER_CONFIG, field mode); picks by question_count, prefixes every text with DEMO_LABEL, demo true, one zero entry scripted:<attempt>; E_ABORTED on an aborted signal"
+      },
+      {
+        "file": "app/worker/providers/api.js",
+        "section": "4.10.6, W3, decisions/0142 Addition 1",
+        "change": "SDK_LOGGER (frozen, drops every argument, one sdk_log line); new Anthropic({apiKey, baseURL https://api.anthropic.com, maxRetries 0, timeout 120000, fetch, logger, logLevel warn}); messages.create with max_tokens 16000, the constant prompt as system, the language line + customerBlock, output_config {effort medium, format json_schema apiSchema(kind)}; stop_reason first; errors most specific first; spend = usage × PRICES_PER_MTOK rounded to 6 decimals"
+      },
+      {
+        "file": "app/worker/prompts/interview-turn.md",
+        "section": "4.10.7, W3",
+        "change": "the constant English prompt (role, the customer_data rule, the output contract, the language line)"
+      },
+      {
+        "file": "app/worker/fixtures/ai/{scripted-interview-turn,api-interview-turn-question,api-interview-turn-done,api-refusal,api-bad-schema}.json",
+        "section": "4.10.8, W3",
+        "change": "data only; ru and en questions (three options each, done after four); hand-written Messages API answers with invented ids and exact usage (0.004, 0.0026, 0.001, 0.0026 USD)"
+      },
+      {
+        "file": "app/worker/guard/claude-guard.js",
+        "section": "4.10.5, W3",
+        "change": "guardScript (POSIX sh, LF), installGuard by the table of 4.10.5 (bin, its entries, the old file, writeNew then chmod 0500, logs, quarantine, guard.log; the closed reasons), verifyGuard (modes, entries, sha256), CLAUDE_BIN"
+      },
+      {
+        "file": "app/worker/loop.js",
+        "section": "4.10.4, W4, decisions/0142 Additions 3 and 4, step 01f Low findings 2 and 3",
+        "change": "createWorker(deps) → {run, stop}; CONTACT_PAUSE_MS 60000, CONTACT_ABORT_MS 150000, HEARTBEAT_MS 20000, BACKOFF_MAX_MS, STOP_GRACE_MS 100000, EXIT_CODES 0-7, ANSWERS (the table as data, an «any other» row per route) and decide(); the turn order guard → idle → contact (health probe) → pending post → STOP → claim; the unbooked file; the demo check and the guard check right before each run; the heartbeat with halt, 409, refusals, the contact abort and the stop grace"
+      },
+      {
+        "file": "app/worker/main.js",
+        "section": "4.10.1, W4",
+        "change": "the entry: the real Node version, platform, uid, environment and file system, the guard file system (wx creates), signals → stop, exit 2 with the one line, exit 1 with only the error's code"
+      },
+      {
+        "file": "app/worker/core-bridge.js, app/worker/core-bridge.d.ts",
+        "section": "4.10.1, F8, F9, W4",
+        "change": "loadCore() by dynamic import of the three literal paths, nothing at module load; the declaration types it"
+      },
+      {
+        "file": "app/Dockerfile.worker, app/Dockerfile.worker.dockerignore",
+        "section": "4.11.1, W5",
+        "change": "the 15 lines of the table; the ignore file is * plus exactly the 11 COPY sources"
+      },
+      {
+        "file": "app/compose.yaml",
+        "section": "4.11.2, W5",
+        "change": "service worker after web (profile worker, build context .., read_only, tmpfs /tmp, cap_drop ALL, no-new-privileges, pids_limit 256, restart no, stop_grace_period 120s, an environment without a token or key, the named volume and the long-form read-only bind); the top-level volumes gain worker-home"
+      },
+      {
+        "file": ".github/workflows/app.yml",
+        "section": "4.11.4, W6",
+        "change": "paths + tools/src/platform-guard.js and tools/src/pixel-office/public/schema.js; docker timeout 20 → 30; the 14 steps between the smoke and the logs, D1-D4 as written; the core-bridge step as a two-line block comparing with printf of the two expected lines"
+      },
+      {
+        "file": "app/test/fixtures/ci/worker-job.sql",
+        "section": "4.11.4 D2, W6",
+        "change": "the CI seed: an owner-identity user, the owner organisation (ai_allowed), a project, the queued interview_turn ci:worker:1 (question_count 0), one fake host worker with :'token_hash'"
+      },
+      {
+        "file": "app/public/shared/ai/schemas.js",
+        "section": "decisions/0142 Addition 5 I7",
+        "change": "isKind, validatePayload, validateResult and apiSchema take an optional last argument kinds (typedef KindRegistry, default KINDS); the private kindOf removed; nothing else"
+      }
+    ],
+    "self_check": [
+      "Node v22.23.4 first on PATH; a fresh clone (git clone -c core.autocrlf=false) of the working repository in <scratch>/tree (HEAD 02fc31d), npm ci in app/; my files copied in by <scratch>/sync.sh after each edit; a second clone of base/M2WORK-20261129-01 in <scratch>/base for the unchanged jobs of app.yml.",
+      "npm view @anthropic-ai/sdk time → 1.8.0 2026-11-10T16:38:44.845Z (19 days before the design), 1.9.0 2026-11-16; license Apache-2.0; scripts hold no install script. npm install @anthropic-ai/sdk@1.8.0 --save-exact --before=2026-11-15T00:00:00Z → lockfile: added 8, removed 0, changed [] (the list and the licences are in changes); npm audit --omit=dev → found 0 vulnerabilities.",
+      "After each sub-step W1 … W6, in <scratch>/tree/app: npx prettier --check . → All matched files use Prettier code style! (exit 0); npx eslint . --max-warnings 0 → exit 0; npx tsc --noEmit -p jsconfig.json → exit 0, and --listFiles holds the 13 worker .js files without core-bridge.js and no file of tools/src. node scripts/check-public.js → app/public is clean; node scripts/vendored.js → 1 file matches its source.",
+      "node <scratch>/trials/trial-loop.mjs <scratch>/tree/app <scratch>/work → 22 ok, ALL OK (the real createApp of step 02 over node:http on 127.0.0.1 port 0, PGlite, the real client and fetch, a virtual worker clock).",
+      "node <scratch>/trials/trial-units.mjs → ALL OK (110): 48 start-check rows (each one line ^sai-worker: refused: [^\\n]+$ with no planted value and 0 requests; the first claim answering 401, 400 or 403: 1 request) and the passing start (exactly one claim, the token only in Authorization); every refused row of the answers table (exit 5/6/7, one refused line, the file with the entries sent, no planted text, the request sent once, no claim); a replay, a 409 on /spend, a 429 with Retry-After 3 → 3 000 ms; a 401 with spend pending → unposted; the backoff 2, 4, 8, 16 s ≤ 60 s; the contact pause → health probes, contact_back; the 150 s abort; halt; WLS-8 (pending + STOP + a guard edit → 3; a never-answering /spend → the idle exit 0, unposted); the client: a redirect → status 0 network, no answer → timeout; the api provider against a local stub on 127.0.0.1 port 0 (the injected fetch refuses any origin but https://api.anthropic.com and rewrites it; 0 foreign requests): the request fields, the escaping, spend 0.004 exact, refused, invalid_output, rate_limited 7000, network twice, timeout, 401 stopWorker, 402 budget, 400 invalid_input, the abort; with ANTHROPIC_LOG=debug planted nothing of the idea or the key in stdout, stderr or console and no info or debug call, the positive control green; the core bridge.",
+      "node <scratch>/trials/trial-guard.mjs → ALL OK (21): the install table on an in-memory POSIX tree (the first and the second start, nine refusal cases with their reasons, a read-only file system → write, the start line «sai-worker: refused: guard: bin» with 0 requests), verifyGuard; the generated script run by the sh of Git for Windows: a cwd outside orgs/ → 126 and no start of the fake binary; five planted names at depths 0, 2, 3, 4 moved into quarantine/<UTC>/<depth>/ with five guard.log lines; the fake binary exec'd with its argv in the cwd, seeing none of them.",
+      "node <scratch>/trials/trial-image.mjs → ALL OK (9): the walk from tools/src/team (30 files) and mask.js reaches 34 files, outside exactly node-floor.js, pixel-office/public/schema.js and platform-guard.js = the COPY list; the ignore file = * and the COPY sources; in the image layout (no tools/package.json) node worker/main.js → exit 2, «sai-worker: refused: platform: the worker runs on linux or darwin only», stdout empty; the bridge line → loadCore / createEngine,createProject,maskSecrets,readEvents,readProject, stderr empty.",
+      "docker compose (the CLI only, no engine) in <scratch>/tree: --profile worker config worker --quiet without the three db/web values → exit 1 «required variable POSTGRES_PASSWORD is missing a value»; with the placeholders → exit 0; the resolved worker holds the placeholder 0 times; config --services → db, web without the profile; db, web, worker with it.",
+      "node <scratch>/trials/trial-ci.mjs → ALL OK (20): the rule code of ci-workflow.test.js copied at run time: today's rules over the new app.yml → exactly [paths, image of docker run ×2]; with G20 written from its words, the two paths and the new lines in DOCKER_STEPS → []; 15 traps each red (node:crypto, || true, a SQL ||, a ! line, each mask line, --pull=never removed, --pull=missing, the build step removed, another tag, the space form, a second unpinned word, docker create, --read-only removed, != 0); app.yml parses (yaml 2.8.1 in <scratch>/yaml); the docker steps in the design's order; the jobs check, pg, migration-rehearsal and e2e equal to the base.",
+      "node <scratch>/trials/trial-ciseed.mjs → ALL OK (6): D1 by Git bash (install -d replaced by mkdir -p and sudo chown left out: NTFS) → both mask lines first, the token of its form, the hash = makeKeys(pepper).mac('worker', token); the CI seed applies as the owner role on a migrated PGlite; the worker with the token of the file completes the job; D3's query read from app.yml → done|t|question|1|0.000000; no form of the token in the log.",
+      "node <scratch>/trials/trial-guards.mjs (the rule code of the guard tests copied at run time, no test run) → RED IB-1 (the five fixtures, the prompt, core-bridge.d.ts: «a file that is not .js»), RED VD-2 (the three imports of core-bridge.js outside app/), RED VD-4 (the exclude list), RED DF-1 (services), RED NPM-1 (dep @anthropic-ai/sdk); green ENV-1 today and with worker/ read (G10), PB-5, NF-2, FW-8.",
+      "python <scratch>/trials/mutants.py → 16 mutants applied one at a time to the copy and restored (diff -r of app/worker with the repository → equal): M78, M81, M82, M79, M58, M56, M54, M53, M86, M61, M62, M80, M57, M59, M60 killed by the trials; M67 survived the first run, the trial gained the check «no info or debug call to the SDK's logger with ANTHROPIC_LOG=debug» and then killed it.",
+      "the server developer's trial (<outside the project>/m2work-02b/trials/trial-app.mjs, reused) over <scratch>/tree/app → 173 ok, ALL OK with the schemas.js change.",
+      "Searches over the changed files: no key, token or private-key shape (only the regexes); no CRLF; grep -rnE 'if \\(code ===' app/worker → empty; child_process in app/worker and app/server → empty; no .sh under app/worker; no find-generic-password or security find/add; grep -nE '^!(worker|Dockerfile)' app/.vercelignore → empty; git diff --stat -- tools → empty; git status shows only the files of the write set and this handoff.",
+      "cd tools && npm run -s traces → «traces: файлов проверено 3291, следов 0», exit 0; npm run -s handoffs-check → «файлов проверено 1738, нарушений 0», exit 0 (before writing this result; repeated after writing it, exit 0 both).",
+      "Not run (decisions/0110, 0127, 0129): no npm run check, no app or tools test script, no node --test, no e2e, no Docker engine, no real model call, no API key; no git commit, push, pull, checkout, stash, reset or tag; no port of 4780-4782 or 4790 (every server bound 127.0.0.1 port 0 inside the trial's own process and was closed by it)."
+    ],
+    "expected_red": [
+      "W1: NPM-1 (npmrc.test.js, «dep @anthropic-ai/sdk», guard row G10); VD-4 (vendored.test.js, the jsconfig exclude, G28).",
+      "W2: none (measured: IB-1 finds nothing in the W2 files).",
+      "W3: IB-1 (import-boundaries.test.js fileFindings, «a file that is not .js» for worker/prompts/interview-turn.md and the five worker/fixtures/ai/*.json, G9).",
+      "W4: IB-1 (also worker/core-bridge.d.ts, G9); VD-2 (vendored.test.js: the three imports of worker/core-bridge.js outside app/, G27).",
+      "W5: DF-1 (docker-files.test.js «services», G11).",
+      "W6: CIW-1 (ci-workflow.test.js: «paths» G19 and «image of docker run» twice G20; DOCKER_STEPS keeps its old lines, so there is no missing-line finding until T adds the new lines).",
+      "Not red, measured: ENV-1 (also with worker/ read), PB-5, NF-2, FW-8, check-public, vendored.js, VC (the allowlist unchanged), the step-02 trial."
+    ],
+    "must_be_proved_on_github": [
+      "The image builds from app/Dockerfile.worker with its ignore file on linux/amd64 (no Docker engine here), npm ci --omit=dev inside it, and the core-bridge step prints the two lines.",
+      "The hardened docker run of «Start the worker» completes the seeded job against the compose web: the start checks on a real Linux file system (the home 0700 by the copy-up of the image folder into the new named volume, uid 1000, the token file 0600 owned by 1000 through the read-only bind), the guard install with real modes, the client over --network host, and D3 «done|t|question|1|0.000000» from a real Postgres 17 with psql's :'token_hash'.",
+      "id -u = 1000, the write to /tmp, stat of $HOME = 1000 and the refused write there, the inspect line [\"ALL\"] true [\"no-new-privileges:true\"] 256, no token in Env or the logs, the masks of D1 in the job log, and D4 removing the container and the volume always.",
+      "The worker as PID 1: the SIGTERM of docker stop reaching the handler and the exit through process.exit with the log lines kept; the compose service up on a host is the owner's post-deploy step (section 12), never CI.",
+      "CIW-1 and CIW-2 green after TEST-DESIGNER's rows G19 and G20, every other test of expected_red green after T1, and the counts of 7.4.",
+      "Not provable before the owner's G2 and G6 at all: a real Messages API request (whether the API takes the anyOf root of apiSchema, real usage numbers)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "EXPECTED_RED",
+        "text": "The existing tests I expect red, per sub-step, read from their assertions and repeated with their copied rule code (trial-guards.mjs, trial-ci.mjs): exactly the list of result.expected_red, which is the design's section 10 rows W1, W3, W4, W5 and W6 and nothing else. TEST-DESIGNER fixes them by G9, G10, G11, G19, G20, G27 and G28."
+      },
+      {
+        "id": "I2",
+        "kind": "DISCREPANCY",
+        "text": "Design 7.2 c5 WPA-7 says the planted key appears only in the stub's x-api-key request header. Measured with the SDK 1.8.0: the client sends the key as «Authorization: Bearer <key>» and no x-api-key header (client.js apiKeyAuth of the package, and the headers the stub received). The code passes apiKey exactly as 4.10.6 says; only the header name of the test changes: WPA-7 must read the authorization header (my trial does)."
+      },
+      {
+        "id": "I3",
+        "kind": "DISCREPANCY",
+        "text": "4.10.7 says scripted.check is «always null», but REQ-119 criterion 4 and WPC-3 want check() of every provider to refuse a missing config with a stable code («scripted: a config with a missing field it reads»). The criterion wins: both providers get a provider config {mode, model, apiKey}; scripted.check refuses unless mode is fake (E_PROVIDER_CONFIG, field mode); api.check refuses unless mode is api with a key text and a model of MODELS.api. checkOutcome takes the mode as a third argument (and an optional registry): the demo flag and the spend mode cannot be judged without it."
+      },
+      {
+        "id": "I4",
+        "kind": "DISCREPANCY",
+        "text": "The loop does not pre-check a provider's outcome with checkOutcome before the hand-back: it sends what the provider answered (only a missing frame — ok not a boolean, spend not an array — is a program error, exit 1), so a spend or a result the app refuses ends in the closed exit 5 or 6 with the unbooked file, as WL-7 requires (a usd 0.01 on a fake job must reach the app and be answered 422). checkOutcome stays the shape the conformance suite reads (4.10.1)."
+      },
+      {
+        "id": "I5",
+        "kind": "FOR_ORCH",
+        "text": "decisions/0142 Addition 5 I7: schemas.js now takes the registry (validatePayload, validateResult, isKind and apiSchema with an optional last argument kinds, default KINDS), and the worker passes its own. The server side is outside my write set: app/server/services/jobs.js still calls validatePayload(kind, payload) in enqueue (line 173) and validateResult(job.kind, result) in complete (line 367) without the injected registry, so a planted build job would still be refused «kind» there. The fix is one argument in each call (kinds in enqueue; ctx.jobs.kinds in complete, whose destructuring then takes jobs). Behaviour today is unchanged (the default is the same registry): the step-02 trial passes 173 of 173."
+      },
+      {
+        "id": "I6",
+        "kind": "DISCREPANCY",
+        "text": "Readings where the design names no value, each small and named here: STOP_GRACE_MS = 100 000 (4.10.4 «failed as retryable when the provider is aborted by the grace», below the compose stop_grace_period of 120 s; the category is timeout); WORKER_VERSION = «m2.4» (the version text of the claim); the guard quarantines into quarantine/<UTC stamp>/<depth>/<name> (a depth folder, so one name at two depths in one second never collides; WG-4 reads that layout); the fixed turn order runs the contact rule also while STOP stands, so after 60 s without requests a health probe keeps the contact; an unposted entry in the unbooked file records route spend with the last status and code seen (0 and other when none came); runStartChecks keeps its signature and hands the facts to main through deps.onReady; installGuard and getProvider are injected into it (so W2 needs no W3 file); APP_CODES of client.js is the worker's copy of the server's WORKER_CODES (the worker imports nothing of app/server; TEST-DESIGNER may pin the two equal); createLog takes an optional clock; the worker does not refuse ALLOW_FAKE with NODE_ENV=production (4.10.2: allowFake is simply false; О16 is the server's start)."
+      },
+      {
+        "id": "I7",
+        "kind": "NOTE",
+        "text": "Step 01f Low findings, done in the code: 1 — network, timeout and every failure category are closed log codes, and the failed line carries its category. 2 — a redirect is status 0 network (backoff and the contact rules), measured with a local 302; a heartbeat refusal whose spend post keeps failing ends at the idle exit or a signal with 7 (a later 3, 4 or 5 replaces it), measured. 3 — a 401 with spend pending writes the entry as unposted and exits 4, measured; the WLS-7 401 row and the WSC-1 call counts (401 and 400: one call) are TEST-DESIGNER's."
+      },
+      {
+        "id": "I8",
+        "kind": "NOTE",
+        "text": "Two of my mutants were killed by a crash of the trial rather than by an assertion (M81: a 429 read as a refusal; M79: the pending post before the guard). TEST-DESIGNER's WLS-7 and WLS-8 should catch them by the asserted exit code and request order."
+      }
+    ],
+    "divergences": [
+      "WPA-7 header name: authorization, not x-api-key (I2).",
+      "scripted.check refuses a config without mode fake; checkOutcome(kind, outcome, mode, kinds?) (I3).",
+      "No local pre-check of the outcome before complete or fail (I4).",
+      "The named readings of I6.",
+      "services/jobs.js does not yet pass the injected registry to the validators (I5; outside the write set)."
+    ],
+    "prototype": "<scratch>/trials: trial-loop.mjs, trial-units.mjs, trial-guard.mjs, trial-image.mjs, trial-ci.mjs, trial-ciseed.mjs, trial-guards.mjs, mutants.py, each with its .out beside it; <scratch>/tree the clone with the files copied in; <scratch>/base the clone of the tag; <scratch>/yaml the yaml package for the parse. Nothing of it is in Sai.",
+    "artifacts_out": [
+      "app/package.json",
+      "app/package-lock.json",
+      "app/jsconfig.json",
+      "app/worker/errors.js",
+      "app/worker/config.js",
+      "app/worker/log.js",
+      "app/worker/start-checks.js",
+      "app/worker/client.js",
+      "app/worker/text/customer-data.js",
+      "app/worker/providers/contract.js",
+      "app/worker/providers/registry.js",
+      "app/worker/providers/scripted.js",
+      "app/worker/providers/api.js",
+      "app/worker/prompts/interview-turn.md",
+      "app/worker/fixtures/ai/scripted-interview-turn.json",
+      "app/worker/fixtures/ai/api-interview-turn-question.json",
+      "app/worker/fixtures/ai/api-interview-turn-done.json",
+      "app/worker/fixtures/ai/api-refusal.json",
+      "app/worker/fixtures/ai/api-bad-schema.json",
+      "app/worker/guard/claude-guard.js",
+      "app/worker/loop.js",
+      "app/worker/main.js",
+      "app/worker/core-bridge.js",
+      "app/worker/core-bridge.d.ts",
+      "app/Dockerfile.worker",
+      "app/Dockerfile.worker.dockerignore",
+      "app/compose.yaml",
+      ".github/workflows/app.yml",
+      "app/test/fixtures/ci/worker-job.sql",
+      "app/public/shared/ai/schemas.js"
+    ]
+  }
+}

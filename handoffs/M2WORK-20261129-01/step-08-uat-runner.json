@@ -1,0 +1,96 @@
+{
+  "handoff_id": "step08-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "08",
+  "from_agent": "ORCH",
+  "to_agent": "UAT-RUNNER",
+  "file": "handoffs/M2WORK-20261129-01/step-08-uat-runner.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/requirements.yaml REQ-118 and REQ-119 (the criteria a person can see)",
+      "docs/design/M2WORK-queue-worker.md 4.9 (the section «Исполнители»)",
+      "handoffs/M2WORK-20261129-01/step-02-frontend-dev-admin-workers.json (texts, screenshots, issues I1-I8)",
+      "docs/uat/M2PROJ-20261124-01.md (the form of an acceptance record of this project; how the local stand was started)",
+      "the GitHub runs of snapshot 2 (the docker job proved the worker container end to end)",
+      ".claude/agents/uat-runner.md; decisions/0139, 0140 (plain human texts)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "docs/uat/M2WORK-20261129-01.md (new: the acceptance record)",
+      "docs/uat/M2WORK-20261129-01/*.png (the screenshots the record names)",
+      "handoffs/M2WORK-20261129-01/step-08-uat-runner.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 8, UAT-RUNNER of task M2.4 at the work line aa22ca1: start the local stand as earlier runs did (in-process server on a free high port with PGlite and test identities; never ports 4780-4782, 4790; stopped by exact pid) and, in ONE real Chrome, walk as the owner: sign in, open the admin board, the section «Исполнители» (empty list text), create a worker with the password (and a second-factor code if the test account has it), see the token shown once with its warning, copy it, reload (the token gone), the list row (name, mode «Тестовый ИИ» by default, «Ещё не выходил на связь», «Действует»), revoke with the password, the row «Отозван» without its button, the audit page with «Создан токен исполнителя» and «Токен исполнителя отозван». Then, as a worker would, call the worker API with that token from a script in <scratch> against the same stand (claim 204 with Sai-Next-Poll-Ms, then after a seeded fake job of the owner organisation claim 200, heartbeat, complete; a revoked token -> the one 401) and see the board/request card unchanged for a client. The worker program itself refuses to start on Windows by design: record that as a fact, the container run is proved by the GitHub docker job. Screens at 390x844 and 1470x784, light and dark, ru and en; read every new text as a non-programmer owner would — say plainly any word he would not understand. Write docs/uat/M2WORK-20261129-01.md (Russian or English as earlier records; scenarios, steps, expected, seen, PASS/FAIL, screenshots). result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T00:40:25Z",
+  "started_at": "2026-11-30T00:40:26Z",
+  "completed_at": "2026-11-30T00:54:10Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-30T00:52:59Z",
+    "summary": "PASS on every scenario of the handoff, on a local in-process stand of aa22ca1 (fresh clone in <scratch>, in-memory PGlite, free high port, no ALLOW_FAKE) in one real headless Chrome 158 plus the worker API over HTTP. W1 the empty section «Исполнители» («Исполнителей пока нет.», GET /api/admin/workers {\"workers\":[]}); W2 create with the password: re-auth 401 totp_required and the code row, then 200 and POST /api/admin/workers 201 (fake, host, no-store), the token shown once under its warning «Скопируйте токен сейчас: больше он показан не будет.», in no storage, address or cookie; W3 copy: clipboard equals the token, «Токен скопирован.»; W4 reload: token gone, row «Ноутбук для проверки / Тестовый ИИ (готовые ответы) / Ваш компьютер или сервер / — / Ещё не выходил на связь / Действует / Отозвать», API without token_hash; W5 worker API: claim 204 with Sai-Next-Poll-Ms 30000, a fake interview_turn of the owner organisation enqueued by the app's service, claim 200 (org_kind owner, next_poll_ms 3000), heartbeat 200 continue, complete 200, claim 204; the job done, demo, one zero spend row; the row then shows version uat-1.0 and the last-seen time; W6 the board, both request cards, the client's own project (API and page text) equal before and after; W7 revoke with password and code: DELETE 200, the row «Отозван» without its button, also after reload; W8 the revoked token, an unknown token, no header and a heartbeat with the revoked token all answer the same 401 {\"error\":\"auth_required\"}; W9 the audit page shows «Создан токен исполнителя» and «Токен исполнителя отозван», the audit API holds no token. W10 (fact): node worker/main.js on this Windows PC exits 2 with «sai-worker: refused: platform: the worker runs on linux or darwin only»; the container run is the green docker job of app.yml run 46328674002 (snapshot e48d247 = tree of aa22ca1). 9 screens x 8 cells (ru/en, 390x844/1470x784, light/dark) = 72 snapshots without a layout or language finding; token masked in all. 12 text items for the owner (not failures, AP-117), the main one: «токен» is a programmer's word. Record: docs/uat/M2WORK-20261129-01.md.",
+    "findings": [],
+    "self_check": [
+      "git clone -c core.autocrlf=false of the project into <scratch>/repo at aa22ca1 (HEAD of the project = aa22ca1); cd app && npm ci → exit 0. Node 22.23.4 first on PATH.",
+      "node <scratch>/drive.mjs <scratch> → exit 0, no ERROR record. stand: port 50288 (free high port), health {\"ok\":true,\"db\":\"ok\",\"role\":\"ok\",\"migrations_pending\":0,...}, allowFake false; rfc6238 self-test 94287082 equal; chrome 158.0.8127.37.",
+      "Prep: setup 201, login 200, me platform_admin true with one owner membership; TOTP enrol 200, confirm 200; invite: re-auth 401 then 200, invite 201; accept 200, client me platform_admin false, one customer membership; client project 201; owner project 201; orgs owner ai_allowed true 1 project, customer ai_allowed false 1 project.",
+      "W1-W9 records in <scratch>/records.json (secrets hidden); before/after snapshot in <scratch>/unchanged.json: board, oCard, cCard, cOwn, cPage, cCardPage, oCardPage, boardPage all equal.",
+      "screens.json: 9 screens, 72 cells, problems [] in every screen; backgrounds light rgb(246, 237, 220), dark rgb(13, 27, 30).",
+      "Server log 352 lines: 0 of the 7 throwaway secrets, no text of the form swk_ + 43 characters. Console: 4 lines, all «Failed to load resource» of declared 401s (auth/me once, reauth totp_required 3); no pageerror; no failed request.",
+      "env -i SYSTEMROOT=... SAI_APP_URL=http://127.0.0.1:1 SAI_WORKER_MODE=fake node worker/main.js → exit 2, stdout 0 bytes, stderr «sai-worker: refused: platform: the worker runs on linux or darwin only»; process.platform win32.",
+      "gh run view 46328674002 (read-only) → headBranch ci/m2work-2, headSha e48d247, conclusion success; job docker 141553218901 success, its 30 steps success incl. «Seed the worker job», «Start the worker», «The job is done with a demo result and zero spend», «The root file system is read-only», «The hardening of the worker container», «No token in the environment or the logs».",
+      "Not run on this PC (decisions/0110, 0127, 0129): npm run check, node --test, app test scripts, e2e. Ports 4780-4782, 4790 not touched. One browser, closed at the end; the stand closed and the driver process ended.",
+      "cd tools && npm run -s traces → first «следов 1» (docs/uat/M2WORK-20261129-01.md:140, a container home path quoted from the GitHub log; reworded), then «traces: файлов проверено 3332, следов 0, пропущено 89» exit 0",
+      "cd tools && npm run -s handoffs-check → «handoffs-check: файлов проверено 1757, нарушений 0, исключений использовано 110 из 110» exit 0 (run before and after filling this result)"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "No BA-ANALYST scenario file for this run: the scenarios are the chain the handoff names, with REQ-118 criterion 12 and design 4.4/4.9; the signature of the result is BA-ANALYST's."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "Words a non-programmer owner would not understand (record section «Text quality», X-1..X-12): «токен» (main one; plain: «ключ доступа»), «Исполнитель»/«Workers» as a heading, «Отозвать/Отозван» (plain: «Отключить/Отключён»), «Версия» of what, «Настоящий ИИ» without saying it costs money, the constant column «Где работает» with a capital «Ваш», where the password for «Отозвать» goes (the field is in the «Новый исполнитель» form), the revoke note shown on an empty list, no next step after the token, the audit target «Запись 43296d6f» (step 02 I4), no sentence after a revocation, en «TOKEN OF THE NEW WORKER», «cannot be brought back». Proposals for G21 and a text round; none breaks a criterion (AP-117)."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "Not carried out: kk and 320x568 (not asked by the handoff); the worker program against the stand (refuses Windows by design; the container run is the GitHub docker job); the post-deploy record of design section 12."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "The stand is in-process (my driver runs the main() of node-main.js of the clone with the db handle kept) so that the fake job could be enqueued by the app's own enqueue service; nothing else was written to the database by hand."
+      }
+    ],
+    "screenshots_raw": "<scratch>/snaps (72 snapshots), <scratch>/pack (visible texts ru/en)",
+    "artifacts_out": [
+      "docs/uat/M2WORK-20261129-01.md",
+      "docs/uat/M2WORK-20261129-01/01-workers-empty-ru-390-light.png",
+      "docs/uat/M2WORK-20261129-01/02-workers-code-asked-ru-1470-light.png",
+      "docs/uat/M2WORK-20261129-01/03-workers-token-shown-ru-1470-light.png",
+      "docs/uat/M2WORK-20261129-01/04-workers-token-copied-en-390-dark.png",
+      "docs/uat/M2WORK-20261129-01/05-workers-list-never-seen-ru-1470-dark.png",
+      "docs/uat/M2WORK-20261129-01/06-workers-list-seen-en-1470-light.png",
+      "docs/uat/M2WORK-20261129-01/06-workers-list-seen-ru-390-light.png",
+      "docs/uat/M2WORK-20261129-01/07-client-project-after-work-ru-390-light.png",
+      "docs/uat/M2WORK-20261129-01/08-workers-revoked-en-1470-dark.png",
+      "docs/uat/M2WORK-20261129-01/08-workers-revoked-ru-1470-light.png",
+      "docs/uat/M2WORK-20261129-01/09-audit-worker-rows-en-390-dark.png",
+      "docs/uat/M2WORK-20261129-01/09-audit-worker-rows-ru-1470-light.png"
+    ]
+  }
+}

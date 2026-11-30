@@ -1,0 +1,93 @@
+{
+  "handoff_id": "step04e-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "04e",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M2WORK-20261129-01/step-04e-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-08b-frontend-dev-words.json (the round: texts, the new switch-off form under the row, the audit name lookup)",
+      "decisions/0142 Addition 14",
+      "the diff: git diff aa22ca1 -- app/public app/test (the working tree against the last commit)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-04e-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "a fresh text reader (08c) and TEST-DESIGNER (06e) work at the same time; do not use a browser"
+    ]
+  },
+  "task": {
+    "description": "WF-02, REVIEWER narrow check of the wording round 08b of task M2.4 (app/public/admin.html, js/admin/admin.js, js/admin/admin-audit.js, shared/i18n/texts.js and the two test edits): the switch-off form under the row still re-authenticates with password and, on totp_required, the code, and sends DELETE with the CSRF and re-auth headers; the key is still shown once and never stored (storage, address, cookie, console); the audit name lookup reads only the admin workers list the page already may read, escapes the name (no HTML injection from a worker name) and falls back safely; the two test edits keep their strength; no text pins weakened. Read the code; repeat what you need on a copy in <scratch> without a browser (tsc, eslint, prettier, check-public, a stand-in harness on the touched tests). PASS or FAIL with numbered findings. result.status COMPLETED. Be short. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T01:11:28Z",
+  "started_at": "2026-11-30T01:11:53Z",
+  "completed_at": "2026-11-30T01:17:43Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "PASS, no Critical, High or Medium finding; three Low remarks. (1) Cause: the wording round changes texts and the place of the switch-off form; it hides no error. The error paths of the form are the old ones (empty password, totp_required, server refusal) and are not swallowed. (2) Agrees with Addition 14 and the design: the form form#worker-off stands under its row (an extra tr with one td colspan 6 on a wide window, inside the row cell on a phone), has its own password and code fields, confirmPassword(offSecrets) takes the re-auth token (purpose worker_token, code row on totp_required), then call('DELETE', /api/admin/workers/<id>, {}, { reauth }) through js/api.js, which sends the CSRF and re-auth headers (the e2e WRK-1 still asserts x-sai-csrf, x-sai-reauth and the content type). The key is set only by token.textContent after the POST; the diff adds no storage, address, cookie, console or history use (search below is empty). The note is hidden while the list is empty, the sentence wrk_off_done is shown after the list is read again, the key sentence wrk_token_next is added, the column keeps its value in a small letter. The audit page reads only GET /api/admin/workers (admin-only route, the same call as the board; the answer holds no token hash), keeps id and name strings only, and writes the name with frame.say, i.e. textContent and a replace by function: no HTML injection and no $-pattern. A worker not on the list (the list holds the newest 100) or a failed read keeps the kind and the eight signs. (3) Nothing beyond the order: the changed files are the six of the task; no layer, setting or edit outside the six. (4) Bar: no skipped test, no deleted assert (5 assert lines removed, 14 added, every removed one replaced by its new text), no disabled rule. (5) Style as the neighbours: awaited calls, busy() disables the buttons of the form too (they stand inside #workers-rows), so a double submit is not possible. Both test edits keep their strength: the unit pins now compare the new texts word for word; the e2e step 5 has one more click and one more wait and still asserts status 200, both headers, the content type, the state cell and that the revoke button is gone. For TEST-DESIGNER: nothing in the tests runs the audit name lookup (named, unknown worker, failed read, a name with markup), the sentence under the list, the Cancel button, the code row of the new form, the note hidden on an empty list, or the phone placement of the form; app/test/unit/texts.test.js in the tree now holds more than the 08b edit (the 06e additions were arriving while I read) and I judged the 08b part.",
+    "findings": [
+      {
+        "id": "F1",
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/public/js/admin/admin.js lines 8-11 (header comment, the line that starts «totp_required), then POST …»); app/public/js/admin/admin-audit.js line 8",
+        "what": "Two comment lines are far longer than the other comment lines of the file (the words were swapped in place and the paragraph was not re-flowed). Prettier does not wrap comments, so no check complains.",
+        "fix": "Re-flow the two paragraphs to the width of their neighbours (comment only)."
+      },
+      {
+        "id": "F2",
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/public/js/admin/admin.js draw(), the line note.after(off)",
+        "what": "draw() moves the open form out of the table and back on every call, also when only the window width crosses the phone limit; the typed password stays in the field, but the keyboard focus is lost.",
+        "fix": "Optional: put the focus back on the field that had it after the move, or skip the move while the form is already in its place. Cosmetic; not needed for PASS."
+      },
+      {
+        "id": "F3",
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/server/routes/admin-workers.js line 11 (comment)",
+        "what": "The comment still names the old section «Исполнители» (the heading is «Программы-исполнители» now). The file is not in this change; recorded for the bookkeeping of the words.",
+        "fix": "Name the section by its new heading in the comment, in a later edit of that file."
+      }
+    ],
+    "self_check": [
+      "git diff aa22ca1 -- app/public app/test read in full (six files); the later arrival of the 06e additions in texts.test.js noted",
+      "search for signs of erosion over the diff (skip, todo, eslint-disable, ts-ignore, || true, console., localStorage, sessionStorage, document.cookie) -> empty",
+      "fresh clone of the last commit in <scratch>/m2work-04e/repo (autocrlf false), the six files copied in, npm ci in app (110 packages), Node 22.23.4",
+      "prettier --check public test -> All matched files use Prettier code style",
+      "eslint public test --max-warnings 0 -> no output, code 0",
+      "tsc --noEmit -p jsconfig.json -> no output",
+      "node scripts/check-public.js -> app/public is clean",
+      "stand-in for node:test (<scratch>/m2work-06b/harness/run.mjs): texts.test.js 14 pass 0 fail; forbidden-words, consent, office-stage 23 pass 0 fail; m2-pages, public-pages, check-public, public-build 21 pass 1 fail (PB-6, EPERM: the symbolic link cannot be made on this Windows PC, an environment limit, the test does not touch the admin page)",
+      "grep for the old words «Отозвать», «Отозван», «Токен/токен» in app/public outside texts.js and in the tests -> empty; the ids worker-password and data-revoke are used only by admin.html, admin.js and workers.test.js",
+      "e2e (a real Chrome) not run by the rule of this PC; its record is read from GitHub",
+      "search for the names of other projects and computer paths -> npm run -s traces below"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "QUESTION",
+        "text": "The Kazakh free mode reads «ақысыз» (without charge) while the ru word «бесплатно» is on list Б; the kk entry of list Б in app/test/unit/forbidden-words.test.js is only «тегін тегінге», so the test cannot see it. By the meaning it is the same word. ORCH to rule whether list Б has to name «ақысыз» too (a change of the list is a record in decisions/, not a REVIEWER edit)."
+      },
+      {
+        "id": "I2",
+        "kind": "FOR_TEST_DESIGNER",
+        "text": "No test reaches the audit name lookup (adm_target_worker_named): a named worker, a worker not in the list (fallback to kind and eight signs), a failed GET of the list, a name with markup shown as text. Same for the sentence wrk_off_done under the list, the Cancel button, totp_required in the new form and the phone placement of the form."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

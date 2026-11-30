@@ -1,0 +1,268 @@
+{
+  "handoff_id": "step03b-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "03b",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M2WORK-20261129-01/step-03b-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-03-security-reviewer.json (your first pass: its findings)",
+      "handoffs/M2WORK-20261129-01/step-05a-code-fixer.json (the fixes: finding -> change -> proof; its issues I2-I5; trials in <scratch>/../m2work-05a/trials)",
+      "decisions/0142 Additions 7 and 8 (what ORCH asked to fix and the choices taken)",
+      "docs/design/M2WORK-queue-worker.md section 'Changes after the reviews (step 05a)'",
+      "the code: git diff 978d0a0..2de0037 -- app (and the whole files it touches)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "rework_of": "handoffs/M2WORK-20261129-01/step-03-security-reviewer.json",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-03b-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer re-checks the same diff"
+    ]
+  },
+  "task": {
+    "description": "WF-02, SECURITY-REVIEWER re-check of task M2.4 after the CODE-FIXER round (commit 2de0037). On a fresh clone in <scratch>: check that every finding of your first pass (and, for both of you, decisions/0142 Addition 7's list) is really fixed — re-run your own reproductions from <scratch>/../m2work-03 — and that the fixes introduced no new defect: read the whole diff 978d0a0..2de0037 critically (the job-total cap and the new row lock in S8/S11 under concurrency, the per-address count of unknown tokens and how the client address is taken in production on Vercel behind its proxy, the stop path timings, the guard re-checks, the strict secret-file rules on Linux file modes, the shared spend rule served to the browser). prettier, eslint, tsc over app/. Numbered findings with severity, file:line and fix. PASS or FAIL. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T20:16:59Z",
+  "started_at": "2026-11-29T20:17:14Z",
+  "completed_at": "2026-11-29T20:32:58Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-29T20:31:43Z",
+    "verdict": "PASS",
+    "summary": {
+      "plain": "Re-check of M2.4 after the CODE-FIXER round (978d0a0..2de0037, 15 app files, one new: app/public/shared/ai/spend.js) on a fresh clone in <scratch> (git clone -c core.autocrlf=false, npm ci, Node 22.23.4, PGlite, app.request in-process, the loop in-process with a virtual clock; no network, no key, no model call). All five Low findings of step 03 and I2, I3 are fixed: my own step-03 reproductions now pass (spendLeak gone, 0640 token file refused, 700 unknown tokens -> 429, 0 entries booked past the cap after done, an answer without id -> invalid_output with no ref), the reviewer's rev-loop and the fixer's trials re-run here pass, and 33 new probes of my own on the changed paths (huge usd values, three concurrent posts, repeated and foreign refs, IPv4-mapped and IPv6 /64 buckets, no raw address stored, secret paths under the home, the closed unbooked record against planted text) plus the guard script run twice in one second hold. The fixes introduced no blocking defect. One new Low (F6): the total cap refuses an honest spend of a retried job after its real cost is incurred, so that cost stays out of the ledger and each worker that claims the job stops (exit 5). prettier, eslint, tsc and check-public over app/ exit 0. Verdict PASS.",
+      "map_of_surfaces": [
+        {
+          "files": [
+            "app/server/http/worker-mw.js",
+            "app/server/services/workers.js",
+            "app/server/http/rate-limit.js",
+            "app/server/app.js"
+          ],
+          "surfaces": [
+            "comes from outside (worker requests; the unknown-token count by client address)",
+            "holds a secret (token lookup by HMAC)"
+          ],
+          "items": [
+            "Q7",
+            "Q8",
+            "Q9",
+            "Q10"
+          ]
+        },
+        {
+          "files": [
+            "app/server/services/jobs.js",
+            "app/server/db/job-store.js"
+          ],
+          "surfaces": [
+            "customer data (jobs and spend_ledger of every organisation under the worker role; the total cap; the S8 row lock and S11)"
+          ],
+          "items": [
+            "Q8",
+            "Q9",
+            "Q10"
+          ]
+        },
+        {
+          "files": [
+            "app/public/shared/ai/spend.js"
+          ],
+          "surfaces": [
+            "goes to the browser (a served pure module: key names, the ref form, closed codes; no secret)",
+            "comes from outside (the spend-entry rule of the server)"
+          ],
+          "items": [
+            "Q7",
+            "Q10"
+          ]
+        },
+        {
+          "files": [
+            "app/worker/config.js",
+            "app/worker/start-checks.js"
+          ],
+          "surfaces": [
+            "holds a secret (token and key files: mode & 0o077, not under SAI_WORKER_HOME)"
+          ],
+          "items": [
+            "Q7"
+          ]
+        },
+        {
+          "files": [
+            "app/worker/loop.js",
+            "app/worker/providers/contract.js",
+            "app/worker/log.js"
+          ],
+          "surfaces": [
+            "writes files (the unbooked file in its closed form)",
+            "the server goes by itself (contact rule, stop path)",
+            "comes from outside (app answers)"
+          ],
+          "items": [
+            "Q7",
+            "Q10",
+            "writes files"
+          ]
+        },
+        {
+          "files": [
+            "app/worker/providers/api.js"
+          ],
+          "surfaces": [
+            "the server goes by itself (a Messages API answer without an id)"
+          ],
+          "items": [
+            "Q10",
+            "Q11"
+          ]
+        },
+        {
+          "files": [
+            "app/worker/guard/claude-guard.js"
+          ],
+          "surfaces": [
+            "writes files (logs/, guard.log, quarantine/ of the home)"
+          ],
+          "items": [
+            "writes files"
+          ]
+        },
+        {
+          "files": [
+            "app/compose.yaml"
+          ],
+          "surfaces": [
+            "holds a secret / isolation (the worker on its own network worker-net)"
+          ],
+          "items": [
+            "Q7"
+          ]
+        }
+      ],
+      "items": {
+        "Q7": "applicable, met. Secret search of the whole diff (sk-ant-, swk_ 20+, ghp_, AKIA, BEGIN, 64-hex, password literals): 0 matches; the served new file spend.js: 0 (no secret, no innerHTML/eval/storage); check-public clean. Token and key files are refused at modes 0640/0604/0660/0620/0602 (start check) and under SAI_WORKER_HOME (also with //, a trailing /., the home itself; .. is refused by the path form); a sibling <home>-secrets passes. rate_limits rows hold only the HMAC key, the window and the count (no raw address, no token). The unbooked file is the closed record of spendRecordOf: 7 hostile entries (extra keys, planted texts in every field, an array for tokens, a string, null, inherited properties) -> exactly six keys, no planted text. The worker joins only worker-net (compose, read).",
+        "Q8": "applicable, met. The per-address count of unknown tokens never touches a live worker (a live worker of a limited address answered 204); unknown and revoked tokens give a byte-equal 401 under the limit and the same 429 past it; timing under the limit unknown 1.29 vs revoked 1.23 ms per request. Another worker naming a job's epoch: 409 lease_lost. The total cap reads the job's own rows (the spend_ledger policy lets the worker role see them; refs are per job: a ref booked in another job counts here).",
+        "Q9": "applicable, met. The changed statement S8 (for update) and the new S11 are constant texts with bound parameters ($1 job id, $2 text[] of refs); the limit key is an HMAC bound as a parameter. No template literal or concatenation in a query call of the diff.",
+        "Q10": "applicable, met. usd 1e21, 1e300, 9007199254.74, 999999.999999, 1.5000001, 5e-7 -> 422 invalid_spend, never a 5xx or a numeric overflow (the total rule refuses before the insert into numeric(12,6)); -0 is booked as 0. Three concurrent posts of 1.0 on cap 1.5 (spend, spend, complete): exactly one booked, two 422; under pg the S4/S8 row lock serialises them and S11 is a new statement under READ COMMITTED (plain BEGIN), so it sees the committed rows; every path that books (complete, fail, /spend) takes the job row lock first, then the cap, then the insert. The loop: rev-loop T1 0 health probes and 0 contact_lost when idle at 60000 ms hints, T2 exit 0 ms after the stop, T3 exit 100 s after the stop with one fail and the spend in the unbooked file; fix-loop F3-a 115 s with every request taking 15 s; turns() exits on stopping before any pending post. See F6 for the effect of the total cap on a retried job.",
+        "Q11": "applicable (outbound), met; unchanged by the fixes: the Messages API address stays the constant https origin; an answer whose id is not a non-empty text is invalid_output with no spend entry (no id, '', 7, null).",
+        "R2": "not applicable: no Pixel Office file is changed.",
+        "R3": "not applicable: decision 0033; no photos of people.",
+        "writes_files": "applicable, met. verifyGuard now answers guard_tampered (in-memory POSIX tree, 11 planted changes) for a link at logs/, quarantine/ or logs/guard.log, guard.log a folder, another owner, logs/ 0777, quarantine/ 0755, logs/ removed, a file at quarantine; a fresh install and the worker's own files pass. The generated script, run twice in the same second under sh in a home under <scratch>: two folders quarantine/<UTC stamp>-<pid>/ holding both copies and two guard.log lines; mkdir without -p, mv -n and the source re-check refuse rather than overwrite. The unbooked file name and write are unchanged (wx temp + rename).",
+        "text_display": "not touched: no page file changed; spend.js is a pure module."
+      },
+      "first_pass_findings_rechecked": {
+        "F1": "fixed: loop-attack spendLeak OK (was FAIL), 14/14; spendRecordOf closed against 7 hostile entries.",
+        "F2": "fixed as Addition 7 asks: 60 unknown tokens per address and minute, then 429 with Retry-After; an IPv4-mapped address joins the IPv4 bucket, an IPv6 /64 is one bucket; malformed tokens are not counted; the next window answers 401 again. See issue I1 for what it does not bound.",
+        "F3": "fixed: verifyGuard re-checks logs/, guard.log and quarantine/ before every job; a unique quarantine folder, mv -n.",
+        "F4": "fixed: networks: [worker-net] on the worker only (read; docker compose config is proved by CI, not on this PC).",
+        "F5": "fixed: mode & 0o077 refuses; a secret path under SAI_WORKER_HOME refuses.",
+        "I2": "fixed: server-attack 'booked 0 more entries; ledger 0.020000 USD' (was 30 entries, 45.02 USD); the fixer's 10 cap cases and my 12 pass.",
+        "I3": "fixed: abort.mjs 'answer without id -> []' (was ref msg:)."
+      },
+      "probe_counts": {
+        "step03_reproductions_rerun": "server-attack 92 (88 ok: the 3 own-oracle errors of step 03 unchanged, and 1 intended change: 'revoked worker mid-lease -> the same 401' is now 429 because the script had sent over 60 unknown or revoked tokens from one address before it), worker-attack 54/54, loop-attack 14/14, abort, cfg and small as expected",
+        "reviewer_and_fixer_trials_rerun": "rev-loop T1-T3 as above; fix-loop 9/9; fix-server 25/25; fix-worker 21/21; fix-guard 16 of 18 here: its two sh cases fail only by the spawn path form of its harness on this PC; the same script run by hand under sh passes both (see writes_files)",
+        "own_new": "recheck-server 20 checks + 3 INFO, recheck-worker 13 checks + 2 INFO, the guard script by hand 2 runs: all as expected"
+      }
+    },
+    "findings": [
+      {
+        "id": "F6",
+        "severity": "Low",
+        "item": "Q10 (spend control; new behaviour of the total cap of decisions/0142 Addition 7)",
+        "place": "app/server/services/jobs.js:101-141 (overCap, checkSpendOf) with app/server/db/job-store.js:43-57 (S2 claimOne has no cap condition) and :24-29 (S1 requeues an expired lease); app/worker/loop.js:140-158 (complete or fail 422 invalid_spend -> exit 5); app/compose.yaml restart \"no\"",
+        "what": "The cap now refuses a post whose entries take the job's total above the cap, but nothing stops the job from being claimed and run when its booked total is already near or at the cap. A job that failed retryable after booking 1.4 of 1.5 is queued again and claimed by the next worker, which makes the real model call; its honest complete of 0.2 is refused whole (422 invalid_spend): the cost never reaches the ledger (only that worker's unbooked file), the job stays leased, the worker exits 5 and is not restarted, the sweep requeues the job after the lease, and the next worker repeats it, up to max_attempts (3). One such job stops up to three workers and leaves real spend unbooked. Not reachable before G2/G6 (no real call; an interview turn costs far below 1.5).",
+        "reproduction": "<scratch>/attacks/recheck-server.mjs block F: attempt 1 fail(network) with 1.4 -> 200, ledger 1.400000; one hour later a second api worker claims the same job (true); its complete with 0.2 -> 422 invalid_spend, job {status: leased, attempts: 2}, ledger still 1.400000.",
+        "fix": "Stop the work before the cost, not after: in S2 claim only a job whose booked total is below its cap (a condition on the sum of its spend_ledger rows, bound parameters), and end a job that fails retryable at or above its cap as not retryable (category budget) instead of requeueing it; optionally pass the remaining budget in the claim answer so a provider can refuse a call past it. Keep the 422 for a post above the cap (Addition 7). TEST-DESIGNER cases: a job at its cap is not claimed; a retryable fail that reaches the cap ends failed with budget. Before G6 at the latest."
+      }
+    ],
+    "self_check": [
+      {
+        "command": "git clone -q -c core.autocrlf=false <repo> <scratch>/repo; git checkout 2de0037 (inside the clone); cd app; npm ci --no-audit --no-fund; node -v",
+        "output": "added 110 packages; v22.23.4"
+      },
+      {
+        "command": "git diff --name-only 978d0a0..2de0037 -- app | xargs git ls-tree 2de0037 | sha256sum (start and end)",
+        "output": "259b31b4ab2f9f1ec00ca5500a6aadf75967aebb3765c7b895c6f9e7e790953a both times; git status of the repository: only the untracked handoffs 03b and 04b; git status of the clone: clean after all probes"
+      },
+      {
+        "command": "node <scratch>/attacks/{server,worker,loop}-attack.mjs, abort.mjs, cfg.mjs, small.mjs <scratch>/repo/app (the step-03 scripts, unchanged)",
+        "output": "server 92/88 (see probe_counts), 'after done the last-epoch holder booked 0 more entries; ledger sum 0.020000 USD', '700 unknown-token requests from one address: 700 answered 429'; worker 54/54, 'a group-readable (0640) token file is refused', 'authorization=Bearer <KEY> x-api-key=(none)'; loop 14/14 (spendLeak OK); abort 'answer without id -> []'"
+      },
+      {
+        "command": "node <scratch>/../m2work-04/trials/rev-loop.mjs and <scratch>/../m2work-05a/trials/fix-{loop,server,worker,guard}.mjs on <scratch>/repo/app",
+        "output": "rev-loop T1 health probes 0, contact_lost 0; T2 0 ms; T3 100 s, 1 fail, unbooked_kept:unposted; fix-loop ALL OK (F3-a 115 s); fix-server ALL OK; fix-worker ALL OK; fix-guard 16 ok, 2 FAIL of its sh harness (qs [] on this PC), reproduced by hand instead"
+      },
+      {
+        "command": "sh <home>/bin/claude-guard (written by guardScript, home under <scratch>/work/h) twice in one second from orgs/o1/p with a CLAUDE.md",
+        "output": "exit 0 both, the real binary exec'd with the args; quarantine/20261129T202553Z-12400/0/CLAUDE.md and quarantine/20261129T202553Z-12410/0/CLAUDE.md; two guard.log lines"
+      },
+      {
+        "command": "node <scratch>/attacks/recheck-server.mjs <scratch>/repo/app",
+        "output": "ALL OK (20); INFO timing under the limit unknown 1.29 / revoked 1.23 ms; INFO F: attempt 2 claimed true, complete 0.2 -> 422, job leased attempts 2, ledger 1.400000 (F6)"
+      },
+      {
+        "command": "node <scratch>/attacks/recheck-worker.mjs <scratch>/repo/app",
+        "output": "ALL OK (13); INFO a /tmp token path is accepted (issue I3); INFO a ref of the closed form keeps its text (issue I4)"
+      },
+      {
+        "command": "cd <scratch>/repo/app; npx prettier --check .; npx eslint . --max-warnings 0; npx tsc --noEmit -p jsconfig.json; node scripts/check-public.js",
+        "output": "exit 0, 0, 0; check-public: app/public is clean"
+      },
+      {
+        "command": "git diff 978d0a0..2de0037 -- app | grep '^+' | grep -E <secret forms>; grep of spend.js for secrets, innerHTML, eval, storage; CR count of every changed file at 2de0037",
+        "output": "0 matches; 0 matches; no CR"
+      },
+      {
+        "command": "gh run list --limit 5 (read-only)",
+        "output": "no run for 2de0037 yet"
+      },
+      {
+        "command": "cd tools && npm run -s traces; npm run -s handoffs-check",
+        "output": "run after this result was written; exit codes in the final message to ORCH"
+      }
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "residual",
+        "text": "F2 as fixed bounds the answer, not the work: each unknown-token request still runs the HMAC, the worker lookup and the counter upsert (past the limit an upsert and a rollback), and all such requests of one address serialise on one rate_limits row, the same pattern as the login limits. It gives the 429 signal and a count; a real load bound needs an edge or platform limit. Name it with the M5 limits."
+      },
+      {
+        "id": "I2",
+        "kind": "note",
+        "text": "A revoked worker whose address is over the worker_unknown limit gets 429 instead of 401, so it does not learn it is revoked and keeps polling with Retry-After instead of exiting 4. Revocation stays effective (nothing is accepted). It needs another source of unknown or revoked tokens behind the same address (a NAT, the shared proxy address of a Node deployment behind a reverse proxy, or the bucket 'unknown')."
+      },
+      {
+        "id": "I3",
+        "kind": "note",
+        "text": "The place rule refuses secret files under SAI_WORKER_HOME only; a path under /tmp (the container's tmpfs) passes. The files are read once at the start, when /tmp is empty, and compose fixes the paths under /run/secrets/sai, so it is not reachable now; a later rule could require the read-only mount (for example the prefix /run/secrets/)."
+      },
+      {
+        "id": "I4",
+        "kind": "note",
+        "text": "spendRecordOf keeps a ref that matches the ledger form (letters, digits, . _ : -, up to 80 signs): such text is the ledger key and is posted to the server anyway; today's providers build it as msg:<API id> or a fixed form."
+      },
+      {
+        "id": "I5",
+        "kind": "for DOC-UPDATER / TEST-DESIGNER",
+        "text": "As Addition 8 says: security-invariants row 23 gains 'within the per-address limit'; tests for the fix of F6 if ORCH takes it; the fixer's fix-guard sh cases need the pwd -P form of the work folder and a matching spawn cwd on Windows."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

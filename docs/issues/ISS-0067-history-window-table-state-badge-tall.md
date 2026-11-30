@@ -1,6 +1,6 @@
 # ISS-0067 — Окно «Просмотр истории»: в таблице работы плашка «сервер перезапускался, события не записывались» стоит в ячейке 129×65 px в четыре строки
 
-Серьёзность: LOW. Статус: open. Найдено: ISSUE-FIXER (прогон `ISS-0062-20261013-01`, шаг 1, I4 (б)); измерено UAT-RUNNER (шаг 8d) и RELEASE-VALIDATOR (шаг 9) при приёмке критерия 14 REQ-042; заведено DOC-UPDATER (шаг 10), 2026-10-13. Пункт планки: Q3 (вид). Требования: REQ-008 (окно «Просмотр истории»), REQ-042 (критерий 14 — допуск соблюдён).
+Серьёзность: LOW. Статус: closed, 2026-11-30, won't fix (decisions/0140). Найдено: ISSUE-FIXER (прогон `ISS-0062-20261013-01`, шаг 1, I4 (б)); измерено UAT-RUNNER (шаг 8d) и RELEASE-VALIDATOR (шаг 9) при приёмке критерия 14 REQ-042; заведено DOC-UPDATER (шаг 10), 2026-10-13. Пункт планки: Q3 (вид). Требования: REQ-008 (окно «Просмотр истории»), REQ-042 (критерий 14 — допуск соблюдён).
 
 ## Что не так
 
@@ -19,3 +19,7 @@
 ## Маршрут
 
 ISSUE-FIXER → CODE-DESIGNER → CODE-DESIGN-VALIDATOR → TEST-DESIGNER → TEST-DESIGN-VALIDATOR → CODE-FIXER → TEST-RUNNER → RELEASE-VALIDATOR → DOC-UPDATER → RELEASE-FINALIZER. После REQ-036 или вместе с ним, по решению ORCH.
+
+## Закрыто
+
+Закрыто 2026-11-30T02:39:23Z (время с часов), прогон `M2WORK-20261129-01` (WF-02, шаг 10, DOC-UPDATER), как «won't fix (decisions/0140)»: по `decisions/0140` пункт 5 местный инструмент Pixel Office (`tools/src/pixel-office/`) больше не развивается, ничего не удалено. Why: the badge is in the history window table of the local Pixel Office page; the tool is no longer developed. Nothing was changed and there is no regression test; the text above stays as the record. If the tool is developed again, this point is opened again under a new number.
