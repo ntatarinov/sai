@@ -1823,6 +1823,58 @@ test("TX-14 every wrk_ key and the two adm_act_worker_ keys have ru, kk and en v
     for (const lang of ["ru", "kk", "en"])
       assert.ok(String(t[k][lang]).trim().length > 0, `${k}.${lang} is empty`);
   }
+  // The texts of the second wording round, word for word (decisions/0142 Addition 15, F1-F9): the line under
+  // the key, the lead, the two modes, the label of the password field of switching off with the worker's
+  // name, where it works, the active state, and the en text of a worker never seen.
+  assert.equal(
+    t.wrk_token_next.ru,
+    "Как запустить программу с этим ключом, расскажем в одном из следующих обновлений Sai. А пока сохраните ключ в надёжном месте, например в менеджере паролей.",
+  );
+  assert.equal(
+    t.wrk_lead.ru,
+    "Программа-исполнитель выполняет работу ИИ-агентов на вашем компьютере или сервере. Каждой программе нужен свой ключ доступа.",
+  );
+  assert.equal(
+    t.wrk_mode_fake.ru,
+    "Тестовый ИИ (без оплаты, ответы-заготовки)",
+  );
+  assert.equal(t.wrk_mode_api.ru, "Настоящий ИИ (платно, за ваш счёт)");
+  assert.equal(t.wrk_off_password.ru, "Пароль, чтобы отключить «{name}»");
+  assert.equal(t.wrk_isolation_host.ru, "на вашем оборудовании");
+  assert.equal(t.wrk_state_active.ru, "Включён");
+  assert.equal(t.wrk_seen_never.en, "Never");
+  // The mode of a new worker on the admin page is one group of two radio buttons, and the one checked when the
+  // page opens is the test mode without charge, whose label is the text of wrk_mode_fake (its static ru text
+  // equal to the module); the other is the paid mode with the text of wrk_mode_api.
+  const admin = fs.readFileSync(path.join(APP, "public/admin.html"), "utf8");
+  /** @param {string} tag the attributes of one tag, by name */
+  const attrsOf = (tag) =>
+    Object.fromEntries(
+      [...tag.matchAll(/([\w-]+)(?:\s*=\s*"([^"]*)")?/g)].map((m) => [
+        m[1],
+        m[2] ?? "",
+      ]),
+    );
+  const radios = [...admin.matchAll(/<input\b([^>]*)>/g)]
+    .map((m) => attrsOf(m[1]))
+    .filter((a) => a.type === "radio");
+  assert.deepEqual(
+    radios.map((a) => [a.name, a.value, Object.hasOwn(a, "checked")]),
+    [
+      ["worker-mode", "fake", true],
+      ["worker-mode", "api", false],
+    ],
+  );
+  const labels = [...admin.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label\s*>/g)]
+    .map((m) => ({ ...attrsOf(m[1]), text: m[2].replace(/\s+/g, " ").trim() }))
+    .filter((l) => radios.some((a) => a.id === l.for));
+  assert.deepEqual(
+    labels.map((l) => [l.for, l["data-t"], l.text]),
+    [
+      ["worker-mode-fake", "wrk_mode_fake", t.wrk_mode_fake.ru],
+      ["worker-mode-api", "wrk_mode_api", t.wrk_mode_api.ru],
+    ],
+  );
   // Every such key that the admin page, its script or the journal script names is a key of the module.
   for (const rel of [
     "public/admin.html",

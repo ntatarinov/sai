@@ -120,6 +120,22 @@ test("WRK-1 setup and login; the section «Программы-исполните
 
   // 3. «Создать» a fake worker with the password: the token is shown once, with its note.
   await page.fill("#worker-name", "Тестовый исполнитель");
+  // The mode is one group of two radio buttons with their own texts, and the test mode without charge is the
+  // one checked when the page opens (decisions/0142 Addition 15, F3).
+  assert.equal(
+    await page.locator('input[type="radio"][name="worker-mode"]').count(),
+    2,
+  );
+  assert.equal(await page.isChecked("#worker-mode-fake"), true);
+  assert.equal(await page.isChecked("#worker-mode-api"), false);
+  assert.equal(
+    norm((await page.textContent('label[for="worker-mode-fake"]')) ?? ""),
+    "Тестовый ИИ (без оплаты, ответы-заготовки)",
+  );
+  assert.equal(
+    norm((await page.textContent('label[for="worker-mode-api"]')) ?? ""),
+    "Настоящий ИИ (платно, за ваш счёт)",
+  );
   // the mode is two radio buttons (decisions/0142 Addition 15: its texts wrap on a phone, never cut)
   await page.check("#worker-mode-fake");
   await page.fill("#worker-password", ADMIN.password);
@@ -187,10 +203,77 @@ test("WRK-1 setup and login; the section «Программы-исполните
   );
   await lint("workers listed");
 
+  // 4b. «Отмена» closes the form and sends nothing: the typed password is emptied, the note under the list is
+  // back, the worker stays active with its button. Every request that is not a GET is written down from here to
+  // the DELETE of step 5, so a request that the cancel sent late is counted too.
+  /** @type {string[]} */
+  const sent = [];
+  /** @param {import("playwright-core").Request} r */
+  const watch = (r) => {
+    if (r.method() !== "GET")
+      sent.push(`${r.method()} ${new URL(r.url()).pathname}`);
+  };
+  page.on("request", watch);
+  await page.click(`button[data-revoke="${id}"]`);
+  await shown(page, "#worker-off-password");
+  await page.fill("#worker-off-password", ADMIN.password);
+  await page.click("#worker-off-cancel");
+  assert.equal(await page.locator("#worker-off").isHidden(), true);
+  assert.equal(await page.inputValue("#worker-off-password"), "");
+  await shown(page, "#workers-note");
+  assert.equal(await page.locator(`button[data-revoke="${id}"]`).count(), 1);
+  assert.equal(
+    await page
+      .locator(
+        `#workers-rows [data-worker="${id}"] [data-t="wrk_state_active"]`,
+      )
+      .count(),
+    1,
+  );
+  assert.equal(await page.locator("#worker-off-done").isHidden(), true);
+
   // 5. «Отключить» on the row opens the form under it; the password there: a DELETE of js/api.js with the CSRF
   // and the re-auth headers.
   await page.click(`button[data-revoke="${id}"]`);
   await shown(page, "#worker-off-password");
+  // In the form the question comes first, then the warning that it cannot be undone, then the password field
+  // labelled by the worker's name (decisions/0142 Addition 15, F4/F5); the note under the list is hidden while
+  // the form is open, so the warning is not shown twice.
+  assert.equal(
+    norm((await page.textContent("#worker-off-warn")) ?? ""),
+    "Отключённый исполнитель сразу теряет доступ. Включить его снова нельзя: программе понадобится новый ключ.",
+  );
+  assert.equal(
+    norm((await page.textContent('label[for="worker-off-password"]')) ?? ""),
+    "Пароль, чтобы отключить «Тестовый исполнитель»",
+  );
+  assert.equal(
+    await page.evaluate(() => {
+      const at = (/** @type {string} */ s) => document.querySelector(s);
+      const before = (
+        /** @type {Element | null} */ a,
+        /** @type {Element | null} */ b,
+      ) =>
+        a !== null &&
+        b !== null &&
+        // 4 is DOCUMENT_POSITION_FOLLOWING: b comes after a in the page
+        (a.compareDocumentPosition(b) & 4) !== 0;
+      const ask = at("#worker-off-ask");
+      const warn = at("#worker-off-warn");
+      const label = at('label[for="worker-off-password"]');
+      const field = at("#worker-off-password");
+      return (
+        before(ask, warn) &&
+        before(warn, label) &&
+        before(label, field) &&
+        warn !== null &&
+        !warn.hasAttribute("hidden") &&
+        warn.getBoundingClientRect().height > 0
+      );
+    }),
+    true,
+  );
+  assert.equal(await page.locator("#workers-note").isHidden(), true);
   // The password is asked in the form under that row: the form stands in the list right after the row (or in
   // its stacked cell at the phone width), holds its own password field and asks about this worker by name.
   const place = await page.evaluate((w) => {
@@ -224,6 +307,12 @@ test("WRK-1 setup and login; the section «Программы-исполните
     page.click("#worker-off-submit"),
   ]);
   assert.equal(revoked.status(), 200);
+  page.off("request", watch);
+  // «Отмена» sent nothing: the only requests other than a GET since step 4b are those of this submit
+  assert.deepEqual(sent, [
+    "POST /api/auth/reauth",
+    `DELETE /api/admin/workers/${id}`,
+  ]);
   const headers = revoked.request().headers();
   assert.ok(headers["x-sai-csrf"], "the CSRF header");
   assert.ok(headers["x-sai-reauth"], "the re-auth header");
@@ -252,6 +341,8 @@ test("WRK-1 setup and login; the section «Программы-исполните
     "Исполнитель «Тестовый исполнитель» отключён: его ключ больше не работает.",
   );
   assert.equal(await page.locator("#worker-off").isHidden(), true);
+  // with the form closed the note under the list is shown again
+  await shown(page, "#workers-note");
   await lint("worker revoked");
 
   // 6. The journal lists both actions in plain words, not «Другое действие».
@@ -301,6 +392,41 @@ test("WRK-1 setup and login; the section «Программы-исполните
   assert.deepEqual(problemsOf(env, srv.origin), []);
   clearReports(env);
 
+  // 6b. The journal does not wait for the names of the workers: while the answer of the list of the workers is
+  // held back, the rows are drawn with the kind and the eight signs; when the list comes, the rows already drawn
+  // take the worker's name (decisions/0142 Addition 15, the bullet on the journal).
+  /** @type {() => void} */
+  let release = () => {};
+  const held = new Promise((done) => {
+    release = () => done(undefined);
+  });
+  const workersList = (/** @type {URL} */ u) =>
+    u.pathname === "/api/admin/workers";
+  const hold = async (/** @type {import("playwright-core").Route} */ route) => {
+    await held;
+    await route.continue();
+  };
+  await page.route(workersList, hold);
+  await page.reload();
+  await shown(page, "#rows li");
+  assert.deepEqual(await workerTargets(), [
+    `Исполнитель ${id.slice(0, 8)}`,
+    `Исполнитель ${id.slice(0, 8)}`,
+  ]);
+  release();
+  await page.waitForFunction(
+    () => document.querySelector("#rows [data-worker-target]") === null,
+    null,
+    { timeout: 15000 },
+  );
+  assert.deepEqual(await workerTargets(), [
+    "Исполнитель «Тестовый исполнитель»",
+    "Исполнитель «Тестовый исполнитель»",
+  ]);
+  await page.unroute(workersList, hold);
+  assert.deepEqual(problemsOf(env, srv.origin), []);
+  clearReports(env);
+
   // 7. The list of the workers cannot be read (the test makes its answer a 500): the journal still shows its
   // rows, a worker row keeps the kind and the first eight signs of the id, and no error line is shown.
   await page.route(
@@ -320,6 +446,61 @@ test("WRK-1 setup and login; the section «Программы-исполните
   ]);
   assert.equal(norm((await page.textContent("#err")) ?? ""), "");
   await lint("journal without the names");
+
+  // 8. The form of switching off closes as soon as the switch-off succeeds, before the list is read again: a
+  // second worker, made with the mode checked by default (fake), is switched off while the list read after the
+  // DELETE answers a 500; the form is closed all the same, the sentence names that worker and the error line
+  // says what went wrong.
+  await page.unrouteAll({ behavior: "wait" });
+  await page.goto(`${srv.origin}/admin.html`);
+  await shown(page, "#workers-list");
+  await page.fill("#worker-name", "Второй исполнитель");
+  await page.fill("#worker-password", ADMIN.password);
+  const [second] = await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        r.url() === `${srv.origin}/api/admin/workers` &&
+        r.request().method() === "POST",
+    ),
+    page.click("#worker-create"),
+  ]);
+  assert.equal(second.status(), 201);
+  const made = await second.json();
+  assert.equal(made.mode, "fake");
+  const id2 = /** @type {string} */ (made.id);
+  await shown(page, `button[data-revoke="${id2}"]`);
+  await page.click(`button[data-revoke="${id2}"]`);
+  await shown(page, "#worker-off-password");
+  await page.fill("#worker-off-password", ADMIN.password);
+  await page.route(
+    (u) => u.pathname === "/api/admin/workers",
+    (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "server_error" }),
+      }),
+  );
+  const [revoked2] = await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        r.url() === `${srv.origin}/api/admin/workers/${id2}` &&
+        r.request().method() === "DELETE",
+    ),
+    page.click("#worker-off-submit"),
+  ]);
+  assert.equal(revoked2.status(), 200);
+  await shown(page, "#worker-off-done");
+  assert.equal(
+    norm((await page.textContent("#worker-off-done")) ?? ""),
+    "Исполнитель «Второй исполнитель» отключён: его ключ больше не работает.",
+  );
+  assert.equal(await page.locator("#worker-off").isHidden(), true);
+  assert.equal(
+    norm((await page.textContent("#err")) ?? ""),
+    "Что-то пошло не так на нашей стороне. Попробуйте позже.",
+  );
+  await page.unrouteAll({ behavior: "wait" });
 
   assert.deepEqual(found.lines(), []);
   assert.deepEqual(problemsOf(env, srv.origin, "/api/admin/workers"), []);

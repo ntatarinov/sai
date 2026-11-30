@@ -1,0 +1,83 @@
+{
+  "handoff_id": "step03f-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "03f",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M2WORK-20261129-01/step-03f-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-08d-frontend-dev-words2.json (the round: texts, radio buttons for the mode, the audit names filled in within 5 s, the form closing after switch-off, focus kept, one WRK-1 line)",
+      "decisions/0142 Addition 15 and the bullets after it",
+      "the diff: git diff aa22ca1 -- app (working tree against the last commit; it also holds the 08b round and the 06e test checks — judge 08d, and the whole for regressions)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-03f-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "a fresh reader (08e) and TEST-DESIGNER (06f) work at the same time; do not use a browser"
+    ]
+  },
+  "task": {
+    "description": "WF-02, SECURITY-REVIEWER narrow check of the second wording round 08d of task M2.4: the radio buttons send the same mode values and the default is still the free test mode; the switch-off form still re-authenticates (password, code on totp_required) and sends DELETE with the CSRF and re-auth headers; the key still shown once and never stored; the audit name fill-in after 5 s cannot write HTML or leak; the one changed WRK-1 line keeps its strength; comments true. Read the code; repeat on a copy in <scratch> without a browser (tsc, eslint, prettier, check-public, a stand-in on the touched tests). PASS or FAIL with numbered findings. result.status COMPLETED. Be short. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T01:40:48Z",
+  "started_at": "2026-11-30T01:41:14Z",
+  "completed_at": "2026-11-30T01:49:35Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-30T01:49:00Z",
+    "verdict": "PASS",
+    "summary": "PASS, no blocking finding (two Low, optional). Map of surfaces. The 08d change is admin.html, js/admin/admin.js, js/admin/admin-audit.js, shared/i18n/texts.js and a comment in server/routes/admin-workers.js: goes to the browser, holds a secret (the one-time access key, the typed password and code), comes from outside (the answers of GET /api/admin/workers and of DELETE). The two test files (workers.test.js, texts.test.js) are no surface; read for strength. The server file changed by a comment only (the diff of admin-workers.js is the section name in the header); no route, storage, secret store or outgoing call changed. Items. Q7 applicable, met: the key lives only in code#worker-token (textContent) and the copy button reads it back from there; no storage, address, cookie, history or console call in admin.js or admin-audit.js (grep, 0 hits); the new line under the key (wrk_token_next) is a fixed text and holds no value; the secret search over the diff and over all of app/public finds nothing (no key-shaped value, no connection string, no private-key header). Q8 applicable, met: the audit page's one extra read, GET /api/admin/workers, is behind meta.admin (uniform 404 for everyone else) and is made only after me() says platform_admin; the view has no token hash (listWorkers); no id from the page goes to the server except the path of the DELETE, which the server checks by itself. Q9 not applicable: no query in the change. Q10 applicable, met: every call goes through call(), which never throws (network error = db_unavailable, a non-JSON body = {}); readWorkerNames has its own time limit (NAMES_WAIT_MS 5000, the timer cleared when the answer comes first, a late answer dropped) and checks the shape (answer.ok, Array.isArray, typeof id and name); a failed or late read leaves the kind and eight signs; the audit list is drawn without waiting (Promise.all of the two reads), so a hanging list of workers delays nothing; after a successful DELETE the form closes before the list is read again. Q11 not applicable: no server-side outgoing request, the pages call only their own origin. R3 not applicable (decision 0033). R2 not applicable (not Pixel Office). Specific points of the task. (a) Radios: the two inputs have name worker-mode, values fake and api, fake has checked; the script reads form.elements.namedItem('worker-mode').value, which is exactly the checked radio, so the request carries the same 'fake'/'api' as the select did; the server still takes only the enum ['api','fake'] (routes/admin-workers.js, unchanged). The default is the free test mode. (b) Switch-off form: the submit handler calls revoke(pending); confirmPassword(offSecrets) sends the form's own password to POST /api/auth/reauth with the purpose worker_token, and on totp_required opens its own code row, keeps the password and asks again with the code; then DELETE /api/admin/workers/<encoded id> through call() with the x-sai-csrf header (from me(), as before) and the x-sai-reauth header; an empty password says wrk_need_password and sends nothing; fields are emptied after the answer, on Cancel and on every opening of the form (so another worker's button never reuses a typed password); busy(true) disables the form's buttons (they are inside #workers-rows), so the Enter key cannot send twice; the form has method post, no name on the hidden username field, preventDefault, the same pattern as worker-form; the id in the text of the question is the one in pending, so the name the admin reads is the worker the DELETE goes to. (c) The key is shown once and never stored: unchanged logic (token.textContent only, no storage), the new sayDone(null) on creation only hides the other sentence. (d) Audit name fill-in: the name from the server list reaches the page only through frame.say (fill() then textContent) and el(..., {text}); no innerHTML, insertAdjacent, outerHTML, document.write or eval in the changed scripts (grep, 0 hits); the attribute data-worker-target carries the id and is read by getAttribute (a querySelectorAll on a fixed selector, no selector built from data); replaceWith swaps one node for one node; ids and names go into a Map (safe for __proto__ and constructor); a name cannot leak anywhere: it is shown only to the platform admin who made the worker. 150 probes of fill() (the five {name} texts x ru/kk/en x 10 hostile names: markup, dollar patterns, {name}, __proto__, constructor, a 100000-letter name, RLO and NUL, a closing script tag, quotes and a backslash) against my own oracle (split/join): 0 mismatches; a 5-million-letter name fills in 2 ms (no ReDoS); a missing value keeps the placeholder. (e) The one changed WRK-1 line keeps its strength: before, selectOption('fake') on a select whose default was already fake; now check('#worker-mode-fake') on a radio that is already checked; neither asserts the mode sent, so nothing is weaker (the test never asserted it; TEST-DESIGNER 06f may pin it). Every other WRK-1 assertion of the base is kept (re-auth, 200, headers, storage and address checks, journal); 06f has added more in the working tree. (f) Comments: the header of admin.js (the form under the row, the sentence under the list, the note shown only with a row and no open form, the focus kept on a width change), the header of admin-audit.js (one read, no waiting, 5 s limit, kind and eight signs kept) and the comment of admin-workers.js are true to the code. The two Low of 03e are closed: the audit list is no longer held back by the names (Promise.all and a limit), and the form closes before the list is read again. Table of items: Q7 met; Q8 met; Q9 not applicable; Q10 met; Q11 not applicable; R3 not applicable; R2 not applicable.",
+    "findings": [
+      {
+        "id": 1,
+        "severity": "Low",
+        "place": "app/public/js/admin/admin.js, draw(), the first block (pending = null when the worker is no longer active)",
+        "item": "Q7 (display only)",
+        "text": "When draw() closes the switch-off form because its worker is no longer on the list as active (for example switched off in another tab and the list read again), it does not empty the password field of the form; the typed password stays in the hidden field until the next opening, which empties it. Only the admin's own password in the admin's own page, no other reader; not blocking.",
+        "fix": "Optional: call clearSecrets(offSecrets) in that branch."
+      },
+      {
+        "id": 2,
+        "severity": "Low",
+        "place": "app/public/admin.html, #worker-mode-fake / #worker-mode-api",
+        "item": "Q10 (display only)",
+        "text": "A browser may restore the last chosen radio on a reload (Firefox keeps form state), so the paid mode can come back checked instead of the free default; the old select behaved the same. The state is visible, the label says «платно, за ваш счёт», and the server only creates a record: nothing is charged by it. Not a regression, not blocking.",
+        "fix": "Optional: autocomplete=\"off\" on the form or the two radios, so the free mode is always the one checked on load."
+      }
+    ],
+    "changes": [],
+    "self_check": [
+      "Start: the working tree equals commit a441295 for the five code files (ORCH committed 08b and 08d while I started; git diff aa22ca1 -- app is the same set). sha256 (first 8 hex) at the start and at the end, identical: admin.html 74ebd33a, admin.js 62d3a86b, admin-audit.js 2c170c68, texts.js bcddda5f, admin-workers.js 631e9a64. The two test files changed during my check because TEST-DESIGNER 06f works at the same time (workers.test.js 2050819c to 69696bac, texts.test.js 1dd67fd4 to b0c0ee14); I re-ran them in their last version.",
+      "Copy: git clone -c core.autocrlf=false at aa22ca1 into <scratch>/repo, cd app && npm ci, the seven changed app files copied in. From <scratch>/repo/app with Node 22: npx prettier --check . exit 0 (all files formatted); npx eslint . --max-warnings 0 exit 0; npx tsc --noEmit -p jsconfig.json exit 0; node scripts/check-public.js 'app/public is clean' exit 0; node scripts/vendored.js exit 0. After the test files changed: prettier --check test, eslint and tsc again exit 0.",
+      "Stand-in harness on the copy (no browser, no server, no port): forbidden-words.test.js 10/10, m2-pages.test.js 5/5, public-pages.test.js 7/7, check-public.test.js 3/3 pass; texts.test.js 14/14 pass in its last version. With the first version I copied (hash 1dd67fd4) TX-14 was red on the real admin.html: its label regex looked for the closing tag </label> but prettier writes it as </label, a new line, > in the two radio labels, so the list of labels was empty. 06f has since changed the file and the last version is green; I report it so ORCH knows the first version of 06f was not green on the real page.",
+      "Searches: key-shaped values, connection strings and private-key headers over the diff and over app/public: no hit. innerHTML, insertAdjacent, outerHTML, document.write, eval, localStorage, sessionStorage, console., document.cookie, replaceState, pushState over admin.js and admin-audit.js: 0 hits.",
+      "Hostile-input probe <scratch>/probe.mjs on the real fill() and the real TEXTS of the copy: 150 probes, 0 mismatches against the split/join oracle; 5 million letters in 2 ms; Map keys __proto__ and constructor safe.",
+      "Read in full: the diffs of admin.html, admin.js, admin-audit.js, texts.js, admin-workers.js and both test files; api.js send, call, reauthToken, mountFrame say/clear; dom.js el and fill; routes/admin-workers.js; the 03e result; decisions/0142 Addition 15.",
+      "cd tools && npm run -s traces -> exit 0; npm run -s handoffs-check -> exit 0 (run after this result was written)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Not run here: any real-browser flow (no browser by the task, one browser at a time); 08d's own run of the flow is its claim. My PASS rests on reading the code, the copy's tools, the stand-in harness and the probes. The width behaviour (390 px wrap, the focus on a width change) is a display matter for the fresh reader and the design reviewers, not judged here."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "The kk texts are drafts (ISS-0127) and are not judged here. The TEST-DESIGNER 06f test files changed in the working tree while I checked; that is not a finding on 08d, and the last versions are green in the stand-in."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
