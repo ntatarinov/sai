@@ -1,0 +1,132 @@
+{
+  "handoff_id": "step02c-lane-a-M3SPEC-20261130-01",
+  "run_id": "M3SPEC-20261130-01",
+  "workflow_id": "WF-01",
+  "step": "02c",
+  "from_agent": "ORCH",
+  "to_agent": "REQ-VALIDATOR",
+  "file": "handoffs/M3SPEC-20261130-01/step-02c-req-validator-lane-a.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3SPEC-20261130-01/step-02b-req-validator-lane-a.json (your pass-2 FAIL: G1, G2, G3) and step-02-req-validator-lane-a.json (pass 1)",
+      "handoffs/M3SPEC-20261130-01/step-01c-req-analyst-lane-a.json (the second rework: finding -> change, the guard tests found, I1-I5; <scratch>/../m3spec-01ac/bound2.mjs)",
+      "decisions/0143 Additions 1 and 3 and the bullets after them (the limits 40 000 code points of text and 56 000 bytes taken)",
+      "docs/requirements.yaml REQ-122 and REQ-123 (read whole), REQ-124 (reads REQ-123's bound and canonical.js)",
+      "app/test/** and tools/test/** at main 56387b5"
+    ],
+    "base_tag": "base/M3SPEC-20261130-01",
+    "rework_of": "handoffs/M3SPEC-20261130-01/step-02b-req-validator-lane-a.json",
+    "write_set": [
+      "handoffs/M3SPEC-20261130-01/step-02c-req-validator-lane-a.json (result only)"
+    ],
+    "parallel_work_now": [
+      "REQ-VALIDATOR lane-bc checks REQ-124/REQ-125 now (no writes)"
+    ]
+  },
+  "task": {
+    "description": "WF-01 step 2, REQ-VALIDATOR pass 3 — the LAST (a FAIL stops the run and goes to the owner, decisions/0079 item 4) — of REQ-122 and REQ-123. Judge strictly but call blocking only what would make a correct build impossible or a criterion unverifiable; put the rest as Low findings the design fixes. Check G1 (recompute the bound yourself with a script from the block's limits: every accepted body renders at most 40 000 because the validator refuses longer renders; at-bound accepted, one more refused; the 56 000-byte canonical limit fits the 65 536-byte requests), G2 (search app/test and tools/test again for any enumerating guard still missing), G3 (no UPDATE, DELETE or TRUNCATE of any spec_versions row outside the purge, tested), and that nothing that passed in passes 1-2 broke. PASS or FAIL with numbered findings. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T16:49:40Z",
+  "started_at": "2026-11-30T16:49:41Z",
+  "completed_at": "2026-11-30T16:57:12Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "checked_at": "2026-11-30T16:55:43Z",
+    "summary": {
+      "overall": "PASS: G1, G2 and G3 of pass 2 are fixed in substance, nothing that passed in passes 1-2 broke, and all six items (а)-(е) pass. Two Low, non-blocking findings (H1, H2) for the code design. The blocks were read whole from the file (REQ-122 and REQ-123, the region from lane A's header comment of REQ-122 to the line before lane C's header comment, 738 lines, sha256 8a5da4ba…, equal to the author's my_region_after), not from the author's summary; code facts read on main 56387b5 (= base/M3SPEC-20261130-01).",
+      "а_checkability": "Passed. G1: the bound now holds by construction — the validator checks the canonical size first, every other rule next and renders last, refusing a render over 40 000 code points; my own script (<scratch>/check3.mjs, built from the block's limits only) confirms the test of criterion 3 can be built for any render form: 532 texts, sum of per-text limits 118 720, canonical structure 9 425 bytes; with a render overhead h >= 1 (render = h + total for `a` texts) the at-bound body (b) has total 40 000 - h and canonical 49 425 - h bytes, and its +1 twin keeps total <= 40 000 and canonical <= 56 000, so it is refused by the render rule exactly as the criterion says (checked for h = 1, 532, 10 656, 20 000, 39 468); the (c) bodies stop by the canonical size for LF, CR, tab and backslash (2 bytes each in JSON, total 23 553) and by the total for `<` and `*` (40 000), all within the other rules (text-rules.js FORBIDDEN allows U+0009-U+000D; no trim rule); the enum values are named and picked by a rendered test against the design's literals. Criterion 2's 56 001-byte body of U+1F600 has about 11 644 text code points (total and per-text limits kept), so it is refused by the size rule only; its total case (40 001 `a`, canonical 49 426 bytes) is refused by the total rule. Every other criterion unchanged from pass 2 and still names its test and command.",
+      "б_consistency": "Passed. G2: my own search of app/test (110 .js files) and tools/test — the files naming the tables of 0003/0004, every literal route key, every enumerating constant (*TABLES, *GRANTS, *CODES, *KINDS, MIGRATIONS, MASKED, *_FILES, *_PAGES, *_KEYS, RATE_LIMITS, WORKER_FILES), literal counts, CASES maps and realRoutes users — finds no red guard missing from the rows: RT-1 (`tenant` :379), RLS-2 update-proof list (:419), RLS-5, IS-1/IS-2 literal counts 2 (:972, :992), canonical()/MASKED, CS-1 CASES, WSC-3 kinds (:534), WPC-3/api-stub ANSWERS (:42) are all named. Not red and correctly left out: auth-reauth RA-5 (CASES of reauth-marked routes; ARCH §13 marks no interview or ТЗ route re-auth, only allow-ai, which the block excludes), node-main UNIT_FILES (a presence list of REQ-108/109 files), migrate MIGRATIONS/db.js/db-verify-pg/migrate-pg/rehearsal-seeds (read the folder at test time), db-verify.test.js TABLES (own schema), fixtures/jobs.js TEST_KINDS (spreads the real KINDS), MG-6 SCHEMA_GRANTS, texts/forbidden-words local literal tables. tools/test reads no file of app/. G3: the description and criteria 1, 7, 8 and 14 make spec_versions and approvals insert-only for every role with the purge DELETE as the one exception, in the exact form of the idea_versions trigger of 0003 (UPDATE, DELETE, TRUNCATE; RLS-6 is the model), tested in pg (c1 proposed and approved, owner role and sai_app; c14 inside and outside the purge) and in int (c8 every ТЗ route leaves every version row byte-equal); the approval state lives only in approvals (decisions/0143, the bullet after Addition 4, I3). REQ-124 reads the bound, canonical.js and the no-context mode consistently (its lines on schema.js, render.js and the 40 000 + 1 case).",
+      "в_dependencies": "Passed, unchanged: the id/title/owner/status/depends_on and original_request lines of both blocks are byte-equal to my pass-2 copy (41 lines, sha256 7d51c323… in both).",
+      "г_size": "Passed, unchanged: one result per block, built together as task M3.2; the rework adds rules, rows and cases, no new independent result.",
+      "д_quality_bar": "Passed. Personal data: the purge removes interviews, turns, every ТЗ version and approvals, audit rows stay (REQ-122 c15, REQ-123 c14). Q8, Q10, Q7, Q9 unchanged; nothing needs real AI or money; no word lowers the bar.",
+      "е_owner_words": "Passed, unchanged: original_request byte-equal to the state that passed in pass 1 (hash above); the G3 rule now carries «Каждая версия должна сохраняться» of that source.",
+      "g1_g2_g3": "G1 fixed (render rule last, at-bound and +1 provable for any render form, enum values named, six characters tested). G2 fixed (rows (18)-(24), row (8) corrected, nothing red left unnamed by my search). G3 fixed (insert-only spec_versions with the purge exception, pg and int tests)."
+    },
+    "findings": [
+      {
+        "id": "H1",
+        "requirement": "REQ-123",
+        "item": "б",
+        "severity": "Low",
+        "blocks": false,
+        "place": "REQ-123 description «The canonical form at most 56 000 bytes (… so that the edit request with a reason of 2 000 code points … stay within the request limit BODY_LIMIT 65 536 …: their envelopes measure at most 8 035 and 8 008 bytes)»",
+        "what": "The edit envelope was measured with a reason of 2 000 four-byte characters. text-rules.js allows U+000B (vertical tab), and JSON.stringify writes it as \\u000b, six bytes per code point: a reason of 2 000 U+000B is 12 000 bytes, so an edit with a 56 000-byte body and such a reason is about 68 123 bytes, over BODY_LIMIT 65 536, and would be refused 413 although both parts are valid. No criterion is made impossible (no criterion sends the largest body with such a reason). The worker's complete is fine (my envelope 5 593 bytes, 61 593 with a 56 000-byte result). The jsonb guard of criterion 1 is fine (1 334 separators, 57 334 at most).",
+        "needed": "The code design closes it (for example the reason refuses U+000B and U+000C, or the edit route's limit or the canonical limit is set from the worst escaped reason) and corrects the sentence; the reason's length unit (code points, as the size limits) can be named at the same time."
+      },
+      {
+        "id": "H2",
+        "requirement": "REQ-123",
+        "item": "а",
+        "severity": "Low",
+        "blocks": false,
+        "place": "REQ-123 criterion 3, «a body text holding `#`, `*`, `<script>` and a line break rendered so that it starts no heading, no list item and no tag», and part (c)",
+        "what": "Texts may hold a carriage return (text-rules.js), and Markdown treats a lone CR and CRLF as line endings too, but the safe-render case names only «a line break». Part (c) also means every ТЗ text, titles and option labels included, must pass every non-render rule with LF, CR and tab in it (a refusal must name the render rule), so the design cannot make titles single-line without changing the criterion.",
+        "needed": "The code design's test lists LF, CR and CRLF in the safe-render case, and the design states that line breaks are allowed in every ТЗ text (or the criterion is amended before the build if the design wants single-line titles)."
+      }
+    ],
+    "self_check": [
+      {
+        "check": "file integrity at the start and at the end",
+        "command": "git rev-parse HEAD base/M3SPEC-20261130-01; sha256sum docs/requirements.yaml; sed -n <lane A header>,<line before lane C header>p | sha256sum; git diff -U0 base/M3SPEC-20261130-01 -- docs/requirements.yaml | grep '^@@'",
+        "output": "HEAD = tag = 56387b5f3d7576b28002fa935a246efefa939d19. Start: 20282 lines, whole file 61585846…, region 19166-19903 (738 lines) 8a5da4ba4819ca8757e6414b8bfc4e7c3a01eeeeacc74b1136c3fd7530d8b4f2. End: 20309 lines, whole file 15fe2402… (REQ-124 above my region grew by 27 lines, another lane, issue I2), region 19193-19930 still 8a5da4ba… (byte-equal). Against the tag the file has one hunk only, the append after line 18772 (no other block changed)."
+      },
+      {
+        "check": "fixed fields and structure",
+        "command": "awk over the id/title/owner/status/depends_on/original_request lines of my pass-2 copy <scratch>/../m3spec-02ab/region.yaml and of the current region; indents, tabs, CR, criteria count",
+        "output": "41 lines, 7d51c323… in both; indents 0/2/4/6/8 plus the one 9-space line of step 01; no tab, no CR; 15 + 14 criteria."
+      },
+      {
+        "check": "the limits recomputed (G1), my own script from the block's limits",
+        "command": "node <scratch>/check3.mjs (Node v22.23.4)",
+        "output": "texts 532; sum of per-text limits 118720; canonical structure 9425 bytes; separators 1334; JSON bytes per code point: a,<,* 1; LF,CR,tab,\\,FF 2; U+1F600 4; VT 6; jsonb worst 57334; edit envelope U+1F600 reason 8123 -> 64123 ok, VT reason 12123 -> 68123 OVER (H1), FF 4123 ok; complete envelope 5593 -> 61593; at-bound/+1 twin within total and canonical for h = 1, 532, 10656, 20000, 39468; 56001-byte U+1F600 body about 11644 code points; (c) stops: LF/CR/tab/\\ at 23553 (canonical), < and * at 40000 (total)."
+      },
+      {
+        "check": "the guard search (G2)",
+        "command": "grep -rl for the 0003/0004 table names; grep for literal route keys per file; grep for enumerating constants; grep for literal counts; read RA-5 of auth-reauth.test.js, UNIT_FILES of node-main.test.js, IS-1/IS-2 (:960-993), RT-1 (:379), rls.test.js :419, worker-start-checks :534, api-stub :42, migrate MIGRATIONS/SCHEMA_GRANTS, db-verify TABLES, fixtures/jobs.js TEST_KINDS; tools/test for app/ references",
+        "output": "every red list is a row of REQ-122 (1)-(24) or REQ-123 (1)-(5); the files outside the rows are not red (listed in б_consistency); tools/test names `app` only as an element id and a key of the office server."
+      },
+      {
+        "check": "G3 facts",
+        "command": "grep -rniE truncate app/db/migrations app/test",
+        "output": "0002 and 0003 refuse UPDATE, DELETE and TRUNCATE for every role (idea_versions DELETE only under app.purge_org); RLS-4 and RLS-6 are the model the block cites."
+      },
+      {
+        "check": "commands of the criteria that can run now",
+        "command": "grep -rnI 'Claude Code' app/public app/server app/worker",
+        "output": "prints nothing, exit 1 (REQ-122 c8, a regression guard). Every other command checks code this work creates; by decisions/0110, 0127, 0129 no npm run check, node --test or e2e was run."
+      },
+      {
+        "check": "traces and handoffs-check",
+        "command": "cd tools && npm run -s traces; npm run -s handoffs-check (Node v22.23.4)",
+        "output": "before writing this result: traces 3368 files, 0 traces, exit 0; handoffs-check 1783 files, 0 violations, exit 0; run again after writing (reported in the final message to ORCH)."
+      }
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "The task names no expected verdict (AP-018 not touched). The verdict comes from the blocks, my own greps and my own script."
+      },
+      {
+        "id": "I2",
+        "kind": "DISCREPANCY",
+        "text": "context.parallel_work_now says lane-bc only reads the file, but REQ-124 (above my region) grew by 27 lines during this check (20282 -> 20309 lines). My region is byte-equal at the start and the end; ORCH should confirm who writes REQ-124 now (the analyst's I1 of step 01c reported the same)."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "H1 and H2 are for the code design of M3.2; neither makes a criterion unverifiable or a correct build impossible."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
