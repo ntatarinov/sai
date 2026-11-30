@@ -103,3 +103,21 @@ do $$ begin
     grant select, insert on public.user_consents to sai_app;
   end if;
 end $$;
+
+do $$ begin
+  if to_regclass('public.workers') is not null then
+    grant select, insert, update on public.workers to sai_app;
+  end if;
+end $$;
+
+do $$ begin
+  if to_regclass('public.jobs') is not null then
+    grant select, insert, update on public.jobs to sai_app;
+  end if;
+end $$;
+
+do $$ begin
+  if to_regclass('public.spend_ledger') is not null then
+    grant select, insert on public.spend_ledger to sai_app;
+  end if;
+end $$;

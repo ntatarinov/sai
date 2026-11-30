@@ -1,0 +1,247 @@
+{
+  "handoff_id": "step02-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "02",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M2WORK-20261129-01/step-02-backend-dev.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M2WORK-queue-worker.md (commit 7d66162; THE design: build exactly it; section 3 is the file list and order; section 10 the sub-steps; section 4 interfaces; sections 5-6 failure paths and protection; section 9 and 9.1 the guards that must stay green)",
+      "decisions/0142 with Additions 1-4 (ORCH's answers: the spend rules (a)-(d), refused requests counted, the logger, the fail-closed worker)",
+      "docs/requirements.yaml REQ-118 and REQ-119 (as amended at step 01a)",
+      "the gate handoffs step-01b, step-01d, step-01f of handoffs/M2WORK-20261129-01/ (step-01f Low findings 1-3 are for the worker sub-steps W, not yours)",
+      "docs/workflows/WF-02-development.md step 2; .claude/agents/backend-dev.md; docs/anti-patterns.md AP-178 … AP-187",
+      "the code on main 6f80008: app/server, app/db, app/test (the style and the helpers to reuse)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "every file of sub-steps B1-B6 of section 10 (owner B in section 3), and only those",
+      "handoffs/M2WORK-20261129-01/step-02-backend-dev.json (result only)"
+    ],
+    "parallel_work_now": [
+      "FRONTEND-DEV step 02 admin-workers writes app/public/shared/ai/*, app/public/js/api.js, texts.js, admin.html, js/admin/admin.js, js/admin/admin-audit.js (F1-F2); you may import public/shared/ai/* by the interface of design section 4.7 — if a file is not there yet, read the design, do not write it"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 2, BACKEND-DEV, task M2.4, the SERVER part: write the files of sub-steps B1-B6 of design section 10 in that order (B1 the HTTP contract first: errors.js with WORKER_CODES, because FRONTEND-DEV reads it), exactly as the design and decisions/0142 Additions 1-4 say: migration 0004 with the epoch column of spend_ledger, grants, the rehearsal fixture, withWorker, the job and worker stores, services/workers.js and services/jobs.js (claim filter, demo rule, lease epochs, fencing, sweep, heartbeat with control, complete/fail, idempotency (org_id, key), spend rules (a)-(d), poll hints with the Sai-Next-Poll-Ms header on 204, kill switch fail closed), config allowFake refused with NODE_ENV=production, worker-mw (one 401, the worker rate count in its own short transaction T1 before T2), routes/worker.js, routes/admin-workers.js (re-auth to create, digest only, revoke), the route table, docs/security-invariants.md rows 20-24. The worker package (W1-W6) is a later step: do NOT write app/worker, the Dockerfile, compose, app.yml or package.json now. No test file (TEST-DESIGNER writes them at step 5): name in result, per sub-step, the existing tests you expect red and why (section 10 table; a red test not in it is a stop: report it). Prove what you can with your own scripts under <scratch> on a copy of your tree (npm ci in the copy's app/; PGlite: 0004, grants, RLS, the claim filter, the spend rules (a)-(d), the fence, the sweep, the kill switch, the T1/T2 count; the routes through app.fetch in-process: token create with re-auth, claim 200/204 with the header, heartbeat, complete twice, fail, spend replay, revoke then 401, admin routes anonymous -> uniform 404). prettier --check, eslint and tsc over app/ from the copy. Verify traces 0, handoffs-check 0, no machine path, no secret, LF. In result: artifacts_out, per sub-step what was done and proved, expected red tests, must_be_proved_on_github, any divergence from the design (a needed one goes to ORCH first). result.status COMPLETED. Be thorough: this is the path that will later carry money and customer text. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T17:57:39Z",
+  "started_at": "2026-11-29T17:57:42Z",
+  "completed_at": "2026-11-29T18:34:10Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "WF-02 step 2, BACKEND-DEV, task M2.4, the server part of REQ-118: sub-steps B1-B6 of design section 10 written in order, exactly by docs/design/M2WORK-queue-worker.md (commit 7d66162) and decisions/0142 Additions 1-4. B1 the HTTP contract (errors.js with the four codes and WORKER_CODES, schema.js kinds int/list/json, keys.js labels worker and lease, rate-limit.js limit worker 600/60 s keyed by the worker id, auth-mw.js takesPipeline skips worker rows); B2 migration 0004 (workers, jobs, spend_ledger with the epoch column, the audit actions), the three grant blocks, the rehearsal seed, the audit actions and the details key mode; B3 withWorker and the two stores (S1-S10, the worker statements); B4 services/workers.js (create, list, revoke, workerTransaction: the one withWorker call) and services/jobs.js (enqueue, claim with the sweep, heartbeat with control, complete with the done replay, fail with the server's retry rule, bookSpend by the rules (a)-(d), the poll hints, checkSpend), config allowFake refused with NODE_ENV=production, node-main passing it, .env.example; B5 the worker pipeline (T1 counts and commits, T2 does the work, one 401), routes/worker.js W1-W5 (204 with Sai-Next-Poll-Ms), routes/admin-workers.js A1-A3 (re-auth worker_token, digest only, revoke), the route table (37 rows) and the dispatch of worker rows in app.js before takesPipeline; B6 rows 20-24 of docs/security-invariants.md. No test file, no app/worker, Dockerfile, compose, app.yml or package.json. Proved on copies of this tree under <scratch> with my own scripts: 54 PGlite checks (0004, grants, RLS, seeds, withWorker, cascade), 173 in-process checks through app.request of the real createApp (tokens, authentication, the filter, the kill switch, fencing, sweep, complete twice, fail, the spend rules (a)-(d) in the steps of F30, poll hints, the T1/T2 count over 600 refused requests, revoke, ALLOW_FAKE, the database failing), six mutants each turned the trial red; prettier, eslint and tsc over app/ exit 0 after every sub-step except the B4 boundary (issue I3). Expected red tests and the design's two list gaps are in issues I1-I3.",
+    "changes": [
+      {
+        "file": "app/server/http/errors.js",
+        "section": "4.5, B1",
+        "text": "ERROR_STATUS gains lease_lost 409, invalid_output 422, invalid_spend 422, invalid_category 422 (the ErrorCode typedef follows); new frozen list WORKER_CODES of the 15 codes of 4.5; AUTH_CODES unchanged (31)."
+      },
+      {
+        "file": "app/server/http/schema.js",
+        "section": "4.1, B1",
+        "text": "field kinds int {min, max} (a safe integer in range; -0 stored as +0), list {values, min, max} (distinct strings of values), json {type object|array, minItems?, maxItems?} (the raw value, unchecked); the existing kinds unchanged. minItems is my reading of W5's «json array 1-20» (issue I5)."
+      },
+      {
+        "file": "app/server/auth/keys.js",
+        "section": "C5, B1",
+        "text": "MAC_LABELS gains worker and lease; the comment names them."
+      },
+      {
+        "file": "app/server/http/rate-limit.js",
+        "section": "4.4.2, B1",
+        "text": "LimitName and LIMITS gain worker (600 per 60 000 ms); SUBJECT_LIMITS gains worker (the key is the worker id, not an address)."
+      },
+      {
+        "file": "app/server/http/auth-mw.js",
+        "section": "C1, B1",
+        "text": "takesPipeline is false for a row with meta.worker true; the PipelineRoute meta typedef's rateLimit gains worker."
+      },
+      {
+        "file": "app/db/migrations/0004_jobs.sql (new)",
+        "section": "4.2.1-4.2.3, B2",
+        "text": "audit_log_action_check dropped and added with the 22 actions of 0003 plus worker.create and worker.revoke; workers (11 columns, mode api|fake, isolation host, token_hash 64-hex unique); jobs (22 columns, the checks of 4.2.2, unique (org_id, id) and (org_id, idempotency_key), (org_id, project_id) → projects on delete cascade, the leased and done checks, three indexes); spend_ledger (12 columns with epoch ≥ 1, unique (job_id, ref) without the epoch, both keys on delete cascade, index (org_id, created_at)); row security enabled and forced with one policy each for sai_app (platform and worker admitted). No now() default, no grant."
+      },
+      {
+        "file": "app/db/grants.sql",
+        "section": "4.2.4, B2",
+        "text": "three static blocks guarded by to_regclass: workers select, insert, update; jobs select, insert, update; spend_ledger select, insert."
+      },
+      {
+        "file": "app/test/fixtures/rehearsal/0004_jobs.sql (new)",
+        "section": "4.2.5, B2",
+        "text": "fixed test values: 2 workers (fake and api, host, token_hash repeat('7'|'8', 64), created by the seeded owner user), 3 interview_turn jobs (queued and done of the owner project, failed of the client project; keys seed:1-3, cap 1.5, payloads of the schema with «Seed idea»; the done one result {\"kind\":\"done\"} and demo true; done and failed at lease_epoch 1 with the worker of their mode), 2 spend rows at epoch 1 (fake scripted 0; api claude-sonnet-5-5 0.01). No 0002 or 0003 table touched, no e-mail, no key shape."
+      },
+      {
+        "file": "app/server/services/audit.js",
+        "section": "4.6.1, G29, B2",
+        "text": "ACTIONS gains worker.create and worker.revoke; DETAILS gains mode (api or fake)."
+      },
+      {
+        "file": "app/server/db/tx.js",
+        "section": "4.3, B3",
+        "text": "withWorker(db, fn, opts) = the file's run with org \"\" and role worker; the header comment names withTenant, withPlatform, withWorker and switchToTenant and says no code moves a worker transaction to other settings."
+      },
+      {
+        "file": "app/server/db/job-store.js (new)",
+        "section": "4.6.2 S1-S10, B3",
+        "text": "sweepExpired (S1, skip locked; build interrupted, last attempt failed, else queued at now + 30 s × 2^(attempts-1); worker and epoch kept), claimOne (S2, one UPDATE over a sub-select for update of j2 skip locked limit 1 with the whole filter, the kill switch «distinct from jsonb false» and the lease from the parallel arrays kinds/leaseMs), renewLease (S3, full fence; RETURNING also reads the kill switch: halt), lockLease (S4, for update; also returns attempts, max_attempts, org_id, project_id, which fail and the spend inserts need), finishDone (S5, keeps lease_token_hash), finishFail (S6), insertSpend (S7, epoch stored, on conflict (job_id, ref) do nothing returning id), readLastEpoch (S8, no status predicate), insertJob (S9, ai_allowed read in the INSERT … SELECT; the existing job by (org_id, key) only while ai_allowed; explicit parameter casts), pollFacts (S10). Every text a constant with bound parameters."
+      },
+      {
+        "file": "app/server/db/worker-store.js (new)",
+        "section": "4.6.3, B3",
+        "text": "insertWorker, listWorkerRows (no token_hash, newest first, 100), revokeWorkerRow (where revoked_at is null, returning revoked_at), findLiveWorker, touchWorker, setWorkerVersions."
+      },
+      {
+        "file": "app/server/services/workers.js (new)",
+        "section": "4.6.1, C5, C6, B4",
+        "text": "createWorker (swk_ + 32 random bytes base64url, stores only mac('worker', token), audit worker.create with details {mode, reauth_id}, returns the token once), listWorkers, revokeWorker (null for not a uuid, unknown or already revoked; audit worker.revoke {reauth_id}), workerTransaction (the one call of the worker helper; a missing, unknown or revoked token throws 401 auth_required; LiveWorker {id, mode, isolation host, createdAt}). revokeWorker takes keys (issue I4)."
+      },
+      {
+        "file": "app/server/services/jobs.js (new)",
+        "section": "4.6.1, 4.6.2, C2, C7-C14, B4",
+        "text": "enqueue (TypeError before any statement for an unregistered kind, a payload validatePayload refuses, a key outside 1-200 characters, a non-uuid id; null when ai_allowed is false), nextPollMs (3000 busy, 60000 after 600 000 ms idle since max(worker created, last finished), else 30000), claim (sweep, versions, kinds ∩ registry, 204 for an empty intersection or no row, 200 {job {id, kind, org_kind, attempt, payload}, lease_token, epoch, lease_expires_at, next_poll_ms}), heartbeat (sweep, fenced renewal, halt under the kill switch), complete (done with the same lease → 200 without a write; live lease → validateResult, demo = mode, checkSpend, fenced done with demo from the mode, spend booked), fail (live lease, RETRYABLE ∪ NOT_RETRYABLE else 422, checkSpend, requeue only for a retryable category with attempts left at now + max(30 s × 2^(attempts-1), retry_after_s), fenced, spend booked), bookSpend (rules (a)-(d) by S8, checkSpend, replays not counted), checkSpend (pure, 4.6.1). Every refusal thrown before the first write; the four new codes are thrown only here."
+      },
+      {
+        "file": "app/server/config.js",
+        "section": "4.8, B4",
+        "text": "Config.allowFake = ALLOW_FAKE \"1\" and NODE_ENV test; any set ALLOW_FAKE with NODE_ENV=production → ConfigError E_CONFIG_TEST_ONLY «ALLOW_FAKE is refused when NODE_ENV=production»."
+      },
+      {
+        "file": "app/server/node-main.js",
+        "section": "4.8, B4",
+        "text": "createApp gets jobs: {allowFake: config.allowFake}."
+      },
+      {
+        "file": "app/.env.example",
+        "section": "4.8, B4",
+        "text": "ALLOW_FAKE= and the worker names SAI_APP_URL, SAI_WORKER_MODE, SAI_WORKER_HOME, SAI_WORKER_TOKEN_FILE, SAI_ANTHROPIC_API_KEY_FILE, SAI_MODEL, SAI_WORKER_CONCURRENCY, SAI_WORKER_IDLE_EXIT_MIN, each empty; no refused name listed."
+      },
+      {
+        "file": "app/server/http/worker-mw.js (new)",
+        "section": "4.4.2, C1, C4, B5",
+        "text": "bearerOf (exactly `Bearer swk_` + 43 base64url, else null); runWorkerPipeline: 401 auth_required with no statement, 503 server_config / db_unavailable, one deadline startedAt + txDeadlineMs for both transactions; T1 = workerTransaction + countRequest(worker) and commit; T2 = workerTransaction again, touchWorker, 415, the strict body, the handler. Never reads a cookie, CSRF, Origin or a session; no lazy cleanup; only AUTH_CODES literals (RT-6 scans http/)."
+      },
+      {
+        "file": "app/server/routes/worker.js (new)",
+        "section": "4.4.1 W1-W5, 4.4.3, B5",
+        "text": "five POST rows with meta {worker true, session false, rateLimit worker}; bodies: claim {version form, claude_version? form, kinds list of KIND_NAMES 1-4}; heartbeat {lease_token 43 b64url, epoch int 1-2147483647}; complete {+ result json object, demo bool, spend json array ≤ 20}; fail {+ category ^[a-z_]{1,40}$, retry_after_s? int 0-3600, spend json array ≤ 20}; spend {epoch, spend json array 1-20}. A 204 answer carries the header Sai-Next-Poll-Ms."
+      },
+      {
+        "file": "app/server/routes/admin-workers.js (new)",
+        "section": "4.4.1 A1-A3, 4.4.3, B5",
+        "text": "GET /api/admin/workers (the list), POST /api/admin/workers (reauth worker_token; {name text 1-60, mode enum api|fake, isolation? enum host}; 201 {id, token, mode, isolation}), DELETE /api/admin/workers/:id (reauth worker_token; 404 not_found for not a uuid, unknown, revoked; 200 {ok, revoked_at}); meta admin true, session true, rateLimit user."
+      },
+      {
+        "file": "app/server/routes/index.js",
+        "section": "4.4.1, B5",
+        "text": "the table ends with adminWorkerRoutes then workerRoutes({...auth, jobs}) (37 rows); deps.jobs defaults to {kinds: KINDS, allowFake: false}; RouteMeta.rateLimit gains worker; the comments say which pipeline a row takes."
+      },
+      {
+        "file": "app/server/app.js",
+        "section": "C1, 4.4.2, B5",
+        "text": "AppDeps.jobs {kinds?, allowFake?}; jobs = {kinds ?? KINDS, allowFake === true} passed to the route table; a row with meta.worker true is dispatched to runWorkerPipeline before takesPipeline; its 204 is written as c.body(null, 204, {Sai-Next-Poll-Ms}); tag.actor may be worker; the catch of both pipelines is one function refused (same mapping as before: HttpError with Retry-After, DbError → 503 or 500)."
+      },
+      {
+        "file": "docs/security-invariants.md",
+        "section": "О15, G21, B6",
+        "text": "rows 20 (WK-2), 21 (JOB-13), 22 (JOB-4), 23 (WA-1), 24 (WSC-1); the header names the design."
+      }
+    ],
+    "self_check": [
+      "Everything ran on copies of this tree under <scratch> (fresh git clone -c core.autocrlf=false of the repository at 7d66162, npm ci in app/, my files and FRONTEND-DEV's app/public files as they stood copied in), Node v22.23.4 first on PATH. No npm run check, no cd app && npm run, no node --test, no tools test script, no e2e, no port bound (app.request in-process only), no model call.",
+      "Static, full tree with FRONTEND-DEV's files: npx prettier --check . → «All matched files use Prettier code style!»; npx eslint --max-warnings 0 . → exit 0, no output; npx tsc --noEmit -p jsconfig.json → exit 0, no output.",
+      "Per sub-step, cumulative copy (<scratch>/steps): F files only → prettier ok, tsc ok; +B1 → prettier ok, eslint ok, tsc ok; +B2 → ok, ok, ok; +B3 → ok, ok, ok (and trial-db ALL OK on that state); +B4 → prettier ok, eslint ok, tsc FAIL «server/node-main.js(86,7): error TS2353: … 'jobs' does not exist in type 'AppDeps'» (with node-main.js left at the base the B4 state is tsc 0: issue I3); +B5 → ok, ok, ok (trial-app ALL OK on that state); +B6 → ok, ok, ok.",
+      "trial-db.mjs (PGlite, the real runner): «ALL OK», 54 checks: migrate applies 0001-0004; the column lists of workers (11), jobs (22), spend_ledger (12) equal 4.2 in ordinal order; no now() default; worker mode owner-local, subscription, \"\" → 23514; isolation container 23514; token_hash unique 23505; job status, kind, non-object payload, done without result, queued with result, leased without lease columns, payload over 262 144 bytes → 23514; a job of org A on B's project 23503; a second (org, key) 23505 and the same key in another org accepted; spend (job_id, ref) twice 23505, also with another epoch; epoch 0, usd -1, a bad ref 23514; a spend row of another org's job 23503; relrowsecurity/relforcerowsecurity true for jobs and spend_ledger, false for workers, one policy each to {sai_app}; tables with org_id audit_log, idea_versions, invites, jobs, org_members, projects, spend_ledger; sai_app grants jobs INSERT,SELECT,UPDATE, spend_ledger INSERT,SELECT, workers INSERT,SELECT,UPDATE; the audit check holds 24 actions; sai_app delete from jobs, spend_ledger, workers and update of spend_ledger, platform_settings → 42501; a spend insert as sai_app under worker settings works (identity, no sequence grant); inside withWorker {role worker, org_id \"\", current_user sai_app}, afterwards gone; a worker sees both organisations; under withTenant(A) no row of B and an insert of B's job 42501; deleting B's projects removes its jobs and spend rows by cascade; the 0003 prefix with the real grants file applies with no new table and then the full set applies 0004 only; the four seeds apply in order (workers 2, jobs 3, spend 2, one done demo job, both spend rows at the jobs' last epoch), the 0004 seed holds no e-mail and no key shape, every seeded payload passes validatePayload and the done result validateResult.",
+      "trial-rehearsal.mjs: 0001-0003 migrated and seeded, then the real runner applies [\"0004_jobs.sql\"], the 0004 seed applies, 20 tables, none empty, exit 0.",
+      "trial-app.mjs (the account harness of app/test/fixtures/auth.js driven by my script with a stand-in test context; routes through app.request of the real createApp on PGlite, injected clock; a test registry that also holds build): «ALL OK», 173 checks, among them: A1-A3 anonymous and member → 404 byte-equal to an unknown /api address; A2 refusals (no re-auth, owner-local, container, unknown mode, unknown key, empty name, 61 characters, a control sign) with every table unchanged and the re-auth token unspent; another purpose 403; 201 with ^swk_[A-Za-z0-9_-]{43}$, isolation host, Cache-Control no-store, exactly four keys; the used re-auth token 403; workers.token_hash = mac('worker', token); no table and no log line holds the token, its tail, hex, base64 or base64url forms; one audit row worker.create {mode, reauth_id}; A1 newest first without token_hash. Every worker route → the same 401 bytes for no header, Bearer x, an unknown token, `bearer`, two spaces, a longer token and a session cookie; a worker token on /api/auth/me = anonymous; an unknown token stores no count. Claim: fake → the owner's job (epoch 1, attempt 1, lease now + 60 s, next_poll_ms 3000, the job's own payload only, row leased with mac('lease', token)), never the customer's (204 with Sai-Next-Poll-Ms, no body, no content type); api → the ai-on customer's jobs, never the ai-off one; spec_draft never; an org_id key and six bad claim bodies → 400 bad_body; text/plain → 415; not JSON → 400 bad_json; a host api worker claims the owner's build with lease now + 180 s and never the customer's; kill switch true, \"weird\", null, {} → 204 with the header, nothing leased, jobs unchanged; heartbeat halt under it, continue with jsonb false. Heartbeat: continue with now + 60 s; stale epoch, another worker's token, a wrong lease token, a non-uuid id, A's lease on B's job → 409 exactly {\"error\":\"lease_lost\"} with the row's sha256 unchanged; five bad epoch/token bodies → 400; at exactly lease_expires_at = now → 409 and still leased; complete and fail on an expired unswept lease → 409 unchanged. Complete: 8 bad results → 422 invalid_output and nothing stored; demo false from a fake worker → 422; 9 bad spend entries and 1e400 → 422 invalid_spend, nothing booked; 21 entries → 400; complete → 200 {\"ok\":true}, done, demo from the mode, token hash kept; again (another result and spend) → the same 200 bytes, row sha256 unchanged, one spend row at epoch 1; fail and heartbeat on the done job → 409. Fail: nonsense → 422 invalid_category unchanged; above the cap → 422 invalid_spend; network at attempt 1 → requeued at now + 30 s, category stored, token and expiry null, worker and epoch kept, spend booked; refused → failed; not due yet → 204; after 30 s epoch 2; rate_limited with retry_after_s 120 at attempt 2 → now + 120 s; network at attempt 3/3 → failed. Spend, the steps of F30: A epoch 1 booked 1, again 0 (one row); B on A's epoch 409; epoch 0 400; empty list 400; usd 0.5 on fake 422; after the sweep A's epoch 1 booked 1; A re-claims (epoch 2): epoch 1 → 409; the ref of epoch 1 at epoch 2 → booked 0, one row, epoch 1; one new + one booked + the new again → booked 1; after done epoch 2 books twice; B epoch 2 → 409; A epoch 1 after done → 409; B after its failed → booked 1; A on j2 never held → 409; an unknown job → 409; every 409 and 400 with every table but rate_limits unchanged; the ledger rows hold the epochs they were booked for. Sweep: max_attempts → failed timeout; an expired build → interrupted by the heartbeat's sweep and never claimed again. Poll: 30000 idle, 60000 ten minutes later, 3000 with a queued job of the filter. T1/T2: 600 refused requests (409, 422, 400 mixed) each grew the worker's rate_limits count by 1 with every other table unchanged; the 601st, a valid claim → 429 rate_limited, Retry-After 60, count stays 600, nothing leased; another worker not limited; worker log lines carry actor_kind worker and the route pattern only. Revoke: without re-auth 403; non-uuid and unknown id 404 with the re-auth token unspent; 200 {ok, revoked_at}; one audit row worker.revoke {reauth_id}; the next claim → the same 401 bytes; a second revoke 404 with no row; A1 shows revoked_at. allowFake: a fake worker takes the ai-on customer job, never the ai-off one; purgeOrg removes the customer's jobs and spend rows; withTenant(off) sees its own rows only. Database: a failing adapter → claim and complete 503 db_unavailable, the job row byte-equal after the recovery, the repeated complete succeeds once; a silent adapter → claim 503 after 4003 ms. No user GET route answers a planted payload text. readConfig: ALLOW_FAKE 1 or 0 with production → E_CONFIG_TEST_ONLY; 1 with test → true; 1 without NODE_ENV, unset with test, 1 with development → false. parseBody int/list/json on 24 values as 4.1 says; -0 → +0.",
+      "Mutants on the copy (each applied alone, the trial re-run, the file restored): M66 (count removed from T1) → 4 FAIL (600 refused requests not counted, no 429); M76 (S8 only for status leased) → 6 FAIL (rule (d)); M27 (kill switch only jsonb true) → 5 FAIL («weird», null, {}); M40 (complete clears lease_token_hash) → 3 FAIL (the replay); M21 (fake branch without the owner rule) → 46 FAIL. M49 (store demo from the body) → 0 FAIL: equivalent here, because a body demo that differs from the mode is refused 422 before the write (issue I6).",
+      "guards.mjs (copied forms of the guard rules, not the test files): RT-6's forms over its scanned files find only bad_encoding of http/body.js (the test's own readText exception); admin-workers.js answers no code outside AUTH_CODES; worker.js, jobs.js, workers.js answer auth_required, invalid_category, invalid_output, invalid_spend, lease_lost, all in WORKER_CODES ∪ AUTH_CODES (G4); ENV-1's reader forms over server/, api/, scripts/: unlisted [], with a value [], ALLOW_FAKE read and listed.",
+      "table.mjs: the real table (with the demo) has 37 rows; worker true exactly for the five worker rows; every meta frozen with six keys and every row exactly method, path, meta, handler; 25 non-GET rows; the reauth rows are the five of before plus POST and DELETE /api/admin/workers; the non-GET rows with session false are POST /api/demo/result and the five worker routes; the five worker rows have rateLimit worker, outside the base literal RATE_LIMITS (RT-1, RT-7).",
+      "Greps in the repository: grep -rnE 'withWorker\\(' app/server → app/server/db/tx.js:86 and app/server/services/workers.js:152 only; grep -rn 'child_process' app/server → nothing; the six worker files name no switchToTenant, withTenant or withPlatform; the four new codes stand only in services/jobs.js and errors.js (and one comment of routes/worker.js).",
+      "Secrets, paths, endings over my 23 files: no swk_ token text, key shape, long base64 or password value; no path of this computer and no name of another project; LF only, a final newline in each.",
+      "cd tools && npm run -s traces → «traces: файлов проверено 3266, следов 0, пропущено 77», exit 0, before and after this result was written; cd tools && npm run -s handoffs-check after this result was written → «handoffs-check: файлов проверено 1737, нарушений 0, исключений использовано 110 из 110», exit 0."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "EXPECTED_RED",
+        "text": "Existing tests I expect red, by sub-step, read from their assertions (not run; decisions/0110). B1: none. B2: MG-1 (int/migrate.test.js TABLES 17 → 20, G13), MG-6 (APP_GRANTS, G13), pg RLS-2 and RLS-3 (fixture() has no jobs and spend_ledger rows, which tenantTables now reads, G12), RLS-5 (the least-grants table, G12); RLS-1 green (count 7 ≥ 5); SEED-1 green with the 0004 seed; fixtures/auth.js TABLES misses the new tables (G14, no test red). B3: none. B4: none (ENV-1 green: ALLOW_FAKE is listed and the worker names are listed with empty values). B5: RT-1 (G2: worker true for W1-W5, the admin map lacks A1-A3; and G1: rateLimit worker is outside RATE_LIMITS), RT-7 (see I2), CS-1 (G5: no case for A2, A3), IS-4 and IS-5 (G6: canonical throws «no canonical request» for A1-A3, W1-W5), PM-1 and PM-2 (G7: no golden rows), RA-5 (G8: no case for A2, A3). Green and checked: IS-1 (the suite takes tenant rows only, count 2; table 37 ≥ 29), RT-2, RT-5, CS-2, CS-4, INV-x route loops (every worker route answers 401, A2 and A3 403 without re-auth), TP-x, the DBC, SQL-1, IB and VD-2 rules on the server files. B6: SI-1 (G21: rows 20-24 name test files that T writes at step 5)."
+      },
+      {
+        "id": "I2",
+        "kind": "DISCREPANCY",
+        "text": "A red test outside the design's section 10 row: RT-7 (app/test/unit/route-table.test.js, «RT-7 a plan belongs to a tenant row …») runs assert.deepEqual(metaFindings(rows), []) over the real table, and metaFindings reports «rateLimit worker» for the five worker rows (table.mjs: the five rows' rateLimit is outside the base literal RATE_LIMITS). The B5 row names RT-1 (G2) but not RT-7. The cause and the fix are already in the design: guard row G1 («RATE_LIMITS: the seven values → plus \"worker\"») is one literal that RT-1, RT-2 and RT-7 share, so T1 turns RT-7 green with no code or design change. The rule «a red test not in the row is a stop» is reported here instead of stopping, because every file of B1-B6 was already written and the red has no other cause; ORCH decides whether section 10's B5 row is amended (RT-7 by G1)."
+      },
+      {
+        "id": "I3",
+        "kind": "DISCREPANCY",
+        "text": "Section 10 puts node-main.js in B4 and app.js in B5, but the one line of node-main.js (createApp({… jobs: { allowFake: config.allowFake } })) needs AppDeps.jobs of app.js: a snapshot at the B4 boundary fails tsc with «server/node-main.js(86,7): error TS2353: Object literal may only specify known properties, and 'jobs' does not exist in type 'AppDeps'» (measured on <scratch>/steps; with node-main.js at the base the B4 state is tsc 0). No snapshot was made at B4; the final tree and the B5 state are tsc 0. For a later build the line belongs to B5 (with app.js)."
+      },
+      {
+        "id": "I4",
+        "kind": "DISCREPANCY",
+        "text": "Design 4.6.1 writes revokeWorker(q, { id, adminId, reauthId, ip, now }); the audit writer needs the HMAC of keys.js for the client address (appendAudit ctx.mac), so the function is revokeWorker(q, keys, { … }), the form of createWorker(q, keys, { … }). Other small readings, not behaviour changes: S4 (lockLease) also returns attempts, max_attempts, org_id and project_id (fail computes the requeue from them and the spend inserts need the organisation and project); S3 (renewLease) reads the kill switch in its own RETURNING (the heartbeat's control) instead of a separate statement; S10's last_done is computed over the filter without the kill switch, busy with it (C13 says «kill switch off» for busy)."
+      },
+      {
+        "id": "I5",
+        "kind": "DISCREPANCY",
+        "text": "4.1's json kind lists {type, maxItems?, optional?}, while 4.4.3 W5 says «spend: json array 1-20». To keep the count a shape rule (400 bad_body, as the other shape errors), the json kind also takes minItems? (W5 uses minItems 1; W3 and W4 none, so an empty spend list is allowed there). An empty list on /spend answers 400 bad_body (trial-app). TEST-DESIGNER's BODY-W1 table may include it."
+      },
+      {
+        "id": "I6",
+        "kind": "INFO",
+        "text": "M49 («the server stores demo from the body») is equivalent with this code: complete refuses with 422 whenever the body's demo differs from the worker's mode, before any write, so the stored value is the same either way (trial: 0 FAIL). JOB-20 (the 422) is what catches a server that trusts the flag; TEST-DESIGN-VALIDATOR may want a mutant that drops the demo check instead."
+      },
+      {
+        "id": "I7",
+        "kind": "FOR_NEXT_STEPS",
+        "text": "Not provable on this PC, named for the GitHub run (must_be_proved_on_github): the claim race on a real Postgres pool (skip locked), the identity insert and the parameter types of node-postgres on Postgres 17, the rehearsal job with pg_dump/restore, the 4.9 s deadline with pg's COMMIT limit, the 204 over the Node server of node-main (in-process app.request proved Hono's path). The worker package W1-W6 is the later step; step-01f's Low findings 1-3 belong to it."
+      }
+    ],
+    "must_be_proved_on_github": [
+      "pg job: CR-1…CR-3 (20 parallel claimers over a pool get 20 distinct jobs; one 200 and one 204 on one job; 20 parallel spend posts of one (job, ref) book one row) — PGlite serialises transactions, so the skip-locked claim was not raced here.",
+      "pg job: JPG-1…JPG-6 on Postgres 17 (column lists, checks, the key without the epoch, RLS flags, schema_migrations, the cascade and sai_app's 42501 on DELETE), RLS-1…RLS-5 after G12, migrate-pg — the same rules measured here on PGlite only; in particular the identity insert of spend_ledger as sai_app without a sequence grant and the untyped parameters of node-postgres in the INSERT … SELECT of S9 and the array parameters of S2, S3, S10.",
+      "migration-rehearsal job: the restored 0003 copy takes 0004 as the newest migration and its seed, and «Every table of B has a row» (measured here in-process on PGlite, trial-rehearsal).",
+      "check job (unit + int) after T's guard edits and new tests: the counts of 7.4 (unit 221, int 219), # fail 0; JOB-26's 503 within 5 s and the repeated complete; WA-3's 600 refused requests and the 429; the expected reds of I1 and I2 green.",
+      "e2e job: WRK-1 through the real Node server of node-main (the 204 with Sai-Next-Poll-Ms and the DELETE of A3 over HTTP, not only through app.request).",
+      "SECURITY-REVIEWER and REVIEWER (step 3, 4) read this range before the tests; the grep criteria of REQ-118 c2 and c13 are re-run by RELEASE-VALIDATOR."
+    ],
+    "prototype": "<scratch> (outside the project): tree/ — a fresh clone of the repository at 7d66162 with npm ci in app/, my files and FRONTEND-DEV's app/public files copied in by sync.sh; steps/ — a second clone where the sub-steps B1-B6 were added one after the other with prettier, eslint and tsc after each; trials/ — trial-db.mjs, trial-rehearsal.mjs, trial-app.mjs, guards.mjs, table.mjs and their *.out, the mutant outputs mut-*.out; ed-app.py, ed-b4.py (the edit scripts of app.js, config.js, node-main.js, .env.example), fill-result.mjs (this result). Nothing of it is copied into Sai.",
+    "artifacts_out": [
+      "app/server/http/errors.js",
+      "app/server/http/schema.js",
+      "app/server/auth/keys.js",
+      "app/server/http/rate-limit.js",
+      "app/server/http/auth-mw.js",
+      "app/db/migrations/0004_jobs.sql",
+      "app/db/grants.sql",
+      "app/test/fixtures/rehearsal/0004_jobs.sql",
+      "app/server/services/audit.js",
+      "app/server/db/tx.js",
+      "app/server/db/job-store.js",
+      "app/server/db/worker-store.js",
+      "app/server/services/workers.js",
+      "app/server/services/jobs.js",
+      "app/server/config.js",
+      "app/server/node-main.js",
+      "app/.env.example",
+      "app/server/http/worker-mw.js",
+      "app/server/routes/worker.js",
+      "app/server/routes/admin-workers.js",
+      "app/server/routes/index.js",
+      "app/server/app.js",
+      "docs/security-invariants.md"
+    ]
+  }
+}

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
@@ -79,6 +80,57 @@ const classOf = (status) =>
   status >= 200 && status < 300 ? "2xx" : String(status);
 
 /**
+ * A fake worker planted by SQL: its id and token (the token's HMAC stored, computed here from the pepper).
+ * @param {import("../fixtures/auth.js").AuthHarness} h
+ * @param {string} createdBy
+ */
+async function plantWorker(h, createdBy) {
+  const token = `swk_${crypto.randomBytes(32).toString("base64url")}`;
+  const rows = await h.sql(
+    "insert into workers (name, mode, isolation, token_hash, created_by, created_at) values ('Canon worker', 'fake', 'host', $1, $2, $3::timestamptz) returning id",
+    [
+      crypto
+        .createHmac("sha256", h.pepper)
+        .update(`worker\u0000${token}`, "utf8")
+        .digest("hex"),
+      createdBy,
+      new Date(h.now()).toISOString(),
+    ],
+  );
+  return { id: /** @type {string} */ (rows[0].id), token };
+}
+
+/**
+ * A queued interview_turn of the owner organisation (with a project of its own), planted by SQL; its id.
+ * @param {import("../fixtures/auth.js").AuthHarness} h
+ * @param {{ id: string, orgId: string | null }} admin
+ */
+async function plantJob(h, admin) {
+  const project = await addProject(h, {
+    orgId: /** @type {string} */ (admin.orgId),
+    createdBy: admin.id,
+  });
+  const at = new Date(h.now()).toISOString();
+  const rows = await h.sql(
+    "insert into jobs (org_id, project_id, kind, payload, status, priority, run_after, attempts, max_attempts, cap_usd, idempotency_key, created_at) values ($1, $2, 'interview_turn', $3::jsonb, 'queued', 100, $4::timestamptz, 0, 3, 1.5, $5, $4::timestamptz) returning id",
+    [
+      admin.orgId,
+      project.id,
+      JSON.stringify({
+        language: "ru",
+        idea: "A canonical idea",
+        quick_facts: { what: "site", whom: "customers", lang: "ru" },
+        transcript: [],
+        question_count: 0,
+      }),
+      at,
+      `canon:${crypto.randomBytes(4).toString("hex")}`,
+    ],
+  );
+  return /** @type {string} */ (rows[0].id);
+}
+
+/**
  * The real route table as the app builds it with the demo (read at test time).
  * @param {import("node:test").TestContext} t
  */
@@ -126,6 +178,9 @@ async function callAsEveryActor(t, route) {
       "POST /api/admin/totp/off": "totp_off",
       "POST /api/admin/invites": "owner_identity",
       "POST /api/admin/users/:id/delete": "user_delete",
+      // M2.4 (guard row G7 of the code design M2WORK): the create and the revoke of a worker token.
+      "POST /api/admin/workers": "worker_token",
+      "DELETE /api/admin/workers/:id": "worker_token",
     }[route];
     switch (route) {
       case "GET /api/demo/questionnaire":
@@ -268,6 +323,60 @@ async function callAsEveryActor(t, route) {
           body = { text: "A corrected idea", reason: "Because it was unclear" };
         break;
       }
+      // M2.4 (7.5 of the code design M2WORK): rows A2, A3 and W1-W5. A worker route is called by each actor with
+      // nothing but its session; a job of the owner organisation is claimed first by a fake worker made here, and the
+      // actor sends that lease without the worker's bearer token.
+      case "POST /api/admin/workers":
+        body = { name: `Canon worker ${n}`, mode: "fake" };
+        break;
+      case "DELETE /api/admin/workers/:id":
+        p = template.replace(":id", (await plantWorker(h, all.admin.id)).id);
+        break;
+      case "POST /api/worker/claim":
+        await plantJob(h, all.admin);
+        body = { version: "ci", kinds: ["interview_turn"] };
+        break;
+      case "POST /api/worker/jobs/:id/heartbeat":
+      case "POST /api/worker/jobs/:id/complete":
+      case "POST /api/worker/jobs/:id/fail":
+      case "POST /api/worker/jobs/:id/spend": {
+        const job = await plantJob(h, all.admin);
+        const wk = await plantWorker(h, all.admin.id);
+        const c = await h.call("POST", "/api/worker/claim", {
+          origin: null,
+          headers: { authorization: `Bearer ${wk.token}` },
+          body: { version: "ci", kinds: ["interview_turn"] },
+        });
+        assert.equal(c.status, 200, c.text);
+        assert.equal(c.json.job.id, job);
+        p = template.replace(":id", job);
+        const lease = { lease_token: c.json.lease_token, epoch: c.json.epoch };
+        body = route.endsWith("/heartbeat")
+          ? lease
+          : route.endsWith("/complete")
+            ? {
+                ...lease,
+                result: { kind: "question", text: "Who?", options: ["A", "B"] },
+                demo: true,
+                spend: [],
+              }
+            : route.endsWith("/fail")
+              ? { ...lease, category: "network", spend: [] }
+              : {
+                  epoch: lease.epoch,
+                  spend: [
+                    {
+                      ref: "canon:1",
+                      mode: "fake",
+                      model: "scripted",
+                      usd: 0,
+                      accounted: "reported",
+                      tokens: {},
+                    },
+                  ],
+                };
+        break;
+      }
       default:
         break;
     }
@@ -290,7 +399,7 @@ test("PM-1 every route called as every actor answers the class of its row in the
   const routes = await realRoutes(t);
   const rows = golden();
   assert.deepEqual(matrixFindings(rows, routes, ACTORS), []);
-  assert.ok(routes.length >= 29, `${routes.length} routes`);
+  assert.ok(routes.length >= 37, `${routes.length} routes`);
   t.diagnostic(
     `permission matrix: ${routes.length} routes × ${ACTORS.length} actors`,
   );

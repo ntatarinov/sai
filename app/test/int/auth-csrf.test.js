@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { test } from "node:test";
 import { SOURCE_LANGS } from "../../public/shared/i18n/lang.js";
 import { createApp } from "../../server/app.js";
@@ -293,6 +294,40 @@ const CASES = {
       ok: 200,
     };
   },
+  // M2.4 (guard row G5 of the code design M2WORK): the two admin worker routes that write (A2, A3; a DELETE is a
+  // write too).
+  "POST /api/admin/workers": async (t) => {
+    const { h, as, other } = await adminBase(t);
+    return {
+      h,
+      as,
+      other,
+      path: "/api/admin/workers",
+      body: { name: "A worker", mode: "fake" },
+      reauth: await h.reauthToken(as, "worker_token"),
+      ok: 201,
+    };
+  },
+  "DELETE /api/admin/workers/:id": async (t) => {
+    const { h, as, other } = await adminBase(t);
+    const rows = await h.sql(
+      "insert into workers (name, mode, isolation, token_hash, created_by, created_at) values ('A worker', 'fake', 'host', $1, $2, $3::timestamptz) returning id",
+      [
+        crypto.randomBytes(32).toString("hex"),
+        as.id,
+        new Date(h.now()).toISOString(),
+      ],
+    );
+    return {
+      h,
+      as,
+      other,
+      path: `/api/admin/workers/${rows[0].id}`,
+      body: {},
+      reauth: await h.reauthToken(as, "worker_token"),
+      ok: 200,
+    };
+  },
 };
 
 /** Starts a TOTP enrolment of the admin; the base32 secret. @param {H} h @param {Actor} admin */
@@ -508,6 +543,10 @@ test("CS-4 every GET route of the table changes no row except auth_sessions.last
     "login_failures",
     "platform_settings",
     "schema_migrations",
+    // M2.4 (guard row G5): the tables of 0004.
+    "workers",
+    "jobs",
+    "spend_ledger",
   ];
   const omit = { auth_sessions: ["last_seen_at"] };
   for (const r of gets)

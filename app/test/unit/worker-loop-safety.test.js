@@ -1,0 +1,1078 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { KINDS } from "../../public/shared/ai/schemas.js";
+import { WorkerError } from "../../worker/errors.js";
+import {
+  CONTACT_ABORT_MS,
+  CONTACT_PAUSE_MS,
+  HEARTBEAT_MS,
+} from "../../worker/loop.js";
+import {
+  HOME,
+  JOB_ID,
+  PLANTED,
+  claim200,
+  claim204,
+  failProvider,
+  fakeEntry,
+  hangProvider,
+  okProvider,
+  providerOf,
+  refused,
+  runLoop,
+} from "../fixtures/worker/kit.js";
+
+// REQ-119 criterion 3 (the code design M2WORK, 4.10.4 and 7.2; decisions/0142 Additions 3, 7 and 9): the fail-safe
+// of the loop of app/worker/loop.js on an injected transport and a virtual clock — the contact pause after 60 s of
+// failing requests (counted from the first failure), the abort at 150 s, the STOP file, the heartbeat halt, the idle
+// exit, the closed table of the app's answers (fail closed: exit 5, 6 or 7 with the unbooked file), the order of
+// the checks of a turn while spend is pending, and the stop path below the 120 s grace of compose. The expected
+// times are the test's own literals (60 000, 150 000, 15 000 …), not read from the code; only WLS-3 reads the two
+// constants, as the criterion asks.
+
+const ok200 = { status: 200, body: { ok: true } };
+
+/** The entries ref scripted:1 … scripted:n. */
+const entries = (n) =>
+  Array.from({ length: n }, (_, i) => fakeEntry(`scripted:${i + 1}`));
+
+/** The index of the first call of `route` that `pick` accepts. */
+const indexOf = (r, route, pick = () => true) =>
+  r.calls.findIndex((c) => c.route === route && pick(c));
+
+/** Whether no planted text stands in any file the run wrote. */
+const noPlantedInFiles = (r) =>
+  [...r.files.values()].every(
+    (text) =>
+      !text.includes(PLANTED.idea) &&
+      !text.includes(PLANTED.email) &&
+      !text.includes(PLANTED.result) &&
+      !text.includes("Planted"),
+  );
+
+test("WLS-1 after 60 s of failing requests no claim is sent, the probe is /api/health, and claims resume after its 200", async () => {
+  let healthy = false;
+  const r = await runLoop({
+    first: claim204(1000),
+    idle: 30,
+    answers: {
+      claim: [
+        () => (healthy ? claim204(30000) : refused(503, "db_unavailable")),
+      ],
+      health: [
+        refused(503, "db_unavailable"),
+        refused(503, "db_unavailable"),
+        refused(0, "network"),
+        () => {
+          healthy = true;
+          return ok200;
+        },
+      ],
+    },
+  });
+  assert.equal(r.code, 0);
+  const firstFail = r.calls[0];
+  assert.equal(firstFail.route, "claim");
+  const firstHealth = indexOf(r, "health");
+  assert.ok(firstHealth > 0, "a health probe was sent");
+  const failing = r.calls.slice(0, firstHealth);
+  assert.ok(failing.every((c) => c.route === "claim"));
+  assert.equal(
+    failing.length,
+    5,
+    "claims while the failing time is below 60 s",
+  );
+  for (const c of failing) assert.ok(c.at - firstFail.at < 60000);
+  assert.ok(r.calls[firstHealth].at - firstFail.at >= 60000);
+  const backHealth = indexOfLastHealth(r);
+  assert.ok(backHealth > firstHealth);
+  assert.deepEqual(
+    r.calls.slice(firstHealth, backHealth + 1).map((c) => c.route),
+    ["health", "health", "health", "health"],
+    "no claim while the contact is lost",
+  );
+  assert.equal(
+    r.calls[backHealth + 1].route,
+    "claim",
+    "claims resume after the 200",
+  );
+  assert.equal(r.events.filter((e) => e === "contact_lost").length, 1);
+  assert.equal(r.events.filter((e) => e === "contact_back").length, 1);
+  assert.ok(
+    r.events.indexOf("contact_lost") < r.events.indexOf("contact_back"),
+  );
+  const waits = r.lines.filter((l) => l.event === "backoff").map((l) => l.ms);
+  assert.deepEqual(waits.slice(0, 5), [2000, 4000, 8000, 16000, 32000]);
+  assert.ok(
+    waits.every((ms) => ms <= 60000),
+    "never over 60 s",
+  );
+  assert.ok(
+    r.lines.some(
+      (l) => l.event === "backoff" && l.code === "network" && l.status === 0,
+    ),
+    "no answer reads as status 0 with the code network",
+  );
+});
+
+/** The index of the last health call of a run. */
+function indexOfLastHealth(r) {
+  let last = -1;
+  r.calls.forEach((c, i) => {
+    if (c.route === "health") last = i;
+  });
+  return last;
+}
+
+test("WLS-2 when the heartbeats have failed for 150 s the running job's signal is aborted, nothing is completed, and its spend is posted after the contact is back", async () => {
+  const r = await runLoop({
+    provider: hangProvider([fakeEntry("abort:1")]),
+    idle: 10,
+    answers: { heartbeat: [refused(503, "db_unavailable")] },
+  });
+  assert.equal(r.code, 0);
+  const beats = r.calls.filter((c) => c.route === "heartbeat");
+  assert.ok(beats.length >= 2);
+  for (let i = 1; i < beats.length; i += 1)
+    assert.equal(
+      beats[i].at - beats[i - 1].at,
+      20000,
+      "a heartbeat every 20 s",
+    );
+  assert.equal(r.h.abortedAt - beats[0].at, 150000);
+  assert.equal(r.n("complete"), 0);
+  assert.equal(r.n("fail"), 0);
+  const spendAt = indexOf(r, "spend");
+  assert.ok(spendAt > 0);
+  assert.deepEqual(r.calls[spendAt].body, {
+    epoch: 1,
+    spend: [fakeEntry("abort:1")],
+  });
+  assert.equal(r.n("spend"), 1);
+  assert.ok(r.calls[spendAt].at >= r.h.abortedAt);
+  assert.ok(
+    r.calls.slice(0, spendAt).every((c) => c.route !== "claim"),
+    "no claim before the pending spend is posted",
+  );
+  assert.ok(
+    r.events.indexOf("contact_back") < r.events.indexOf("spend_posted:booked"),
+  );
+  assert.equal(r.unbooked.length, 0);
+});
+
+test("WLS-3 CONTACT_PAUSE_MS and CONTACT_ABORT_MS read from the module are 60 000 and 150 000, both below the 180 s lease of a build, and a heartbeat comes well within the 60 s lease of interview_turn", () => {
+  // The 180 s lease of a build is ARCH §8.4 and the code design M2WORK, C12 (the kind joins the registry with R3.3).
+  const BUILD_LEASE_MS = 180000;
+  assert.equal(CONTACT_PAUSE_MS, 60000);
+  assert.equal(CONTACT_ABORT_MS, 150000);
+  assert.ok(CONTACT_PAUSE_MS < CONTACT_ABORT_MS);
+  assert.ok(CONTACT_ABORT_MS < BUILD_LEASE_MS);
+  assert.equal(KINDS.interview_turn.leaseMs, 60000);
+  assert.ok(HEARTBEAT_MS * 2 < KINDS.interview_turn.leaseMs);
+});
+
+test("WLS-4 with $SAI_WORKER_HOME/STOP present no request is sent for 10 minutes (no contact_lost), and removing it resumes the claims", async () => {
+  const r = await runLoop({
+    first: claim204(30000),
+    idle: 30,
+    stopFile: (h) => h.now < h.start + 600000,
+  });
+  assert.equal(r.code, 0);
+  assert.equal(
+    r.calls.filter((c) => c.at < r.h.start + 600000).length,
+    0,
+    "no claim and no probe while STOP stands",
+  );
+  assert.equal(r.events.filter((e) => e === "stop_file").length, 1);
+  const first = r.calls[0];
+  assert.equal(first.route, "claim");
+  assert.ok(first.at >= r.h.start + 600000 && first.at < r.h.start + 630000);
+  assert.ok(!r.events.includes("contact_lost"));
+  assert.equal(r.n("health"), 0);
+});
+
+test("WLS-5 a heartbeat answer halt aborts the job: no complete and no fail is sent, its spend goes to /spend", async () => {
+  const r = await runLoop({
+    provider: hangProvider([fakeEntry("abort:1")]),
+    idle: 1,
+    answers: {
+      heartbeat: [
+        { status: 200, body: { control: "halt", lease_expires_at: "x" } },
+      ],
+    },
+  });
+  assert.equal(r.code, 0);
+  assert.equal(r.n("heartbeat"), 1);
+  assert.equal(r.h.abortedAt, r.calls[indexOf(r, "heartbeat")].at);
+  assert.ok(r.lines.some((l) => l.event === "halt" && l.job_id === JOB_ID));
+  assert.equal(r.n("complete"), 0);
+  assert.equal(r.n("fail"), 0);
+  assert.equal(r.n("spend"), 1);
+  assert.ok(r.events.includes("spend_posted:booked"));
+});
+
+test("WLS-6 after SAI_WORKER_IDLE_EXIT_MIN minutes without a job the run ends with 0, counted from the end of the last job", async () => {
+  const idle = await runLoop({ first: claim204(30000), idle: 2 });
+  assert.equal(idle.code, 0);
+  assert.equal(idle.h.now - idle.h.start, 120000);
+  assert.deepEqual(idle.events.slice(-2), ["idle_exit", "exit"]);
+  assert.equal(idle.lines.at(-1).exit_code, 0);
+  assert.equal(idle.n("claim"), 3);
+  const one = await runLoop({ first: claim204(30000), idle: 1 });
+  assert.equal(one.h.now - one.h.start, 60000);
+  // A job resets the idle time: the exit comes 2 minutes after the job ended, not after the start.
+  const late = await runLoop({
+    first: claim204(30000),
+    idle: 2,
+    answers: {
+      claim: [claim204(30000), claim204(30000), claim200(), claim204(30000)],
+    },
+  });
+  const done = late.calls.findIndex((c) => c.route === "complete");
+  assert.ok(done > 0);
+  assert.ok(late.h.now - late.calls[done].at >= 120000);
+  assert.ok(late.h.now - late.calls[done].at < 120000 + 30000);
+  assert.ok(late.events.includes("idle_exit"));
+});
+
+/**
+ * The rows of the table «Answers of the app» that refuse (4.10.4): the label, the options of the run, the exit
+ * code, the log code of the one refused line, the route and status refused, and the file the refusal writes
+ * (route, app code, number of entries) or null.
+ */
+const REFUSALS = [
+  ...[
+    [400, "bad_body"],
+    [404, "not_found"],
+    [413, "body_too_large"],
+    [415, "unsupported_type"],
+    [422, "invalid_spend"],
+    [403, "other"],
+  ].map(([status, code]) => [
+    `/spend ${status} ${code}`,
+    {
+      provider: okProvider(entries(21)),
+      answers: {
+        complete: [refused(409, "lease_lost")],
+        spend: [refused(status, code)],
+      },
+    },
+    5,
+    "spend_refused",
+    "spend",
+    status,
+    { route: "spend", code, n: 20 },
+  ]),
+  ...[
+    [422, "invalid_output", 6, "result_refused"],
+    [422, "invalid_spend", 5, "spend_refused"],
+    [400, "bad_body", 6, "result_refused"],
+    [404, "not_found", 6, "result_refused"],
+    [413, "body_too_large", 6, "result_refused"],
+    [415, "unsupported_type", 6, "result_refused"],
+    [403, "other", 6, "result_refused"],
+  ].map(([status, code, exit, line]) => [
+    `complete ${status} ${code}`,
+    { answers: { complete: [refused(status, code)] } },
+    exit,
+    line,
+    "complete",
+    status,
+    { route: "complete", code, n: 1 },
+  ]),
+  ...[
+    [422, "invalid_category", 6, "result_refused"],
+    [422, "invalid_spend", 5, "spend_refused"],
+    [400, "bad_body", 6, "result_refused"],
+    [418, "other", 6, "result_refused"],
+  ].map(([status, code, exit, line]) => [
+    `fail ${status} ${code}`,
+    {
+      provider: failProvider("network"),
+      answers: { fail: [refused(status, code)] },
+    },
+    exit,
+    line,
+    "fail",
+    status,
+    { route: "fail", code, n: 1 },
+  ]),
+  ...[
+    [400, "bad_body"],
+    [404, "not_found"],
+    [413, "body_too_large"],
+    [415, "unsupported_type"],
+    [403, "other"],
+  ].map(([status, code]) => [
+    `claim ${status} ${code}`,
+    { first: claim204(1000), answers: { claim: [refused(status, code)] } },
+    7,
+    "request_refused",
+    "claim",
+    status,
+    null,
+  ]),
+  [
+    "claim 200 without a lease token (a body outside its form)",
+    {
+      first: claim204(1000),
+      answers: {
+        claim: [
+          (() => {
+            const a = claim200();
+            delete a.body.lease_token;
+            return a;
+          })(),
+        ],
+      },
+    },
+    7,
+    "request_refused",
+    "claim",
+    200,
+    null,
+  ],
+  ...[
+    [415, "unsupported_type"],
+    [400, "bad_body"],
+    [403, "other"],
+  ].map(([status, code]) => [
+    `heartbeat ${status} ${code}`,
+    {
+      provider: hangProvider([fakeEntry("abort:1")]),
+      answers: { heartbeat: [refused(status, code)] },
+    },
+    7,
+    "request_refused",
+    "heartbeat",
+    status,
+    null,
+  ]),
+];
+
+test("WLS-7a every refused answer of the table: no claim after it, the exit code of its row, one refused line with its code and status, the request sent once, the unbooked file with the entries sent and no result or idea", async () => {
+  assert.equal(REFUSALS.length, 26);
+  for (const [label, opts, exit, lineCode, route, status, file] of REFUSALS) {
+    const r = await runLoop({ idle: 5, ...opts });
+    assert.equal(r.code, exit, label);
+    const lines = r.lines.filter((l) => l.event === "refused");
+    assert.equal(lines.length, 1, label);
+    assert.equal(lines[0].code, lineCode, label);
+    assert.equal(lines[0].status, status, label);
+    assert.equal(r.lines.at(-1).event, "exit", label);
+    assert.equal(r.lines.at(-1).exit_code, exit, label);
+    const sent = r.calls.filter((c) => c.route === route);
+    assert.equal(sent.length, 1, `${label}: the refused request is sent once`);
+    const at = r.calls.indexOf(sent[0]);
+    assert.equal(
+      r.calls.slice(at + 1).filter((c) => c.route === "claim").length,
+      0,
+      `${label}: no claim after the refusal`,
+    );
+    assert.ok(noPlantedInFiles(r), `${label}: no planted text in a file`);
+    if (route === "heartbeat") {
+      assert.equal(r.n("complete") + r.n("fail"), 0, label);
+      assert.equal(r.n("spend"), 1, `${label}: the job's spend posted once`);
+      assert.ok(r.calls.indexOf(sent[0]) < indexOf(r, "spend"), label);
+    }
+    if (file === null) {
+      assert.equal(r.unbooked.length, 0, label);
+      continue;
+    }
+    const kept = r.unbooked.filter((f) => f.json.reason === "refused");
+    assert.equal(kept.length, 1, label);
+    const f = kept[0].json;
+    assert.deepEqual(
+      Object.keys(f).sort(),
+      ["code", "epoch", "job_id", "reason", "route", "spend", "status", "ts"],
+      label,
+    );
+    assert.equal(f.route, file.route, label);
+    assert.equal(f.status, status, label);
+    assert.equal(f.code, file.code, label);
+    assert.equal(f.job_id, JOB_ID, label);
+    assert.equal(f.epoch, 1, label);
+    assert.equal(f.spend.length, file.n, label);
+    assert.deepEqual(
+      f.spend,
+      sent[0].body.spend,
+      `${label}: the entries as sent`,
+    );
+    assert.match(
+      kept[0].path,
+      /^\/var\/lib\/sai-worker\/logs\/unbooked-\d{8}T\d{6}Z-0f0f0f0f-0000-4000-8000-000000000001-1\.json$/,
+      label,
+    );
+    if (route === "spend") {
+      // The one entry that was still pending is written too, as unposted.
+      const left = r.unbooked.filter((x) => x.json.reason === "unposted");
+      assert.equal(left.length, 1, label);
+      assert.deepEqual(left[0].json.spend, [fakeEntry("scripted:21")], label);
+    } else assert.equal(r.unbooked.length, 1, label);
+    assert.ok(
+      [...r.files.keys()].every((p) => !p.endsWith(".tmp")),
+      `${label}: no temporary file left`,
+    );
+  }
+});
+
+test("WLS-7b /spend 200 with booked below the entries is spend_replay, booked equal is booked, and a 409 keeps the entry in the file as lease_lost; the loop goes on in each", async () => {
+  const replay = await runLoop({
+    idle: 1,
+    answers: {
+      complete: [refused(409, "lease_lost")],
+      spend: [{ status: 200, body: { booked: 0 } }],
+    },
+  });
+  assert.equal(replay.code, 0);
+  assert.ok(replay.events.includes("spend_posted:spend_replay"));
+  assert.ok(!replay.events.includes("spend_posted:booked"));
+  assert.ok(
+    replay.calls
+      .slice(indexOf(replay, "spend") + 1)
+      .some((c) => c.route === "claim"),
+  );
+  assert.equal(replay.unbooked.length, 0);
+  const two = await runLoop({
+    idle: 1,
+    provider: okProvider(entries(2)),
+    answers: {
+      complete: [refused(409, "lease_lost")],
+      spend: [{ status: 200, body: { booked: 1 } }],
+    },
+  });
+  assert.ok(
+    two.events.includes("spend_posted:spend_replay"),
+    "one of two booked",
+  );
+  const booked = await runLoop({
+    idle: 1,
+    answers: { complete: [refused(409, "lease_lost")] },
+  });
+  assert.ok(booked.events.includes("spend_posted:booked"));
+  assert.ok(booked.events.includes("lease_lost:lease_lost"));
+  const lost = await runLoop({
+    idle: 1,
+    answers: {
+      complete: [refused(409, "lease_lost")],
+      spend: [refused(409, "lease_lost")],
+    },
+  });
+  assert.equal(lost.code, 0);
+  assert.equal(lost.n("spend"), 1);
+  assert.ok(lost.events.includes("lease_lost:spend_unbookable"));
+  assert.equal(lost.unbooked.length, 1);
+  assert.equal(lost.unbooked[0].json.reason, "lease_lost");
+  assert.equal(lost.unbooked[0].json.route, "spend");
+  assert.equal(lost.unbooked[0].json.status, 409);
+  assert.equal(lost.unbooked[0].json.code, "lease_lost");
+  assert.deepEqual(lost.unbooked[0].json.spend, [fakeEntry()]);
+  assert.ok(
+    lost.calls
+      .slice(indexOf(lost, "spend") + 1)
+      .some((c) => c.route === "claim"),
+  );
+  assert.ok(lost.events.includes("unbooked_kept:lease_lost"));
+});
+
+test("WLS-7c a 429 of any route waits its Retry-After (at least 1 s, at most 60 s) and sends the same request again, with no exit", async () => {
+  const after = (ms) => refused(429, "rate_limited", { retryAfterMs: ms });
+  const cases = [
+    [
+      "complete",
+      {
+        answers: {
+          complete: [after(3000), { status: 200, body: { ok: true } }],
+        },
+      },
+      3000,
+    ],
+    [
+      "fail",
+      {
+        provider: failProvider(),
+        answers: {
+          fail: [
+            after(3000),
+            { status: 200, body: { requeued: true, run_after: null } },
+          ],
+        },
+      },
+      3000,
+    ],
+    [
+      "claim",
+      {
+        first: claim204(1000),
+        answers: { claim: [after(3000), claim204(30000)] },
+      },
+      3000,
+    ],
+    [
+      "spend",
+      {
+        answers: {
+          complete: [refused(409, "lease_lost")],
+          spend: [after(3000), { status: 200, body: { booked: 1 } }],
+        },
+      },
+      3000,
+    ],
+    [
+      "heartbeat",
+      {
+        provider: hangProvider(),
+        answers: {
+          heartbeat: [
+            after(3000),
+            { status: 200, body: { control: "halt", lease_expires_at: "x" } },
+          ],
+        },
+      },
+      3000,
+    ],
+    [
+      "complete",
+      {
+        answers: { complete: [after(0), { status: 200, body: { ok: true } }] },
+      },
+      1000,
+    ],
+    [
+      "complete",
+      {
+        answers: {
+          complete: [after(600000), { status: 200, body: { ok: true } }],
+        },
+      },
+      60000,
+    ],
+    [
+      "complete",
+      {
+        answers: {
+          complete: [
+            refused(429, "rate_limited"),
+            { status: 200, body: { ok: true } },
+          ],
+        },
+      },
+      1000,
+    ],
+  ];
+  for (const [route, opts, wait] of cases) {
+    const r = await runLoop({ idle: 1, ...opts });
+    const label = `${route} 429 → ${wait}`;
+    assert.equal(r.code, 0, label);
+    const sent = r.calls.filter((c) => c.route === route);
+    assert.ok(sent.length >= 2, label);
+    assert.equal(sent[1].at - sent[0].at, wait, label);
+    if (route !== "claim" && route !== "heartbeat")
+      assert.deepEqual(
+        sent[1].body,
+        sent[0].body,
+        `${label}: the same request`,
+      );
+    assert.ok(
+      r.lines.some(
+        (l) =>
+          l.event === "backoff" &&
+          l.code === "rate_limited" &&
+          l.status === 429 &&
+          l.ms === wait,
+      ),
+      label,
+    );
+    assert.ok(!r.events.some((e) => e.startsWith("refused")), label);
+  }
+});
+
+test("WLS-7d a 401 of any route ends the run with 4 and the exit line token_refused; spend still pending goes to the unbooked file as unposted", async () => {
+  const claim = await runLoop({
+    first: claim204(1000),
+    answers: { claim: [refused(401, "auth_required")] },
+  });
+  assert.equal(claim.code, 4);
+  assert.equal(claim.lines.at(-1).code, "token_refused");
+  assert.equal(claim.lines.at(-1).exit_code, 4);
+  assert.equal(claim.calls.length, 1, "no request after the 401");
+  const complete = await runLoop({
+    answers: { complete: [refused(401, "auth_required")] },
+  });
+  assert.equal(complete.code, 4);
+  assert.equal(complete.calls.at(-1).route, "complete");
+  assert.equal(complete.unbooked.length, 1);
+  assert.equal(complete.unbooked[0].json.reason, "unposted");
+  assert.deepEqual(complete.unbooked[0].json.spend, [fakeEntry()]);
+  const spend = await runLoop({
+    answers: {
+      complete: [refused(409, "lease_lost")],
+      spend: [refused(401, "auth_required")],
+    },
+  });
+  assert.equal(spend.code, 4);
+  assert.equal(spend.n("spend"), 1);
+  assert.equal(spend.unbooked.length, 1);
+  assert.equal(spend.unbooked[0].json.reason, "unposted");
+  assert.equal(spend.unbooked[0].json.status, 401);
+  assert.equal(spend.unbooked[0].json.code, "auth_required");
+  const beat = await runLoop({
+    provider: hangProvider([fakeEntry("abort:1")]),
+    answers: { heartbeat: [refused(401, "auth_required")] },
+  });
+  assert.equal(beat.code, 4);
+  assert.equal(
+    beat.n("complete") + beat.n("fail") + beat.n("spend") + beat.n("claim"),
+    0,
+  );
+  assert.deepEqual(beat.unbooked[0].json.spend, [fakeEntry("abort:1")]);
+});
+
+test("WLS-8 with spend pending (the /spend answers 503, then no answer) no claim is sent and the post goes on while a STOP file stands, a guard edit ends the run with 3, the idle exit ends it with 0, and each exit writes the entry as unposted", async () => {
+  let plantedAt = null;
+  const r = await runLoop({
+    answers: {
+      complete: [refused(409, "lease_lost")],
+      spend: [refused(503, "db_unavailable"), refused(0, "timeout")],
+    },
+    onSleep: ({ h }) => {
+      if (plantedAt === null && h.n("spend") >= 2) {
+        plantedAt = h.now;
+        h.files.set(`${HOME}/STOP`, "");
+      }
+      if (h.n("spend") >= 5) h.tamper();
+    },
+  });
+  assert.equal(r.code, 3);
+  assert.equal(r.n("claim"), 0);
+  assert.ok(plantedAt !== null);
+  assert.ok(
+    r.calls.filter((c) => c.route === "spend" && c.at > plantedAt).length >= 3,
+    "the pending post goes out while STOP stands",
+  );
+  assert.ok(r.events.includes("guard_tampered"));
+  assert.equal(r.lines.at(-1).exit_code, 3);
+  assert.equal(r.unbooked.length, 1);
+  assert.equal(r.unbooked[0].json.reason, "unposted");
+  assert.deepEqual(r.unbooked[0].json.spend, [fakeEntry()]);
+  // The post that STOP did not hold back books the entry; then STOP keeps the claims off and is logged.
+  let stopAt = null;
+  const booked = await runLoop({
+    idle: 10,
+    answers: {
+      complete: [refused(409, "lease_lost")],
+      spend: [
+        refused(503, "db_unavailable"),
+        { status: 200, body: { booked: 1 } },
+      ],
+    },
+    onSleep: ({ h }) => {
+      if (stopAt === null && h.n("spend") === 1) {
+        stopAt = h.now;
+        h.files.set(`${HOME}/STOP`, "");
+      }
+    },
+  });
+  assert.equal(booked.code, 0);
+  assert.equal(booked.n("spend"), 2);
+  assert.ok(booked.calls.find((c) => c.route === "spend" && c.at > stopAt));
+  assert.ok(booked.events.includes("spend_posted:booked"));
+  assert.ok(booked.events.includes("stop_file"));
+  assert.equal(booked.n("claim"), 0);
+  const never = await runLoop({
+    idle: 2,
+    answers: {
+      complete: [refused(409, "lease_lost")],
+      spend: [refused(0, "timeout")],
+    },
+  });
+  assert.equal(never.code, 0);
+  assert.equal(never.n("claim"), 0);
+  assert.ok(never.events.includes("idle_exit"));
+  assert.ok(never.h.now - never.h.start >= 120000);
+  assert.equal(never.unbooked.length, 1);
+  assert.equal(never.unbooked[0].json.reason, "unposted");
+  // A guard edit while spend is pending is found before the post.
+  const guard = await runLoop({
+    answers: {
+      complete: [refused(409, "lease_lost")],
+      spend: [refused(503, "db_unavailable")],
+    },
+    verifyGuard: async (h) => (h.n("complete") === 1 ? "guard_tampered" : null),
+  });
+  assert.equal(guard.code, 3);
+  assert.equal(guard.n("spend"), 0);
+  assert.equal(guard.n("claim"), 0);
+  assert.equal(guard.unbooked.length, 1);
+  assert.equal(guard.unbooked[0].json.reason, "unposted");
+});
+
+test("WLS-9 the contact is counted from the first failing request: an idle worker on 204 answers for 20 minutes and a STOP file after a good answer never lose it; a STOP file after a failure loses it once, then one probe brings it back", async () => {
+  const idle = await runLoop({ first: claim204(60000), idle: 20 });
+  assert.equal(idle.code, 0);
+  assert.ok(idle.n("claim") >= 19);
+  assert.equal(idle.n("health"), 0);
+  assert.ok(!idle.events.includes("contact_lost"));
+  const tenMinutes = (when) => {
+    let from = null;
+    return (h) => {
+      if (!when(h)) return false;
+      from ??= h.now;
+      return h.now - from < 600000;
+    };
+  };
+  const claims = [
+    refused(503, "db_unavailable"),
+    claim204(3000),
+    claim204(3000),
+    refused(401, "auth_required"),
+  ];
+  const p1 = await runLoop({
+    first: null,
+    idle: 30,
+    answers: { claim: [...claims] },
+    stopFile: tenMinutes((h) => h.n("claim") === 2),
+  });
+  assert.equal(p1.code, 4);
+  assert.ok(p1.events.includes("stop_file"));
+  assert.equal(p1.n("health"), 0);
+  assert.ok(!p1.events.includes("contact_lost"));
+  const p1b = await runLoop({
+    first: null,
+    idle: 30,
+    answers: { claim: [...claims] },
+    stopFile: tenMinutes((h) => h.n("claim") === 1),
+  });
+  assert.equal(p1b.code, 4);
+  assert.equal(p1b.n("health"), 1);
+  assert.equal(p1b.events.filter((e) => e === "contact_lost").length, 1);
+  assert.equal(p1b.events.filter((e) => e === "contact_back").length, 1);
+});
+
+test("WLS-10 the stop path ends below the 120 s grace of compose when every request takes the client's full 15 s", async () => {
+  // (a) SIGTERM while a claim is under way that answers 204 with 60 000: the exit follows that claim at once.
+  const a = await runLoop({
+    first: null,
+    reqMs: 15000,
+    answers: {
+      claim: [
+        ({ h }) => {
+          h.stopAt = h.now;
+          h.stop();
+          return claim204(60000);
+        },
+      ],
+    },
+  });
+  assert.equal(a.code, 0);
+  assert.equal(a.n("claim"), 1);
+  assert.equal(a.h.now - a.h.stopAt, 15000);
+  // (b) SIGTERM during a job whose heartbeats and fail answer 503: exactly one fail (category timeout), the spend
+  // in the unbooked file as unposted, the exit within 115 s of the stop.
+  const stopInRun = (spend) =>
+    providerOf((job, { signal }, h) => {
+      h.stopAt = h.now;
+      h.stop();
+      return new Promise((_, reject) =>
+        signal.addEventListener("abort", () => {
+          h.abortedAt = h.now;
+          reject(new WorkerError("E_ABORTED", "aborted", { spend }));
+        }),
+      );
+    });
+  const b = await runLoop({
+    reqMs: 15000,
+    provider: stopInRun([fakeEntry("abort:1")]),
+    answers: {
+      heartbeat: [refused(503, "db_unavailable")],
+      fail: [refused(503, "db_unavailable")],
+    },
+  });
+  assert.equal(b.code, 0);
+  assert.equal(b.n("fail"), 1);
+  assert.equal(
+    b.calls.find((c) => c.route === "fail").body.category,
+    "timeout",
+  );
+  assert.equal(
+    b.h.abortedAt - b.h.stopAt,
+    100000,
+    "the grace of a running job",
+  );
+  assert.ok(b.h.now - b.h.stopAt <= 115000, `${b.h.now - b.h.stopAt} ms`);
+  assert.ok(b.calls.every((c) => c.at + 15000 <= b.h.stopAt + 115000));
+  assert.equal(b.unbooked.length, 1);
+  assert.equal(b.unbooked[0].json.reason, "unposted");
+  assert.deepEqual(b.unbooked[0].json.spend, [fakeEntry("abort:1")]);
+  assert.equal(b.n("claim"), 0);
+  // (c) the same with the grace fail refused 422 invalid_spend: exit 5, the refused file, still within 115 s.
+  const c = await runLoop({
+    reqMs: 15000,
+    provider: stopInRun([fakeEntry("abort:1")]),
+    answers: {
+      heartbeat: [refused(503, "db_unavailable")],
+      fail: [refused(422, "invalid_spend")],
+    },
+  });
+  assert.equal(c.code, 5);
+  assert.ok(c.h.now - c.h.stopAt <= 115000);
+  assert.equal(c.unbooked.length, 1);
+  assert.equal(c.unbooked[0].json.reason, "refused");
+  assert.equal(c.unbooked[0].json.route, "fail");
+  // (d) SIGTERM with a 429 on complete: one complete, no wait of the Retry-After, the spend unposted in the file.
+  const d = await runLoop({
+    answers: {
+      complete: [
+        ({ h }) => {
+          h.stop();
+          return refused(429, "rate_limited", { retryAfterMs: 30000 });
+        },
+      ],
+    },
+  });
+  assert.equal(d.code, 0);
+  assert.equal(d.n("complete"), 1);
+  assert.equal(d.h.now, d.h.start, "no wait after the stop");
+  assert.equal(d.unbooked.length, 1);
+  assert.equal(d.unbooked[0].json.reason, "unposted");
+  // (e) SIGTERM during a job whose complete answers 503: the hand-back is sent once and not repeated, the spend
+  // goes to the unbooked file as unposted.
+  const e = await runLoop({
+    provider: providerOf(async (job, ctx, h) => {
+      h.stop();
+      return {
+        ok: true,
+        result: { kind: "done" },
+        demo: true,
+        spend: [fakeEntry()],
+      };
+    }),
+    answers: { complete: [refused(503, "db_unavailable")] },
+  });
+  assert.equal(e.code, 0);
+  assert.equal(e.n("complete"), 1);
+  assert.equal(e.unbooked.length, 1);
+  assert.equal(e.unbooked[0].json.reason, "unposted");
+});
+
+test("WLS-11 a job that a claim answers after the stop began is handed back at once by a fail of category timeout with no spend, without a provider call", async () => {
+  const stopThenJob = ({ h }) => {
+    h.stop();
+    return claim200();
+  };
+  const r = await runLoop({
+    first: null,
+    provider: hangProvider(),
+    answers: { claim: [stopThenJob] },
+  });
+  assert.equal(r.code, 0);
+  assert.deepEqual(r.events, [
+    "start",
+    "stopping",
+    "claimed",
+    "failed:timeout",
+    "exit",
+  ]);
+  assert.equal(r.runs.length, 0);
+  const fails = r.calls.filter((c) => c.route === "fail");
+  assert.equal(fails.length, 1);
+  assert.deepEqual(fails[0].body, {
+    lease_token: "L".repeat(43),
+    epoch: 1,
+    category: "timeout",
+    spend: [],
+  });
+  assert.equal(r.h.now, r.h.start);
+  const down = await runLoop({
+    first: null,
+    provider: hangProvider(),
+    answers: { claim: [stopThenJob], fail: [refused(503, "db_unavailable")] },
+  });
+  assert.equal(down.code, 0);
+  assert.equal(down.n("fail"), 1, "no repeat after the stop");
+  assert.equal(down.runs.length, 0);
+  assert.equal(down.unbooked.length, 0);
+  assert.equal(down.n("claim"), 1);
+});
+
+test("WLS-12 a hand-back or spend post answered 200 with budget: true is logged with the code budget and the loop goes on (no exit 5, no file)", async () => {
+  const budget = { status: 200, body: { ok: true, budget: true } };
+  const complete = await runLoop({ idle: 1, answers: { complete: [budget] } });
+  assert.equal(complete.code, 0);
+  assert.ok(complete.events.includes("failed:budget"));
+  assert.equal(complete.lines.find((l) => l.event === "failed").level, "warn");
+  assert.ok(!complete.events.includes("completed"));
+  assert.ok(
+    complete.calls
+      .slice(indexOf(complete, "complete") + 1)
+      .some((c) => c.route === "claim"),
+  );
+  assert.equal(complete.unbooked.length, 0);
+  const fail = await runLoop({
+    idle: 1,
+    provider: failProvider("network"),
+    answers: {
+      fail: [
+        {
+          status: 200,
+          body: { requeued: false, run_after: null, budget: true },
+        },
+      ],
+    },
+  });
+  assert.equal(fail.code, 0);
+  assert.ok(fail.events.includes("failed:budget"));
+  assert.ok(!fail.events.includes("failed:network"));
+  assert.ok(
+    fail.calls
+      .slice(indexOf(fail, "fail") + 1)
+      .some((c) => c.route === "claim"),
+  );
+  const spend = await runLoop({
+    idle: 1,
+    answers: {
+      complete: [refused(409, "lease_lost")],
+      spend: [{ status: 200, body: { booked: 1, budget: true } }],
+    },
+  });
+  assert.equal(spend.code, 0);
+  assert.ok(spend.events.includes("spend_posted:budget"));
+  assert.equal(spend.unbooked.length, 0);
+  for (const r of [complete, fail, spend])
+    assert.ok(!r.events.some((e) => e.startsWith("refused")));
+});
+
+test("WLS-13 an outcome with stopWorker (the Messages API refused the key) is failed once, then the run ends with 4 and the exit line key_refused", async () => {
+  const r = await runLoop({
+    provider: providerOf(async () => ({
+      ok: false,
+      category: "network",
+      stopWorker: true,
+      spend: [],
+    })),
+  });
+  assert.equal(r.code, 4);
+  assert.equal(r.n("fail"), 1);
+  assert.equal(
+    r.calls.find((c) => c.route === "fail").body.category,
+    "network",
+  );
+  assert.equal(r.lines.at(-1).event, "exit");
+  assert.equal(r.lines.at(-1).code, "key_refused");
+  assert.equal(r.n("claim"), 0);
+  const plain = await runLoop({
+    idle: 1,
+    provider: failProvider("network", []),
+  });
+  assert.equal(plain.code, 0, "without stopWorker the loop goes on");
+  assert.ok(plain.events.includes("failed:network"));
+});
+
+test("WLS-14 the unbooked file keeps each entry only in its closed form: exactly ref, mode, model, usd, accounted and tokens, a text outside its form as null, only the four token keys", async () => {
+  const planted = {
+    ref: "e:3",
+    mode: "fake",
+    model: `PLANTED-MODEL ${PLANTED.idea}`,
+    usd: 0,
+    accounted: "assumed",
+    tokens: { input: 1, note: `${PLANTED.email}`, output: Number.NaN },
+    note: `${PLANTED.idea} ${PLANTED.token}`,
+  };
+  const bad = {
+    ref: `bad ref ${PLANTED.email}`,
+    mode: "other",
+    model: "scripted",
+    usd: "1",
+    accounted: "x",
+    tokens: "y",
+  };
+  const r = await runLoop({
+    provider: okProvider([planted, bad]),
+    answers: { complete: [refused(422, "invalid_output")] },
+  });
+  assert.equal(r.code, 6);
+  assert.equal(r.unbooked.length, 1);
+  const [e, f] = r.unbooked[0].json.spend;
+  assert.deepEqual(Object.keys(e), [
+    "ref",
+    "mode",
+    "model",
+    "usd",
+    "accounted",
+    "tokens",
+  ]);
+  assert.deepEqual(e, {
+    ref: "e:3",
+    mode: "fake",
+    model: null,
+    usd: 0,
+    accounted: "assumed",
+    tokens: { input: 1, output: null },
+  });
+  assert.deepEqual(f, {
+    ref: null,
+    mode: null,
+    model: "scripted",
+    usd: null,
+    accounted: null,
+    tokens: {},
+  });
+  const text = r.unbooked[0].text;
+  for (const v of [PLANTED.idea, PLANTED.email, PLANTED.token, "PLANTED"])
+    assert.ok(!text.includes(v), v);
+});
+
+test("WLS-15 the worker's half of the demo rule and the kind check run before the provider: a fake worker fails a customer's job mode_forbidden without a run unless ALLOW_FAKE=1 with NODE_ENV=test; a kind it does not serve is failed invalid_input", async () => {
+  const customer = claim200({ orgKind: "customer" });
+  const off = await runLoop({ idle: 1, first: customer, allowFake: false });
+  assert.equal(off.runs.length, 0);
+  const fail = off.calls.find((c) => c.route === "fail");
+  assert.deepEqual(fail.body, {
+    lease_token: "L".repeat(43),
+    epoch: 1,
+    category: "mode_forbidden",
+    spend: [],
+  });
+  assert.ok(off.events.includes("failed:mode_forbidden"));
+  assert.equal(off.n("complete"), 0);
+  const on = await runLoop({ idle: 1, first: customer, allowFake: true });
+  assert.equal(on.runs.length, 1);
+  assert.equal(on.n("complete"), 1);
+  const api = await runLoop({
+    idle: 1,
+    first: customer,
+    mode: "api",
+    provider: okProvider([], "api"),
+  });
+  assert.equal(api.runs.length, 1, "the rule is of mode fake only");
+  const kind = await runLoop({
+    idle: 1,
+    first: claim200({ kind: "spec_draft" }),
+  });
+  assert.equal(kind.runs.length, 0);
+  assert.equal(
+    kind.calls.find((c) => c.route === "fail").body.category,
+    "invalid_input",
+  );
+});
+
+test("WLS-16 SIGTERM during a text job lets it finish and complete; no further claim is sent and the run ends with 0", async () => {
+  const r = await runLoop({
+    idle: 10,
+    provider: providerOf(async (job, ctx, h) => {
+      h.stop();
+      return {
+        ok: true,
+        result: { kind: "done" },
+        demo: true,
+        spend: [fakeEntry()],
+      };
+    }),
+  });
+  assert.equal(r.code, 0);
+  assert.equal(r.n("complete"), 1);
+  assert.equal(r.n("claim"), 0);
+  assert.equal(r.n("fail"), 0);
+  assert.ok(r.events.indexOf("stopping") < r.events.indexOf("completed"));
+  assert.equal(r.events.at(-1), "exit");
+});

@@ -17776,10 +17776,11 @@ requirements:
         the run lists no open Critical or High finding (this handoff stands for the record
         docs/uat/<RUN-ID>-security.md that the audit, chapter 10 stage 2, names).
   # 2026-11-23T17:02:40Z, run M2ACCT-20261123-01, WF-01 step 1 lane B (REQ-ANALYST): R2.5 of PUBLIC-V1 (decisions/0091, 0133, 0134, 0135); English by the owner's answer G18; the open questions О1-О16 of this step (cited below as «lane-B question О<n>») are in handoffs/M2ACCT-20261123-01/step-01-req-analyst-lane-b.json, result.issues
+  # 2026-11-29T16:47:48Z, run M2WORK-20261129-01, WF-01 micro-amendment step 01a (REQ-ANALYST), by decisions/0142 item 1 (design docs/design/M2WORK-queue-worker.md section 13 question О3, fact F4) and only by it; title, owner, status, depends_on, original_request, the description and every other criterion unchanged, no criterion weakened; was -> now: criterion 3 «a non-admin session (uniform 404) and no session (401) are each refused» -> a non-admin session and no session are each refused with the uniform 404 of the admin routes (byte-equal to an unknown /api address), which every admin route answers an anonymous caller (app/server/http/auth-mw.js, RT-3 of app/test/unit/route-table.test.js), the unchanged-state check kept; the «before» lines are in handoffs/M2WORK-20261129-01/step-01a-req-analyst.json, result.before_copy
   - id: REQ-118
     title: The job queue and the worker API — migration 0004 with workers, jobs and spend_ledger, worker tokens made by the admin with a re-auth, claim with the filter of ARCH §8.3 and the demo rule, lease epochs and fencing, heartbeat with its control, complete and fail, idempotency, spend booked once even after a lost lease, poll hints, the kill switch, and the re-validation of every worker field by the server (PUBLIC-V1, R2.5)
     owner: BACKEND-DEV   # the migration, the services jobs and workers, withWorker, the worker routes and the admin worker routes; the section «Исполнители» of the admin pages by FRONTEND-DEV in the same run; lane FULL (PLAN §4.1, M2 «Lane: FULL»); task M2.4 together with REQ-119
-    status: pending
+    status: in_progress   # since 2026-11-29T16:23:37Z (run M2WORK-20261129-01, task M2.4, WF-02 step 0, ORCH; decisions/0142 item 8)
     depends_on: [REQ-114, REQ-115, REQ-117]   # all pending: re-auth tokens and the admin session (REQ-114), migration 0002 with users.is_owner_identity, orgs.kind, orgs.ai_allowed, withPlatform and the single audit writer (REQ-115), the projects table of 0003 that jobs reference (REQ-117)
     original_request: >
       Слова владельца дословно. 2026-11-23, чат сессии на компьютере владельца с Windows (decisions/0133, раздел
@@ -17910,7 +17911,9 @@ requirements:
         no-store` and isolation `host`; the database (every text and bytea column of every table, read at test time)
         holds neither the token nor its hex or base64url forms, only its HMAC; one audit row is written and holds no
         token; mode `owner-local`, `container` isolation asked for, an unknown mode, a missing or used re-auth token, a
-        non-admin session (uniform 404) and no session (401) are each refused with unchanged state (row counts and the
+        non-admin session and no session (each answered the uniform 404 of the admin routes, byte-equal to an unknown
+        /api address, as every admin route answers an anonymous caller: RT-3 of app/test/unit/route-table.test.js) are
+        each refused with unchanged state (row counts and the
         sha256 of the workers and audit_log rows); after DELETE /api/admin/workers/:id with a re-auth token the next
         claim with that token answers 401 and one audit row is written.
       - >-
@@ -17981,10 +17984,11 @@ requirements:
         app/test/pg/claim-race.test.js and app/test/pg/jobs-pg.test.js with fail 0; `cd tools && npm run traces` → exit
         0; the SECURITY-REVIEWER result of the run lists no open Critical or High finding.
   # 2026-11-23T17:02:40Z, run M2ACCT-20261123-01, WF-01 step 1 lane B (REQ-ANALYST): R2.6 of PUBLIC-V1 (decisions/0091, 0133, 0134 item 4: the worker as a Linux container from its first version); English by the owner's answer G18; rescoping REQ-062 is a proposal in result.rescoped of the handoff
+  # 2026-11-29T16:47:48Z, run M2WORK-20261129-01, WF-01 micro-amendment step 01a (REQ-ANALYST), by decisions/0142 item 1 (design docs/design/M2WORK-queue-worker.md section 13 question О5, fact F7) and only by it; title, owner, status, depends_on, original_request, every criterion and the rest of the description unchanged, no criterion weakened (criterion 9 already takes the COPY list from the walk at test time); was -> now: the description sentence «today tools/src/node-floor.js, after the ISS-0132 fix also tools/src/platform-guard.js» -> at main 6f80008 the walk reaches outside tools/src/team and mask.js exactly tools/src/node-floor.js, tools/src/platform-guard.js and tools/src/pixel-office/public/schema.js (the last imported by mask.js), measured by a walk of the relative imports on 2026-11-29; the «before» lines are in handoffs/M2WORK-20261129-01/step-01a-req-analyst.json, result.before_copy
   - id: REQ-119
     title: The worker as a Linux container — app/worker with its loop, config, start checks, fail-safe and STOP file, the provider contract and registry with the providers scripted and api, the workspace guard adapted to the container, the core bridge, and one image app/Dockerfile.worker proved in CI that runs the same on Docker Desktop on Windows and macOS and on a Linux server (PUBLIC-V1, R2.6)
     owner: BACKEND-DEV   # app/worker, app/Dockerfile.worker, the compose profile, the CI steps; lane FULL (PLAN §4.1: app/worker/**, app/Dockerfile*, app/compose.yaml and .github/** are protected); task M2.4 together with REQ-118
-    status: pending
+    status: in_progress   # since 2026-11-29T16:23:37Z (run M2WORK-20261129-01, task M2.4, WF-02 step 0, ORCH; decisions/0142 item 8)
     depends_on: [REQ-118]   # pending: the worker API, the job kinds registry and the worker tokens it calls
     original_request: >
       Слова владельца дословно. 2026-11-23, чат сессии на компьютере владельца с Windows (decisions/0133, раздел
@@ -18059,8 +18063,9 @@ requirements:
       base of app/Dockerfile (the same `node:22.23.4-bookworm-slim@sha256:` digest), `npm ci --omit=dev` in app,
       only app/{worker,public/shared,package.json,package-lock.json,.npmrc}, tools/src/team,
       tools/src/pixel-office/mask.js and the files of tools/src that they import (found by a walk of the relative
-      imports from every file of tools/src/team and from mask.js when the test of criterion 9 runs; today
-      tools/src/node-floor.js, after the ISS-0132 fix also tools/src/platform-guard.js), a non-root user, `CMD ["node", "worker/main.js"]`; no shell script under
+      imports from every file of tools/src/team and from mask.js when the test of criterion 9 runs; at main 6f80008 the
+      walk reaches outside tools/src/team and mask.js exactly tools/src/node-floor.js, tools/src/platform-guard.js and
+      tools/src/pixel-office/public/schema.js, the last imported by mask.js), a non-root user, `CMD ["node", "worker/main.js"]`; no shell script under
       app/worker. app/compose.yaml gets a service `worker` under the profile `worker` (read_only, tmpfs /tmp, cap_drop
       ALL, no-new-privileges, pids_limit 256, a named volume for the home, the secrets from files in a folder outside
       the repository named by an environment variable). The image is built by the owner from this Dockerfile at the
@@ -18364,3 +18369,404 @@ requirements:
         .github/workflows/app.yml, migration-rehearsal among them, is green on the snapshot of the run on GitHub; `cd
         tools && npm run traces` → exit 0; the SECURITY-REVIEWER result of the run lists no open Critical or High
         finding.
+  - id: REQ-121
+    title: The owner's read-only page «что происходит», plain first version — one local page on his Windows PC with the line «Ждёт тебя» and four blocks per task («Как понял», «Что делает», «Сомнения», «Подтверждено»), built only from what is recorded; the plain Russian words are written at the moment of work in one optional handoff field `owner_note`, checked by handoffs-check; the command `cd tools && npm run owner-page` (pipeline service code in tools/, not product, not a port of Pixel Office)
+    owner: BACKEND-DEV   # the reader of the records, the rule of handoffs-check, the local server; the page itself FRONTEND-DEV; the protocol and role-file text through the same run (decisions/0141 item 3)
+    status: pending
+    depends_on: [REQ-038, REQ-039, REQ-110]   # REQ-038 done (handoffs-check, the rules H1-H11 that the new rule joins); REQ-039 done (the handoff command new/close that keeps writing the files); REQ-110 done (the Node floor and the platform rule: the page runs on Windows, so its entry stands in the thin-client table)
+    original_request: >
+      Слова владельца дословно, чат, 2026-11-29 04:48 по местному времени, три сообщения
+      (docs/owner-requests/2026-11-29-what-is-happening-page.md; здесь — разделы, на которых стоит блок; весь текст — в
+      том файле). «ЧТО НУЖНО Одна страница на простом русском языке. Я открываю её в браузере на Windows. Она только
+      показывает: ничего не меняет в задачах и ничего не решает. Наверху — строка «Ждёт тебя»: решения и действия, без
+      которых работа стоит. Не больше трёх самых важных, у каждого одна строка — что нужно и что без этого стоит.
+      Остальные свёрнуты. Бери их из списка, который в Sai уже ведётся. Нет таких — так и написано. Ниже — задачи. По
+      каждой задаче четыре блока. 1. «Как понял» - мои слова дословно, если задача пришла от меня; если команда взяла
+      задачу сама из плана — откуда она взята и зачем; - как понял задачу оркестратор — одна-две строки; - как понял
+      свою часть каждый агент — по одной строке. Понимание записывается до начала работы. Написанное после — это
+      оправдание, а не понимание. 2. «Что делает» - этапы по порядку: что сделано, что идёт сейчас, что впереди; - у
+      каждого сделанного этапа: что получилось и чем это проверено; - неудачные проверки и возвраты на доработку видны
+      так же заметно, как успехи. 3. «Сомнения» - что принято за допущение (решили сами, меня не спросили) и почему; - в
+      чём нет уверенности; - если я поправил — моя поправка рядом с допущением. 4. «Подтверждено» - что я подтвердил и
+      когда; - что после этого изменено в инструкциях агентов — простыми словами.» «ОТКУДА БЕРУТСЯ СЛОВА - Страница
+      сама ничего не сочиняет и не переводит: платного доступа к ИИ у меня нет. Она показывает только то, что записано.
+      - Значит, простые слова кто-то пишет в момент работы. Кто и куда — реши при проектировании и покажи мне. Мой
+      ориентир: понимание агента — это его собственные слова, а не догадка оркестратора о нём. Если оркестратор
+      пересказывает агента простым языком, это помечено как пересказ, и рядом ссылка на оригинал. - Заметки для меня
+      пишутся по-русски: это текст для владельца, как отчёты. - Старые задачи задним числом не дописывай. Страница
+      начинается с новых. - Моё слово: этой странице можно брать данные из файлов передач, решений и моих запросов, а
+      не только из событий Claude Code. Правило правды остаётся: ничего выдуманного, ничего задним числом, время
+      настоящее.» «ПРОТИВ ПУСТЫХ СЛОВ - У каждой строки видно, чьи это слова (мои, агента, пересказ оркестратора) и
+      откуда они взяты. Нет источника — нет строки. - Нет записи — страница пишет «записи нет». Пустое место не
+      заполняется. - Без оценочных слов: «успешно», «качественно», «надёжно», «оптимально». Только что сделано и чем
+      проверено. - Одна мысль — одна строка. Заметка не длиннее двух строк. - Сомнения не пишутся для вида. Нет
+      сомнений — «сомнений не записано». - Не добавляй ради страницы новых ролей и новых проверок сверх обычного
+      порядка Sai. Если без этого никак — сначала скажи мне.» Из «ГРАНИЦЫ»: «- Не прерывай работу, которая идёт сейчас.»
+      «- Pixel Office на Windows не переноси.» «- Репозиторий открыт всем: в заметках только про задачу, ничего личного
+      обо мне и никаких секретов.» «- Через две недели после первой версии спроси меня, открываю ли я страницу и
+      помогает ли она. Если нет — предложи убрать её, а не улучшать.» Из «ПОРЯДОК»: «3. Только после моего «помогает»:
+      требование с проверяемыми условиями, потом сборка маленькими итерациями обычным порядком Sai. 4. Первая итерация
+      сборки: самая простая страница на одной живой задаче. Покажи мне и жди замечаний.» «ГОТОВО, КОГДА 1. Страница
+      открывается у меня в браузере на Windows одним действием и показывает последнюю задачу. 2. На ней строка «Ждёт
+      тебя» и четыре блока по задаче. 3. У каждой строки видно, чьи это слова и откуда. Я открываю три любые строки —
+      текст совпадает с записью. Нет записи — написано «записи нет». 4. «Как понял» записано до начала работы — это
+      видно по времени. 5. Новые этапы появляются на странице во время работы, а не после. 6. Неудачные проверки и
+      возвраты видны на странице. 7. Читатель без знания проекта за 2 минуты верно пересказывает: что просили, что
+      сделано, в чём сомнения. 8. На странице нет внутренних слов (номеров, названий ролей, «хендофф», «гейт»,
+      «валидатор») и нет оценочных слов. 9. Каждое допущение есть в «Сомнениях»; моя поправка видна рядом. 10. После
+      моего «да» видно, что и в какую инструкцию записано; в следующей задаче агент делает так сам и не спрашивает
+      снова. 11. По задаче, которую дал я, меня спросили не больше одного раза, кроме двух исключений выше. 12. В новой
+      сессии без этого текста правила работы со мной соблюдаются. 13. Все прежние проверки Sai проходят; текущая
+      работа не прервана.» Его ответ на пробу в чате, 2026-11-29 (тот же файл, раздел «The owner's answer to the chat
+      trial»; decisions/0140): «Похоже Частично помогает, но сам не могу понять до конца А дальше сам делай». Ответ о
+      языке новых требований (G18, 2026-10-28, сессия 1, вопрос в чате; PROGRESS.md, строка G18): «Да, новые
+      по-английски (Рекомендую)».
+    description: >
+      What the owner gets. On his Windows PC one local page, in plain Russian, that only shows: at the top the line «Ждёт
+      тебя», below it the newest task with four blocks. Every line on it is recorded text plus a fixed label of the page;
+      the page composes, translates and decides nothing (he has no paid AI access). This is the plain first version of
+      decisions/0140 item 2: ORCH's assumption (a) is that what he could not follow in the chat trial was the team's
+      words (codes, file names, role names, proof phrases), so this block makes plain words checkable. Nothing of it is
+      built before his «да» (decisions/0140 item 2 (c)); with this block he gets a second, plainer trial (handoff
+      handoffs/PAGE-20261129-01/step-01-req-analyst.json, result.prototype).
+
+      Where the plain words are written, and by whom (the owner's rule: an agent's understanding is its own words,
+      recorded before its work; a retelling by ORCH is marked and links the original). One optional field `owner_note`
+      — the owner-note field of decisions/0139 item 1, the only place of a handoff where Russian text is allowed — in
+      exactly three places, each written by the one who already owns that part of the handoff
+      (docs/workflows/handoffs.md, «Who writes what»): (1) `context.owner_note`, by ORCH right after `handoff new`
+      has created the handoff and before it launches the agent (decisions/0141 Addition 2; `handoff new`, its keys
+      and REQ-039 are not changed), with `at` ORCH's own clock reading when it fills the note — not earlier than
+      `created_at` and not later than the recipient's `result.owner_note.understood.at`: `task` (the plain name of the task; in the first
+      handoff of a run), `from` (the first handoff of a run: either `{quote, ref}` — the owner's words, a verbatim piece
+      of the file `ref` under decisions/ or docs/owner-requests/ — or `{plan}` — one line on where in the plan the task
+      comes from and why), `understood` (ORCH's understanding, one or two lines), `stage` (the plain name of this step)
+      and `ahead` (the plain names of the steps still ahead, in order); (2) `result.owner_note`, by the recipient:
+      `understood {at, text}` — its own understanding of its part, one line, written right after it takes the task and
+      before it changes any file of its `write_set`, so `understood.at` is not earlier than `started_at` and not later
+      than any other time of the note or `completed_at`; `assumptions [{at, text, why}]`; `doubts [{at, text}]`;
+      `outcome {at, done, checked}` — what came out and what it was checked with, at hand-in; (3) an item of the
+      existing list `orch_note` (with its `by` and `at`, rule H9) holding `owner_note` with exactly one of: `retelling
+      {text, of}` (ORCH retells an agent; `of` names the handoff and the field of the original), `assumption {text,
+      why}` (ORCH's own), `confirmed {quote, ref, changed_in}` (what the owner confirmed, his words verbatim from `ref`;
+      `changed_in` is the handoff of the step that changed the agents' instructions after it, or null), `correction
+      {quote, ref, of}` (his correction, next to the assumption `of` names), `asked {text, reason}` (a question ORCH
+      put to him on an owner-given task; `reason` is one of «понимание задачи», «трудно отменить», «два разных
+      прочтения» — decisions/0141 items 2 (b) and (d)). Every text in `owner_note` except `quote` passes one word rule
+      (criterion 8): plain Russian, no Latin letter, no run of three or more digits, no letter written right next to a
+      digit (an internal code such as «О1» or «М2.4» is red), no number right after a noun of the closed list of
+      counting words (a code such as «запрос 12» or «шаг 3» is red), no line feed, at most 160 characters, no form of
+      the closed list of internal and evaluative words. A quantity is allowed («пароль от 12 символов», «Ещё 2»): it is
+      not an internal number. `quote` is the owner's own words and is shown as they are. Every text of `owner_note`,
+      `quote` included, also holds no key shape and no shape of personal data (criterion 18). The field is checked by a
+      new rule of `cd tools && npm run handoffs-check` (the existing check command, not a new review step): the places,
+      the shapes, the word rule, the times, the verbatim `quote`, the secret and personal-data shapes, and no
+      `owner_note` in a handoff whose `created_at` is earlier than the moment the rule came into force (a constant of
+      the rule; no backfill: the page starts with new tasks). What the time rule proves and what it does not: it proves
+      that the recorded times stand in the right order and that none is in the future or later than the commit that
+      carries it (H5-H7); it does not prove that a time was read at the moment it names — a time written later that
+      looks earlier passes it. That part rests on the clock rule of every agent (quality-bar §6 item 8, R2), accepted
+      by decisions/0141 Addition 1 О6, and is seen once on the live task by the UAT snapshots of criterion 4; step 9
+      does not read criterion 4 as more than this. docs/workflows/handoffs.md gets the field in «Fields»,
+      «Who writes what» and «How the recipient works» (one rule for every role, AP-014; the 37 role files are not
+      edited for it), and .claude/agents/orchestrator.md gets ORCH's part and the working rules of decisions/0141 item 2
+      (decisions/0141 item 3).
+
+      What a task, a stage and a source are on the page. A task is a run folder handoffs/<RUN-ID>/ that has at least one
+      handoff with `owner_note`; the newest task is the one whose newest such handoff has the latest `created_at`. A
+      stage is a handoff of that run, in the order of `step`: «сделано» (status COMPLETED, no FAIL), «проверка не
+      пройдена» (result.verdict FAIL or status FAILED), «возврат на доработку» (a handoff whose task.description starts
+      with «rework for FAIL »), «идёт сейчас» (not finished) and «впереди» (the `ahead` of the newest handoff). A stage
+      without `owner_note` is shown with «записи нет», never left out and never filled. The source of each line is a
+      fixed phrase with the date (and the time where block 1 or 2 needs it), then the link «запись»: «твои слова,
+      ДД.ММ» (`quote`), «понимание главного агента, ДД.ММ чч:мм» (`context.owner_note`), «понимание агента, ДД.ММ чч:мм»
+      (`result.owner_note.understood`, the stage name in front of it instead of a role name), «итог агента, ДД.ММ чч:мм»
+      (`outcome`), «допущение агента, ДД.ММ чч:мм» and «допущение главного агента, ДД.ММ чч:мм», «пересказ главного
+      агента, ДД.ММ чч:мм» (`retelling`, the link goes to the original), «запись проверки, ДД.ММ чч:мм» (the pass or
+      fail label of a stage, from `result.verdict` and `status`, time `completed_at`), «список дел, ДД.ММ» (an item of
+      «Ждёт тебя»). Times are the recorded UTC times shown in the clock zone of the computer. The fixed texts of the
+      page are one closed list in one module of the page (the design writes it out; each passes the word rule): at
+      least the four block names, «Ждёт тебя», «Ещё N», «Ничего не ждёт тебя», «записи нет», «сомнений не записано»,
+      «запись не читается», «сделано», «идёт сейчас», «впереди», «проверка не пройдена», «возврат на доработку»,
+      «твоя поправка», «изменено в инструкциях» and the source phrases above. A fixed text carries no source by design;
+      every other line of the page is a line of recorded text and carries its source phrase (criterion 3).
+
+      The «Ждёт тебя» source (decisions/0141 Addition 2; ORCH's assumption for the owner, not his answer — he can
+      correct it). The list Sai keeps is the paragraph «Owner actions pending» of STATE.md: the one line of the
+      one-screen block that starts with «Owner actions pending (the same file, «Now»): » (the line `O` of the REQ-103
+      design, docs/design/REQ-103-current-documents.md 5.2 and 5.6, whose shape CD-2 of tools/test/current-docs.test.js
+      checks). DOC-UPDATER is its one writer: it rewrites the line at the end of every run, as it rewrites the whole
+      block under REQ-103, so that an answered action leaves the list and a new one enters (Q14); ORCH does not write
+      it. Its shape: still one line with the same prefix (CD-2 unchanged); after the prefix the open owner actions in
+      the order of importance, separated by «; »; each item is its English text followed by « (owner note: «<one
+      plain Russian line>»)», the line saying what is needed and what stands without it, holding no «, », «(» or «)»
+      and passing the word rule (decisions/0141 Addition 2 allows these Russian lines next to decisions/0139 item 1;
+      the other Russian of the block stays what it is today, quoted words and labels). The page reads only this line of STATE.md: each « (owner note: «…»)» in order is one
+      item, an item without it gives «записи нет» in its place; the source phrase is «список дел, ДД.ММ» with the date
+      of the read time of the line «- Requirements (…, read <time>)» of the same block (the moment DOC-UPDATER last
+      rewrote it). The page shows the first three and folds the rest into «Ещё N»; an empty list shows «Ничего не ждёт
+      тебя». The REQ-103 rule, was → became: the placeholder <OWNER_ACTIONS> (REQ-103 design 5.3) was «the text after
+      «Owner actions pending: » in the «Now» bullet «Next step (exact)» of PROGRESS.md, verbatim» (that text is absent
+      from that bullet on the tag); it becomes the list that DOC-UPDATER writes itself from the open owner actions of
+      the records (decisions/, docs/owner-requests/, docs/releases/), not a copy of PROGRESS.md; the build writes this
+      into the row <OWNER_ACTIONS> and the third «MILESTONE, NEXT, OWNER» command of design 5.3 and into
+      .claude/agents/doc-updater.md. The first handoff of the build run carries this assumption as an `orch_note`
+      item `assumption`, so it stands in «Сомнения» of that task; a correction by the owner is a `correction` item next
+      to it, and a changed list place is a micro-amendment of this block.
+
+      How it opens and what it may touch. `cd tools && npm run owner-page` (Node 22, the floor of REQ-110, no new
+      dependency, Node built-ins only) starts a server bound to 127.0.0.1 on a fixed default port outside 4780-4782 and
+      4790 (the design picks it and checks it is free; `--port 0` for tests), prints one link, and the owner opens it
+      (a bookmark keeps working, the port is fixed); who starts the command in a session is О2. Compatibility with
+      REQ-110 (done) «Windows is a client» and decisions/0134 item 4 («… the Windows guard of ISS-0132 (fail closed)
+      and nothing more»): this block makes one exception — this one read-only page server, for this page only, runs
+      on Windows (decisions/0141 Addition 2, ORCH's assumption for the owner, easy to undo: the page can become a
+      static file written by a command; basis: his words «Я открываю её в браузере на Windows» and decisions/0133).
+      It is listed by name next to the thin tools, not among them (guard (2)); nothing else of tools/ starts on
+      Windows, it holds no platform guard, and Pixel Office stays not ported. The server answers GET and HEAD only,
+      reads only handoffs/**, decisions/**, docs/owner-requests/** and the one line `O` of STATE.md, never takes a file path from the
+      browser (a record link is an index into the lines it has just built), writes no file, starts no process, reads
+      no environment variable for data, and calls no network. The open page re-reads the data by itself. Files (from
+      the root of Sai; new unless said): tools/src/owner-page/ (the reader, the server, the page in
+      tools/src/owner-page/public/); tools/src/handoffs/ (changed: the new rule next to H1-H11); tools/package.json
+      (changed: the script `owner-page`, placed before `test`); tools/README.md (changed: the command and the section
+      «Platforms»); docs/workflows/handoffs.md and .claude/agents/orchestrator.md (changed, as above); STATE.md (the
+      line `O` in its new shape, by DOC-UPDATER), docs/design/REQ-103-current-documents.md 5.3 and
+      .claude/agents/doc-updater.md (changed: the writer of that line, as above); tools/test/platform-guard.test.js
+      (changed, guard (2)); tools/test/owner-page.test.js and
+      tools/test/handoffs-owner-note.test.js with fixtures in tools/test/fixtures/owner-page/ (created by this work).
+      Not touched: app/ (the product and its project office; G22 stays open), tools/src/pixel-office/ (no port, no
+      import from it, decisions/0140 item 5), the handoffs created before the rule came into force, every other run's
+      work.
+
+      Build in small iterations (the owner's step 4). Iteration 1 is the simplest page on one live task: the field and
+      its rule, «Ждёт тебя» and the four blocks on the first run whose handoffs carry `owner_note` (criteria 1-6, 8, 14,
+      15, 16, 18); it is shown to him and the run waits for his remarks. The rest (criteria 7, 9-13, 17) follow in the
+      same run. The requirement is done only when every criterion is met. The observations that wait for an event the
+      run does not control (criteria 10 and 12) are made at a bounded point, step 9 of the build run: if the event has
+      not happened by then, RELEASE-VALIDATOR records the outcome «not yet observed» for that part, the criterion is
+      not met, and the block stays in_progress — never done on a guess (Q3); step 9 is repeated (09b …) after the event,
+      inside the same run.
+
+      Guard tests of earlier requirements, "was → became" (grep of tools/test on 2026-11-29): (1)
+      tools/test/node-floor.test.js NF-05a and NF-05c (ROWS: every `node <file>` script has a row and refuses below
+      the floor, writing nothing) — was no row → became a row `owner-page` with `--port 0`, a server row; (2)
+      tools/test/platform-guard.test.js: PLT-09 (every `node <file>` script stands in exactly one of two closed
+      tables, REFUSED_SCRIPTS and THIN_CLIENT_SCRIPTS) — was two tables → became three: a new closed table of exactly
+      one name, `owner-page` (the one page server; the table's name is the design's), and every such script in
+      exactly one of the three; PLT-10 (every THIN_ROWS row, run with onLink "fail", starts no server) — unchanged,
+      `owner-page` is not a THIN_ROWS row; a new test PLT-16 (created by this work) — the page server under the win32
+      and the linux preload, criterion 1; PLT-05 (the refused entries) — unchanged, `owner-page` is not among them;
+      PLT-11 (no thin-client file holds the text platform-guard) — extended to tools/src/owner-page/; PLT-15 (the
+      «Platforms» section of tools/README.md; its words «Windows is a client» and «decisions/0134» stay) — plus the
+      words «owner-page» and «decisions/0141», the one line that names the one server running on Windows; (3) tools/test/traces-runtime.test.js TR-4b (NETWORK_FILES, exact list of the files
+      with a network import) — plus the server file of the page, and TR-4a (no run-time dependency) unchanged; (4)
+      tools/test/e2e-kit.test.js E2K-40 (`test`, `e2e`, `check` are the last three scripts) and
+      tools/test/handoffs-cmd-docs.test.js HO-54 (`handoff` right after `handoffs-check`) — unchanged, the new script
+      goes before `test` and not between those two; (5) tools/test/handoffs-docs.test.js HC-9a (sections «Bookkeeping
+      check» and «Time» of handoffs.md) and HC-10a (no skipped test or disabled rule in the handoffs files) — unchanged,
+      kept green; (6) tools/test/handoffs-cmd-docs.test.js HO-51 (a line of orchestrator.md) — unchanged; (7)
+      tools/test/node-floor.test.js NF-01 (every 22.x.y text under tools/src is the floor) — the new files hold no
+      other version text; (8) tools/test/current-docs.test.js CD-2 (REQ-103: the SHAPE of the one-screen block of
+      STATE.md, one line `O` that starts with «Owner actions pending (the same file, «Now»): ») — unchanged, the list
+      stays one line with that prefix; CD-11 (the key and personal-data shapes over every line of STATE.md outside
+      the WF-06 block) — unchanged, it covers the list; if the design moves the list of shapes into one module of
+      tools/src read by CD-11 and the new rule (criterion 18), CD-11 keeps its output; (9) REQ-039 (done): `handoff
+      new`, its key list and its help (the HO tests of tools/test/handoffs-cmd-docs.test.js) — unchanged, ORCH fills
+      `context.owner_note` after the command. app/test: no guard (app/ is not touched).
+
+      Replaces: none. Bar: Q1 — every criterion names its check; Q2 — the usual Sai order, no new role and no new review
+      step (the owner's «ПРОТИВ ПУСТЫХ СЛОВ»); Q7 — notes hold only the task, nothing personal, no secret (the
+      repository is public, decisions/0141 item 2 (i)): the key and personal-data shapes of the new rule over every
+      `owner_note` text, CD-11 over the «Ждёт тебя» line, and a named reading by RELEASE-VALIDATOR (criterion 18);
+      traces looks only for computer paths and names of other projects and is not this check; Q8 — not applicable (no customer
+      data: the owner's local page over the pipeline's records); Q10 — a file that cannot be read or is being written
+      gives «запись не читается» for that stage only, the page and the server go on (criterion 15); Q11 — not
+      applicable (no address is visited); Q12 — О1-О7 of this run (decisions/0141 Additions 1 and 2); R2 — nothing invented, nothing after the fact, real
+      times (decisions/0141 item 1); R3 — not applicable.
+    acceptance_criteria:
+      - >-
+        «ГОТОВО» 1 — opens on Windows in one action and shows the newest task. Test tools/test/owner-page.test.js
+        (created by this work): `node src/owner-page/main.js --port 0` on a fixture root prints exactly one line with a
+        link http://127.0.0.1:<port>/, GET of that link answers 200 with the page, and the task shown is the fixture run
+        whose newest `owner_note` handoff has the latest `created_at` (a fixture with two runs swapped in time swaps the
+        task); the default port is a constant outside 4780, 4781, 4782 and 4790. Test PLT-16 of
+        tools/test/platform-guard.test.js (created by this work): the script `owner-page` stands in the third closed
+        table of PLT-09 (exactly one name) and not in THIN_ROWS; started with `--port 0` on a fixture root under the
+        win32 and under the linux preload, it prints the link (a server starts — the opposite of PLT-10), no refusal
+        line, GET of the link answers 200 with the same page under both, nothing in the box changes, and the child is
+        stopped by its own process id.
+        Observation: UAT-RUNNER starts the command on the owner's Windows PC with Node 22 first on PATH, opens the
+        printed link in a real Chrome as the one action and records the page with the newest live task in
+        docs/uat/<RUN-ID>-owner-page.md (the snapshot and the time).
+      - >-
+        «ГОТОВО» 2 — «Ждёт тебя» and four blocks. Test tools/test/owner-page.test.js on the fixtures: the page holds, in
+        this order, the line «Ждёт тебя» and, for the task, the blocks «Как понял», «Что делает», «Сомнения»,
+        «Подтверждено»; with five list items it shows three lines and «Ещё 2» (the two others on opening it), with none
+        «Ничего не ждёт тебя»; in each block an empty source gives «записи нет» (and in «Сомнения» «сомнений не
+        записано»), never an empty place. The same order is seen on the live task in the UAT record of criterion 1.
+      - >-
+        «ГОТОВО» 3 — whose words and from where; the text equals the record. Test tools/test/owner-page.test.js: every
+        line of recorded text of the page built on the fixtures (every line that is not one of the fixed texts of the
+        closed list of the description, which carry no source by design) carries one source phrase of that list with its
+        date and a link «запись»; following the link shows the record and the exact field, and the field's text equals
+        the line's text byte for byte, for every line (an exhaustive pass over the lines, AP-094); a line without a
+        source is never built (a fixture field with a missing `ref` gives no line and «записи нет» in its place); a
+        retelling's link goes to the original's field, not to the retelling. Observation by the owner: in the first
+        iteration he opens three lines of his choice and says whether the text matches; ORCH appends his words verbatim
+        to docs/owner-requests/ (the record names the three lines).
+      - >-
+        «ГОТОВО» 4 — «Как понял» is written before the work, visible by time. Test tools/test/handoffs-owner-note.test.js
+        (created by this work) on the new rule of handoffs-check: `context.owner_note.at` earlier than `created_at`, or
+        later than `result.owner_note.understood.at` when that exists → a violation; `result.owner_note.understood.at`
+        earlier than `started_at`, later than another time of the same note or later than `completed_at` → a violation;
+        each case is green in its twin with the right order; the rule proves the order of the recorded times, not the
+        moment of a reading (the description says what it does not prove). The page shows
+        next to each understanding its time and the start and hand-in times of its stage (test on the fixtures).
+        Observation: on the live task UAT-RUNNER opens the page while a stage is running and records that the stage's
+        understanding is on the page before its result exists (two snapshots with their times in the UAT record).
+      - >-
+        «ГОТОВО» 5 — new stages appear during the work. Test tools/test/owner-page.test.js: with the server running on a
+        fixture root, a handoff file added and a result changed in it appear in the next data answer without a restart,
+        and the open page asks for the data again by itself at an interval of at most 10 seconds (the constant of the
+        page, read by the test); a half-written file never stops the answer. Observation: in the UAT record of
+        criterion 1, a stage handed in while the page was open appears on it without the owner reloading it (time of the
+        hand-in and time it was seen, at most 15 seconds apart).
+      - >-
+        «ГОТОВО» 6 — failed checks and reworks are seen. Test tools/test/owner-page.test.js on a fixture run with a check
+        FAIL, a rework step («rework for FAIL …») and a second check PASS: three stages in order with «проверка не
+        пройдена», «возврат на доработку» and «сделано», each with its own line «итог агента» or «записи нет»; a failed
+        stage is the same kind of element as a done one and is never folded, hidden or shown only on hover (the test
+        reads the built page).
+      - >-
+        «ГОТОВО» 7 — a reader without knowledge of the project retells it in 2 minutes. Test tools/test/owner-page.test.js:
+        the visible text of one task (the four blocks) on the fixtures is at most 400 words. Fresh reader: BA-ANALYST
+        gives the text of the live task's page (a snapshot, no other file) to a reader agent started without the
+        project's files; its retelling of what was asked, what is done and what is doubted is compared by BA-ANALYST
+        with the records, line by line, in docs/uat/<RUN-ID>-owner-page.md (all three right, or the remark goes back
+        to the build). The owner's own answer after the first iteration is recorded verbatim in docs/owner-requests/;
+        the criterion is met with his «понятно» or an equivalent word, needing the owner.
+      - >-
+        «ГОТОВО» 8 — no internal words and no evaluative words. One module of the page holds the closed list of forbidden
+        forms (at least «хендофф», «гейт», «валидатор» and «оркестратор» with their case forms, «шаг» followed by a
+        number, the Russian role names of the chat trial «агент требований» and «агент проверки требований», and
+        «успешно», «качественно», «надёжно», «надежно», «оптимально» with the forms of their adjectives) and the closed
+        list of counting words that may not be followed by a number (at least «шаг», «запрос», «пункт», «вопрос»,
+        «решение», «требование», «этап», «итерация», «дефект», «передача» with their case forms, and «№»); the new rule of
+        handoffs-check and the page test read the same module. Test tools/test/handoffs-owner-note.test.js: every text of
+        `owner_note` but `quote` with a Latin letter, a run of three digits, a letter written right next to a digit
+        (Cyrillic «О1» and «М2.4» red), a number right after a counting word («запрос 12», «шага 3» red), a line feed,
+        more than 160 characters or a forbidden form (compared at word boundaries with exact forms, AP-120;
+        «оркестраторы» red, «гейтвей» is not a form of the list and the rule is tried on it) → a violation; plain Russian
+        twins are green, and so is a quantity («пароль от 12 символов»). Test tools/test/owner-page.test.js: the visible
+        text of the built page outside the owner's quotes, on the fixtures and on a snapshot of the live task, holds no
+        Latin letter, no run of three or more digits, no letter right next to a digit, no number right after a counting
+        word, no «/», «_» or «#», and no form of the list (the dates and times of the source phrases, «ДД.ММ чч:мм», and
+        «Ещё N» pass); on the base commit no such page exists (red). Observation: the snapshot of the live
+        task in the UAT record passes the same check.
+      - >-
+        «ГОТОВО» 9 — every assumption is in «Сомнения», the correction next to it. Test tools/test/owner-page.test.js:
+        every `assumptions` item of every handoff of the fixture run and every `orch_note` assumption is in «Сомнения»
+        with its «почему» (an exhaustive pass); a `correction` whose `of` names an assumption stands right after it with
+        «твоя поправка» and his words; a correction naming no existing assumption is a violation of handoffs-check.
+        Reading check: RELEASE-VALIDATOR reads every `result.issues` item of the live task's handoffs and lists in its
+        record each one that is an assumption with the `owner_note` entry that shows it; an assumption without an entry
+        is a FAIL.
+      - >-
+        «ГОТОВО» 10 — after his «да» it is seen what was written into which instruction, and the next task does not ask
+        again. Test tools/test/owner-page.test.js: a `confirmed` item shows his words, the date and, when `changed_in`
+        names a handoff, that handoff's `outcome.done` under «изменено в инструкциях» with its link; `changed_in` null
+        gives «записи нет». Reading check at step 9 of the build run (the bounded point of the description): for the
+        first confirmation of the live task, RELEASE-VALIDATOR names the changed role or workflow file and its handoff;
+        for the first owner-given task started after that confirmation and before step 9, it reads that task's handoffs
+        and finds no `asked` item on the same point. Needing the owner's next task: if no such task has started by step
+        9, RELEASE-VALIDATOR records «not yet observed» for this second part, the criterion is not met and the block
+        stays in_progress; step 9 is repeated after such a task.
+      - >-
+        «ГОТОВО» 11 — on an owner-given task he is asked at most once, except the two cases. Test
+        tools/test/handoffs-owner-note.test.js: in one run a second `asked` item with the reason «понимание задачи» → a
+        violation of handoffs-check; any number with «трудно отменить» or «два разных прочтения» → none; a reason off
+        the list → a violation. Reading check: for the owner-given tasks of the build period, RELEASE-VALIDATOR compares
+        the owner's answers appended to docs/owner-requests/ with the `asked` items of their runs; an answer to a
+        question without an `asked` item is a FAIL.
+      - >-
+        «ГОТОВО» 12 — the working rules hold in a new session without his text. .claude/agents/orchestrator.md holds one
+        section that names decisions/0141 and states its rules 2 (a)-(i) and ORCH's part of `owner_note`
+        (`grep -n "decisions/0141" .claude/agents/orchestrator.md` → that section); docs/workflows/handoffs.md holds the
+        field in «Fields», «Who writes what» and «How the recipient works» (read by RELEASE-VALIDATOR). Observation,
+        needing the owner, made at step 9 of the build run (the bounded point of the description): in the first new
+        ORCH session started after that section is written and before step 9, on his first own-words task in it, ORCH
+        wrote its understanding once and waited for his «да» (`context.owner_note` of that run and his answer appended to
+        docs/owner-requests/, both read by RELEASE-VALIDATOR and named in its record). If no such session with such a
+        task has happened by step 9, RELEASE-VALIDATOR records «not yet observed», the criterion is not met and the
+        block stays in_progress; step 9 is repeated after it.
+      - >-
+        «ГОТОВО» 13 — every earlier check of Sai passes and the current work is not interrupted. `cd tools && npm ci && npm
+        run check` → exit 0 on the snapshot of the run on GitHub (decisions/0110; read with `gh run view`), the counts of
+        tests not lower than on the base commit; `git diff --stat <base>..<snapshot> -- app/ tools/src/pixel-office/` is
+        empty; every other run that was open at the start of this one has no handoff changed by this run (`git log
+        <base>..<snapshot> -- handoffs/<that run>/` lists only that run's own steps); `cd tools && npm run traces` → exit
+        0 and `npm run handoffs-check` → exit 0.
+      - >-
+        The field and its rule. Test tools/test/handoffs-owner-note.test.js: `owner_note` anywhere but the three places
+        of the description → a violation; each place with a missing or extra key, a wrong type, an empty text or an
+        `orch_note` item with zero or two kinds → a violation; a `quote` that is not a verbatim piece of its `ref`, a
+        `ref` outside decisions/ and docs/owner-requests/ or a file that does not exist → a violation; an `owner_note` in
+        a handoff whose `created_at` is earlier than the rule's constant of coming into force → a violation (no
+        backfill); a handoff without `owner_note` gives exactly the output of today (the real repository is green: `cd
+        tools && npm run handoffs-check` → exit 0). On the base commit no handoff has the key `owner_note` (AP-071),
+        counted by key, not by text (a string value «owner_note» does not count): in a tree of the tag outside the
+        project (`git archive <base> handoffs | tar -x -C <outside the project>`), from that folder, `node -e
+        'const fs=require("fs"),p=require("path");let n=0;const has=v=>v!==null&&typeof
+        v==="object"&&((!Array.isArray(v)&&Object.hasOwn(v,"owner_note"))||Object.values(v).some(has));(function
+        w(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){const
+        f=p.join(d,e.name);if(e.isDirectory())w(f);else
+        if(f.endsWith(".json")){try{if(has(JSON.parse(fs.readFileSync(f,"utf8"))))n++}catch{}}}})("handoffs");console.log(n)'`
+        → 0.
+      - >-
+        Read-only, local, the four sources, failures. Test tools/test/owner-page.test.js: POST, PUT, PATCH and DELETE →
+        405 and no file changed (the fixture tree is hashed before and after); a request carrying a path (`..`, an
+        absolute path, a path of a file outside the sources) opens nothing outside the sources and answers 404; the
+        server listens on 127.0.0.1 only; an unreadable, half-written or non-JSON handoff gives «запись не читается» for
+        that stage, the rest of the page and the server go on. Search: no file of tools/src/owner-page/ calls a write,
+        rename, delete, mkdir or spawn function of node:fs or node:child_process, or imports from tools/src/pixel-office/
+        (the test reads the files); `tools/package.json` has no new dependency (TR-4a).
+      - >-
+        The «Ждёт тебя» list is the one Sai keeps, and current (decisions/0141 Addition 2, an assumption of ORCH shown
+        in «Сомнения»). Before the first iteration is shown, the line `O` of STATE.md (the one that starts with «Owner
+        actions pending (the same file, «Now»): ») has the shape of the description, written by DOC-UPDATER, and
+        `awk '$0=="---"{exit} 1' STATE.md | grep -c '^Owner actions pending (the same file, «Now»): '` → 1 (CD-2
+        unchanged and green; 1 on the tag too, a guard, not the proof) and, with at least one open action, `awk
+        '$0=="---"{exit} 1' STATE.md | grep '^Owner actions pending ' | grep -o ' (owner note: «' | wc -l` equals the
+        number of its items (0 on the tag, AP-071). Test tools/test/owner-page.test.js on a fixture copy of STATE.md: of that file the page reads
+        only that line; an item added shows, a removed one goes, an item without its owner note gives «записи нет», and
+        five items give three lines and «Ещё 2». Reading check at step 9 of the build run: RELEASE-VALIDATOR goes
+        through every item of the line and through the owner answers of decisions/ and docs/owner-requests/ of the
+        last 14 days; no answered item stays in the list and no open one is missing (the result is written item by
+        item in its record); no handoff of the run but a DOC-UPDATER step lists STATE.md in its `artifacts_out` (read
+        by RELEASE-VALIDATOR over every handoff of the run). The first handoff of the build
+        run has an `orch_note` item `assumption` naming this list place (read by RELEASE-VALIDATOR).
+      - >-
+        The two-week question, and the order. The release report of the first version (docs/releases/<RUN-ID>.md) names
+        the date the first version was shown to the owner plus 14 days and the question «Открываешь ли ты страницу и
+        помогает ли она? Если нет — предлагаю её убрать, а не улучшать.»; the same date and question stand as one dated
+        row of «Plan amendments» in docs/program/public-v1/PROGRESS.md. The build starts only after his «да» recorded in
+        docs/owner-requests/ (decisions/0140 item 2 (c)); the first iteration is shown to him before the rest is built
+        (his words appended verbatim). No new role and no new review step appear in the run's route (read from its
+        handoffs).
+      - >-
+        Nothing personal about the owner and no secret in the notes («Репозиторий открыт всем: в заметках только про
+        задачу, ничего личного обо мне и никаких секретов»; Q7). Machine part — the new rule of handoffs-check runs over
+        every text of every `owner_note`, `quote` included, at least the key shapes and the personal-data shapes of
+        CD-11 of tools/test/current-docs.test.js (the AWS, GitHub, sk-, Slack, Stripe, Google, Telegram and npm keys, a
+        private key block, a JSON web token, a Bearer token, a password in an address, a secret given to a name; an
+        e-mail address outside the reserved domains, a phone number, a 12-digit identity number, a card number, a
+        public IP address, an IBAN) and reports the place and the shape, never the matched text (AP-152). Test
+        tools/test/handoffs-owner-note.test.js: a fixture note with each shape (in a `quote` too) → a violation whose
+        message does not hold the matched text; an e-mail of example.com and a plain Russian twin → none. The «Ждёт
+        тебя» line `O` of STATE.md is covered by CD-11 unchanged (it scans every line of STATE.md outside the WF-06
+        block): `cd tools && npm run check` green on the snapshot (criterion 13). Reading part, by an existing role at
+        its own step: at step 9 RELEASE-VALIDATOR reads every `owner_note` text of the run's handoffs and every item
+        of the line `O`, and lists in its record for each place either «only about the task» or the place of a
+        personal fact about the owner (health, family, home, money, contacts, accounts) or of a secret; any such place
+        is a FAIL. On the base commit no `owner_note` exists (criterion 14), so the rule has nothing to read there.

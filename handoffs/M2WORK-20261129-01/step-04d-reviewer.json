@@ -1,0 +1,52 @@
+{
+  "handoff_id": "step04d-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "04d",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M2WORK-20261129-01/step-04d-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-05c-code-fixer.json",
+      "decisions/0142 Addition 13 I1",
+      "app/server/http/worker-mw.js (git diff HEAD -- app/server/http/worker-mw.js)",
+      "app/test/unit/db-calls.test.js"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "rework_of": "handoffs/M2WORK-20261129-01/step-04c-reviewer.json",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-04d-reviewer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02, REVIEWER re-check of the one-line CODE-FIXER edit of step 05c (BEARER.exec(header) -> header.match(BEARER) in app/server/http/worker-mw.js): confirm it is the only change in the working tree under app/ besides the test files, that the behaviour is identical for every header form (non-global regex), that the one 401 is unchanged, and that the DBC guard was not widened. Repeat the fixer's 13-form probe yourself on a copy in <scratch>. PASS or FAIL. result.status COMPLETED. Be very short. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T22:39:47Z",
+  "started_at": "2026-11-29T22:39:48Z",
+  "completed_at": "2026-11-29T22:41:31Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "The edit of step 05c is exactly one line: worker-mw.js line 48, BEARER.exec(header) became header.match(BEARER). Q1 cause: the guard DBC-1/2 reads any .exec( on a non-literal receiver as a database call; the call form changed, the guard was not touched, nothing is swallowed or bypassed. Q2: decisions/0142 Addition 13 I1 asks for exactly this form; the one 401 auth_required path (token === null) is unchanged. Q3: no extra work; the only non-test change under app/ is this file (git status), 1 line added and 1 removed (numstat). Q4: no skip, todo, disabled rule or hidden exit code in the file; app/test/unit/db-calls.test.js is tracked and unchanged against HEAD, so the guard was not widened. Q5: String.prototype.match is the form the guard text itself names for a regex constant (4.5.4) and the neighbouring files use (keys.js, password.js, client-ip.js). BEARER is a non-global, non-sticky literal, so match returns the same result as exec for every input (no lastIndex state). For TEST-DESIGNER: nothing new; the final counts are those of Addition 13 I4, read from GitHub.",
+    "findings": [],
+    "self_check": [
+      "git status --short -uall | grep app/ | grep -v app/test/ -> only M app/server/http/worker-mw.js; git diff HEAD --numstat -- app/server app/api app/package.json app/package-lock.json -> 1 1 app/server/http/worker-mw.js.",
+      "git diff HEAD -- app/server/http/worker-mw.js -> the single line change in bearerOf, nothing else.",
+      "Probe on copies in <scratch>/m2work-04d (the file at HEAD and the working copy, bearerOf cut out with its BEARER line, Node 22): 16 header forms (null, empty, garbage, Bearer alone, short token, 44 signs, Basic, lower-case bearer, two spaces, valid, trailing space, leading space, trailing newline, valid with - and _, trailing CRLF, non-ASCII last sign); output before and after cmp -> IDENTICAL; valid forms return the token, every other form returns null; the regex has no global flag.",
+      "grep for .query( / .exec( / .transaction( in worker-mw.js -> none, so the guard finds no database call there; the other .match( and .exec( of regex in app/server stay as they were (not in this diff).",
+      "grep -nE .skip(|todo|eslint-disable||| true on worker-mw.js -> empty.",
+      "cd tools && npm run -s traces -> 0 traces; npm run -s handoffs-check -> 0 violations.",
+      "Not run on this PC by rule: npm run check, node --test, test scripts, e2e."
+    ],
+    "issues": [],
+    "artifacts_out": []
+  }
+}

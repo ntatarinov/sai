@@ -1,0 +1,89 @@
+{
+  "handoff_id": "step07-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "07",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-FIXER",
+  "file": "handoffs/M2WORK-20261129-01/step-07-test-fixer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "GitHub app.yml run 46325994344 on the snapshot 0bef7be (branch ci/m2work-1, tree of work-line 5711983): jobs docker, pg, e2e, migration-rehearsal green; job check red: unit 242 pass, 1 fail = WLG-1 (app/test/unit/worker-logging.test.js:271, JSON.parse of a captured line that begins with binary bytes 0x0F 0x00 0x00 0x01); test:int did not run. Read it with: gh run view 46325994344 --log-failed (read-only)",
+      "check.yml run 46325994331 on the same snapshot: green",
+      "app/test/unit/worker-logging.test.js, app/test/fixtures/worker/*, app/worker/log.js",
+      ".claude/agents/test-fixer.md; docs/workflows/WF-02-development.md step 6"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "app/test/unit/worker-logging.test.js and app/test/fixtures/worker/* (the test side); app/worker/log.js ONLY if the analysis proves the code is wrong — then say so and stop for ORCH instead of editing",
+      "handoffs/M2WORK-20261129-01/step-07-test-fixer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 6, TEST-FIXER: analyse the one red test of the first GitHub run (WLG-1). ORCH's hypothesis, to confirm or refute from the log and the code: the test captures process.stdout.write, and under node --test on Linux the test runner's own serialized messages to its parent also go through that stream, so the capture holds binary frames that are not log lines. If confirmed, fix the TEST only, without weakening it: capture only the worker log's own writes (an injected writer of log.js if it has one, or the kit's sink), or tell apart the log's lines exactly — never by skipping lines that fail to parse. Every assertion of WLG-1 stays. Check the other worker tests for the same pattern and fix them the same way. Prove on a copy in <scratch> with a stand-in harness and, if you can, under real node --test semantics reproduced with a child process whose stdout carries extra binary frames. The test must still turn red on its mutants (a planted value reaching stdout). prettier, eslint, tsc. traces 0, handoffs-check 0. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T00:06:17Z",
+  "started_at": "2026-11-30T00:06:32Z",
+  "completed_at": "2026-11-30T00:24:02Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-30T00:22:51Z",
+    "summary": "Cause CONFIRMED: the code is right, the test was wrong. Under node --test each test file runs in a child with NODE_TEST_CONTEXT=child-v8, and the child's stdout is the runner's channel to its parent: frames of Node's v8-serializer reporter (V8 header FF 0F, a 4-byte big-endian length, then FF 0F and the serialized {type: 'test:...', data}). WLG-1 replaced process.stdout.write for the whole run, so every runner frame flushed during its awaits (its sleeps go through setImmediate) landed in the capture, and JSON.parse of the first such 'line' threw. The GitHub error text Unexpected token '\\uFFFD', \"\\uFFFD\\x0F\\x00\\x00\\x01\\uFFFD\\uFFFD\\x0Fo\\\"\"... is not valid JSON is exactly such a frame: FF 0F, length 0x000001xx, FF 0F, 'o' (an object), '\"' (a one-byte string, the key 'type'). The capture also swallowed those frames, so the parent never got them. app/worker/log.js is not to blame (one JSON line per entry through the injected write) and is not touched. Fix (test side only): a helper captureStdio in the worker kit captures every stdout/stderr write as before, but keeps apart exactly the runner's own frames (runnerFrames: only when NODE_TEST_CONTEXT is child-v8, only byte chunks, only chunks that are nothing but whole V8 frames whose message has a string type beginning 'test:'), passes them on to the real stdout so the runner's channel stays whole, and returns them in `frames`. Every other write, string or bytes, stays in `text` and goes through all the assertions of WLG-1 unchanged; nothing is skipped because it fails to parse. WLG-1 now uses the helper and also searches the decoded frames for the planted values (stricter than before for a forged frame). Every assertion of WLG-1 stays. Second part (ORCH widened the write_set by I1): WPA-7, WPA-9 (the captured() helper of worker-provider-api.test.js) and WSC-2 (worker-start-checks.test.js) switched to captureStdio the same way; every assertion kept, each planted-value search also covers the decoded frames. WPA-9 was a real flaky candidate: under the reproduced channel with frames on promise jobs it turned red before the fix and is green after.",
+    "changes": [
+      "TEST app/test/fixtures/worker/kit.js: added `import v8 from \"node:v8\"`, and at the end runnerFrames(chunk) and captureStdio(fn) (see summary). Criterion: REQ-119 criterion 8 (code design M2WORK 4.10.9) speaks of the worker's log lines and of no planted value reaching stdout, stderr or a file; the test runner's own V8 frames to its parent are not output of the worker, so a check that demands they parse as log lines demands what the criterion does not have: the test is edited (test-fixer.md, step 3, second case).",
+      "TEST app/test/unit/worker-logging.test.js, WLG-1: the hand-made capture of process.stdout.write/process.stderr.write (old lines 192-198 and 246-250) replaced by captureStdio(async () => { ...createWorker...; return worker.run(); }), giving `code`, `written` (all non-frame writes) and `frames`; `everything` (the planted-value search) now also holds JSON.stringify(frames). No assertion removed or weakened: code 6, the Authorization headers, the stub's key, the complete body, lines >= 5, every line JSON.parse + closed keys + closed events + ts form + level, the first two events, refused + unbooked_kept, the one unbooked file and its ref, and the seven planted values are as before. WLG-2 untouched.",
+      "TEST app/test/unit/worker-provider-api.test.js: the import takes captureStdio from the kit; captured() keeps its console capture but takes stdout/stderr from captureStdio (returns value, text, frames, consoleCalls); WPA-7 `everything` and WPA-9 `all` add JSON.stringify(frames); WPA-9's direct check `!...includes(\"Planted\")` covers text + frames. Kept unchanged: WPA-7's header/holder/url/body checks and the key, plantedKey and Planted searches; WPA-9's planted searches, consoleCalls.length 0, deepEqual(runs.text, []), runs.value[0].ok, the four sdk_log lines by JSON.parse, and the positive control. Criterion: REQ-119 criterion 5 (code design M2WORK 4.10.6, the SDK logger writes only closed sdk_log lines and nothing of the idea or key): the runner's frames are not output of the provider, so `text` must not hold them — the test is edited.",
+      "TEST app/test/unit/worker-start-checks.test.js, WSC-2: the import takes captureStdio; the hand-made capture replaced by captureStdio(async () => { the same ROWS, the api start and the slow start }); `all` = seen + written + JSON.stringify(frames); the four planted searches unchanged. Criterion: REQ-119 start checks (no refusal line, log entry, stdout or stderr write holds the token or key): the frames were swallowed from the runner's channel, not output of the start checks — the test is edited.",
+      "The way back: test only, to TEST-DESIGN-VALIDATOR (WF-02 step 5b), then TEST-RUNNER (step 6, a new GitHub run). No code changed (app/worker/log.js unchanged), so no new code review pass is due."
+    ],
+    "self_check": [
+      "Node v22.23.4 first on PATH. No npm run check, no node --test, no app/tools test script run in the repository (decisions/0110, 0127, 0129).",
+      "GitHub (read-only): `gh run view 46325994344 --log-failed`, job check, `node --test \"test/unit/**/*.test.js\"`: `not ok 201 - WLG-1 ...`, `error: Unexpected token '\\uFFFD', \"\\uFFFD\\x0F\\x00\\x00\\x01\\uFFFD\\uFFFD\\x0Fo\\\"\"... is not valid JSON`, stack worker-logging.test.js:271:20 (JSON.parse); `# tests 243`, `# pass 242`, `# fail 1`.",
+      "The frame format read from Node 22 itself: `node --expose-internals -e \"require('internal/test_runner/reporter/v8-serializer').toString()\"`: writeHeader, 4 raw bytes later filled with the big-endian length, writeHeader, writeValue(item); and parseCommandLine reads `process.env.NODE_TEST_CONTEXT === 'child-v8'`.",
+      "Copy: <scratch>/clone = `git clone -c core.autocrlf=false` of the repository at 5711983 (the work-line tree), node_modules copied from the 06w stand-in tree (same package-lock.json). Stand-in harness <scratch>/harness/run.mjs (the 06w one). Reproduction of the child channel: <scratch>/harness/inject.cjs, preloaded with --expose-internals -r, sets NODE_TEST_CONTEXT=child-v8 and pipes Node's OWN v8-serializer reporter into process.stdout, fed one runner message (300-char names) per macrotask while the tests run; <scratch>/harness/parse.cjs splits the stdout into frames and text as the parent does.",
+      "BEFORE (base files): plain harness `ok - WLG-1`, `ok - WLG-2` (why it never showed on this PC); with the injected channel: `not ok - WLG-1 ... SyntaxError: Unexpected token '\\uFFFD', \"\\uFFFD\\x0F\\x00\\x00\\x01\\uFFFD\\uFFFD\\x0Fo\\\"\"... is not valid JSON at JSON.parse ... worker-logging.test.js:271:20`, the same text as GitHub; 375 frames injected, only 369 reached the parent (6 swallowed by the capture).",
+      "AFTER (fixed files): plain `# file worker-logging.test.js pass 2 fail 0`; injected `pass 2 fail 0`, 384 frames injected, 384 reached the parent (none swallowed); an instrumented copy (not the repository) printed `# WLG-1 frames kept apart 6, log writes 5`: the frames really landed inside the capture and were told apart. Dense injection (a frame every setImmediate): `ok - WLG-1`, `ok - WLG-2`, 5054 of 5054 frames reached the parent.",
+      "Mutants on the fixed copy (<scratch>/mut.mjs, exact text replacements, file restored after each; WLG-1 plain | child-v8): M0 none: ok | ok; M1 worker/client.js send writes `token <token>` to stdout: not ok SyntaxError | not ok SyntaxError; M2 the token as a Buffer on stdout: not ok | not ok; M3 a forged V8 frame of type worker:token holding the token: not ok | not ok; M4 a forged V8 frame of type test:diagnostic holding the token: not ok SyntaxError | not ok `token found` (the frames search); M5 the token on stderr: not ok | not ok; M6 log.js adds a key `message`: not ok `message in {...}` | not ok; M7 log.js writes `log {...}`: not ok SyntaxError | not ok SyntaxError. Output in <scratch>/mutants.log.",
+      "Other files that import the kit, plain stand-in harness, fixed kit: worker-client 2/0, worker-logging 2/0, worker-loop-safety 19/0, worker-provider-api 11/0, worker-provider-contract 5/0, worker-guard 4 pass 3 fail (WG-3, WG-4, WG-7), worker-start-checks 5 pass 1 fail (WSC-4); with the BASE kit the same WG-3/4/7 and WSC-4 fail the same way: POSIX-only tests on this Windows PC (the step 06 harness patched them), green on GitHub; not from this work.",
+      "Lint on the copy: `eslint --max-warnings 0 test/unit/worker-logging.test.js test/fixtures/worker/kit.js` exit 0; `prettier --check` (both): `All matched files use Prettier code style!`; `tsc --noEmit -p jsconfig.json` exit 0 (tests are outside its include). Both files LF, no CR.",
+      "Second part. Reproduced channel extended: inject.cjs mode INJECT_TICK=promise pushes one runner message on every Nth new promise (async_hooks), as the runner's reporter also runs on promise jobs, so frames reach stdout inside windows without a macrotask boundary; <scratch>/harness/gaps.cjs reports frames missing in the middle (swallowed) vs at the tail (not flushed at process.exit).",
+      "BEFORE (base files of the repository at 5711983): promise mode, a frame every 50th promise: `not ok - WPA-9 ... AssertionError [ERR_ASSERTION]: the fixed level warn: no info or debug line of the SDK` (deepEqual(runs.text, []) got runner frames); WPA-7 ok and WSC-2 ok (they only check includes), with frames swallowed (WSC-2 4604 of 4685 received, WPA-7 4673 of 4685). Every 200th promise and every setImmediate: WPA-7 and WPA-9 ok, WSC-2 ok (the fault depends on timing: a flaky candidate).",
+      "AFTER (fixed files): promise mode every 50th: WPA-9 ok, WPA-7 ok, WSC-2 ok, WLG-1 ok; every 200th: all four ok; immediate mode: WLG-1, WLG-2, WPA-7, WPA-9, WSC-2 ok and all frames received (5166/5166, 5337/5337, 5224/5224). In promise mode the frames not received are only at the tail (gaps.cjs: `missing in the middle 0` for WPA-7, WSC-2, WPA-9): not flushed before the harness's process.exit, none swallowed.",
+      "Planted-value mutants on the fixed copy (<scratch>/mut2.mjs, file restored after each; plain | child-v8 promise mode every 50th; output <scratch>/mutants2.log): N0 none: WPA-7, WPA-9, WSC-2 ok | ok; N1 api run writes the key to stdout: WPA-7 not ok | not ok, WPA-9 not ok `sk-ant-plantedKey...` | same; N2 api run writes the idea to stderr: WPA-7 not ok `no text of an error answer is kept` | same, WPA-9 not ok `Planted idea 7781 ...` | same; N3 SDK_LOGGER writes its first argument: WPA-9 not ok SyntaxError `\"Planted Pl\"... is not valid JSON` | same; N4 start checks write the token to stderr: WSC-2 not ok `swk_...plantedTok...` | same; N5 start checks write the token as bytes to stdout: WSC-2 not ok | same.",
+      "Whole files, plain harness, fixed copy: worker-provider-api pass 11 fail 0; worker-start-checks pass 5 fail 1 (WSC-4, POSIX-only on this PC, fails the same with the base files); worker-logging pass 2 fail 0.",
+      "Lint again on the four files: `eslint --max-warnings 0` exit 0; `prettier --check`: `All matched files use Prettier code style!`; `tsc --noEmit -p jsconfig.json` exit 0; all four LF, no CR. traces and handoffs-check re-run after this result (final report).",
+      "`cd tools && npm run -s traces`: `traces: файлов проверено 3329, следов 0, пропущено 77`, exit 0. `npm run -s handoffs-check`: `handoffs-check: файлов проверено 1755, нарушений 0, исключений использовано 110 из 110`, exit 0 (run before this result was written; re-run after it, see the final report).",
+      "The full `npm run check` was not run (rules of this PC); its record is the next GitHub run of TEST-RUNNER."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Resolved in the second part: ORCH widened the write_set (its orch_note) to worker-provider-api.test.js (WPA-7, WPA-9, captured()) and worker-start-checks.test.js (WSC-2); all three now use captureStdio. WPA-9 was proven a flaky candidate (red before the fix under frames on promise jobs, green after). No other capture of process.stdout.write/process.stderr.write remains in app/test (search: test/int/api-entry.test.js, ci-workflow.test.js and import-boundaries.test.js only write to stdout inside child scripts they spawn)."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "runnerFrames relies on the internal frame format of Node's test runner (the v8-serializer reporter, NODE_TEST_CONTEXT=child-v8). If a future Node changes it, the frames fall into `text` and WLG-1 turns red loudly, never green by mistake: the guard fails safe."
+      }
+    ],
+    "artifacts_out": [
+      "app/test/fixtures/worker/kit.js",
+      "app/test/unit/worker-logging.test.js",
+      "app/test/unit/worker-provider-api.test.js",
+      "app/test/unit/worker-start-checks.test.js"
+    ]
+  },
+  "orch_note": {
+    "by": "ORCH",
+    "at": "2026-11-30T00:24:00Z",
+    "reason": "write_set widened by ORCH after the first report (issue I1): app/test/unit/worker-provider-api.test.js (WPA-7, WPA-9) and app/test/unit/worker-start-checks.test.js (WSC-2) switched to captureStdio the same way; WPA-9 was a proven flaky test under the reproduced child-v8 channel."
+  }
+}

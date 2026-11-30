@@ -1,27 +1,32 @@
+import { KINDS } from "../../public/shared/ai/schemas.js";
 import { adminProjectRoutes } from "./admin-projects.js";
+import { adminWorkerRoutes } from "./admin-workers.js";
 import { adminRoutes } from "./admin.js";
 import { authRoutes } from "./auth.js";
 import { demoRoutes } from "./demo.js";
 import { healthHandler } from "./health.js";
 import { inviteRoutes } from "./invites.js";
 import { projectRoutes } from "./projects.js";
+import { workerRoutes } from "./worker.js";
 
 // The route table (ARCH §13; REQ-115 criterion 6; the code design M2AUTH, 4.4): method, path and metadata of
 // every /api route. The two demo routes of the public landing come first when the app is given the demo (the
 // code design of the public landing, 4.7), then the health route, then the auth and admin routes, then the
-// invitation, admin project and tenant project routes of the code design M2PROJ (4.3: 29 rows in all); without
-// the demo their paths answer the uniform 404. The routes whose `session` is true or whose `rateLimit` is not null
-// take the request pipeline of server/http/auth-mw.js; the others the path of the app as before.
+// invitation, admin project and tenant project routes of the code design M2PROJ (4.3: 29 rows in all), then the
+// admin worker routes and the worker routes of the code design M2WORK (4.4.1: 37 rows in all); without the demo
+// their paths answer the uniform 404. The worker routes (`worker` true) take the worker pipeline of
+// server/http/worker-mw.js; the other routes whose `session` is true or whose `rateLimit` is not null take the
+// request pipeline of server/http/auth-mw.js; the others the path of the app as before.
 
 /**
  * The metadata of a route: exactly these six keys.
  * - tenant: the route reads or writes tenant data of the session's organisation (a signed-in user);
  * - admin: only the platform admin; everyone else gets the uniform 404 before any other check;
  * - reauth: the re-auth purpose the route consumes, or null;
- * - worker: a worker route (lane B); false for every route of M2.2;
+ * - worker: a worker route (lane B): true exactly for the five worker routes of M2.4 (server/routes/worker.js);
  * - session: the route uses the session cookie and falls under the CSRF rule of REQ-114 criterion 4;
  * - rateLimit: the limit of the route (server/http/rate-limit.js); "user" also needs a signed-in user.
- * @typedef {Readonly<{ tenant: boolean, admin: boolean, reauth: string | null, worker: boolean, session: boolean, rateLimit: "setup" | "login" | "reset" | "user" | "invite" | "invite_view" | null }>} RouteMeta
+ * @typedef {Readonly<{ tenant: boolean, admin: boolean, reauth: string | null, worker: boolean, session: boolean, rateLimit: "setup" | "login" | "reset" | "user" | "invite" | "invite_view" | "worker" | null }>} RouteMeta
  */
 
 /**
@@ -58,10 +63,13 @@ const PUBLIC_META = Object.freeze({
 });
 
 /**
- * @param {Parameters<typeof healthHandler>[0] & { demo?: Parameters<typeof demoRoutes>[0], auth: import("../http/auth-mw.js").AuthContext }} deps
+ * @param {Parameters<typeof healthHandler>[0] & { demo?: Parameters<typeof demoRoutes>[0], auth: import("../http/auth-mw.js").AuthContext, jobs?: import("../services/jobs.js").JobsContext }} deps
+ *   `jobs`: the kind registry and the ALLOW_FAKE flag of the worker routes; by default the registry of
+ *   public/shared/ai/schemas.js and false
  * @returns {ReadonlyArray<Route>}
  */
 export function routeTable(deps) {
+  const jobs = deps.jobs ?? { kinds: KINDS, allowFake: false };
   return Object.freeze([
     ...(deps.demo ? demoRoutes(deps.demo) : []),
     Object.freeze({
@@ -75,5 +83,7 @@ export function routeTable(deps) {
     ...inviteRoutes(deps.auth),
     ...adminProjectRoutes(deps.auth),
     ...projectRoutes(deps.auth),
+    ...adminWorkerRoutes(deps.auth),
+    ...workerRoutes({ ...deps.auth, jobs }),
   ]);
 }

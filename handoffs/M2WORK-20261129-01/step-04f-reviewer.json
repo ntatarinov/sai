@@ -1,0 +1,90 @@
+{
+  "handoff_id": "step04f-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "04f",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M2WORK-20261129-01/step-04f-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-08d-frontend-dev-words2.json (the round: texts, radio buttons for the mode, the audit names filled in within 5 s, the form closing after switch-off, focus kept, one WRK-1 line)",
+      "decisions/0142 Addition 15 and the bullets after it",
+      "the diff: git diff aa22ca1 -- app (working tree against the last commit; it also holds the 08b round and the 06e test checks — judge 08d, and the whole for regressions)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-04f-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "a fresh reader (08e) and TEST-DESIGNER (06f) work at the same time; do not use a browser"
+    ]
+  },
+  "task": {
+    "description": "WF-02, REVIEWER narrow check of the second wording round 08d of task M2.4: the radio buttons send the same mode values and the default is still the free test mode; the switch-off form still re-authenticates (password, code on totp_required) and sends DELETE with the CSRF and re-auth headers; the key still shown once and never stored; the audit name fill-in after 5 s cannot write HTML or leak; the one changed WRK-1 line keeps its strength; comments true. Read the code; repeat on a copy in <scratch> without a browser (tsc, eslint, prettier, check-public, a stand-in on the touched tests). PASS or FAIL with numbered findings. result.status COMPLETED. Be short. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T01:40:50Z",
+  "started_at": "2026-11-30T01:41:14Z",
+  "completed_at": "2026-11-30T01:48:57Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-30T01:48:21Z",
+    "verdict": "PASS",
+    "summary": "PASS, no Critical, High or Medium finding; three Low, none blocks. Read on the committed code (HEAD a441295 holds exactly the 08d diff: git diff aa22ca1 HEAD -- app is the same 7 files, 624 insertions, 175 deletions as the diff named in the task). Q1 cause: nothing is swallowed. call() never throws (a fetch failure gives db_unavailable, a bad body reads as empty), so the Promise.race of the audit page and the order pending = null, draw(), loadWorkers() in revoke cannot reject or hide an error; a failed list read after a successful DELETE still shows the error line and now also closes the form first (03e Low 2 fixed at the cause). Q2 agreement: the radio group sends the same values 'fake' and 'api' (RadioNodeList.value of the name worker-mode; fake is checked in admin.html; the server contract is untouched); the switch-off form still goes confirmPassword(offSecrets) -> reauthToken(password, 'worker_token', code) -> on totp_required opens the code row and keeps the password -> call('DELETE', /api/admin/workers/<id>, {}, {reauth}), and send() adds x-sai-csrf and x-sai-reauth; the key is still written only to token.textContent, and neither script has localStorage, sessionStorage, console, innerHTML, insertAdjacent, outerHTML, document.write or eval (search empty). Audit fill-in: names enter only through frame.say() (textContent) and el() (setAttribute; el refuses style and on*), so a worker name cannot write HTML; the data-worker-target attribute holds the id the row already carries, no new data; a late (over 5 s), failed or odd answer is dropped and the row keeps the kind and eight signs; names that come before the first page are used by row(), names that come after it by the replace over data-worker-target; the journal is drawn at once (Promise.all of both reads, the timer cleared on the normal path). The one changed WRK-1 line (selectOption -> check on #worker-mode-fake) keeps its strength: fake was the first option of the select and is the checked radio, no assertion was removed or loosened; Addition 15 records the radio change, so it is no silent difference from a decision (Q12). The note under the list hides while the form is open (the same warning stands inside it), and the form is moved out of the old rows before replaceChildren and gets its field focus back, so it is not lost with the rows. Extra work: the file list equals the write_set (the test edit is the one line; the routes file is a comment only). Bar: the search for skip, todo, eslint-disable, ts-ignore, ts-expect-error, ts-nocheck and || true over the changed files is empty; no check step removed. Style: same idioms as the neighbouring admin pages (el, frame.say and clear, call). Comments are true: the headers of admin.js, admin-audit.js and routes/admin-workers.js, the comments of draw and revoke and the block comment of texts.js match the code. For TEST-DESIGNER (06f), please pin: the order question -> warning -> password in form#worker-off and the label wrk_off_password; the radio default; the form closed when the list read after the DELETE fails; the audit journal drawn before a slow list and named when it comes, unnamed when it is later than 5 s or returns 500; the focus kept across the 390/1470 change.",
+    "findings": [
+      {
+        "id": "F1",
+        "severity": "Low",
+        "blocks": false,
+        "place": "app/public/js/admin/admin.js: openOff(null) (Cancel) and the success branch of revoke(), then draw()",
+        "what": "When the form closes (Cancel, or after a successful switch-off) the focused button or field becomes hidden and the focus falls to the page body; a keyboard user has to tab again from the top. draw() restores the focus only while a form is open.",
+        "fix": "After closing, give the focus to a sensible element, for example the «Отключить» button of the same row (still in the list after Cancel); one line in openOff(null). Not needed for this round."
+      },
+      {
+        "id": "F2",
+        "severity": "Low",
+        "blocks": false,
+        "place": "app/public/js/admin/admin.js: revoke() after the DELETE; draw()",
+        "what": "While a switch-off or a creation runs, busy(true) disables the buttons that exist; if the window crosses the phone limit at that moment, draw() builds new row buttons that are enabled, so a second «Отключить» click can open the form for another row mid-flight (it only resets the form fields; the running DELETE keeps its own id and token, so no wrong worker is switched off). Also, after a successful DELETE whose list read fails, the row still shows «Включён» and its button, under the error line and next to the sentence that the worker is switched off, until a reload (the accepted outcome of 03e Low 2).",
+        "fix": "Optional: let draw() read a working flag and create the row buttons disabled; on a failed list read after a DELETE, mark the worker as switched off in the shown list before drawing. Both are rare edges; ORCH may open a defect."
+      },
+      {
+        "id": "F3",
+        "severity": "Low",
+        "blocks": false,
+        "place": "docs/design/M2WORK-queue-worker.md line 690",
+        "what": "The design still says #worker-mode is a select. The code now has two radio buttons; the change is recorded only in decisions/0142 Addition 15 (as for the other wording changes of this task), so a reader of the design alone gets the old control (AP-005 in the small).",
+        "fix": "DOC-UPDATER or ORCH: a dated note at that line pointing to Addition 15, or leave it, since decisions/0142 is the stated place of the wording rounds."
+      }
+    ],
+    "self_check": [
+      "Facts of the task checked: git log shows HEAD a441295 (the 08d round was committed while I started); git diff aa22ca1 HEAD -- app is the same 7 files and 624 insertions / 175 deletions as git diff aa22ca1 -- app named in the task; the working tree differs from HEAD only in app/test/unit/texts.test.js (TEST-DESIGNER 06f at the same time), which I reset to HEAD in my copy.",
+      "Copy: git clone -c core.autocrlf=false of the local repository into <scratch>/repo (HEAD a441295), texts.test.js taken from HEAD, git status clean, cd app && npm ci -> added 110 packages.",
+      "From <scratch>/repo/app, Node 22.23.4: npx prettier --check . -> All matched files use Prettier code style! (exit 0); npx eslint . --max-warnings 0 -> exit 0; npx tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> check-public: app/public is clean; node scripts/vendored.js -> vendored: 1 file matches its source (exit 0).",
+      "Stand-in harness for node:test (the sibling scratch's run.mjs; no node --test) on texts, forbidden-words, m2-pages, public-pages, check-public, theme-contrast, import-boundaries, security-invariants, no-string-sql, headers-parity and route-table tests -> '# harness tests 62 pass 62 fail 0'. No browser was opened, so WRK-1 (e2e, its own Chrome) was not run by me; its green is the 08d record and the GitHub run after the push, read with gh run view.",
+      "Search for signs of erosion over the 7 changed files (skip, todo, eslint-disable, || true, ts-ignore, ts-expect-error, ts-nocheck) -> empty. Search of admin.js and admin-audit.js for localStorage, sessionStorage, console, innerHTML, insertAdjacent, outerHTML, document.write, eval -> empty.",
+      "Read in full: the diff of admin.html, admin.js, admin-audit.js, routes/admin-workers.js, workers.test.js and texts.js (the changed keys), and the unchanged code around it: api.js (call, send, reauthToken, mountFrame with say, clear, showBox), dom.js el(), draw, loadWorkers, revoke, openOff, busy and the audit start().",
+      "cd tools && npm run -s traces -> exit 0 (3342 files checked, 0 traces); npm run -s handoffs-check -> exit 0 (run after this result was written)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "text": "The task says the diff is git diff aa22ca1 -- app of the working tree against the last commit; the last commit is now a441295 (it holds the 08d round), so the same diff is git diff aa22ca1 HEAD -- app. Same content, no effect on the verdict."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "F1-F3 are Low and do not block; per quality-bar section 6, item 6, ORCH may open a defect for F1 and F2 (rare edges of the focus and of the buttons during a call) and a note for F3. The kk drafts of 08d (I4 of that handoff) stay for the native-speaker reading of ISS-0127; the en texts of the two modes passed forbidden-words.test.js in my harness run."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

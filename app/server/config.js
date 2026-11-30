@@ -34,6 +34,8 @@ export class ConfigError extends Error {
  * @property {string | null} migrationsDir
  * @property {Buffer | null} secretPepper SECRET_PEPPER decoded (at least 32 bytes), the key of every HMAC
  * @property {string | null} setupTokenHash SETUP_TOKEN_HASH as given (the setup route checks its form)
+ * @property {boolean} allowFake ALLOW_FAKE=1 with NODE_ENV=test: a fake worker may take a job of an organisation
+ *   that is not the owner's (the code design M2WORK, 4.8); refused with NODE_ENV=production
  */
 
 /**
@@ -102,6 +104,13 @@ export function readConfig(env) {
       "E_CONFIG_TEST_ONLY",
       "PGLITE_DIR and MIGRATIONS_DIR are refused when NODE_ENV=production",
     );
+  // The demo rule of the worker routes (REQ-118): production never lets a fake worker take a customer's job.
+  const allowFakeText = raw("ALLOW_FAKE");
+  if (production && allowFakeText !== null)
+    throw new ConfigError(
+      "E_CONFIG_TEST_ONLY",
+      "ALLOW_FAKE is refused when NODE_ENV=production",
+    );
   if (databaseUrl) postgresUrl(databaseUrl, "DATABASE_URL");
   if (unpooled) postgresUrl(unpooled, "DATABASE_URL_UNPOOLED");
   const appOrigin = raw("APP_ORIGIN");
@@ -149,6 +158,7 @@ export function readConfig(env) {
     migrationsDir,
     secretPepper,
     setupTokenHash: raw("SETUP_TOKEN_HASH"),
+    allowFake: allowFakeText === "1" && env.NODE_ENV === "test",
   };
 }
 

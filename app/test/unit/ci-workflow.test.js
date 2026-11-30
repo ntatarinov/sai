@@ -28,6 +28,9 @@ const PATHS = [
   "tools/src/pixel-office/public/office-sim.js",
   "tools/src/picker/**",
   "tools/src/node-floor.js",
+  // M2.4 (guard row G19 of the code design M2WORK, F7): the files the import walk of the worker image reaches.
+  "tools/src/platform-guard.js",
+  "tools/src/pixel-office/public/schema.js",
   ".github/workflows/app.yml",
 ];
 
@@ -100,7 +103,116 @@ const DOCKER_STEPS = [
     "docker smoke",
     "run: node app/scripts/smoke.js --base http://127.0.0.1:8080 --preview http://localhost:8080",
   ],
+  // The worker container (REQ-119 criterion 10; guard row G19 of the code design M2WORK, 4.11.4): the image built
+  // in the job and run by its local tag only, a token made and masked in the run (blocks D1-D4), one fake job
+  // done, then the checks of the running container, each with its positive control, and the removal.
+  [
+    "worker build",
+    "run: docker build -f app/Dockerfile.worker -t sai-worker:ci .",
+  ],
+  [
+    "worker compose config",
+    'run: POSTGRES_PASSWORD=unused-on-worker-host APP_DB_PASSWORD=unused-on-worker-host SECRET_PEPPER=unused-on-worker-host SAI_WORKER_SECRETS_DIR="$RUNNER_TEMP/sai-secrets" docker compose -f app/compose.yaml --profile worker config worker --quiet',
+  ],
+  ["worker token folder", 'install -d -m 0700 "$RUNNER_TEMP/sai-secrets"'],
+  [
+    "worker token",
+    `tok="swk_$(openssl rand 32 | base64 -w0 | tr '+/' '-_' | tr -d '=')"`,
+  ],
+  ["worker token mask", 'echo "::add-mask::$tok"'],
+  ["worker token shape", `echo "$tok" | grep -qxE 'swk_[A-Za-z0-9_-]{43}'`],
+  [
+    "worker token hash",
+    `hash="$(TOK="$tok" node -e 'const c = require("crypto"); process.stdout.write(c.createHmac("sha256", Buffer.from(process.env.SECRET_PEPPER, "base64url")).update("worker\\u0000" + process.env.TOK, "utf8").digest("hex"))')"`,
+  ],
+  ["worker hash mask", 'echo "::add-mask::$hash"'],
+  ["worker hash shape", `echo "$hash" | grep -qxE '[0-9a-f]{64}'`],
+  ["worker token env", 'echo "SAI_CI_WORKER_TOKEN=$tok" >> "$GITHUB_ENV"'],
+  ["worker hash env", 'echo "SAI_CI_WORKER_HASH=$hash" >> "$GITHUB_ENV"'],
+  [
+    "worker token file",
+    `(umask 077; printf '%s\\n' "$tok" > "$RUNNER_TEMP/sai-secrets/worker_token")`,
+  ],
+  ["worker token owner", 'sudo chown -R 1000:1000 "$RUNNER_TEMP/sai-secrets"'],
+  [
+    "worker seed",
+    'run: docker compose -f app/compose.yaml exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d sai -v token_hash="$SAI_CI_WORKER_HASH" -f - < app/test/fixtures/ci/worker-job.sql',
+  ],
+  [
+    "worker start",
+    'run: docker run -d --name sai-worker-ci --pull=never --network host --read-only --tmpfs /tmp --cap-drop ALL --security-opt=no-new-privileges:true --pids-limit 256 --mount type=volume,src=sai-worker-ci-home,dst=/var/lib/sai-worker -v "$RUNNER_TEMP/sai-secrets:/run/secrets/sai:ro" -e SAI_APP_URL=http://127.0.0.1:8080 -e NODE_ENV=test -e SAI_WORKER_MODE=fake -e SAI_WORKER_HOME=/var/lib/sai-worker -e SAI_WORKER_TOKEN_FILE=/run/secrets/sai/worker_token -e SAI_WORKER_IDLE_EXIT_MIN=5 sai-worker:ci',
+  ],
+  [
+    "worker job done",
+    `for i in $(seq 1 60); do test "$(docker compose -f app/compose.yaml exec -T db psql -U postgres -d sai -Atc "select j.status, j.demo, j.result->>'kind', (select count(*) from spend_ledger s where s.job_id = j.id and s.epoch = j.lease_epoch), (select coalesce(sum(s.usd), 0) from spend_ledger s where s.job_id = j.id) from jobs j where j.idempotency_key = 'ci:worker:1'")" = "done|t|question|1|0.000000" && exit 0; sleep 2; done`,
+  ],
+  ["worker job done exit", "exit 1"],
+  [
+    "worker running",
+    `run: test "$(docker inspect -f '{{.State.Running}}' sai-worker-ci)" = "true"`,
+  ],
+  ["worker uid", 'run: test "$(docker exec sai-worker-ci id -u)" = "1000"'],
+  ["worker tmp write", "docker exec sai-worker-ci touch /tmp/probe"],
+  [
+    "worker home owner",
+    `test "$(docker exec sai-worker-ci sh -c 'stat -c %u "$HOME"')" = "1000"`,
+  ],
+  [
+    "worker read-only root",
+    `if docker exec sai-worker-ci sh -c 'touch "$HOME/probe"'; then exit 1; fi`,
+  ],
+  ["worker stop", "run: docker stop sai-worker-ci"],
+  [
+    "worker hardening",
+    `run: test "$(docker inspect -f '{{json .HostConfig.CapDrop}} {{.HostConfig.ReadonlyRootfs}} {{json .HostConfig.SecurityOpt}} {{.HostConfig.PidsLimit}}' sai-worker-ci)" = '["ALL"] true ["no-new-privileges:true"] 256'`,
+  ],
+  [
+    "worker env file",
+    `docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' sai-worker-ci > "$RUNNER_TEMP/worker-env.txt"`,
+  ],
+  [
+    "worker log file",
+    'docker logs sai-worker-ci > "$RUNNER_TEMP/worker-log.txt" 2>&1',
+  ],
+  [
+    "worker env control",
+    `grep -qx 'SAI_WORKER_MODE=fake' "$RUNNER_TEMP/worker-env.txt"`,
+  ],
+  [
+    "worker log control",
+    `grep -qF '"event":"completed"' "$RUNNER_TEMP/worker-log.txt"`,
+  ],
+  [
+    "worker no token in env",
+    'if grep -qF "$SAI_CI_WORKER_TOKEN" "$RUNNER_TEMP/worker-env.txt"; then exit 1; fi',
+  ],
+  [
+    "worker no token in log",
+    'if grep -qF "$SAI_CI_WORKER_TOKEN" "$RUNNER_TEMP/worker-log.txt"; then exit 1; fi',
+  ],
+  [
+    "worker core bridge",
+    `out="$(docker run --rm --pull=never --entrypoint node sai-worker:ci -e 'import("./worker/core-bridge.js").then(async (m) => { console.log(Object.keys(m).sort().join(",")); console.log(Object.keys(await m.loadCore()).sort().join(",")); })')"`,
+  ],
+  [
+    "worker core bridge names",
+    `test "$out" = "$(printf '%s\\n%s' loadCore createEngine,createProject,maskSecrets,readEvents,readProject)"`,
+  ],
+  ["worker remove", "- name: Remove the worker"],
+  [
+    "worker remove container",
+    "if docker container inspect sai-worker-ci > /dev/null 2>&1; then docker rm -f sai-worker-ci; fi",
+  ],
+  [
+    "worker remove volume",
+    "if docker volume inspect sai-worker-ci-home > /dev/null 2>&1; then docker volume rm sai-worker-ci-home; fi",
+  ],
 ];
+
+// The one narrow exception of rule (1) (guard row G20 of the code design M2WORK, F24): the image of the worker,
+// built in the same job by this line before it is run, is run by its local tag with `--pull=never`.
+const LOCAL_TAG = "sai-worker:ci";
+const LOCAL_BUILD = "docker build -f app/Dockerfile.worker -t sai-worker:ci .";
 
 // The steps of the job migration-rehearsal (REQ-120 criterion 3; the code design M2AUTH, 6.3): the 18 kinds,
 // in this order. Each kind is one step of the job that holds these lines (exact trimmed lines, or a pattern)
@@ -432,9 +544,39 @@ export function ciFindings(text) {
   // `alpine\:3.20`, `"FROM" "alpine:3.20"`) is read as the word docker gets.
   const joined = text.replace(/\\\n\s*/g, " ");
   const unquoted = joined.replace(/\$(?=["'])|\\(?=\S)|["']/g, "");
+  // The one exception (guard row G20): a `docker run` (not create, not pull) whose image word is exactly the
+  // local tag, one of whose words is exactly `--pull=never`, and whose job holds the build line of that tag
+  // before it, is excused from (1a) and (1b); (1c) skips exactly one word, the first equal to the tag, and
+  // reads every other word of the command.
+  const jobStarts = [...joined.matchAll(/^ {2}[a-z][a-z0-9_-]*:$/gm)].map(
+    (j) => j.index ?? 0,
+  );
+  const builtBefore = (/** @type {number} */ at) => {
+    const start = Math.max(0, ...jobStarts.filter((s) => s < at));
+    return joined
+      .slice(start, at)
+      .split("\n")
+      .some((l) => [LOCAL_BUILD, `run: ${LOCAL_BUILD}`].includes(l.trim()));
+  };
   for (const m of joined.matchAll(
     /\bdocker["']?\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*(?:(?:image|container)\s+)?(run|create|pull)\b([^\n;&|]*)/g,
-  ))
+  )) {
+    const words = m[2]
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w.replace(/^["']+|["']+$/g, ""));
+    if (
+      m[1] === "run" &&
+      dockerImageOf(m[1], m[2]) === LOCAL_TAG &&
+      words.includes("--pull=never") &&
+      builtBefore(m.index ?? 0)
+    ) {
+      const rest = [...words];
+      rest.splice(rest.indexOf(LOCAL_TAG), 1);
+      if (rest.some((w) => UNPINNED.test(w)))
+        out.push(`image of docker ${m[1]}`);
+      continue;
+    }
     if (
       !/@sha256:[0-9a-f]{64}$/.test(dockerImageOf(m[1], m[2])) ||
       !/(^|\s)[^\s=]+@sha256:[0-9a-f]{64}(?=\s|$)/.test(m[2]) ||
@@ -443,6 +585,7 @@ export function ciFindings(text) {
         .some((w) => UNPINNED.test(w.replace(/^["']+|["']+$/g, "")))
     )
       out.push(`image of docker ${m[1]}`);
+  }
   for (const m of text.matchAll(
     /(?:^\s*(?:-\s+)?|[{,]\s*)["']?(?:image|container)["']?\s*:[ \t]*([^\s,{}][^\n]*?)\s*(?=$|,|\})/gm,
   ))
@@ -536,6 +679,10 @@ export function ciFindings(text) {
     if (i < 0) out.push(label);
     else at = i;
   }
+  // The removal of the worker runs also after a failure: `if: always()` is the line right after its name.
+  const removal = docker.indexOf("- name: Remove the worker");
+  if (removal < 0 || docker[removal + 1] !== "if: always()")
+    out.push("worker remove always");
   // The job migration-rehearsal: its install in app/ before its first step on the database, its 18 kinds of
   // steps in order, and the one image, that of the pg job.
   const rehearsal = jobs["migration-rehearsal"] ?? "";
@@ -574,6 +721,17 @@ const dropLine = (/** @type {string} */ t, /** @type {string} */ line) => {
   const i = lines.findIndex((l) => l.trim() === line);
   assert.ok(i >= 0, `the line is not in app.yml: ${line}`);
   return [...lines.slice(0, i), ...lines.slice(i + 1)].join("\n");
+};
+
+/** The text without the first line of the docker job whose trimmed text is `line` (another job may hold it too). */
+const dropDocker = (/** @type {string} */ t, /** @type {string} */ line) => {
+  const from = t.indexOf("\n  docker:\n");
+  const to = t.indexOf("\n  migration-rehearsal:\n");
+  assert.ok(
+    from > 0 && to > from,
+    "app.yml has no docker job before the rehearsal",
+  );
+  return t.slice(0, from) + dropLine(t.slice(from, to), line) + t.slice(to);
 };
 
 test("CIW-1 the real app.yml keeps every rule", () => {
@@ -1024,7 +1182,142 @@ test("CIW-2 each damaged copy is red with the finding of the rule it breaks", ()
         "run: |\n          ! npm run test:e2e\n",
       ),
     ],
-    ["docker timeout", change(t, "    timeout-minutes: 20\n", "")],
+    // The docker job's timeout is 30 minutes since M2.4 (the worker steps; guard row G19).
+    ["docker timeout", change(t, "    timeout-minutes: 30\n", "")],
+    // M2.4 (guard rows G19 and G20 of the code design M2WORK). The positive controls weakened (pass 2,
+    // finding 3): the uid compared with `!= "0"`, the negative write aimed at `/probe`.
+    [
+      "worker uid",
+      change(
+        t,
+        'run: test "$(docker exec sai-worker-ci id -u)" = "1000"',
+        'run: test "$(docker exec sai-worker-ci id -u)" != "0"',
+      ),
+    ],
+    [
+      "worker read-only root",
+      change(
+        t,
+        `if docker exec sai-worker-ci sh -c 'touch "$HOME/probe"'; then exit 1; fi`,
+        `if docker exec sai-worker-ci sh -c 'touch /probe'; then exit 1; fi`,
+      ),
+    ],
+    // Each hardening flag of «Start the worker» removed.
+    ...[
+      " --read-only",
+      " --cap-drop ALL",
+      " --security-opt=no-new-privileges:true",
+      " --pids-limit 256",
+      " --tmpfs /tmp",
+    ].map(
+      (flag) =>
+        /** @type {[string, string]} */ ([
+          "worker start",
+          change(t, `${flag} --`, " --"),
+        ]),
+    ),
+    // The nine copies of the exception of rule (1) (G20, F24), each red by the image rule.
+    [
+      "image of docker run",
+      change(
+        t,
+        "SAI_WORKER_IDLE_EXIT_MIN=5 sai-worker:ci",
+        "SAI_WORKER_IDLE_EXIT_MIN=5 sai-worker:dev",
+      ),
+    ],
+    [
+      "image of docker run",
+      change(t, "--name sai-worker-ci --pull=never ", "--name sai-worker-ci "),
+    ],
+    [
+      "image of docker run",
+      change(
+        t,
+        "--name sai-worker-ci --pull=never ",
+        "--name sai-worker-ci --pull=missing ",
+      ),
+    ],
+    ["image of docker run", dropLine(t, `run: ${LOCAL_BUILD}`)],
+    [
+      "image of docker run",
+      change(
+        change(
+          t,
+          `      - name: Build the worker image\n        run: ${LOCAL_BUILD}\n`,
+          "",
+        ),
+        "      - name: Remove the worker\n",
+        `      - name: Build the worker image\n        run: ${LOCAL_BUILD}\n      - name: Remove the worker\n`,
+      ),
+    ],
+    [
+      "image of docker create",
+      change(
+        t,
+        "      - name: Start the worker\n",
+        "      - name: Create the worker\n        run: docker create --pull=never sai-worker:ci\n      - name: Start the worker\n",
+      ),
+    ],
+    [
+      "image of docker run",
+      change(
+        t,
+        "--security-opt=no-new-privileges:true",
+        "--security-opt no-new-privileges:true",
+      ),
+    ],
+    [
+      "image of docker run",
+      change(
+        t,
+        "SAI_WORKER_IDLE_EXIT_MIN=5 sai-worker:ci",
+        "SAI_WORKER_IDLE_EXIT_MIN=5 alpine:3.20 sai-worker:ci",
+      ),
+    ],
+    [
+      "image of docker run",
+      change(
+        t,
+        "SAI_WORKER_IDLE_EXIT_MIN=5 sai-worker:ci",
+        "SAI_WORKER_IDLE_EXIT_MIN=5 sai-worker:ci sai-worker:ci",
+      ),
+    ],
+    // The traps of the blocks D1-D4 (pass 3, finding 3; F31): `node:crypto` (rule (3)), `|| true` on the volume
+    // removal and a SQL `||` in the poll (a hidden exit code), the token step without its mask line.
+    [
+      "image node:crypto",
+      change(
+        t,
+        'const c = require("crypto");',
+        'const c = require("node:crypto");',
+      ),
+    ],
+    [
+      "a hidden exit code",
+      change(
+        t,
+        "if docker volume inspect sai-worker-ci-home > /dev/null 2>&1; then docker volume rm sai-worker-ci-home; fi",
+        "docker volume rm sai-worker-ci-home || true",
+      ),
+    ],
+    [
+      "a hidden exit code",
+      change(
+        t,
+        "select j.status, j.demo, j.result->>'kind',",
+        "select j.status || '|' || j.demo, j.result->>'kind',",
+      ),
+    ],
+    ["worker token mask", dropDocker(t, 'echo "::add-mask::$tok"')],
+    [
+      "worker remove always",
+      change(
+        t,
+        "      - name: Remove the worker\n        if: always()\n",
+        "      - name: Remove the worker\n",
+      ),
+    ],
+
     [
       "check node-version 22.23.3",
       change(t, 'node-version: "22.23.4"', 'node-version: "22.23.3"'),
@@ -1069,7 +1362,7 @@ test("CIW-2 each damaged copy is red with the finding of the rule it breaks", ()
     ["pg job", change(t, "run: npm run test:pg", "run: npm run test:unit")],
     ...DOCKER_STEPS.map(
       ([label, line]) =>
-        /** @type {[string, string]} */ ([label, dropLine(t, line)]),
+        /** @type {[string, string]} */ ([label, dropDocker(t, line)]),
     ),
     [
       "docker smoke",

@@ -3,8 +3,13 @@
 // the Kazakhstan format, who acted, what was done and to what, in plain words (the acceptance text item T-1):
 // the action code and the actor kind are looked up in the closed tables below, whose texts are in the texts
 // module; the target is its kind and the first eight signs of its id, which link to the card for a project.
-// «Ещё» loads the next page. The rows hold no e-mail, name or address, so the page shows none. A caller who
-// is not the platform admin sees the text of not_found.
+// A worker is named by its name instead (the wording rounds after the acceptance run): together with the first
+// page the script reads the list of the workers once from GET /api/admin/workers, which the platform admin
+// already reaches. The journal is drawn without waiting for that list; when it comes within NAMES_WAIT_MS,
+// the worker rows already drawn take their names and later pages use them. A worker not on the list, a failed
+// read or a list later than the limit keeps the kind and the eight signs. «Ещё» loads the next page. The rows
+// hold no e-mail, name or address, so the page shows none but the worker's name. A caller who is not the
+// platform admin sees the text of not_found.
 
 import { TEXTS } from "../../shared/i18n/texts.js";
 import { formatDateTime } from "../../shared/format/kz.js";
@@ -35,6 +40,8 @@ const ACTIONS = Object.freeze({
   admin_read: "adm_act_admin_read",
   "account.deletion_request": "adm_act_account_deletion_request",
   "account.delete": "adm_act_account_delete",
+  "worker.create": "adm_act_worker_create",
+  "worker.revoke": "adm_act_worker_revoke",
 });
 
 /** The text key of each actor kind (the four of the audit table). */
@@ -50,9 +57,13 @@ const TARGETS = Object.freeze({
   user: "adm_target_user",
   project: "adm_target_project",
   invite: "adm_target_invite",
+  worker: "adm_target_worker",
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** How long the journal waits for the names of the workers before it keeps the short ids, in milliseconds. */
+const NAMES_WAIT_MS = 5000;
 
 /**
  * The key a closed table gives a value, or the fallback key.
@@ -83,6 +94,45 @@ function start(doc) {
    */
   let next = null;
   let shown = 0;
+  /** @type {Map<string, string>} the name of each worker by its id, read once */
+  const workerNames = new Map();
+
+  /** The target of a worker row named by the worker's name; it follows the language. */
+  const namedWorker = (/** @type {string} */ name) => {
+    const named = el("span", { cls: "fine" });
+    frame.say(named, "adm_target_worker_named", { name });
+    return named;
+  };
+
+  /**
+   * Reads the names of the workers within NAMES_WAIT_MS and names the worker rows already drawn; a failed or
+   * late read leaves the map empty and the rows keep the short id.
+   * @returns {Promise<void>}
+   */
+  const readWorkerNames = async () => {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    /** @type {Promise<null>} */
+    const late = new Promise((done) => {
+      timer = setTimeout(() => done(null), NAMES_WAIT_MS);
+    });
+    const answer = await Promise.race([
+      call("GET", "/api/admin/workers"),
+      late,
+    ]);
+    clearTimeout(timer);
+    if (answer === null || !answer.ok || !Array.isArray(answer.body.workers))
+      return;
+    for (const w of answer.body.workers)
+      if (typeof w?.id === "string" && typeof w?.name === "string")
+        workerNames.set(w.id, w.name);
+    for (const node of rows.querySelectorAll("[data-worker-target]")) {
+      const name = workerNames.get(
+        node.getAttribute("data-worker-target") ?? "",
+      );
+      if (name !== undefined) node.replaceWith(namedWorker(name));
+    }
+  };
 
   /** A span whose text is the key's text and follows the language. */
   const keyed = (/** @type {string} */ key, cls = "") =>
@@ -99,24 +149,37 @@ function start(doc) {
   const row = (r) => {
     /** @type {HTMLElement[]} */
     const target = [];
-    if (r.target_kind !== null && r.target_kind !== undefined) {
+    const workerName =
+      r.target_kind === "worker"
+        ? workerNames.get(String(r.target_id ?? ""))
+        : undefined;
+    if (workerName !== undefined) target.push(namedWorker(workerName));
+    else if (r.target_kind !== null && r.target_kind !== undefined) {
       const id = String(r.target_id ?? "");
       const kind = keyed(keyOf(TARGETS, r.target_kind, "adm_target_other"));
       const short = id.slice(0, 8);
       target.push(
-        el("span", { cls: "fine" }, [
-          kind,
-          " ",
-          r.target_kind === "project" && UUID.test(id)
-            ? el("a", {
-                cls: "lnk",
-                attrs: {
-                  href: `/admin-request.html?id=${encodeURIComponent(id)}`,
-                },
-                text: short,
-              })
-            : short,
-        ]),
+        el(
+          "span",
+          {
+            cls: "fine",
+            attrs:
+              r.target_kind === "worker" ? { "data-worker-target": id } : {},
+          },
+          [
+            kind,
+            " ",
+            r.target_kind === "project" && UUID.test(id)
+              ? el("a", {
+                  cls: "lnk",
+                  attrs: {
+                    href: `/admin-request.html?id=${encodeURIComponent(id)}`,
+                  },
+                  text: short,
+                })
+              : short,
+          ],
+        ),
       );
     }
     return el("li", {}, [
@@ -153,7 +216,8 @@ function start(doc) {
       return;
     }
     byId("app").hidden = false;
-    await load();
+    // the journal does not wait for the names: they fill the worker rows when they come
+    await Promise.all([readWorkerNames(), load()]);
   });
 
   more.addEventListener("click", load);
