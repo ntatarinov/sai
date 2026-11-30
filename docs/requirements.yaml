@@ -1047,6 +1047,7 @@ requirements:
 
   # 2026-10-25T14:30:39Z, run TRANSL-20261025-01, WF-02 step 08 (DOC-UPDATER), micro-amendment (WF-01) under decisions/0080: quoted headings and phrases of the translated instruction files changed to the English ones that now exist, same fact - was -> now: (раздел «## Sai Team — ядро») -> (раздел «## Sai Team — the core»); раздел «## Sai Team — ядро»: -> раздел «## Sai Team — the core»:; раздел «Что строим» -> раздел «What we are building»; `grep -n 'виртуальная команда' CLAUDE.md` -> `grep -n 'virtual team' CLAUDE.md`; `grep -n 'кода продукта нет' CLAUDE.md` -> `grep -n 'no product code' CLAUDE.md`; status and the meaning of the criteria are not changed (the "before" copy - handoffs/TRANSL-20261025-01/step-08-doc-updater.json, result.before_copy)
   # 2026-10-28T04:54:25Z, прогон ISS-0093-20261028-01, WF-03 шаг 2 (REQ-ANALYST), микро-правка WF-01 под REQ-102 (decisions/0095, 0102): критерий 15, «что хранится» в README — было: «файлы результатов — после маскирования» → стало: «разговор — после маскирования; файлы результатов — байт-в-байт, файл с настоящим секретом не принимается, REQ-102»; не слабее: секрет по-прежнему нигде не хранится (файл с секретом отклоняется, а не записывается с меткой); критерий 12 (события CHAT и данные задачи) не тронут — он не о файлах результата; «до» — result.before_copy в handoffs/ISS-0093-20261028-01/step-02-req-analyst.json и git show base/ISS-0093-20261028-01:docs/requirements.yaml
+  # 2026-11-30T18:26:08Z, run M3SPEC-20261130-01, WF-01 micro-amendment step 03 (REQ-ANALYST) under decisions/0143 Addition 6 (decisions/0079 item 5 form), to match REQ-125: criterion 2 — было: «как одно из пяти мест: запись журнала, файла результата, файла-замка, производного файла или файла канала REQ-013 (…)» → стало: шесть мест, шестое — файл сайта сценарного исполнителя (REQ-125: при профиле software только внутри site/ папки work/ проекта; журнал, files/, inbox/ и SPEC.md он не пишет), каждое найденное `grep` место по-прежнему должно быть разобрано как одно из мест, и проверка fs.writeFileSync остаётся; критерий 3 — было: «событие ENGINE со временем раньше предыдущего события журнала хотя бы на 1 мс» среди отклоняемых → стало: отклоняются строка журнала с событием ENGINE раньше предыдущей хотя бы на 1 мс при чтении (правило И11) и событие ENGINE, которому вызывающий сам дал такое время; принимается событие ENGINE, для которого часы показывают время раньше предыдущего события — оно записывается со временем предыдущего события, без E_TIME (REQ-125, CORE-1; текст по decisions/0143 Addition 2 О7); не слабее: остальные отказы и допуски критерия 3 и все остальные места критерия 2 без изменений, статус done не меняется; «до» — result.before_copy в handoffs/M3SPEC-20261130-01/step-03-req-analyst-micro.json и git show base/M3SPEC-20261130-01:docs/requirements.yaml
   - id: REQ-009
     title: Sai Team, часть 1 — ядро проекта — состояние, журнал событий как единственный источник правды, хранение, восстановление, чтение, каталог ролей и человеческий язык событий (без интерфейса)
     owner: BACKEND-DEV
@@ -1215,9 +1216,10 @@ requirements:
         которое новый процесс собирает только чтением events.jsonl; если проект
         хранит производный файл состояния, тест удаляет его — состояние то же. Поиск
         `grep -rnE 'writeFile|appendFile|createWriteStream' tools/src/team/` — каждое
-        найденное место разобрано в проекте CODE-DESIGNER как одно из пяти мест: запись
-        журнала, файла результата, файла-замка, производного файла или файла канала
-        REQ-013 (сообщение, подтверждение ack и файл движка inbox/taken/high с
+        найденное место разобрано в проекте CODE-DESIGNER как одно из шести мест: запись
+        журнала, файла результата, файла-замка, производного файла, файла канала
+        REQ-013 или файла сайта сценарного исполнителя (шестое место, REQ-125 — перечень после
+        описания канала); файл канала REQ-013 (сообщение, подтверждение ack и файл движка inbox/taken/high с
         наибольшим взятым номером — временный файл и rename — в inbox/,
         только модуль tools/src/team/engine/channel.js: создание временным файлом
         той же папки и публикация без замены существующего (linkSync); взятие
@@ -1226,16 +1228,24 @@ requirements:
         уборки — идентификаторы невыполненных сообщений; права 0600, только
         внутри inbox/ папки проекта, текст после
         maskSecrets; события журнала канал не пишет — их пишет движок через API
-        добавления ядра)"
+        добавления ядра); файл сайта сценарного исполнителя (REQ-125, шестое место: при профиле
+        software исполнитель scripted записывает файлы сценария только внутри site/ папки
+        work/ проекта, относительными путями, без перехода по ссылкам, права 0600 и 0700;
+        журнал, files/, inbox/ и SPEC.md он не пишет, а при профиле business не пишет на диск
+        ничего; его запись — тоже вызов fs.writeFileSync, как у остальных мест)"
       - "Форма события и отказ кривому событию. Тест tools/test/team-journal.test.js:
         каждая строка events.jsonl — JSON с полями время, проект, задача, источник, тип,
         данные (имена — по проекту); источник только ENGINE, AGENT или USER. Отклоняются
         ошибкой, а файл журнала после отказа байт-в-байт тот же (сравнение хеша до и
         после): событие без обязательного поля; с другим источником; с неизвестным
-        типом; событие ENGINE со временем раньше предыдущего события журнала хотя бы на
-        1 мс; событие USER или AGENT со временем раньше предыдущего больше чем на 2 с.
+        типом; строка журнала с событием ENGINE со временем раньше предыдущей строки
+        хотя бы на 1 мс (при чтении журнала, правило И11); событие ENGINE, которому
+        вызывающий сам дал время раньше предыдущего события хотя бы на 1 мс; событие
+        USER или AGENT со временем раньше предыдущего больше чем на 2 с.
         Событие USER на 2 с раньше предыдущего и событие ENGINE с тем же временем, что
-        у предыдущего, принимаются"
+        у предыдущего, принимаются; событие ENGINE, для которого часы показывают время
+        раньше предыдущего события, записывается со временем предыдущего события, без
+        E_TIME (REQ-125, CORE-1)"
       - "Один писатель на проект. Тест tools/test/team-writer.test.js с двумя процессами:
         процесс-помощник теста берёт право записи на проект через API ядра и держит его;
         пока он жив, `npm run team -- say <id> --text x` завершается кодом не 0 с
@@ -1672,6 +1682,7 @@ requirements:
 
   # 2026-10-25T14:30:39Z, run TRANSL-20261025-01, WF-02 step 08 (DOC-UPDATER), micro-amendment (WF-01) under decisions/0080: quoted headings and phrases of the translated instruction files changed to the English ones that now exist, same fact - was -> now: (раздел «## Sai Team — движок») -> (раздел «## Sai Team — the engine»); раздел «## Sai Team — движок»: -> раздел «## Sai Team — the engine»:; status and the meaning of the criteria are not changed (the "before" copy - handoffs/TRANSL-20261025-01/step-08-doc-updater.json, result.before_copy)
   # 2026-10-28T04:54:25Z, прогон ISS-0093-20261028-01, WF-03 шаг 2 (REQ-ANALYST), микро-правка WF-01 под REQ-102 (decisions/0095, 0102): критерий 14(в) — было: «исполнитель записывает в файл приманку-секрет …, и после каждого запуска проверки grep -r … приманку не находит» → стало: ядро файл с приманкой не принимает (причина secret), grep -r после прогона задачи приманки не находит, в отдельном прогоне файл без секрета виден проверяющему байт-в-байт; критерий 15(в) — было: «файлы в files/ хранятся маскированными, при выдаче маскируются ещё раз … получатель видит маскированное содержимое, а не приманку» → стало: файлы хранятся байт-в-байт, файл с секретом не принимается, файл без секрета лежит во входе получателя байт-в-байт; правило «исходник принятого файла удаляется из work/» (0018 P6, 0035) не тронуто; не слабее: секрет по-прежнему нигде не хранится и не доходит до входа ни одной задачи; «до» — result.before_copy в handoffs/ISS-0093-20261028-01/step-02-req-analyst.json и git show base/ISS-0093-20261028-01:docs/requirements.yaml
+  # 2026-11-30T18:26:08Z, run M3SPEC-20261130-01, WF-01 micro-amendment step 03 (REQ-ANALYST) under decisions/0143 Addition 6 (decisions/0079 item 5 form), to match REQ-125: criterion 11, the grep part — было: «(пять мест критерия 2 REQ-009)» → стало: «(шесть мест критерия 2 REQ-009, шестое — файл сайта сценарного исполнителя REQ-125, вне engine/, не журнал)»; не слабее: команда grep, разбор каждого найденного места, «channel.js пишет только файлы inbox/» и «новых мест записи журнала в движке нет» без изменений, остальная часть критерия 11 (время ENGINE-событий и др.) не тронута, статус done не меняется; «до» — result.before_copy в handoffs/M3SPEC-20261130-01/step-03-req-analyst-micro.json и git show base/M3SPEC-20261130-01:docs/requirements.yaml
   - id: REQ-013
     title: Sai Team, часть 3 — движок — планировщик, расписание и параллельность, контекст, проверка результата, согласования, потолок проекта, завершение, пауза и восстановление (без интерфейса)
     owner: BACKEND-DEV
@@ -1950,8 +1961,8 @@ requirements:
         идёт после события запуска своей задачи и до её итога. События пишутся только
         через API добавления ядра: `grep -rnE 'appendFile|createWriteStream|writeFile'
         tools/src/team/` находит только места, разобранные в проекте CODE-DESIGNER
-        REQ-009, и место канала tools/src/team/engine/channel.js (пять мест критерия 2
-        REQ-009); channel.js пишет только файлы inbox/, новых мест записи журнала в
+        REQ-009, и место канала tools/src/team/engine/channel.js (шесть мест критерия 2
+        REQ-009, шестое — файл сайта сценарного исполнителя REQ-125, вне engine/, не журнал); channel.js пишет только файлы inbox/, новых мест записи журнала в
         движке нет; проверки
         «сценариев нет в tools/src/team/» критерия 2 REQ-010 проходят"
       - "Документация и проверка (Q4). tools/README.md содержит раздел «## Sai Team — the engine»: как цель становится планом и задачами; предел параллельности (2 по
@@ -2743,7 +2754,7 @@ requirements:
   - id: REQ-016
     title: Sai Team, часть 6 — общая память проекта — цель, решения, факты, ошибки; агенты получают нужную им часть; пользователь видит и правит
     owner: BACKEND-DEV   # события памяти и подбор контекста; раздел памяти на странице — FRONTEND-DEV
-    status: pending
+    status: cancelled   # 2026-11-30T18:35:15Z run M3SPEC-20261130-01, WF-01 step 4 (DOC-UPDATER), after the REQ-VALIDATOR PASS of the gates (handoffs/M3SPEC-20261130-01/step-02c-req-validator-lane-a.json, step-02c-req-validator-lane-b.json, step-02b-req-validator-lane-bc.json), by decisions/0143 («Old blocks»): replaced by REQ-122, REQ-123 and REQ-124 (the memory of the project: the interview, the ТЗ versions and the build now keep it); the old text stays as the history; the «before» line is in handoffs/M3SPEC-20261130-01/step-04-doc-updater.json, result.before_copy
     depends_on: [REQ-011, REQ-013]   # раздел на странице — REQ-011; подача памяти во вход задачи — движок REQ-013 (критерий 4 там)
     original_request: >
       «Тебе нужно сформировать требования по проекту, которые были не реализованы или
@@ -10495,7 +10506,7 @@ requirements:
   - id: REQ-080
     title: Сайт подбора решения, новый офис, часть 7б — «Хватит, покажите результат» в любой момент и страница результата — чек, ответы с правкой в одно нажатие, «Сначала», результат по неполным ответам, нет связи
     owner: FRONTEND-DEV   # кнопка и страница результата в tools/src/picker/public/; выделено из прежнего REQ-075 по размеру (замечание F1 ворот); вид — описание интерфейса GUI-DESIGN-ANALYST, устройство — проект CODE-DESIGNER
-    status: pending
+    status: cancelled   # 2026-11-30T18:35:15Z run M3SPEC-20261130-01, WF-01 step 4 (DOC-UPDATER), after the REQ-VALIDATOR PASS of the gates (handoffs/M3SPEC-20261130-01/step-02c-req-validator-lane-a.json, step-02c-req-validator-lane-b.json, step-02b-req-validator-lane-bc.json), by decisions/0143 («Old blocks»): replaced by REQ-122 (the «show the result now» button and the result page of the picker become the stop and the result of the interview); the old text stays as the history; the «before» line is in handoffs/M3SPEC-20261130-01/step-04-doc-updater.json, result.before_copy
     depends_on: [REQ-075, REQ-084, REQ-079, REQ-072, REQ-086]   # панель и ключ к чеку — REQ-075; маршрут summary — REQ-084; форматы даты и цены — REQ-079; результат на неполных ответах — REQ-072; закрытые списки слов и помощник — REQ-086
     original_request: >
       Слова владельца, сообщения в сессии Claude Code 2026-10-25 и 2026-10-26; дословно — в
@@ -11117,7 +11128,7 @@ requirements:
   - id: REQ-088
     title: Заявка в разработку, фаза A, часть 1 — правка заявки владельцем на доске перед запуском — что можно править (ответы анкеты и записка для исполнителей), проверка, номер версии правки, возврат к ответам посетителя; файл заявки и всё, что видит посетитель, не меняются; общие правила группы REQ-088…REQ-095
     owner: BACKEND-DEV   # хранилище правок, чистый модуль «действующая заявка» и три маршрута доски; страница правки — REQ-094; запуск разработки — REQ-090…REQ-093; выделено по размеру (WF-01, шаг 1, п. 5)
-    status: pending
+    status: cancelled   # 2026-11-30T18:35:15Z run M3SPEC-20261130-01, WF-01 step 4 (DOC-UPDATER), after the REQ-VALIDATOR PASS of the gates (handoffs/M3SPEC-20261130-01/step-02c-req-validator-lane-a.json, step-02c-req-validator-lane-b.json, step-02b-req-validator-lane-bc.json), by decisions/0143 («Old blocks»): superseded by REQ-123 (the owner's edit of the request, the comments and the AI revisions go to the stage of comments and rights); its text is kept in full because REQ-090 … REQ-095 cite its group rules; the «before» line is in handoffs/M3SPEC-20261130-01/step-04-doc-updater.json, result.before_copy
     depends_on: [REQ-077, REQ-059, REQ-072, REQ-083, REQ-084, REQ-068, REQ-056]   # доска, её защита и полный список маршрутов — REQ-077; заявка, её номер и хранилище — REQ-059; движок на неполных ответах, пересчёт рекомендованных решений — REQ-072; расчёт оценки — REQ-083; форма тела answers (null — «не знаю») — REQ-084; перечень запрещённых знаков — REQ-068; сервер, папка данных и команды picker — REQ-056 (done)
     original_request: >
       Слова владельца, сообщение в сессии Claude Code 2026-10-27 (после описания итогового варианта сайта);
@@ -11462,7 +11473,7 @@ requirements:
   - id: REQ-091
     title: Заявка в разработку, фаза A, часть 4 — запуск агентов — одна задача роли «Разработчик» через ядро Sai Team на компьютере владельца, рабочая папка проекта Sai Team вне репозитория Sai, заявка передаётся как ДАННЫЕ (граница из случайных знаков, JSON в одну строку, имя и контакт посетителя не передаются), пределы расходов, времени и размера, отказ, отмена и сбои с понятными причинами, результат — один файл index.html
     owner: BACKEND-DEV   # модули brief.js, runner.js, result.js (часть проверки файла); маршруты — REQ-092, просмотр результата — REQ-093; выделено по размеру (WF-01, шаг 1, п. 5)
-    status: pending
+    status: cancelled   # 2026-11-30T18:35:15Z run M3SPEC-20261130-01, WF-01 step 4 (DOC-UPDATER), after the REQ-VALIDATOR PASS of the gates (handoffs/M3SPEC-20261130-01/step-02c-req-validator-lane-a.json, step-02c-req-validator-lane-b.json, step-02b-req-validator-lane-bc.json), by decisions/0143 («Old blocks»): replaced by REQ-124 (the start, the limits and the controls go to the whole chain: the build handler of the worker); the old text stays as the history; the «before» line is in handoffs/M3SPEC-20261130-01/step-04-doc-updater.json, result.before_copy
     depends_on: [REQ-090, REQ-088, REQ-068, REQ-009, REQ-010]   # записи задач, замок и таблица пределов — REQ-090; действующая заявка (модуль request.js) и общие правила группы — REQ-088; правило запрещённых знаков — REQ-068 (done); ядро Sai Team и исполнитель claude-cli — REQ-009 и REQ-010 (done), движок REQ-013 здесь не используется
     original_request: >
       Слова владельца, сообщение в сессии Claude Code 2026-10-27 (после описания итогового варианта сайта);
@@ -17985,6 +17996,7 @@ requirements:
         0; the SECURITY-REVIEWER result of the run lists no open Critical or High finding.
   # 2026-11-23T17:02:40Z, run M2ACCT-20261123-01, WF-01 step 1 lane B (REQ-ANALYST): R2.6 of PUBLIC-V1 (decisions/0091, 0133, 0134 item 4: the worker as a Linux container from its first version); English by the owner's answer G18; rescoping REQ-062 is a proposal in result.rescoped of the handoff
   # 2026-11-29T16:47:48Z, run M2WORK-20261129-01, WF-01 micro-amendment step 01a (REQ-ANALYST), by decisions/0142 item 1 (design docs/design/M2WORK-queue-worker.md section 13 question О5, fact F7) and only by it; title, owner, status, depends_on, original_request, every criterion and the rest of the description unchanged, no criterion weakened (criterion 9 already takes the COPY list from the walk at test time); was -> now: the description sentence «today tools/src/node-floor.js, after the ISS-0132 fix also tools/src/platform-guard.js» -> at main 6f80008 the walk reaches outside tools/src/team and mask.js exactly tools/src/node-floor.js, tools/src/platform-guard.js and tools/src/pixel-office/public/schema.js (the last imported by mask.js), measured by a walk of the relative imports on 2026-11-29; the «before» lines are in handoffs/M2WORK-20261129-01/step-01a-req-analyst.json, result.before_copy
+  # 2026-11-30T18:26:08Z, run M3SPEC-20261130-01, WF-01 micro-amendment step 03 (REQ-ANALYST) under decisions/0143 Addition 6 (decisions/0079 item 5 form), to match REQ-124 and REQ-125: (a) description of the loop: «claim with the kinds the mode's provider serves» -> «... serves plus the kinds of the job handlers the worker registers (REQ-124: `build`)»; (b) description of the registry: «`claude-cli` (builds through the core) joins the registry with R3.3, and runs the same conformance suite» -> «`claude-cli` is not a provider of V1: the build is not run through a provider, the build handler of REQ-124 hosts the core, whose claude-cli executor runs inside the engine, and no provider code joins the registry for it»; (c) criterion 11: «imports `node:child_process`» -> «imports `node:child_process` (except the one named module that runs the syntax check C7 of REQ-124, which starts only `process.execPath` with fixed arguments, an empty environment, no shell and a timeout of 10 s; the same import in any other file is red)»; not weaker otherwise: every other file, command and value of the criterion is unchanged, criterion 4 («`claude-cli` before R3.3» throws E_PROVIDER) stays true, status done is not changed (the «before» copy - handoffs/M3SPEC-20261130-01/step-03-req-analyst-micro.json, result.before_copy, and git show base/M3SPEC-20261130-01:docs/requirements.yaml)
   - id: REQ-119
     title: The worker as a Linux container — app/worker with its loop, config, start checks, fail-safe and STOP file, the provider contract and registry with the providers scripted and api, the workspace guard adapted to the container, the core bridge, and one image app/Dockerfile.worker proved in CI that runs the same on Docker Desktop on Windows and macOS and on a Linux server (PUBLIC-V1, R2.6)
     owner: BACKEND-DEV   # app/worker, app/Dockerfile.worker, the compose profile, the CI steps; lane FULL (PLAN §4.1: app/worker/**, app/Dockerfile*, app/compose.yaml and .github/** are protected); task M2.4 together with REQ-118
@@ -18029,7 +18041,7 @@ requirements:
       `.mcp.json` in it or in any parent (no git binary in the image, so the git check of ARCH §8.7 becomes this walk);
       each secret file a regular file (no link), not empty, not readable by others, of the right shape; the token
       accepted by the first claim. The loop (app/worker/loop.js, client.js): claim with the kinds the mode's provider
-      serves, run, complete or fail, post spend; obey next_poll_ms; back off up to 60 s on 5xx and timeouts; on 409
+      serves plus the kinds of the job handlers the worker registers (REQ-124: `build`), run, complete or fail, post spend; obey next_poll_ms; back off up to 60 s on 5xx and timeouts; on 409
       `lease_lost` stop that job at once and post its spend to /spend; SIGINT and SIGTERM stop claiming and let a text
       job finish or fail as retryable (`docker compose stop` sends SIGTERM). Fail-safe: no successful contact for 60 s →
       nothing is claimed until contact returns; 150 s → every running job is aborted through its signal and nothing is
@@ -18043,8 +18055,9 @@ requirements:
       and no fallback (E_PROVIDER for any other code); the codes of this block are exactly `api` (mode api: the Messages
       API through @anthropic-ai/sdk with structured output from the kind's schema of REQ-118, `stop_reason` checked,
       usage × the price table of the config) and `scripted` (mode fake: answers from app/worker/fixtures/ai/, results
-      marked demo, zero spend, labelled «тестовый ИИ»); `claude-cli` (builds through the core) joins the registry with
-      R3.3, and runs the same conformance suite. Customer text reaches a model only inside
+      marked demo, zero spend, labelled «тестовый ИИ»); `claude-cli` is not a provider of V1: the build is not run
+      through a provider, the build handler of REQ-124 hosts the core, whose claude-cli executor runs inside the
+      engine, and no provider code joins the registry for it. Customer text reaches a model only inside
       `<customer_data>…</customer_data>` with a closing tag inside escaped, after a constant system prompt per kind
       (app/worker/prompts/, English; ARCH §9.2). The worker's own demo check (second layer of the demo rule,
       decisions/0127 Ж): a `fake` worker fails, not retryable `mode_forbidden`, a claimed job whose payload says the organisation
@@ -18210,8 +18223,10 @@ requirements:
         job on the snapshot of the run is green (read with `gh run view`).
       - >-
         Import boundaries and the core bridge. Test app/test/unit/import-boundaries.test.js (rows of the guard table):
-        a file of app/worker that imports tools/ other than core-bridge.js, imports `node:child_process`, or imports a
-        package outside public/shared, node:*, @anthropic-ai/sdk is red, and a file of app/server, app/api or app/public
+        a file of app/worker that imports tools/ other than core-bridge.js, imports `node:child_process` (except the one
+        named module that runs the syntax check C7 of REQ-124, which starts only `process.execPath` with fixed
+        arguments, an empty environment, no shell and a timeout of 10 s; the same import in any other file is red), or
+        imports a package outside public/shared, node:*, @anthropic-ai/sdk is red, and a file of app/server, app/api or app/public
         that imports @anthropic-ai/sdk is red; on the real tree green. Command `git diff --stat <R> HEAD -- tools/src
         tools/test` prints nothing at the release of task M2.4, where <R> is the release commit of the ISS-0132 fix (run
         ISS-0132-20261123-01), which changes tools/src and tools/test and is released before task M2.4 starts (the run
@@ -19948,7 +19963,7 @@ requirements:
   - id: REQ-125
     title: The team core for builds — ENGINE event time that never steps back (ISS-0065), `--bare` and the auth modes subscription and api-key with bare plus subscription refused, `--model` and fixed child variables, the software role profile that builds into `site/`, the scripted executor writing its scenario's site files, lock bodies with a process instance, the Claude Code CLI version pin, createEngine with isAuthorized and onEvent, and the barrel of the core (PUBLIC-V1, R1.5)
     owner: BACKEND-DEV   # tools/src/team/** only (config.js, executor.js, executors/claude-cli.js, executors/scripted.js, role-internal.js, engine/plan.js, engine/engine.js, store.js, lock.js, new index.js) and tools/README.md; lane FULL on the protected tools/src/team (PLAN §4.1, task M1.6 of PLAN §5 M1); built and released before task M3.3 (REQ-124)
-    status: pending
+    status: in_progress   # since 2026-11-30T18:41:48Z (run M3CORE-20261130-01, the team core changes, WF-02 step 0, ORCH; decisions/0143 Addition 2)
     depends_on: [REQ-009, REQ-010, REQ-013, REQ-102, REQ-110]   # all done: the core, the executors and the engine whose behaviour this block extends (REQ-009, REQ-010, REQ-013), the byte-exact result files of CORE-0 (REQ-102) and the platform rule «Linux and macOS only» of the core (REQ-110 criteria 12-19)
     original_request: >
       Слова владельца дословно. 2026-10-27, сессия Claude Code, сообщение владельца
