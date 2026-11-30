@@ -3,15 +3,21 @@
 // (the first stage under the name «Новые») with its count in the Kazakhstan number format and its projects
 // linking to the request card. A caller who is not the platform admin sees the text of not_found.
 //
-// Under the board, the section «Исполнители» (the code design M2WORK, 4.9): GET /api/admin/workers lists the
-// workers (name, mode, where it runs, version, last seen in the Kazakhstan format, active or revoked).
-// «Создать» sends the admin's password to POST /api/auth/reauth with the purpose worker_token (a code field
-// appears when the answer is totp_required), then POST /api/admin/workers with that token; the token of the
-// answer is shown once in a code element, with the sentence that it is not shown again and a copy button,
-// and lives only there: never in the browser storage, an address or the console, so a reload shows the list
-// only. «Отозвать» on an active row takes a new re-auth token from the same password field, then
-// DELETE /api/admin/workers/<id>. The list is read again after each action; the password and code fields
-// are emptied after each answer except the one that asks for the code.
+// Under the board, the section «Программы-исполнители» (the code design M2WORK, 4.9, in the two wording
+// rounds after the acceptance run): GET /api/admin/workers lists the workers (name, mode, where it runs,
+// program version, last seen in the Kazakhstan format, active or switched off). «Создать» sends the admin's
+// password to POST /api/auth/reauth with the purpose worker_token (a code field appears when the answer is
+// totp_required), then POST /api/admin/workers with that token; the access key of the answer is shown once in
+// a code element, with the sentence that it is not shown again, the line of what to do with it until the next
+// step and a copy button, and lives only there: never in the browser storage, an address or the console, so a
+// reload shows the list only. «Отключить» on an active row opens, directly under that row, the small form
+// form#worker-off: the question with the worker's name, the warning that it cannot be undone, then its own
+// password field named by the worker (and the code field); its «Отключить» takes a new re-auth token from that
+// field, then DELETE /api/admin/workers/<id>; on success the form closes, the list is read again and a
+// sentence under the list says that the worker is switched off. The password and code fields are emptied after
+// each answer except the one that asks for the code. The note about switching off under the list is shown only
+// while the list has a row and no form is open (the open form holds the same warning). When the width crosses
+// the phone limit the list is drawn again and the open form keeps the focus of its field.
 
 import { TEXTS } from "../../shared/i18n/texts.js";
 import { formatDateTime, formatNumber } from "../../shared/format/kz.js";
@@ -78,24 +84,47 @@ function start(doc) {
     ]);
   };
 
-  // ---- the section «Исполнители» ----
+  // ---- the section «Программы-исполнители» ----
 
   const form = /** @type {HTMLFormElement} */ (byId("worker-form"));
   const create = /** @type {HTMLButtonElement} */ (byId("worker-create"));
-  const mode = /** @type {HTMLSelectElement} */ (byId("worker-mode"));
-  const password = field("worker-password");
-  const code = field("worker-code");
-  const codeRow = byId("worker-code-row");
-  const prompt = byId("worker-prompt");
+  // the mode is two radio buttons, not a select: their long texts wrap on a phone instead of being cut
+  const mode = /** @type {RadioNodeList} */ (
+    form.elements.namedItem("worker-mode")
+  );
   const result = byId("worker-result");
   const token = byId("worker-token");
   const copyNote = byId("worker-copy-note");
+  const note = byId("workers-note");
+  const offDone = byId("worker-off-done");
+  const off = /** @type {HTMLFormElement} */ (byId("worker-off"));
+
+  /**
+   * The password and code fields of a form of the section: «Новый исполнитель» or the form under a row.
+   * @typedef {{ password: HTMLInputElement, code: HTMLInputElement, codeRow: HTMLElement, prompt: HTMLElement }} Secrets
+   */
+  /** @type {Secrets} */
+  const createSecrets = {
+    password: field("worker-password"),
+    code: field("worker-code"),
+    codeRow: byId("worker-code-row"),
+    prompt: byId("worker-prompt"),
+  };
+  /** @type {Secrets} */
+  const offSecrets = {
+    password: field("worker-off-password"),
+    code: field("worker-off-code"),
+    codeRow: byId("worker-off-code-row"),
+    prompt: byId("worker-off-prompt"),
+  };
 
   // Six columns do not fit a phone: there each worker is one cell that holds its facts one under another,
   // each with the name of its column, and the row of the column names is hidden.
   const narrow = window.matchMedia(NARROW);
   /** @type {WorkerView[]} the list last read, drawn again when the window crosses the phone width */
   let shown = [];
+  /** @type {string | null} the worker whose row holds the form of switching off, or null */
+  let pending = null;
 
   /** A span whose text is the key's text and follows the language. */
   const keyed = (/** @type {string} */ key) =>
@@ -115,41 +144,52 @@ function start(doc) {
       ? keyed(table[value])
       : el("span", { text: String(value ?? "") });
 
-  /** The fields of the password and the code are emptied, and the code row is closed. */
-  const clearSecrets = () => {
-    password.value = "";
-    code.value = "";
-    codeRow.hidden = true;
-    frame.clear(prompt);
+  /**
+   * The fields of the password and the code of one form are emptied, and its code row is closed.
+   * @param {Secrets} f
+   */
+  const clearSecrets = (f) => {
+    f.password.value = "";
+    f.code.value = "";
+    f.codeRow.hidden = true;
+    frame.clear(f.prompt);
   };
 
   /**
-   * A re-auth token of the purpose worker_token from the password field, or null after the page has said
-   * why there is none: an empty field, a code that is needed now, or the refusal of the server.
+   * A re-auth token of the purpose worker_token from the password field of one form, or null after the page
+   * has said why there is none: an empty field, a code that is needed now, or the refusal of the server.
+   * @param {Secrets} f
    * @returns {Promise<string | null>}
    */
-  const confirmPassword = async () => {
-    if (password.value === "") {
+  const confirmPassword = async (f) => {
+    if (f.password.value === "") {
       frame.say(err, "wrk_need_password");
-      password.focus();
+      f.password.focus();
       return null;
     }
     const got = await reauthToken(
-      password.value,
+      f.password.value,
       "worker_token",
-      code.value.replace(/\s+/g, "").toUpperCase(),
+      f.code.value.replace(/\s+/g, "").toUpperCase(),
     );
     if (got.ok) return got.token;
     if (got.code === "totp_required") {
       // not a failure: the password was right and the form asks for the code
-      codeRow.hidden = false;
-      frame.say(prompt, errorKey(got.code));
-      code.focus();
+      f.codeRow.hidden = false;
+      frame.say(f.prompt, errorKey(got.code));
+      f.code.focus();
       return null;
     }
-    clearSecrets();
+    clearSecrets(f);
     frame.say(err, errorKey(got.code));
     return null;
+  };
+
+  /** The sentence under the list after a worker is switched off, or none (null). */
+  const sayDone = (/** @type {string | null} */ name) => {
+    if (name === null) frame.clear(offDone);
+    else frame.say(offDone, "wrk_off_done", { name });
+    offDone.hidden = name === null;
   };
 
   /** The buttons of the section, held while an action runs. */
@@ -160,14 +200,33 @@ function start(doc) {
   };
 
   /**
-   * Revokes one worker: a new re-auth token, then DELETE, then the list again.
+   * Opens the form of switching off under the row of one worker, or closes it (null).
+   * @param {string | null} id
+   */
+  const openOff = (id) => {
+    frame.clear(err);
+    clearSecrets(offSecrets);
+    pending = id;
+    const w = shown.find((x) => x.id === id);
+    if (w !== undefined) {
+      sayDone(null);
+      frame.say(byId("worker-off-ask"), "wrk_off_ask", { name: w.name });
+      frame.say(byId("worker-off-label"), "wrk_off_password", { name: w.name });
+    }
+    draw();
+    if (pending !== null) offSecrets.password.focus();
+  };
+
+  /**
+   * Switches one worker off: a new re-auth token from the form under its row, then DELETE, then the list
+   * again and the sentence that it is done.
    * @param {string} id
    * @returns {Promise<void>}
    */
   const revoke = async (id) => {
     frame.clear(err);
     busy(true);
-    const reauth = await confirmPassword();
+    const reauth = await confirmPassword(offSecrets);
     if (reauth === null) {
       busy(false);
       return;
@@ -178,13 +237,18 @@ function start(doc) {
       {},
       { reauth },
     );
-    clearSecrets();
+    clearSecrets(offSecrets);
     busy(false);
     if (!done.ok) {
       frame.say(err, errorKey(done.code));
       return;
     }
+    const name = shown.find((x) => x.id === id)?.name ?? "";
+    // the form closes at once, before the list is read again (a failed read must not leave it open)
+    pending = null;
+    draw();
     await loadWorkers();
+    sayDone(name);
   };
 
   /**
@@ -215,7 +279,7 @@ function start(doc) {
           text: text(TEXTS, "wrk_revoke", frame.lang()),
         })
       );
-      button.addEventListener("click", () => revoke(w.id));
+      button.addEventListener("click", () => openOff(w.id));
       state.push(" ", button);
     }
     const name = el("b", { text: w.name });
@@ -254,12 +318,43 @@ function start(doc) {
     ]);
   };
 
-  /** Draws the list last read, in the form of the window's width. */
+  /**
+   * Draws the list last read, in the form of the window's width; the form of switching off stands under the
+   * row of its worker while that worker is active, and is closed otherwise.
+   */
   const draw = () => {
+    if (
+      !shown.some(
+        (w) =>
+          w.id === pending &&
+          (w.revoked_at === null || w.revoked_at === undefined),
+      )
+    )
+      pending = null;
+    // the form leaves the old rows before they are replaced, so it is never lost with them; the field that had
+    // the focus gets it back after the move
+    const focused = off.contains(doc.activeElement) ? doc.activeElement : null;
+    note.after(off);
+    off.hidden = pending === null;
+    const rows = shown.map(workerRow);
+    const at = shown.findIndex((w) => w.id === pending);
+    if (at >= 0) {
+      if (narrow.matches) rows[at].firstElementChild?.append(off);
+      else
+        rows.splice(
+          at + 1,
+          0,
+          el("tr", { cls: "worker-off-row" }, [
+            el("td", { attrs: { colspan: "6" } }, [off]),
+          ]),
+        );
+    }
     byId("workers-head").hidden = narrow.matches;
-    byId("workers-rows").replaceChildren(...shown.map(workerRow));
+    byId("workers-rows").replaceChildren(...rows);
     byId("workers-list").hidden = shown.length === 0;
     byId("workers-empty").hidden = shown.length > 0;
+    note.hidden = shown.length === 0 || pending !== null;
+    if (pending !== null && focused instanceof HTMLElement) focused.focus();
   };
   onMediaChange(narrow, draw);
 
@@ -296,6 +391,12 @@ function start(doc) {
     frame.say(copyNote, copied ? "wrk_copied" : "wrk_copy_failed");
   });
 
+  off.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (pending !== null) revoke(pending);
+  });
+  byId("worker-off-cancel").addEventListener("click", () => openOff(null));
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     frame.clear(err);
@@ -306,7 +407,7 @@ function start(doc) {
       return;
     }
     busy(true);
-    const reauth = await confirmPassword();
+    const reauth = await confirmPassword(createSecrets);
     if (reauth === null) {
       busy(false);
       return;
@@ -317,13 +418,14 @@ function start(doc) {
       { name, mode: mode.value },
       { reauth },
     );
-    clearSecrets();
+    clearSecrets(createSecrets);
     busy(false);
     if (!created.ok) {
       frame.say(err, errorKey(created.code));
       return;
     }
-    // the one time the token is shown: in the code element only
+    // the one time the access key is shown: in the code element only
+    sayDone(null);
     token.textContent = String(created.body.token);
     token.hidden = false;
     frame.clear(copyNote);

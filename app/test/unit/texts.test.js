@@ -1774,6 +1774,11 @@ test("TX-14 every wrk_ key and the two adm_act_worker_ keys have ru, kk and en v
     "wrk_token_once",
     "wrk_token_copy",
     "wrk_revoke",
+    "wrk_revoke_note",
+    "wrk_off_ask",
+    "wrk_off_cancel",
+    "wrk_off_done",
+    "wrk_token_next",
     "adm_act_worker_create",
     "adm_act_worker_revoke",
   ];
@@ -1787,16 +1792,37 @@ test("TX-14 every wrk_ key and the two adm_act_worker_ keys have ru, kk and en v
       assert.ok(String(s).trim().length > 0, `${k}.${lang} is empty`);
     }
   }
-  // The texts the design fixes word for word.
+  // The texts the design fixes word for word, in the wording of decisions/0142 Addition 14.
   const t = /** @type {Record<string, Record<string, string>>} */ (texts.TEXTS);
   assert.equal(
     t.wrk_token_once.ru,
-    "Скопируйте токен сейчас: больше он показан не будет.",
+    "Скопируйте ключ сейчас: больше он показан не будет.",
   );
-  assert.equal(t.adm_act_worker_create.ru, "Создан токен исполнителя");
-  assert.equal(t.adm_act_worker_create.en, "Worker token created");
-  assert.equal(t.adm_act_worker_revoke.ru, "Токен исполнителя отозван");
-  assert.equal(t.adm_act_worker_revoke.en, "Worker token revoked");
+  assert.equal(t.adm_act_worker_create.ru, "Создан ключ доступа");
+  assert.equal(t.adm_act_worker_create.en, "Access key created");
+  assert.equal(t.adm_act_worker_revoke.ru, "Исполнитель отключён");
+  assert.equal(t.adm_act_worker_revoke.en, "Worker turned off");
+  // The words of switching off and of the journal's worker target (decisions/0142 Addition 14): the button,
+  // the state of the row, the sentence after the action, and the target named by the worker's name, with the
+  // kind alone as the fallback; each of the three target keys has its three languages.
+  assert.equal(t.wrk_revoke.ru, "Отключить");
+  assert.equal(t.wrk_state_revoked.ru, "Отключён");
+  assert.equal(t.wrk_off_ask.ru, "Отключить «{name}»?");
+  assert.equal(
+    t.wrk_off_done.ru,
+    "Исполнитель «{name}» отключён: его ключ больше не работает.",
+  );
+  assert.equal(
+    t.wrk_revoke_note.ru,
+    "Отключённый исполнитель сразу теряет доступ. Включить его снова нельзя: программе понадобится новый ключ.",
+  );
+  assert.equal(t.adm_target_worker.ru, "Исполнитель");
+  assert.equal(t.adm_target_worker_named.ru, "Исполнитель «{name}»");
+  for (const k of ["adm_target_worker", "adm_target_worker_named"]) {
+    assert.deepEqual(Object.keys(t[k] ?? {}).sort(), ["en", "kk", "ru"], k);
+    for (const lang of ["ru", "kk", "en"])
+      assert.ok(String(t[k][lang]).trim().length > 0, `${k}.${lang} is empty`);
+  }
   // Every such key that the admin page, its script or the journal script names is a key of the module.
   for (const rel of [
     "public/admin.html",

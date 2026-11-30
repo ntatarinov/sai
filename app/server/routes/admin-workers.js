@@ -8,10 +8,10 @@ import {
 } from "../services/workers.js";
 
 // The admin routes of the worker tokens (REQ-118; the code design M2WORK, 4.4 rows A1-A3), for the section
-// «Исполнители» of the admin page. Only the platform admin reaches them: everyone else, an anonymous caller too,
-// gets the uniform 404 before any other check (meta.admin). Creation and revocation consume a re-auth token of
-// the purpose worker_token in the transaction of the action and write one audit row each; the token is shown once
-// in the answer of the creation and is never stored but as its HMAC.
+// «Программы-исполнители» of the admin page. Only the platform admin reaches them: everyone else, an anonymous
+// caller too, gets the uniform 404 before any other check (meta.admin). Creation and revocation consume a re-auth
+// token of the purpose worker_token in the transaction of the action and write one audit row each; the token is
+// shown once in the answer of the creation and is never stored but as its HMAC.
 
 /** @typedef {import("../http/auth-mw.js").AuthContext} AuthContext */
 /** @typedef {import("../http/auth-mw.js").PipelineRequest} PipelineRequest */

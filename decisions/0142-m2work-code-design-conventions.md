@@ -115,3 +115,33 @@ A job must never be paid for again and again because it reached its cap (REVIEWE
 - **I1:** the guard DBC-1/2 reads `BEARER.exec(header)` in `app/server/http/worker-mw.js` as a database call. The guard is not widened; the code changes (the regex literal at the call or `header.match(BEARER)`). It touches the worker token check, so it is not the short path (WF-02 «Short path» item 4): CODE-FIXER step 05c, then narrow re-checks by both reviewers (03d, 04d), in parallel with TEST-DESIGN-VALIDATOR.
 - **I2:** both lanes wrote `app/test/int/worker-loop.test.js`; the worker lane's version, now in the tree, stays (both are green and both are killed by the loop mutants); the server lane's copy in its scratch folder is read by TEST-DESIGN-VALIDATOR for any case the kept one lacks.
 - **I4:** the expected counts of the final check after the fix: unit 243, int 225, pg 39, e2e 18, each with 0 fail, 0 skipped, 0 todo.
+
+## Addition 14 — ORCH's answers to the acceptance run (step 08, all scenarios PASS, twelve wording remarks X-1 … X-12), 2026-11-30
+
+The owner's rule «чтобы проект не был нейрослопом» (decisions/0139, 0140): the remarks are fixed before the release, not left. FRONTEND-DEV (step 08b) changes the texts and the small things below; a fresh reader who knows nothing of the project reads the section afterwards (step 08c); both reviewers check the edit narrowly; then a new GitHub run.
+
+- «токен» → «ключ доступа» everywhere on the page (ru); en «access key».
+- The heading says what it is: a program, not a person (e.g. «Программы-исполнители»); the lead sentence stays one plain sentence.
+- «Отозвать» / «Отозван» → «Отключить» / «Отключён»; a sentence confirms it after the action («Исполнитель отключён: его ключ больше не работает.»).
+- «Версия» → «Версия программы»; «Настоящий ИИ» says it costs money («Настоящий ИИ (платно)»), and «Тестовый ИИ» that it is free.
+- The column «Где работает» shows its value with a small letter, or is dropped if it can only ever have one value in V1 — FRONTEND-DEV decides and records it.
+- The password for «Отключить» is asked next to that row's action, not in the form «Новый исполнитель».
+- The note about switching off is hidden while the list is empty.
+- After the key is shown, one honest next-step line: how to start the program comes with the guide of the next stage.
+- The audit page names the worker by its name (the page may look the name up in the workers list it already has access to); no «Запись 43296d6f».
+- The English lines read naturally (no «TOKEN OF THE NEW WORKER», no «cannot be brought back»).
+- (step 08b) «бесплатно» is on word list Б, so the free mode reads «Тестовый ИИ (готовые ответы, без оплаты)»; taken. The column «Где работает» stays (a second value comes with R7.1), with a small letter. The capital letters above the key come from `site.css` and are judged at G21.
+
+## Addition 15 — ORCH's answers to the fresh text reader (step 08c, FAIL on one Medium), 2026-11-30
+
+A second wording round (FRONTEND-DEV step 08d) after the narrow checks 03e, 04e, 06e, then the same kind of fresh reader again:
+
+- **F1 (Medium):** the line under the key: «Как запустить программу с этим ключом, расскажем в одном из следующих обновлений Sai. А пока сохраните ключ в надёжном месте, например в менеджере паролей.» (en as the reader wrote it).
+- **F2:** the lead in two plain sentences (ru and en as the reader proposed).
+- **F3, F8:** the free mode puts the money word first and says what it gives, within word list Б: «Тестовый ИИ (без оплаты, ответы-заготовки)»; the paid mode says who pays — this page is the owner's own, so «Настоящий ИИ (платно, за ваш счёт)» is true; both fit at 390 px or wrap, never cut.
+- **F4, F5:** the switch-off form stands directly under its own row, its password field is named «Пароль, чтобы отключить «{name}»», and the warning that it cannot be undone stands above that field.
+- **F6:** «на вашем оборудовании» (en «your own machine»). **F7:** «Действует» → «Включён». **F9:** en «Never».
+- **F10** (the dark-red small capitals look like errors) is a style of `site.css`: judged at G21 with the owner, not changed now.
+- (SECURITY 03e Low 1 and 2, both taken into step 08d) the audit page draws the journal without waiting for the worker names (the names fill in when they come, with a time limit); after a successful switch-off the form closes before the list is read again.
+- (REVIEWER 04e, into step 08d) the two comment headers re-flowed and the comment of `routes/admin-workers.js` naming the old section; the open switch-off form keeps its field focus when the width crosses the phone limit. I1: the kk draft of the free mode avoids «ақысыз» (it means «бесплатно», word list Б); adding it to the kk part of list Б is left to the native-speaker reading of ISS-0127. I2: the cases no test reaches go to TEST-DESIGNER after step 08d.
+- (step 08d I1) the mode is chosen with two radio buttons instead of a dropdown, because a dropdown never wraps and the decided text is cut at 390 px; taken, with the one WRK-1 line that selects the mode changed to match (`check("#worker-mode-fake")`); the reviewers confirm it. I2: TEST-DESIGNER pins the new texts and behaviour next (step 06f).
