@@ -1,0 +1,85 @@
+{
+  "handoff_id": "step06g-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "06g",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGN-VALIDATOR",
+  "file": "handoffs/M2WORK-20261129-01/step-06g-test-design-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-06e-test-designer-words.json and step-06f-test-designer-words2.json (the added checks, mutants, issues I1-I3)",
+      "git diff a441295 71d28ad -- app/test and git diff 20e629c a441295 -- app/test/unit/texts.test.js app/test/e2e/workers.test.js",
+      "app/public/admin.html, js/admin/admin.js, js/admin/admin-audit.js at 71d28ad"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-06g-test-design-validator.json (result only)"
+    ],
+    "parallel_work_now": [
+      "GitHub runs on ci/m2work-3 (snapshot 7ce31b1 of the tree 71d28ad)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 5b, TEST-DESIGN-VALIDATOR narrow gate of the checks added in steps 06e and 06f (TX-14 and WRK-1): no assertion removed or loosened (count per file against 20e629c); the unit checks green on the real code and red on 5 mutants of your own (stand-in on a copy in <scratch>); the e2e additions read critically — would each fail on its mutant, is any step timing-fragile (06f I1: the 5 s name wait; I3: page.unrouteAll), does any step depend on order or leak state into the next; the counts unchanged (unit 243, int 225, pg 39, e2e 18). PASS or FAIL. result.status COMPLETED. Be short. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T01:51:20Z",
+  "started_at": "2026-11-30T01:51:32Z",
+  "completed_at": "2026-11-30T01:58:26Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-30T01:57:52Z",
+    "verdict": "PASS",
+    "summary": "Narrow gate of the checks added in 06e and 06f (TX-14, WRK-1), read at 71d28ad. Coverage table (my own, from the two wording rounds, decisions/0142 Additions 14-15): the switch-off confirmation sentence, the row «Отключён» without its button, the note hidden while the list is empty and while the form is open, the form under its row with its own password field, the question, then the warning, then the label with the name (document order read in the page), Cancel closes and sends nothing, the form closes before the failed list read, the journal names the worker, the 8-sign fallback with a failed list, the journal drawn before the names come, two radio buttons with the free one checked: each has a line in TX-14 (ru texts word for word, the radio group and its labels read from admin.html) or in WRK-1 (steps 2-8). Item 7: no assertion removed or loosened: git diff 20e629c..71d28ad on texts.test.js and workers.test.js has no removed line; assert. count texts.test.js 125 -> 145 (06e) -> 155 (06f), workers.test.js 0 (the file is new since 20e629c) -> 37 -> 61, `test(` 14 and 1 unchanged by 06e and 06f; in every other test file changed since 20e629c the counts of `test(` and `assert.` are not lower (15 files compared). Counts: top-level `test(` unit 243, int 224 (+2 looped SC-2 = 225, as in 06d), pg 39, e2e 18 at a441295 and at 71d28ad identical; the GitHub run 46328674002 of the earlier snapshot prints 243 / 225 / 39 / 18, and 06e and 06f added no test(. The oracles are literals, not imports from src (AP-110); the one reference to the module in the label deepEqual (t.wrk_mode_fake.ru) is compared with the static html, and the same text is pinned literally a few lines above. Item 3, unit: 12 mutants of my own (the task asked 5) on a fresh clone of 71d28ad with the stand-in harness, each applied alone, texts.test.js whole file: 12 of 12 killed, all by TX-14 (14 pass 13 fail 1), files restored (sha256 equal). Item 3, e2e, read only (no browser by the rules of this PC): for every new step I read admin.html, admin.js, admin-audit.js and api.js at 71d28ad and named a mutant that fails it (self_check). Fragile spots: 06f I1 (NAMES_WAIT_MS 5 s) is a real but small window: in step 6b the list is released a few hundred milliseconds after the rows show, so the margin is about 5 s; 06f I3 page.unrouteAll({behavior: 'wait'}) exists in playwright-core 1.64.1 (added in 1.41), removes page routes only, the context route of fixtures/browser.js stays, the step-7 route is removed before step 8 and the step-8 route before the end. Order and leaks: WRK-1 is one sequential test by design; the `request` listener of 4b is removed at step 5; the held route of 6b is released and removed; no step reads state of another except the worker made in step 3 and its id. Series (item 6): texts.test.js three runs in a row green; an e2e series is not possible here, the GitHub run is the evidence.",
+    "findings": [
+      {
+        "place": "app/test/e2e/workers.test.js WRK-1 step 6b",
+        "severity": "Low",
+        "what": "The step is deterministic only while the release of the held list comes within the page's own NAMES_WAIT_MS of 5 s after the reload (the page drops a late list by design). The window is the time from the reload to the check of two short rows, normally well under a second.",
+        "fix": "None now. If it ever shows red on GitHub, shorten the work in that window (06f I1 says the same); do not loosen the check."
+      },
+      {
+        "place": "app/test/unit/texts.test.js TX-14 and WRK-1",
+        "severity": "Low",
+        "what": "Only the ru texts are pinned word for word (and wrk_seen_never.en); kk and en of the changed keys are left to the text readers and to the generic checks (three languages non-empty, same placeholders). 06e I2 and 06f I2 say so.",
+        "fix": "None; the text readers of 08c and 08e passed them."
+      },
+      {
+        "place": "app/test/e2e/workers.test.js WRK-1",
+        "severity": "Low",
+        "what": "From 04e I2, named by 06f I2 and not covered: totp_required inside the switch-off form and the placement at the phone width (the stacked cell). WRK-1 runs one window size and an admin without a second factor.",
+        "fix": "A later test step if ORCH wants them; they are not criteria of these two rounds."
+      }
+    ],
+    "self_check": [
+      "Node 22 first on PATH. Fresh clone of the local repository at 71d28ad (git clone -c core.autocrlf=false) into <scratch>/m2work-06g/repo, cd app && npm ci exit 0; the stand-in harness copied from the 06b one, outside the project. Nothing was run in the repository itself: no npm run check, no node --test, no e2e, no browser, no git write.",
+      "Working tree before and after: git status --short shows only the untracked handoff of this step both times; sha256 of app/test/unit/texts.test.js, app/test/e2e/workers.test.js, app/public/admin.html and app/public/shared/i18n/texts.js read before the mutants and at the end are equal (the repository files were never opened for writing); the mutants ran only in the clone, whose two touched files were restored and compared by sha256: restored true.",
+      "Stand-in on the clone: texts.test.js «# harness tests 14 pass 14 fail 0» three times in a row. From the clone: npx prettier --check on the two test files -> «All matched files use Prettier code style!»; npx eslint on them --max-warnings 0 -> exit 0; npx tsc --noEmit -p jsconfig.json -> exit 0; 0 CR in both files.",
+      "Counts: git diff 20e629c 71d28ad on the two test files, lines that start with a minus -> none. grep of `assert.` and `test(` per file at 20e629c, a441295, 71d28ad -> texts.test.js 125/145/155 and 13/14/14, workers.test.js 0 (new)/37/61 and 0/1/1; the other 15 changed test files not lower. Top-level `test(` per directory at a441295 and 71d28ad -> unit 243, int 224 (+2 in the SC-2 loop), pg 39, e2e 18 on both; the log of run 46328674002 prints `# tests` 243, 39, 18, 225.",
+      "Own unit mutants (<scratch>/m2work-06g/scripts/mut.mjs; each alone, whole texts.test.js, file restored after, sha256 equal): M1 wrk_off_password.ru «Пароль для отключения «{name}»» -> 14 pass 13 fail 1 (TX-14); M2 wrk_state_active.ru «Включен» (no ё) -> TX-14; M3 wrk_isolation_host.ru «на вашем компьютере» -> TX-14; M4 an extra radio input in the worker-mode group of admin.html -> TX-14 (radios deepEqual); M5 the label of the api radio given for=worker-mode-fake -> TX-14 (labels deepEqual); M6 wrk_token_next.ru without «например» -> TX-14; M7 wrk_seen_never.en «never» -> TX-14; M8 wrk_off_done.ru without the final period -> TX-14; M9 adm_target_worker_named.ru straight quotes -> TX-14; M10 wrk_revoke_note.ru «сразу же» -> TX-14; M11 the static ru text of the fake label shortened in admin.html -> TX-14; M12 the data-t of the fake label changed to wrk_mode_label -> TX-14. 12 of 12 killed, none survived.",
+      "e2e read against admin.html, admin.js, admin-audit.js and api.js at 71d28ad, a mutant for each new check (read, not run): step 3 radios — the api input checked, or the group made a select, fails the count, isChecked(fake) and the two label texts; step 4b Cancel — the handler left out leaves #worker-off visible; a handler that calls revoke sends a reauth POST and a DELETE, caught by the deepEqual of `sent` in step 5 (the request event is raised before the answer, so a late request is counted too, and api.js sends no other non-GET call: the CSRF token comes from the GET of /api/auth/me); openOff(null) without clearSecrets leaves the typed password, caught by inputValue; step 5 — #worker-off-warn after the password field, or a label not set by openOff, fail the order and the label line; draw() without `|| pending !== null` leaves #workers-note visible, caught by isHidden; a note not shown again after the switch-off times out in shown(); step 6b — an audit page that awaits the names before drawing, or a readWorkerNames without the replaceWith of the rows already drawn, leaves the short ids, so the waitForFunction times out; step 8 — revoke without `pending = null; draw();` before loadWorkers keeps the form open after the failed read, caught by isHidden(#worker-off); sayDone(id) or a missing name fails the sentence; a default mode other than fake fails made.mode. The text of the #err line is auth_err_server_error in ru, checked in texts.js.",
+      "State and timing read: one sequential test; the `request` listener (4b) is removed after the DELETE; the held route (6b) is released and removed; the 500 routes of steps 7 and 8 are removed by page.unrouteAll (playwright-core 1.64.1 pinned in app/package.json); problemsOf allows the 500 console lines of /api/admin/workers only at the final check, after the strict checks of steps 1-6b, by level, status text and url; the 401 probe line is as before. The GitHub run of ci/m2work-3 (snapshot 7ce31b1 of 71d28ad, jobs `check` 46337332230 and `app` 46337332270) was still in_progress when this was written; its e2e result is the one thing this gate cannot see.",
+      "cd tools && npm run -s traces -> exit 0; npm run -s handoffs-check -> exit 0 (run after this result was written)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "The e2e additions of 06e and 06f are read, not run, on this PC. ORCH should take the e2e job of the ci/m2work-3 run (the `app` job, WRK-1) as the evidence and not close the step on this PASS alone; a red WRK-1 there goes to TEST-FIXER, not to a looser check."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "The task says int 225; a plain grep of top-level `test(` gives 224, the 225th is the SC-2 loop of int/selfcheck.test.js (06d says the same: 223 + 2 looped). Unchanged by 06e and 06f either way."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
