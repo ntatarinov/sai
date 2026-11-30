@@ -1,3 +1,4 @@
+import v8 from "node:v8";
 import { APP_CODES } from "../../../worker/client.js";
 import { WorkerError } from "../../../worker/errors.js";
 import { createLog } from "../../../worker/log.js";
@@ -372,3 +373,90 @@ export const LOG_KEYS = Object.freeze([
   "next_poll_ms",
   "exit_code",
 ]);
+
+/** The length of the header of V8's serializer (its version tag and version). */
+const V8_HEADER = v8.serialize(null).length - 1;
+
+/**
+ * The messages of the test runner's own channel that a chunk written to stdout holds, or null. Under node --test
+ * each test file runs in a child process (NODE_TEST_CONTEXT=child-v8) whose stdout carries the runner's messages to
+ * its parent as frames of V8's serializer: the header, a 4-byte big-endian length, then the serialized message
+ * {type: "test:…", data}. A chunk counts as the runner's only when the process is such a child, the chunk is bytes,
+ * and it is nothing but whole frames of that form; anything else (every string, any other bytes) is not.
+ * @param {unknown} chunk
+ * @returns {{ type: string }[] | null}
+ */
+export function runnerFrames(chunk) {
+  if (
+    process.env.NODE_TEST_CONTEXT !== "child-v8" ||
+    !(chunk instanceof Uint8Array)
+  )
+    return null;
+  const bytes = Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+  const header = v8.serialize(null).subarray(0, V8_HEADER);
+  const messages = [];
+  let at = 0;
+  while (at < bytes.length) {
+    if (
+      bytes.length - at < V8_HEADER + 4 ||
+      !bytes.subarray(at, at + V8_HEADER).equals(header)
+    )
+      return null;
+    const end = at + V8_HEADER + 4 + bytes.readUInt32BE(at + V8_HEADER);
+    if (end > bytes.length) return null;
+    let message;
+    try {
+      message = v8.deserialize(bytes.subarray(at + V8_HEADER + 4, end));
+    } catch {
+      return null;
+    }
+    if (
+      message === null ||
+      typeof message !== "object" ||
+      typeof message.type !== "string" ||
+      !message.type.startsWith("test:")
+    )
+      return null;
+    messages.push(message);
+    at = end;
+  }
+  return messages.length > 0 ? messages : null;
+}
+
+/**
+ * Captures every write to process.stdout and process.stderr while `fn` runs. The test runner's own frames on stdout
+ * (runnerFrames) are passed on to the real stdout, so its channel stays whole, and kept apart in `frames`; every
+ * other write is kept, as text, in `text`, in order.
+ * @template T
+ * @param {() => Promise<T>} fn
+ * @returns {Promise<{ value: T, text: string[], frames: { type: string }[] }>}
+ */
+export async function captureStdio(fn) {
+  /** @type {string[]} */
+  const text = [];
+  /** @type {{ type: string }[]} */
+  const frames = [];
+  const out = process.stdout.write;
+  const err = process.stderr.write;
+  // @ts-ignore the capture of the test
+  process.stdout.write = (
+    /** @type {any} */ chunk,
+    /** @type {any[]} */ ...rest
+  ) => {
+    const own = runnerFrames(chunk);
+    if (own === null) return (text.push(String(chunk)), true);
+    frames.push(...own);
+    return out.call(process.stdout, chunk, ...rest);
+  };
+  // @ts-ignore
+  process.stderr.write = (/** @type {any} */ chunk) => (
+    text.push(String(chunk)),
+    true
+  );
+  try {
+    return { value: await fn(), text, frames };
+  } finally {
+    process.stdout.write = out;
+    process.stderr.write = err;
+  }
+}

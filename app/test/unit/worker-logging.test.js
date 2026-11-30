@@ -10,6 +10,7 @@ import { apiProvider } from "../../worker/providers/api.js";
 import { tempDir } from "../fixtures/helpers.js";
 import { apiStub, recorded } from "../fixtures/worker/api-stub.js";
 import {
+  captureStdio,
   JOB_ID,
   LEASE,
   LOG_KEYS,
@@ -189,15 +190,13 @@ test("WLG-1 a run of the loop with a planted token, API key, e-mail and idea tex
     },
   });
   let now = Date.UTC(2026, 10, 30, 9, 0, 0);
-  const written = [];
-  const out = process.stdout.write;
-  const err = process.stderr.write;
-  // @ts-ignore the capture of this test
-  process.stdout.write = (chunk) => (written.push(String(chunk)), true);
-  // @ts-ignore
-  process.stderr.write = (chunk) => (written.push(String(chunk)), true);
-  let code;
-  try {
+  // Every write to stdout and stderr is captured; under node --test only the runner's own frames to its parent are
+  // kept apart (runnerFrames of the kit), so `written` is all the rest, the worker's lines and any stray write.
+  const {
+    value: code,
+    text: written,
+    frames,
+  } = await captureStdio(async () => {
     const worker = createWorker({
       config: Object.freeze({
         appUrl: "https://sai.example",
@@ -243,11 +242,8 @@ test("WLG-1 a run of the loop with a planted token, API key, e-mail and idea tex
       ),
       verifyGuard: async () => null,
     });
-    code = await worker.run();
-  } finally {
-    process.stdout.write = out;
-    process.stderr.write = err;
-  }
+    return worker.run();
+  });
   assert.equal(code, 6, "the refused complete ends the run with 6");
   // The planted values were in play: the token in the Authorization header of the app, the key in the stand-in's.
   assert.ok(
@@ -289,7 +285,12 @@ test("WLG-1 a run of the loop with a planted token, API key, e-mail and idea tex
     JSON.parse(unbooked[0].text).spend[0].ref,
     "msg:msg_fixture_question_0001",
   );
-  const everything = [written.join(""), ...files.map((x) => x.text)].join("\n");
+  // The runner's frames kept apart are searched too: no planted value may ride on them either.
+  const everything = [
+    written.join(""),
+    JSON.stringify(frames),
+    ...files.map((x) => x.text),
+  ].join("\n");
   for (const [name, v] of [
     ["token", PLANTED.token],
     ["key", PLANTED.key],

@@ -13,7 +13,7 @@ import {
   runStartChecks,
 } from "../../worker/start-checks.js";
 import { APP, childEnv } from "../fixtures/helpers.js";
-import { HOME, PLANTED } from "../fixtures/worker/kit.js";
+import { captureStdio, HOME, PLANTED } from "../fixtures/worker/kit.js";
 
 // REQ-119 criterion 1 (the code design M2WORK, 4.10.2, 4.10.3 and 7.2; decisions/0142 Additions 1 and 7): the
 // configuration and the start checks of app/worker/start-checks.js with every effect injected (the Node version,
@@ -492,16 +492,11 @@ test("WSC-1 each refused start answers exactly one plain line «sai-worker: refu
 });
 
 test("WSC-2 with the planted token and key in the secret files and in refused variables, no refusal line, log entry, stdout or stderr write holds either", async () => {
-  const written = [];
-  const out = process.stdout.write;
-  const err = process.stderr.write;
-  // @ts-ignore the capture of this test
-  process.stdout.write = (chunk) => (written.push(String(chunk)), true);
-  // @ts-ignore
-  process.stderr.write = (chunk) => (written.push(String(chunk)), true);
   /** @type {string[]} */
   const seen = [];
-  try {
+  // Every write to stdout and stderr is captured; under node --test only the runner's own frames to its parent are
+  // kept apart (runnerFrames of the kit), and they are searched too.
+  const { text: written, frames } = await captureStdio(async () => {
     for (const [, o] of /** @type {any[]} */ (ROWS)) {
       const r = await start(o);
       seen.push(String(r.line), JSON.stringify(r.logs));
@@ -519,11 +514,8 @@ test("WSC-2 with the planted token and key in the secret files and in refused va
       ],
     });
     seen.push(JSON.stringify(slow.logs));
-  } finally {
-    process.stdout.write = out;
-    process.stderr.write = err;
-  }
-  const all = [...seen, ...written].join("\n");
+  });
+  const all = [...seen, ...written, JSON.stringify(frames)].join("\n");
   for (const v of [PLANTED.token, PLANTED.key, "plantedTok", "plantedKey"])
     assert.ok(!all.includes(v), v);
 });

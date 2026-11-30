@@ -7,7 +7,12 @@ import Anthropic from "@anthropic-ai/sdk";
 import { apiSchema } from "../../public/shared/ai/schemas.js";
 import { APP } from "../fixtures/helpers.js";
 import { apiStub, API_URL, recorded } from "../fixtures/worker/api-stub.js";
-import { JOB_ID, PLANTED, payloadOf } from "../fixtures/worker/kit.js";
+import {
+  captureStdio,
+  JOB_ID,
+  PLANTED,
+  payloadOf,
+} from "../fixtures/worker/kit.js";
 
 // REQ-119 criterion 5 (the code design M2WORK, 4.10.6; decisions/0142 Additions 1, 6 and 7): the api provider of
 // app/worker/providers/api.js on recorded answers through an injected fetch (no network, no key but a planted
@@ -89,17 +94,11 @@ async function run(stub, mode, o = {}) {
   }
 }
 
-/** Captures stdout, stderr and every console method while `fn` runs. */
+/** Captures stdout, stderr and every console method while `fn` runs; under node --test only the runner's own
+ * frames to its parent are kept apart (runnerFrames of the kit), in `frames`. */
 async function captured(fn) {
-  const text = [];
-  const out = process.stdout.write;
-  const err = process.stderr.write;
   const methods = ["log", "info", "warn", "error", "debug"];
   const saved = methods.map((m) => /** @type {any} */ (console)[m]);
-  // @ts-ignore the capture of this test
-  process.stdout.write = (chunk) => (text.push(String(chunk)), true);
-  // @ts-ignore
-  process.stderr.write = (chunk) => (text.push(String(chunk)), true);
   const consoleCalls = [];
   for (const m of methods)
     /** @type {any} */ (console)[m] = (...args) =>
@@ -109,11 +108,9 @@ async function captured(fn) {
           .join(" "),
       );
   try {
-    const value = await fn();
-    return { value, text, consoleCalls };
+    const { value, text, frames } = await captureStdio(fn);
+    return { value, text, frames, consoleCalls };
   } finally {
-    process.stdout.write = out;
-    process.stderr.write = err;
     methods.forEach((m, i) => /** @type {any} */ (console[m] = saved[i]));
   }
 }
@@ -371,6 +368,7 @@ test("WPA-7 the planted API key appears only in the Authorization: Bearer header
   const {
     value: results,
     text,
+    frames,
     consoleCalls,
   } = await captured(async () => {
     const all = [];
@@ -387,8 +385,12 @@ test("WPA-7 the planted API key appears only in the Authorization: Bearer header
     assert.ok(!req.text.includes(PLANTED.key));
     assert.ok(!req.url.includes(PLANTED.key));
   }
+  // The runner's frames kept apart are searched too: no planted value may ride on them either.
   const everything =
-    JSON.stringify(results) + text.join("") + consoleCalls.join("\n");
+    JSON.stringify(results) +
+    text.join("") +
+    JSON.stringify(frames) +
+    consoleCalls.join("\n");
   assert.ok(!everything.includes(PLANTED.key));
   assert.ok(!everything.includes("plantedKey"));
   assert.ok(
@@ -460,7 +462,10 @@ test("WPA-9 with ANTHROPIC_LOG=debug planted, runs of a recorded answer, a 500 a
     await run(stub, 500),
     await run(stub, "timeout"),
   ]);
-  const all = runs.text.join("") + runs.consoleCalls.join("\n");
+  const all =
+    runs.text.join("") +
+    JSON.stringify(runs.frames) +
+    runs.consoleCalls.join("\n");
   for (const v of [PLANTED.idea, PLANTED.email, PLANTED.key, "Planted"])
     assert.ok(!all.includes(v), v);
   assert.equal(runs.consoleCalls.length, 0);
@@ -489,7 +494,9 @@ test("WPA-9 with ANTHROPIC_LOG=debug planted, runs of a recorded answer, a 500 a
       ["code,event,level,ts", "sdk_log", "debug", "info"],
     ],
   );
-  assert.ok(!direct.text.join("").includes("Planted"));
+  assert.ok(
+    !(direct.text.join("") + JSON.stringify(direct.frames)).includes("Planted"),
+  );
   // The positive control (F26): the same SDK without logLevel reads ANTHROPIC_LOG and hands a logger the request.
   const got = [];
   const serialising = Object.fromEntries(
