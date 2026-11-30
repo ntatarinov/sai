@@ -1,6 +1,6 @@
 # ISS-0074 — Pixel Office: на странице владельца агенты остаются «в работе» после того, как их handoff-ы закрыты; похоже, окончания (`SubagentStop`) этих запусков не записались в журнал
 
-Серьёзность: MEDIUM. Статус: open. Найдено: RELEASE-VALIDATOR (прогон `REQ048-20261015-01`, шаг 9, I3 — наблюдение на рабочей странице владельца, открытой только на чтение); ORCH в `orch_check` шага 9 назначил новый дефект для разбора; заведено DOC-UPDATER (шаг 10), 2026-10-16. Пункты планки: R2 (Pixel Office показывает только правду — журнал должен получать настоящие события), Q3. Требования: REQ-001 (события хуков и модель «в работе»), REQ-042 (состояния и «нет свежих данных»), REQ-036 и REQ-049 (строки «Сейчас», «в работе: N»).
+Серьёзность: MEDIUM. Статус: closed, 2026-11-30, won't fix (decisions/0140). Найдено: RELEASE-VALIDATOR (прогон `REQ048-20261015-01`, шаг 9, I3 — наблюдение на рабочей странице владельца, открытой только на чтение); ORCH в `orch_check` шага 9 назначил новый дефект для разбора; заведено DOC-UPDATER (шаг 10), 2026-10-16. Пункты планки: R2 (Pixel Office показывает только правду — журнал должен получать настоящие события), Q3. Требования: REQ-001 (события хуков и модель «в работе»), REQ-042 (состояния и «нет свежих данных»), REQ-036 и REQ-049 (строки «Сейчас», «в работе: N»).
 
 ## Что не так
 
@@ -26,3 +26,7 @@ RELEASE-VALIDATOR открыл рабочую страницу владельц�
 ## Маршрут
 
 ISSUE-FIXER (диагноз, журнал владельца — только счёт) → по итогу: «дефекта нет» → RELEASE-VALIDATOR → DOC-UPDATER; причина в хуке или сервере → CODE-DESIGNER → … → RELEASE-VALIDATOR → DOC-UPDATER → RELEASE-FINALIZER (WF-03). Изменение подписок хуков владельца — только с его подтверждением через `/hooks` (`decisions/0007`, `0057`).
+
+## Закрыто
+
+Закрыто 2026-11-30T02:39:23Z (время с часов), прогон `M2WORK-20261129-01` (WF-02, шаг 10, DOC-UPDATER), как «won't fix (decisions/0140)»: по `decisions/0140` пункт 5 местный инструмент Pixel Office (`tools/src/pixel-office/`) больше не развивается, ничего не удалено. Why: the word «в работе» is shown by the owner's local Pixel Office page; the tool is no longer developed, and the owner's view of the work is to be the page «что происходит» (REQ-121, decisions/0140 item 2). Nothing was changed and there is no regression test; the text above stays as the record. If the tool is developed again, this point is opened again under a new number.

@@ -1,6 +1,6 @@
 # ISS-0073 — Pixel Office: пробелы покрытия тестами после прогона REQ-048 — проверка `mainChoiceOpens` в `openMain`, помощник CSS без специфичности и `!important`, правила F6/F7/`overscroll-behavior`, `nowrap` у предка в DQ-04
 
-Серьёзность: LOW. Статус: open. Найдено: TEST-DESIGN-VALIDATOR (прогон `REQ048-20261015-01`, шаг 5b, повтор r2 — F-L1, F-L2, F-L3; повтор r3 — F-L1); ORCH принял их как Low без доработки (`orch_check` ворот r3: «в учёт дефектов Low на шаге 10»); заведено DOC-UPDATER (шаг 10), 2026-10-16. Пункты планки: Q5, Q6. Требования: REQ-047 (критерии 3, 4), REQ-049 (критерий 1), REQ-048 (критерий 4).
+Серьёзность: LOW. Статус: closed, 2026-11-30, won't fix (decisions/0140). Найдено: TEST-DESIGN-VALIDATOR (прогон `REQ048-20261015-01`, шаг 5b, повтор r2 — F-L1, F-L2, F-L3; повтор r3 — F-L1); ORCH принял их как Low без доработки (`orch_check` ворот r3: «в учёт дефектов Low на шаге 10»); заведено DOC-UPDATER (шаг 10), 2026-10-16. Пункты планки: Q5, Q6. Требования: REQ-047 (критерии 3, 4), REQ-049 (критерий 1), REQ-048 (критерий 4).
 
 ## Что не так
 
@@ -32,3 +32,7 @@ TEST-DESIGNER (новые проверки; для п. 1 — сначала ре
 - **F-L1 (r2) — закрыт.** GR-06 проверял описание роли в карточке только у роли с описанием из одной фразы (SECURITY-REVIEWER), поэтому мутант «в карточке только первая фраза» не ловился. Доработка r3 (`step-05-test-designer-r3.json`) добавила карточку «Sai Orchestrator (ORCH)» с описанием из двух фраз и сверку описания целиком (= `GUIDE_ROLE_ABOUT.ORCH`).
 - **F-L2 (r2) — закрыт.** TU-07 сверял высоту «×» тура с правилом `#pause`, которого в `style.css` нет (`?? "2.25rem"` — проверка не могла упасть). Доработка r3 заменила её сравнением с правилом `.ctl` (класс кнопки «Пауза»): в узком окне высота `.ctl` 2,25 rem, и высота «×» тура и строки о туре равна ей.
 - Ворота `step-05b-test-design-validator-r3.json`: «замечания F-L1 и F-L2 ворот r2 закрыты. Замечаний нет»; 7 из 7 своих мутантов пойманы.
+
+## Закрыто
+
+Закрыто 2026-11-30T02:39:23Z (время с часов), прогон `M2WORK-20261129-01` (WF-02, шаг 10, DOC-UPDATER), как «won't fix (decisions/0140)»: по `decisions/0140` пункт 5 местный инструмент Pixel Office (`tools/src/pixel-office/`) больше не развивается, ничего не удалено. Why: the coverage gaps are in the tests of the local Pixel Office page; the tool is no longer developed. Nothing was changed and there is no regression test; the text above stays as the record. If the tool is developed again, this point is opened again under a new number.

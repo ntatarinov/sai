@@ -30,5 +30,5 @@ that proves it: that pair is the row's check command (the CI jobs of `.github/wo
 | 20 | A worker token is kept only as its HMAC: no table, audit row or log line holds the token | app/test/int/workers.test.js | WK-2 |
 | 21 | Every worker write is fenced by the job, the worker, the epoch and the lease token; a stale lease answers 409 and changes nothing | app/test/int/jobs.test.js | JOB-13 |
 | 22 | The claim never crosses its filter: a fake worker takes only the owner organisation's jobs unless ALLOW_FAKE=1 in a test | app/test/int/jobs.test.js | JOB-4 |
-| 23 | Every worker route answers one and the same 401 to a missing, malformed, unknown or revoked token and to a session cookie | app/test/int/worker-auth.test.js | WA-1 |
+| 23 | Every worker route answers one and the same 401 to a missing, malformed, unknown or revoked token and to a session cookie, within the per-address limit for a token of the worker form that names no live worker: 60 a minute per client address, past it 429 rate_limited with Retry-After (WA-5 in the same file; decisions/0142 Addition 8) | app/test/int/worker-auth.test.js | WA-1 |
 | 24 | The worker takes its secrets only from files: a secret or any ANTHROPIC_ name in its environment refuses the start | app/test/unit/worker-start-checks.test.js | WSC-1 |

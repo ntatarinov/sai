@@ -1,6 +1,6 @@
 # ISS-0113 — No test pins that the Pixel Office hook takes its time stamp as its first action
 
-Серьёзность: LOW. Статус: open. Найдено: CODE-DESIGN-VALIDATOR (шаг 01b, issue I4, мутант V-P05), прогон `E2E106-20261115-01`, 2026-11-15; заведено DOC-UPDATER (шаг 10), 2026-11-16T01:08:45Z. Пункт планки: Q5 (у каждого критерия есть тест, который ловит поломку), R2 (время события — момент срабатывания хука). Требования: REQ-001 (критерий 2: «время — момент срабатывания хука, без вычисленных смещений»; статус `blocked` по `decisions/0099`), вне REQ-106. Решение: `docs/quality-bar.md`, раздел 6, п. 6 (найденное по пути выносится в отдельный дефект).
+Серьёзность: LOW. Статус: closed, 2026-11-30, won't fix (decisions/0140). Найдено: CODE-DESIGN-VALIDATOR (шаг 01b, issue I4, мутант V-P05), прогон `E2E106-20261115-01`, 2026-11-15; заведено DOC-UPDATER (шаг 10), 2026-11-16T01:08:45Z. Пункт планки: Q5 (у каждого критерия есть тест, который ловит поломку), R2 (время события — момент срабатывания хука). Требования: REQ-001 (критерий 2: «время — момент срабатывания хука, без вычисленных смещений»; статус `blocked` по `decisions/0099`), вне REQ-106. Решение: `docs/quality-bar.md`, раздел 6, п. 6 (найденное по пути выносится в отдельный дефект).
 
 ## Что не так
 
@@ -21,3 +21,7 @@ A WF-03 run of TEST-DESIGNER: a test of `pixel-office-hook.test.js` that holds t
 ## Маршрут
 
 WF-03 for TEST-DESIGNER (tests only), with TEST-DESIGN-VALIDATOR; can ride with the acceptance of REQ-001 or with the next change of the Pixel Office tests; on ORCH's order.
+
+## Закрыто
+
+Закрыто 2026-11-30T02:39:23Z (время с часов), прогон `M2WORK-20261129-01` (WF-02, шаг 10, DOC-UPDATER), как «won't fix (decisions/0140)»: по `decisions/0140` пункт 5 местный инструмент Pixel Office (`tools/src/pixel-office/`) больше не развивается, ничего не удалено. Why: the missing test is of the local Pixel Office hook; the tool is no longer developed (the hook still takes its time stamp first, `tools/src/pixel-office/hook.js` line 12). Nothing was changed and there is no regression test; the text above stays as the record. If the tool is developed again, this point is opened again under a new number.

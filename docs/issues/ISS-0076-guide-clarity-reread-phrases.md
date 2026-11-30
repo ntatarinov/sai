@@ -1,6 +1,6 @@
 # ISS-0076 — Pixel Office: дефект понятности гайда и карточек после прогона REQ-050…REQ-053 — фразы, которые читатели и приёмка отметили как непонятные (первой — UNKNOWN_ERRORS в карточке)
 
-Серьёзность: MEDIUM. Статус: open. Найдено: читатели без контекста второго круга, UAT-RUNNER и BA-ANALYST (прогон `REQ050-20261017-01`, шаг 8; список — подпись `step-08c-ba-analyst.json`, I9); заведено DOC-UPDATER (шаг 10) по `decisions/0063` («каждая отмеченная читателем перечитанная фраза записывается в дефект понятности одной записью на прогон»), 2026-10-18. Пункт планки: Q3 (слова не должны вести к неверному выводу). Требования: REQ-050, REQ-051 (критерии 6 и 8), REQ-052, REQ-053; слова карточек — REQ-044, REQ-047; журнала — REQ-045, REQ-046, REQ-048.
+Серьёзность: MEDIUM. Статус: closed, 2026-11-30, won't fix (decisions/0140). Найдено: читатели без контекста второго круга, UAT-RUNNER и BA-ANALYST (прогон `REQ050-20261017-01`, шаг 8; список — подпись `step-08c-ba-analyst.json`, I9); заведено DOC-UPDATER (шаг 10) по `decisions/0063` («каждая отмеченная читателем перечитанная фраза записывается в дефект понятности одной записью на прогон»), 2026-10-18. Пункт планки: Q3 (слова не должны вести к неверному выводу). Требования: REQ-050, REQ-051 (критерии 6 и 8), REQ-052, REQ-053; слова карточек — REQ-044, REQ-047; журнала — REQ-045, REQ-046, REQ-048.
 
 ## Что не так
 
@@ -45,3 +45,7 @@ WF-01 (REQ-ANALYST правит тексты таблиц Т1–Т4 и крит�
 ## Маршрут
 
 ORCH → WF-01 (REQ-ANALYST → REQ-VALIDATOR) → WF-02 (CODE-DESIGNER → … → BA-ANALYST с читателями без контекста → RELEASE-VALIDATOR → DOC-UPDATER → RELEASE-FINALIZER).
+
+## Закрыто
+
+Закрыто 2026-11-30T02:39:23Z (время с часов), прогон `M2WORK-20261129-01` (WF-02, шаг 10, DOC-UPDATER), как «won't fix (decisions/0140)»: по `decisions/0140` пункт 5 местный инструмент Pixel Office (`tools/src/pixel-office/`) больше не развивается, ничего не удалено. Why: the phrases are in the guide and the cards of the local Pixel Office page (REQ-050 … REQ-053); the tool is no longer developed, and the owner's new page REQ-121 is written in plain Russian from its first version. Nothing was changed and there is no regression test; the text above stays as the record. If the tool is developed again, this point is opened again under a new number.
