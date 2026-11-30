@@ -1,0 +1,680 @@
+{
+  "handoff_id": "step06-worker-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "06",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGNER",
+  "file": "handoffs/M2WORK-20261129-01/step-06-test-designer-worker.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M2WORK-queue-worker.md (sections 7 criterion -> test, 7.3 the new tests by file, 7.4 the counts, 7.5 the test contracts, 9 and 9.1 the replacement table G1-G29, 11 the mutants, and the sections «Changes after the reviews (step 05a)» and «Changes after the re-checks (step 05b)»: their last column lists the tests to add or change — they win over the older text)",
+      "decisions/0142 with Additions 1-11",
+      "docs/requirements.yaml REQ-118 and REQ-119 (every criterion needs its test)",
+      "handoffs/M2WORK-20261129-01/step-05a-code-fixer.json and step-05b-code-fixer.json (the lists for TEST-DESIGNER), step-02-backend-dev.json and step-02b-backend-dev-worker.json (expected red tests), the reviewers steps 03-04c (the reproductions to keep as tests)",
+      "the trials in <scratch>/../m2work-02b, m2work-02w, m2work-05a, m2work-05b, m2work-03b, m2work-04b (turn their cases into real tests)",
+      ".claude/agents/test-designer.md; docs/workflows/WF-02-development.md step 5; docs/anti-patterns.md AP-183 … AP-187",
+      "app/test/** at HEAD 20e629c (the existing style, fixtures/auth.js, the harness)"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "NEW files app/test/unit/worker-*.test.js (WSC, WL, WLS, WLG, WPA, WPC, WG, WI and the other worker ids of design 7.2/7.3) and app/test/fixtures/worker/** if needed",
+      "handoffs/M2WORK-20261129-01/step-06-test-designer-worker.json (result only)"
+    ],
+    "parallel_work_now": [
+      "TEST-DESIGNER lane server edits every existing test file and app/test/fixtures/auth.js; do not edit those"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 5, TEST-DESIGNER lane «worker» of task M2.4 at HEAD 20e629c: write the new worker tests of design 7.2 / 7.3 as updated by the 05a/05b sections: start checks (every ANTHROPIC_* name, SAI_WORKER_TOKEN, CLAUDE_CODE_OAUTH_TOKEN, secret files 0640/0604/0660/0620/0602 refused and 0600/0400 passing, secrets under SAI_WORKER_HOME refused, ALLOW_FAKE), config, log (closed codes incl. network, timeout, key_refused, budget; no customer text or key at ANTHROPIC_LOG=debug), client (redirect as status 0 network, timeouts), the loop (the closed answers table, the turn order, fail-closed exits 4/5/6/7, the unbooked file in its closed form, the budget answers, contact loss counted from the first failure incl. P1/P1b, the stop path under 120 s, the claim after the stop handed back with no provider call, the end-to-end L5 against an in-process app), providers (scripted check refusing a missing config; the api provider against a local stub asserting Authorization: Bearer and no X-Api-Key; an answer without id -> invalid_output), the guard (install table, re-checks of logs/, guard.log, quarantine/, the unique quarantine name, mv -n, tampering -> guard_tampered), the compose worker network (WI). Every REQ-119 criterion needs a test that fails on its mutant. Tests must be deterministic and fast (injected clocks, no real 120 s waits) and must never call the real API. You may NOT run the suites on this PC: prove each test file with your own stand-in harness for node:test in <scratch> on a copy of the tree, apply at least 15 mutants and show each turns a named test red, and show green on the real code. POSIX-only cases (file modes, sh) are marked so they run on the Linux CI; say which. prettier, eslint, tsc. traces 0, handoffs-check 0, LF. In result: files, per criterion the test ids, mutants tried, expected unit count added, what only GitHub proves. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T21:24:52Z",
+  "started_at": "2026-11-29T21:24:53Z",
+  "completed_at": "2026-11-29T22:11:31Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-29T22:08:38Z",
+    "summary": "WF-02 step 5, lane «worker», at HEAD 20e629c. New worker tests of design 7.2/7.3 as updated by the 05a and 05b sections: 8 unit files (55 tests) and int/worker-loop.test.js (8 tests), with 3 shared fixtures under app/test/fixtures/worker/. Every REQ-119 criterion that has executable worker logic (c1-c9) has tests; c10-c13 are CI, import-boundary, dependency and bookkeeping rows of the server lane, CI and RELEASE-VALIDATOR. Proved on a fresh copy of the tree in <scratch> (git clone -c core.autocrlf=false, npm ci, Node 22.23.4) with an own stand-in harness of node:test (a loader hook that replaces node:test; t.after supported): 62 of the 63 tests green on the real code (WG-7 runs on real POSIX files and is proved only on the Linux runner of GitHub); 51 mutants applied to the copy, each turned its named tests red, the copy restored (hashes equal); the working tree's code untouched. Tests are deterministic: virtual clocks and timers (no real wait longer than the 200 ms client timeout of WCL-2), no network (the Messages API is an injected fetch answering the recorded fixtures; the app is createApp in-process through app.request; WCL binds 127.0.0.1 port 0), no real model call, no key but planted test texts. One code deviation found (Low, issue I1): the stop_file line is not logged while spend is pending; the safety half of WLS-8 is asserted, the log half is not.",
+    "table": {
+      "criterion_to_tests": {
+        "REQ-119 c1 config and start checks": "unit/worker-start-checks.test.js WSC-1 (82 literal rows: every refusal of the criterion and of 05a F5/F6 — Node 22.23.3, platform win32, modes owner-local/subscription/empty, SAI_APP_URL http and 127.0.0.1 without NODE_ENV=test, relative home, home 0755/0750/other uid/link/missing, .git CLAUDE.md .mcp.json CLAUDE.local.md .claude in the home and parents, an unreadable parent, token file missing/link/folder/empty/4097 bytes/0644 0640 0604 0660 0620 0602 0601 0610/not swk_+43/44 signs/two lines, secret files under the home (trailing slash, ./ part, the home itself, the key deeper), SAI_WORKER_TOKEN, CLAUDE_CODE_OAUTH_TOKEN and every ANTHROPIC_* incl. ANTHROPIC_LOG=debug, an empty ANTHROPIC_LOG, ANTHROPIC_CUSTOM_HEADERS, ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE, ANTHROPIC_ZZ_TEST, concurrency and idle bounds, the 7 guard reasons, api without the key file / key 0640 / bad key / SAI_MODEL outside the list, first claim 401/400/403/404 — each exactly one line naming its check, no value, no stack, 0 requests (the first-claim rows 1)), WSC-2 (planted token and key never in a line, a log entry, stdout or stderr), WSC-3 (positive control: exactly one claim, token only in Authorization, 0400 and a sibling folder pass), WSC-4 (worker/main.js as a child: exit 2, one stderr line, nothing on stdout, the variable named, never its value; POSIX), WSC-5 (config rules), WSC-6 (first claim 429/503/no answer waited out; a stop during the wait)",
+        "REQ-119 c2 the loop": "int/worker-loop.test.js WL-1 (claim, schema-valid demo result, zero spend, done, the wait = next_poll_ms of the 200 and the poll hint of the 204), WL-2 (503 db_unavailable of the real app: 2, 4, 8, 16, 32 s, never over 60 s, then done), WL-3 (409 on complete: spend posted once for epoch 1, booked, no result), WL-4 (SIGTERM during a job: completes, no further claim, exit 0; the grace abort fails it timeout, attempts 1 as built (04c Low 1); a claim answered after the stop handed back with no run), WL-5 (one job at a time), WL-7 (a real 422 invalid_spend: exit 5, one refused line, the unbooked file with exactly the entry, no result, no second claim, the job row byte-equal), WL-8 (05b L5: the honest crossing end to end, failed/budget, ledger 1.6 in 2 rows, idle exit, no file); unit twins in WLS-7a..16 and unit/worker-client.test.js WCL-1, WCL-2 (redirect as status 0 network, a dropped connection, the timeout)",
+        "REQ-119 c3 fail-safe, STOP, halt, idle": "unit/worker-loop-safety.test.js WLS-1 (60 s of failing → no claim, /api/health probes, claims resume after the 200), WLS-2 (abort exactly 150 s after the first failing heartbeat, no complete or fail, spend posted after contact_back), WLS-3 (the constants read from the module, below the 180 s build lease), WLS-4 (STOP 10 min: no request at all, removal resumes), WLS-5 (halt), WLS-6 (idle exit, counted from the last job), WLS-7a (26 refusal rows of the answers table: exit 5/6/7, one refused line, sent once, no claim after, the file with the entries as sent and none of the planted idea/result, the other pending entry unposted), WLS-7b (spend_replay, booked, 409 lease_lost to the file), WLS-7c (429 of every route waits Retry-After, clamped 1-60 s), WLS-7d (401 of every route → exit 4, pending unposted), WLS-8 (pending spend: no claim, the post goes on under STOP, guard edit → 3, idle exit → 0, unposted file), WLS-9 (contact from the first failure: 20 min of 204/60000 and STOP after a good answer lose nothing; P1 0 probes, P1b 1 probe), WLS-10 (stop path ≤ 115 s with 15 s requests, incl. P4 422 on the grace fail → exit 5, and a 503 hand-back not repeated after the stop), WLS-11 (claim after the stop: events start, stopping, claimed, failed:timeout, exit; 0 runs), WLS-12 (budget answers), WLS-13 (key_refused), WLS-14 (the closed record of 05a F1), WLS-15 (the demo rule and the kind check before the run), WLS-16 (SIGTERM lets a text job complete)",
+        "REQ-119 c4 provider contract and registry": "unit/worker-provider-contract.test.js WPC-1 (frozen, codes api and scripted), WPC-2 (claude-cli, fake, '', undefined, null, Object member names → E_PROVIDER), WPC-3 (one suite over the codes read at test time; a provider without a CONFIGS row fails it: kinds registered, capabilities, check refuses {} and each missing field with E_PROVIDER_CONFIG, run of each kind → validateResult, spendEntryRule and checkOutcome null, aborted → E_ABORTED), WPC-4 (the grep over every file of app/worker, with a planted line found)",
+        "REQ-119 c5 the api provider (Q10)": "unit/worker-provider-api.test.js WPA-1 (model, system prompt first, customer text only inside <customer_data>, the planted closing tag escaped, the block decodes to exactly the payload fields), WPA-2 (result and spend = usage × the test's own price literals, sonnet and opus, cache tokens, no usage → no entry), WPA-3 (refusal → refused), WPA-4 (429 retry-after 7 → 7000), WPA-5 (500, 529, dropped, timeout → network/network/network/timeout; 401/403 stopWorker; 402 budget; 4xx invalid_input; one request each), WPA-6 (schema, stop reasons, texts), WPA-7 (the key only in Authorization: Bearer, no X-Api-Key, never in a result, error text, stdout, stderr or console), WPA-8 (the constructor options recorded by a loader hook: maxRetries 0, baseURL, timeout 120000, the injected fetch, logLevel warn, logger SDK_LOGGER; x-stainless-timeout 120; body keys, max_tokens 16000, output_config), WPA-9 (ANTHROPIC_LOG=debug: nothing printed; SDK_LOGGER drops its arguments; the positive control without logLevel receives the idea), WPA-10 (05a I3: no id, '', number, null → invalid_output, no entry), WPA-11 (abort before and during the request → E_ABORTED)",
+        "REQ-119 c6 scripted and the demo rule": "unit/worker-provider-contract.test.js WPC-5 (every language and question count: demo, zero spend scripted:<attempt>, each text with the test label of its language, done after the list); int/worker-loop.test.js WL-6 (app ALLOW_FAKE on, worker off → mode_forbidden, failed, no result, not retried; both on → done; app off → never handed); unit WLS-15",
+        "REQ-119 c7 the workspace guard": "unit/worker-guard.test.js WG-1 (0500/0500/0700/0700, LF only, sha of the bytes), WG-2 (an edit found before the next job: exit 3, no claim; an edit after the claim: no run), WG-3 (cwd outside orgs/ and oneshot/, the home, orgs, oneshot, bin, outside the home → 126, one stderr line, the fake binary never starts; POSIX sh), WG-4 (the five names in the cwd and parents moved into quarantine/<UTC stamp>-<pid>/<depth>/, one guard.log line each with the four keys, the fake binary sees none, argv and cwd kept; a second run keeps both copies; a mv that leaves the name and a failing mkdir → 126, no start; POSIX sh), WG-5 (a fake agent's write of the guard → exit 3, nothing after; 19 verifyGuard rows incl. 05a F3 logs/ quarantine/ guard.log links, owners, modes, removal → guard_tampered; the worker's own files pass), WG-6 (a second start over the first, an edited file replaced; 13 refusal rows with their reason, the planted entry unchanged, nothing written through a link; EROFS and differing bytes → write; through runStartChecks the one line, 0 requests), WG-7 (POSIX real files: modes of a real install, a real second start, a real fake agent behind the real guard writing ../../../../bin/claude-guard → guard_tampered, a real link at bin/claude-guard → file, its target unchanged)",
+        "REQ-119 c8 logs without secrets": "unit/worker-logging.test.js WLG-1 (the loop with the real client and token, the real api provider and key, a payload with the planted idea and e-mail, ANTHROPIC_LOG=debug and a refused complete: every stdout line of the design's keys and events, the unbooked file written; no planted value in stdout, stderr or any file under the real temporary home), WLG-2 (any other key or value form throws and writes nothing; the closed event list; network, timeout, key_refused, budget among the codes)",
+        "REQ-119 c9 image and compose rules": "unit/worker-image.test.js WI-1 (the real Dockerfile.worker, its ignore file and the service worker keep every rule; the tools/src COPY list equals the import walk computed at test time), WI-2 (26 damaged Dockerfiles, 4 damaged ignore files, a walk with one more file, 28 damaged compose files incl. 05a F4 worker-net and web joining it — each red with its finding), WI-3 (git ls-files app/worker has no .sh; no find-generic-password or security find-/add- in app/worker, the Dockerfile and compose; planted lines found)",
+        "REQ-119 c10-c13": "not in this lane: c10 the docker job pinned by unit/ci-workflow.test.js CIW-1/CIW-2 (server lane, guard rows G19/G20) and the GitHub run; c11 unit/import-boundaries.test.js IB-1 (server lane, G9); c12 unit/npmrc.test.js NPM-1 (server lane); c13 the guard table, the GitHub run, traces 0 and the docs/uat diff (RELEASE-VALIDATOR)"
+      },
+      "quality_bar": {
+        "Q5": "every refusal test checks the state: the refused request sent once, no claim after it, the unbooked file's exact content (WLS-7a, WL-7 the job row byte-equal before/after), the planted entry and the link target unchanged (WG-6, WG-7), nothing written through a link",
+        "Q7": "WSC-1/2/4 (secret values and refused variables never printed), WPA-7, WPA-8, WPA-9, WLG-1, WLS-14, WI-1/2 (no token or key variable in compose, no secret ENV/ARG), WCL-1 (token only in the Authorization header)",
+        "Q8": "the worker's half of the demo rule: WLS-15, WL-6 (a customer's job is never run by a fake worker without ALLOW_FAKE=1 with NODE_ENV=test); the claim filter and tenancy are the server lane's JOB/WA tests",
+        "Q10": "WPA-3..6 and WPA-11 (the Messages API fails), WCL-2 (redirect, drop, timeout), WLS-1/2/7a-d/10 and WL-2/WL-7 (the app fails or refuses: backoff, pause, abort, closed exits)",
+        "Q11": "not applicable for customer addresses (the worker calls SAI_APP_URL and the constant Messages API address); covered as far as the worker goes: ANTHROPIC_BASE_URL refused (WSC-1), the constant baseURL (WPA-8), no redirect followed (WCL-2), http only for 127.0.0.1 with NODE_ENV=test (WSC-1, WSC-5)",
+        "R3": "not applicable (decisions/0033)"
+      }
+    },
+    "changes": [
+      {
+        "file": "app/test/fixtures/worker/kit.js",
+        "what": "new: planted values, the client answers in the form of worker/client.js, spend entries, test providers, runLoop (the loop with an injected client, a virtual clock and timers, an in-memory home, a captured log; bounded: over 5 000 requests or 3 virtual days is a failure)"
+      },
+      {
+        "file": "app/test/fixtures/worker/api-stub.js",
+        "what": "new: an injected fetch standing for the Messages API (the recorded fixtures, planted statuses, a dropped connection, a timeout, a hang until the abort); any other address fails"
+      },
+      {
+        "file": "app/test/fixtures/worker/world.js",
+        "what": "new: createApp on a migrated PGlite in-process (owner organisation, projects, workers by HMAC, jobs by the real enqueue), a switchable down database (DbError E_DB_DOWN), runWorker (the loop through the real client whose fetch is app.request, one virtual clock for app and worker), call() for another worker"
+      },
+      {
+        "file": "app/test/unit/worker-start-checks.test.js",
+        "what": "new: WSC-1…WSC-6 (6 tests)"
+      },
+      {
+        "file": "app/test/unit/worker-loop-safety.test.js",
+        "what": "new: WLS-1…WLS-6, WLS-7a…WLS-7d, WLS-8…WLS-16 (19 tests)"
+      },
+      {
+        "file": "app/test/unit/worker-provider-contract.test.js",
+        "what": "new: WPC-1…WPC-5 (5 tests)"
+      },
+      {
+        "file": "app/test/unit/worker-provider-api.test.js",
+        "what": "new: WPA-1…WPA-11 (11 tests)"
+      },
+      {
+        "file": "app/test/unit/worker-guard.test.js",
+        "what": "new: WG-1…WG-7 (7 tests; WG-3, WG-4 and WG-7 POSIX)"
+      },
+      {
+        "file": "app/test/unit/worker-logging.test.js",
+        "what": "new: WLG-1, WLG-2 (2 tests)"
+      },
+      {
+        "file": "app/test/unit/worker-image.test.js",
+        "what": "new: WI-1…WI-3 (3 tests)"
+      },
+      {
+        "file": "app/test/unit/worker-client.test.js",
+        "what": "new: WCL-1, WCL-2 (2 tests; the client of 4.10.1, named by the task)"
+      },
+      {
+        "file": "app/test/int/worker-loop.test.js",
+        "what": "new: WL-1…WL-8 (8 tests; the file REQ-119 c2 and c6 name; see issue I2)"
+      }
+    ],
+    "self_check": {
+      "copy": "<scratch>/tree: git clone -c core.autocrlf=false of the repository at 20e629c, cd app && npm ci (110 packages), Node 22.23.4 first on PATH; each new file written in the working tree, formatted there by prettier --write (twice: one first pass was not stable) and copied into the copy",
+      "lint": "in the copy: eslint --max-warnings 0 and prettier --check on the 12 files → «SYNC+LINT OK» (tests are outside jsconfig.json, so tsc does not read them); LF only (0 CR in all 12 files, checked by bytes); no path of this computer in any of them (grep)",
+      "harness": "<scratch>/harness: run.mjs registers a loader hook that answers node:test with shim-test.mjs (test(), t.after), runs the tests of one file in order and prints ok / not ok; two patches of the copy for this win32 PC only: WSC-4's child gets --import of a preload that reports the platform linux, and worker-guard's shPath maps the Windows temporary folder to the /tmp form of the sh of Git for Windows; WG-7 is filtered out here (real POSIX modes, owners and links)",
+      "green_on_real_code": [
+        "# file worker-start-checks.test.js pass 6 fail 0",
+        "# file worker-loop-safety.test.js pass 19 fail 0",
+        "# file worker-provider-contract.test.js pass 5 fail 0",
+        "# file worker-provider-api.test.js pass 11 fail 0",
+        "# file worker-logging.test.js pass 2 fail 0",
+        "# file worker-image.test.js pass 3 fail 0",
+        "# file worker-client.test.js pass 2 fail 0",
+        "# file worker-loop.test.js pass 8 fail 0",
+        "# file worker-guard.test.js pass 6 fail 0 (filter ^WG-[1-6] ; WG-7 only on GitHub)",
+        "int/worker-loop.test.js also green with the server lane's current fixtures/auth.js copied into the copy (pass 8 fail 0), then restored"
+      ],
+      "mutants": {
+        "how": "harness/mutants.py: each mutant edits one file of the copy (app/worker, compose.yaml or Dockerfile.worker), runs the named test file(s) through the harness, restores the saved bytes; at the end the sha256 over the copy's app/worker, app/public/shared, app/server and the three Docker/compose files equals the one before («copy restored: True»); the working tree was never mutated",
+        "result": "51 applied, 51 caught (each named test red), 0 missed; run time 1 min 42 s",
+        "list": [
+          {
+            "id": "M53",
+            "what": "the start checks skip the parent walk of the home",
+            "red": [
+              "WSC-1"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "M54",
+            "what": "ANTHROPIC_API_KEY in the environment accepted",
+            "red": [
+              "WSC-1",
+              "WSC-4"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "M68",
+            "what": "only the names of pass 1 refused (ANTHROPIC_LOG and the other ANTHROPIC_* accepted)",
+            "red": [
+              "WSC-1",
+              "WSC-4"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "M55",
+            "what": "the refusal line prints the variable's value",
+            "red": [
+              "WSC-1",
+              "WSC-2",
+              "WSC-4"
+            ],
+            "red_count": 3,
+            "caught": true
+          },
+          {
+            "id": "F5",
+            "what": "a secret file readable by its group passes (mode & 0o004 instead of 0o077)",
+            "red": [
+              "WSC-1"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "F5b",
+            "what": "a secret file under SAI_WORKER_HOME accepted",
+            "red": [
+              "WSC-1",
+              "WSC-5"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "M86",
+            "what": "a first claim answering 400 read as a 204",
+            "red": [
+              "WSC-1"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "M56",
+            "what": "the backoff without the 60 s cap",
+            "red": [
+              "WLS-1",
+              "WCL-1",
+              "WL-2"
+            ],
+            "red_count": 3,
+            "caught": true
+          },
+          {
+            "id": "M57",
+            "what": "on SIGTERM the loop drops the running job (no hand-back of a finished job)",
+            "red": [
+              "WLS-16",
+              "WL-4"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "M58",
+            "what": "CONTACT_ABORT_MS 200 000",
+            "red": [
+              "WLS-2",
+              "WLS-3"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "M58b",
+            "what": "CONTACT_PAUSE_MS 90 000",
+            "red": [
+              "WLS-1",
+              "WLS-3"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "M59",
+            "what": "the STOP file not read",
+            "red": [
+              "WLS-4"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "M39",
+            "what": "the heartbeat answer halt ignored",
+            "red": [
+              "WLS-5"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "M-idle",
+            "what": "the idle time counted in seconds, not minutes",
+            "red": [
+              "WLS-6"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "M78",
+            "what": "a refused complete drops its entries and the loop claims again",
+            "red": [
+              "WLS-7a",
+              "WL-7"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "M79",
+            "what": "pending spend skips the guard check and the idle exit",
+            "red": [
+              "WLS-8"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "M80",
+            "what": "the unbooked file of a refused complete also holds the result",
+            "red": [
+              "WLS-7a",
+              "WL-7"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "F1",
+            "what": "the unbooked file writes the entries as the provider gave them (no closed record)",
+            "red": [
+              "WLS-14"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "M81",
+            "what": "a 429 backed off exponentially instead of waiting its Retry-After",
+            "red": [
+              "WLS-7c"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "M82",
+            "what": "a replay logged as booked",
+            "red": [
+              "WLS-7b"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "R2",
+            "what": "the contact counted from the last failure, not the first",
+            "red": [
+              "WLS-1",
+              "WLS-2"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "R3",
+            "what": "after a stop a 5xx hand-back is retried",
+            "red": [
+              "WLS-10",
+              "WLS-11"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "L2",
+            "what": "a job claimed after the stop is run by the provider",
+            "red": [
+              "WLS-11",
+              "WL-4"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "B1",
+            "what": "a hand-back answered with budget: true logged as completed",
+            "red": [
+              "WLS-12",
+              "WL-8"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "R6",
+            "what": "a refused API key ends with the code token_refused",
+            "red": [
+              "WLS-13"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "DEMO",
+            "what": "the worker skips its demo check",
+            "red": [
+              "WLS-15",
+              "WL-6"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "M60",
+            "what": "the registry gains a default (scripted)",
+            "red": [
+              "WPC-2"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "LABEL",
+            "what": "scripted results without the test label",
+            "red": [
+              "WPC-5",
+              "WL-1"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "M61",
+            "what": "the customer block does not escape <",
+            "red": [
+              "WPA-1"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "M62",
+            "what": "stop_reason refusal read as invalid_output (retryable)",
+            "red": [
+              "WPA-3"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "PRICE",
+            "what": "the cache reads priced as cache writes",
+            "red": [
+              "WPA-2"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "RETRY",
+            "what": "the SDK's own retries left on (maxRetries 2)",
+            "red": [
+              "WPA-5",
+              "WPA-8"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "M67",
+            "what": "the api client built without logLevel (the SDK takes ANTHROPIC_LOG)",
+            "red": [
+              "WPA-8",
+              "WPA-9"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "LOGGER",
+            "what": "the SDK logger writes its first argument",
+            "red": [
+              "WPA-9"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "I3",
+            "what": "an answer without an id booked as msg:undefined",
+            "red": [
+              "WPA-10"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "XKEY",
+            "what": "the key also sent as X-Api-Key",
+            "red": [
+              "WPA-7"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "M69",
+            "what": "installGuard without the chmod 0700 of an existing bin/",
+            "red": [
+              "WG-6"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "M70",
+            "what": "installGuard writes through a link at bin/claude-guard",
+            "red": [
+              "WG-6"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "CRLF",
+            "what": "the guard written with CRLF",
+            "red": [
+              "WG-1"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "VBIN",
+            "what": "verifyGuard checks only the file, not bin/",
+            "red": [
+              "WG-5"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "F3",
+            "what": "verifyGuard skips logs/ and quarantine/",
+            "red": [
+              "WG-5"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "QPARENTS",
+            "what": "the quarantine skips the parents",
+            "red": [
+              "WG-4"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "QCWD",
+            "what": "the guard runs in any working folder",
+            "red": [
+              "WG-3"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "MVCHECK",
+            "what": "the script goes on when a move left the name in place",
+            "red": [
+              "WG-4"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "LOGKEY",
+            "what": "the log accepts a free-text key",
+            "red": [
+              "WLG-2"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "REDIRECT",
+            "what": "the client follows redirects",
+            "red": [
+              "WCL-2",
+              "WSC-3"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "TOKENBODY",
+            "what": "the client also puts the token into the body",
+            "red": [
+              "WCL-1",
+              "WSC-3"
+            ],
+            "red_count": 2,
+            "caught": true
+          },
+          {
+            "id": "RO",
+            "what": "compose without read_only",
+            "red": [
+              "WI-1"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "COPYPKG",
+            "what": "a COPY of tools/package.json",
+            "red": [
+              "WI-1"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "NET",
+            "what": "the worker joins the default network",
+            "red": [
+              "WI-1"
+            ],
+            "red_count": 1,
+            "caught": true
+          },
+          {
+            "id": "SECRETVAR",
+            "what": "an environment entry for the token",
+            "red": [
+              "WI-1"
+            ],
+            "red_count": 1,
+            "caught": true
+          }
+        ]
+      },
+      "commands_at_the_end": [
+        "cd tools && npm run -s traces → «traces: файлов проверено 3322, следов 0, пропущено 77», exit 0",
+        "cd tools && npm run -s handoffs-check → «handoffs-check: файлов проверено 1748, нарушений 0, исключений использовано 110 из 110», exit 0"
+      ]
+    },
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "severity": "Low",
+        "text": "Code vs design 4.10.4 step (5) and WLS-8: while spend is pending, loop.js turns() posts it in step (4) and then `continue`s, so step (5) never runs: a STOP file planted while the post keeps failing is not logged `stop_file` until the pending entry ends (measured with kit.runLoop: complete 409, /spend 503 then status 0, STOP planted after the 2nd post → no stop_file line before the guard exit 3). Safety holds: no claim is sent and the post goes on (WLS-8 asserts that, and that stop_file is logged once the entry is booked while STOP still stands). The design's WLS-8 also asks for the stop_file line while pending; that assertion is not written because it is red on the code. Proposal: CODE-FIXER logs stop_file in step (4) when the file stands (one exists() per turn, no claim), then WLS-8 gains the line; or ORCH accepts the residual. Not a stop: no requirement criterion depends on it."
+      },
+      {
+        "id": "I2",
+        "kind": "DISCREPANCY",
+        "severity": "Low",
+        "text": "The write_set names only NEW app/test/unit/worker-*.test.js (with WL among the ids) and fixtures/worker/**, but REQ-119 criteria 2 and 6 and design 7.2/7.3 name app/test/int/worker-loop.test.js (AP-123), decisions/0142 Addition 11 gives this lane «the new test files of app/worker», and the server lane's npmrc.test.js INT_FILES already lists «worker-loop». So WL-1…WL-8 are in the NEW file app/test/int/worker-loop.test.js (no other lane writes it; it did not exist before this step). ORCH: confirm, or ask for a move."
+      },
+      {
+        "id": "I3",
+        "kind": "DISCREPANCY",
+        "severity": "Low",
+        "text": "Design 7.2 c5 WPA-7 says the key appears «only in the stub's x-api-key request header»; the 05a row (Addition 6 I2) says Authorization: Bearer and no X-Api-Key (the pinned SDK 1.8.0). The newer row wins (the handoff says so); WPA-7 asserts Bearer and the XKEY mutant (an added X-Api-Key header) is red."
+      },
+      {
+        "id": "I4",
+        "kind": "note",
+        "text": "POSIX-only cases, proved only on the Linux runner of GitHub: WG-7 entirely (real modes 0500/0700, the runner's uid, a real symlink, a real install and second start, a real agent behind the real guard). Run here through substitutes and green: WG-3 and WG-4 (the sh of Git for Windows; on Linux shPath is the identity), WSC-4 (worker/main.js as a child; here with a platform preload, on Linux none). If the runner's temporary folder were behind a link, realpathSync of tempDir keeps pwd -P equal to the home."
+      },
+      {
+        "id": "I5",
+        "kind": "note",
+        "text": "What only GitHub proves: the unit and int jobs of app.yml running these files under node --test (counts, no skip), WG-7, WSC-4 and WG-3/WG-4 on Linux, the loader hook of WPA-8 under the real runner (module.register in the test process), and the whole of REQ-119 c10-c13 (docker job, guard rows, the run). Expected counts added by this lane: unit +55 (8 files), int +8 (1 file); the totals of design 7.4 are the server lane's sum for TEST-RUNNER."
+      },
+      {
+        "id": "I6",
+        "kind": "note",
+        "text": "As built and asserted (REVIEWER 04c Low 1, decisions/0142 Addition 11 residual): the stop hand-back is a fail of category timeout, so the job comes back queued with attempts 1 and error_category timeout (WL-4); the 405 / 3xx «any other» rows of the table are tested with 403 and 418 (a 3xx cannot reach the loop: redirect error is status 0, WCL-2)."
+      },
+      {
+        "id": "I7",
+        "kind": "note",
+        "text": "The kit's virtual sleep yields one setImmediate before it moves the clock, so a provider that settles by microtasks beats its heartbeat timer (as in real time); a provider with real file I/O (scripted reads its fixture) may meet a few virtual heartbeats — WL tests do not depend on their number."
+      }
+    ],
+    "artifacts_out": [
+      "app/test/fixtures/worker/kit.js",
+      "app/test/fixtures/worker/api-stub.js",
+      "app/test/fixtures/worker/world.js",
+      "app/test/unit/worker-start-checks.test.js",
+      "app/test/unit/worker-loop-safety.test.js",
+      "app/test/unit/worker-provider-contract.test.js",
+      "app/test/unit/worker-provider-api.test.js",
+      "app/test/unit/worker-guard.test.js",
+      "app/test/unit/worker-logging.test.js",
+      "app/test/unit/worker-image.test.js",
+      "app/test/unit/worker-client.test.js",
+      "app/test/int/worker-loop.test.js"
+    ]
+  }
+}

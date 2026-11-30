@@ -1,0 +1,65 @@
+{
+  "handoff_id": "step01a-amend-gate-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "01a",
+  "from_agent": "ORCH",
+  "to_agent": "REQ-VALIDATOR",
+  "file": "handoffs/M2WORK-20261129-01/step-01a-req-validator-amend-gate.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-01a-req-analyst.json (the two micro-amendments, before_copy)",
+      "decisions/0142 item 1; docs/design/M2WORK-queue-worker.md section 13 О3, О5 and facts F4, F7",
+      "docs/requirements.yaml blocks REQ-118 and REQ-119; app/server/http/auth-mw.js; app/test/unit/route-table.test.js RT-3",
+      "decisions/0079 item 5; .claude/agents/req-validator.md"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-01a-req-validator-amend-gate.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "REQ-VALIDATOR gate of the two micro-amendments of step 01a: REQ-118 criterion 3 (no session -> the uniform 404 of the admin routes) and the REQ-119 description sentence (the outside files of the core walk at main 6f80008). Check: only what decisions/0142 item 1 says; no criterion weaker (the unchanged-state checks and the worker-token 401 kept); the facts true (repeat the walk yourself in <scratch>; read auth-mw.js and RT-3); the diff of requirements.yaml against HEAD is only those lines and the two amendment lines. PASS or FAIL. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T16:49:56Z",
+  "started_at": "2026-11-29T16:49:57Z",
+  "completed_at": "2026-11-29T16:52:44Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Gate of the two micro-amendments of step 01a (decisions/0079 item 5 form, decisions/0142 item 1). (a) checkability: REQ-118 criterion 3 is still checked by app/test/int/workers.test.js (created by this work) at step 9; the refusal of no session is now pinned to one exact answer (the uniform 404, byte-equal to an unknown /api address) and the unchanged-state check (row counts and sha256 of the workers and audit_log rows) is kept, as is the later 401 of a revoked worker token; RT-3 named in the text exists (app/test/unit/route-table.test.js line 402). REQ-119 changes only description text; criterion 9 still takes the COPY list from the walk at test time, so its check is unchanged. Passed. (b) consistency: the old «no session (401)» contradicted the pipeline: app/server/http/auth-mw.js step 0a (`if (meta.admin && token === null) throw new HttpError(\"not_found\")`) and step 2 (an unknown or expired cookie reads as no session, then the same 404), pinned by RT-3; the amendment removes that contradiction. The new REQ-119 sentence matches my own walk at the current tree, which equals main 6f80008 for tools/src. Text only: no new module, path, command or address, so no guard test of tools/test turns red. No other «no session (401)» or «today node-floor» text left in the two blocks. Passed. (c) dependencies: depends_on of both blocks unchanged. Passed. (d) size: unchanged, one run (task M2.4). Passed. (e) quality bar: no lowering; the 404 hides the admin route from an anonymous caller (stronger, not weaker); Q8/R3/Q10/Q11 text untouched. Passed. (f) owner's words: original_request of both blocks unchanged (not in the diff). Passed. Scope: `git diff HEAD -- docs/requirements.yaml` is exactly 4 hunks (two dated amendment comment lines, criterion 3 line -> 3 lines, the two description lines -> 3 lines); the further difference against base/M2WORK-20261129-01 is only commit 94e850a (two status lines by ORCH and the REQ-121 block), not this step. Only what decisions/0142 item 1 says was changed.",
+    "findings": [
+      {
+        "number": 1,
+        "requirement": "REQ-118",
+        "item": "a",
+        "what": "Cosmetic: the reflowed criterion 3 leaves a short line «each refused with unchanged state (row counts and the» before the next line; the folded scalar reads the same.",
+        "needed": "nothing for the item; may be reflowed at any later edit",
+        "blocks": false
+      }
+    ],
+    "self_check": [
+      "sha256 of docs/requirements.yaml at start ec73b8a1c83cf69d1c24083f6bbb3c9a5e7a54511eb4a175a9131888fc4b09c9; at end (16:51:20Z) the same",
+      "`git diff HEAD -- docs/requirements.yaml` -> 4 hunks at 17776, 17910, 17981, 18059, exactly the two comment lines and the two replaced passages; `git diff --stat base/M2WORK-20261129-01 HEAD -- docs/requirements.yaml` -> 403+/2-, the two status lines (pending -> in_progress, ORCH, 94e850a) and the REQ-121 block",
+      "Read app/server/http/auth-mw.js lines 157-174: step 0a admin + no cookie -> not_found before any statement; step 2 admin and not session.isAdmin -> not_found (an unknown cookie reads as no session). Read app/test/unit/route-table.test.js line 402 RT-3: planted admin route, ordinary user and anonymous caller, with and without Origin -> 404, same bytes as /api/no-such-route",
+      "Own walk <scratch>/walk.mjs (static import/export-from and dynamic import of relative specifiers from every .js of tools/src/team and tools/src/pixel-office/mask.js, comments stripped), Node v22.23.4 -> `team files 30 walked 34 outside [\"tools/src/node-floor.js\",\"tools/src/pixel-office/public/schema.js\",\"tools/src/platform-guard.js\"]`, node modules child_process, crypto, fs, os, path, url, bare [], missing []",
+      "`git diff --quiet 6f80008 HEAD -- tools/src` -> exit 0; `git status --short tools/src` -> empty",
+      "Design read only (not edited): F4 line 69, F7 line 72, О3 line 1066, О5 line 1068 of docs/design/M2WORK-queue-worker.md; decisions/0142 item 1 and decisions/0079 item 5 read",
+      "REQ-119 criterion 9 still reads «found by the import walk at test time (a COPY of a file outside the walk, or a walked file not copied, is red)»",
+      "`grep -c $'\\r' docs/requirements.yaml` -> 0",
+      "`cd tools && npm run -s traces` -> «traces: файлов проверено 3250, следов 0, пропущено 77», exit 0",
+      "`cd tools && npm run -s handoffs-check` -> «handoffs-check: файлов проверено 1732, нарушений 0, исключений использовано 110 из 110», exit 0 (run after this result was written; traces re-run after it: 3250, следов 0)",
+      "No npm run check, no app scripts, no node --test, no e2e; no git write command; no port touched"
+    ],
+    "issues": [],
+    "artifacts_out": []
+  }
+}

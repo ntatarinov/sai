@@ -1,0 +1,195 @@
+{
+  "handoff_id": "step05b-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "05b",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-FIXER",
+  "file": "handoffs/M2WORK-20261129-01/step-05b-code-fixer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "decisions/0142 Addition 9 (exactly what to change)",
+      "handoffs/M2WORK-20261129-01/step-04b-reviewer.json (Low 1-4; probes in <scratch>/../m2work-04b/trials/rev2.mjs) and step-03b-security-reviewer.json (F6 with its reproduction in <scratch>/../m2work-03b/attacks)",
+      "handoffs/M2WORK-20261129-01/step-05a-code-fixer.json (your earlier round, trials in <scratch>/../m2work-05a/trials)",
+      "docs/design/M2WORK-queue-worker.md section 'Changes after the reviews (step 05a)'"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "rework_of": "handoffs/M2WORK-20261129-01/step-05a-code-fixer.json",
+    "write_set": [
+      "app/server/services/jobs.js, app/server/db/job-store.js, app/server/routes/worker.js, app/worker/loop.js, app/public/shared/ai/* — only what Addition 9 needs",
+      "docs/design/M2WORK-queue-worker.md — ONLY a dated section 'Changes after the re-checks (step 05b)' (finding -> change -> the tests TEST-DESIGNER must add)",
+      "handoffs/M2WORK-20261129-01/step-05b-code-fixer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02, CODE-FIXER round 2 of task M2.4 at the current head (2de0037 plus records): change exactly what decisions/0142 Addition 9 says — (1) an over-cap post from the holder of the current active lease is booked and the job becomes failed/budget in the same transaction, terminal, the answer tells the worker, the worker goes on normally; every other over-cap post (after done or failed, older epoch, other worker) is refused whole with 422, nothing booked; (2) the claim filter excludes jobs whose booked total is at or over the cap; a retryable fail at or over the cap ends failed/budget; (3) a job returned by a claim after the stop began is handed back at once as interrupted, no provider call, no spend; (4) the two comments. Prove on a fresh copy in <scratch>: the reviewer's and the security reviewer's F6 reproductions now end with one booked overshoot and a terminal failed/budget job, no second claim, no worker exit 5; the 45 USD after done still refused; three concurrent posts still book correctly; the stop-claim case makes no provider call; all earlier trials (db 54, app 173, loop 22, units 110, guard 21 with the new name regex, your 05a trials) still pass. prettier, eslint, tsc over app/. traces 0, handoffs-check 0, LF. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T20:32:59Z",
+  "started_at": "2026-11-29T20:33:00Z",
+  "completed_at": "2026-11-29T21:12:50Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-29T21:10:00Z",
+    "summary": "WF-02, CODE-FIXER round 2 of M2.4 by decisions/0142 Addition 9, on 2de0037 plus records. (1) The honest crossing: complete, fail or /spend from the holder of the job's current live lease whose new entries take the total over the cap is booked and in the same transaction the job becomes failed/budget (terminal; complete stores no result); the answer is 200 with the one extra field budget: true; the worker logs failed:budget or spend_posted:budget and goes on (no exit 5, no unbooked file). Every other crossing post is refused whole: 422 invalid_spend after done or failed, after the sweep's requeue, or on an expired lease; 409 lease_lost (rules (a), (d), unchanged) for another worker or an older epoch; nothing booked. A post that adds nothing (a replay, entries of 0) never crosses, so the worker's replay after a lost answer stays 200 booked 0. (2) The claim (S2) never takes a job whose booked spend is above 0 and at or over its cap; the poll hint (S10) uses the same condition; a retryable fail at or over the cap ends failed/budget; the sweep (S1) treats an expired lease at its cap the same way (failed/budget, not queued). (3) A job that a claim answers after the stop began is handed back at once (fail timeout, no spend), no provider call. (4) The two comments (loop.js CONTACT_PAUSE_MS, jobs.js checkSpend). Two edits that the crossing itself needs: SPEND_USD_MAX (999999.999999, the largest value of numeric(12,6)) in the shared spend rule, because a crossing entry now reaches the insert and 1e21, 1e300 and 9007199254.74 answered 500 server_error without it; and the cap condition counts only booked spend above 0, because the literal 'total >= cap' never claims a job of cap 0 that has spent nothing (the developers' trial-app build case went red). Proved on a fresh clone in <scratch>: the F6 path ends with one booked overshoot, a terminal failed/budget job, no second claim and, end to end through the real client and the loop, exit 0 instead of exit 5. Design: the dated section 'Changes after the re-checks (step 05b)' of docs/design/M2WORK-queue-worker.md.",
+    "changes": [
+      {
+        "item": "SECURITY 03b F6, REVIEWER 04b Low 4 (Addition 9, the honest crossing)",
+        "file": "app/server/services/jobs.js",
+        "place": "capStanding, spendAgainstCap (replace overCap, checkSpendOf); complete; fail; bookSpend",
+        "what": "capStanding returns {over: added > 0 and total > cap, reached: total > 0 and total >= cap} in whole micro-dollars (a booked or repeated ref adds nothing). complete over the cap: finishFail(category budget, no requeue) instead of finishDone, spend booked, returns {ok: true, budget: true}. fail over the cap, or retryable and reached: category budget, no requeue, returns budget true. bookSpend over the cap: if the job is leased to this worker and epoch and not expired, failOverCap (S12) then book, returns {booked, budget: true}; otherwise 422 invalid_spend, nothing booked."
+      },
+      {
+        "item": "Addition 9 (crossing /spend of the live lease; S8 facts)",
+        "file": "app/server/db/job-store.js",
+        "place": "S8 readLastEpoch; new S12 failOverCap",
+        "what": "S8 also returns status and lease_expires_at. S12: update to failed/budget, finished_at, token and expiry null, under the fence id + worker + epoch + leased + not expired (W5 carries no token), after the row lock of S8."
+      },
+      {
+        "item": "Addition 9 (the claim never takes a job at or over its cap)",
+        "file": "app/server/db/job-store.js",
+        "place": "S2 claimOne; S10 pollFacts",
+        "what": "both filters gain: not exists (select 1 from spend_ledger l where l.job_id = <job> having sum(l.usd) > 0 and sum(l.usd) >= <job>.cap_usd), a bound-parameter-free constant subquery. S10 keeps 'the filter of S2' (4.6.2), so a queued capped job gives no busy hint."
+      },
+      {
+        "item": "Addition 9 (a retryable fail at or over the cap ends failed/budget) applied to the sweep",
+        "file": "app/server/db/job-store.js",
+        "place": "S1 sweepExpired",
+        "what": "an expired lease of a text kind whose booked spend reached its cap becomes failed/budget with finished_at (not queued, also at its last attempt); build unchanged; below the cap the old rules. Reading: the sweep's requeue is the server's retryable fail (timeout); without it a job swept at its cap would stay queued and never be claimed."
+      },
+      {
+        "item": "Addition 9 (the answer says so)",
+        "file": "app/server/routes/worker.js",
+        "place": "done, failed, spend; header comment",
+        "what": "W3 {\"ok\":true,\"budget\":true}, W4 {\"requeued\":false,\"run_after\":null,\"budget\":true}, W5 {\"booked\":n,\"budget\":true} only when the cap ended the job; every other answer byte-equal to before."
+      },
+      {
+        "item": "the storable value (needed by the crossing)",
+        "file": "app/public/shared/ai/spend.js",
+        "place": "new SPEND_USD_MAX; spendEntryRule usd",
+        "what": "usd > 999999.999999 is the rule 'usd' (422 invalid_spend), never a numeric overflow 500. The worker's conformance check reads the same rule."
+      },
+      {
+        "item": "Addition 9 (the worker goes on)",
+        "file": "app/worker/loop.js",
+        "place": "handBack case ok; postPending case ok; header comment",
+        "what": "a 200 with budget: true logs failed (warn) code budget, or spend_posted code budget; the loop continues; ANSWERS unchanged."
+      },
+      {
+        "item": "REVIEWER 04b Low 2",
+        "file": "app/worker/loop.js",
+        "place": "runJob, first statement of the try",
+        "what": "if stopping: handBack('fail', job, lease, {category: 'timeout', spend: []}) before the demo rule, the kind check, the guard and the provider."
+      },
+      {
+        "item": "REVIEWER 04b Low 1",
+        "file": "app/worker/loop.js",
+        "place": "doc of CONTACT_PAUSE_MS",
+        "what": "doc corrected to the behaviour (a STOP file after a failing request keeps the failing time: one probe, contact_lost and contact_back when the file goes); behaviour unchanged."
+      },
+      {
+        "item": "REVIEWER 04b Low 3",
+        "file": "app/server/services/jobs.js",
+        "place": "doc of checkSpend",
+        "what": "names spendAgainstCap (capRefusal did not exist)."
+      },
+      {
+        "item": "design section",
+        "file": "docs/design/M2WORK-queue-worker.md",
+        "place": "new section 'Changes after the re-checks (step 05b), 2026-11-30' before the 05a section",
+        "what": "finding -> change -> the tests TEST-DESIGNER adds or changes; the meaning of 'crosses the cap'; the overshoot bound."
+      }
+    ],
+    "self_check": [
+      {
+        "command": "git clone -q -c core.autocrlf=false <repository> <scratch>/sai (HEAD 2de0037); cd app; npm ci --no-audit --no-fund; node -v; a copy of the unchanged app/ as <scratch>/before/app; the changed files copied in by <scratch>/sync.sh",
+        "output": "added 110 packages; v22.23.4"
+      },
+      {
+        "command": "cd <scratch>/sai/app; npx prettier --check .; npx eslint . --max-warnings 0; npx tsc --noEmit -p jsconfig.json; node scripts/check-public.js; node scripts/vendored.js",
+        "output": "All matched files use Prettier code style!; eslint exit 0; tsc exit 0; check-public: app/public is clean (a first draft of the spend.js comment named decisions/ and was refused, reworded); vendored: 1 file matches its source"
+      },
+      {
+        "command": "node <scratch>/../m2work-03b/attacks/recheck-server.mjs (the F6 reproduction, block F), before -> after",
+        "output": "before: 'its honest complete of 0.2: 422 {\"error\":\"invalid_spend\"}; job {status: leased, attempts: 2}; ledger 1.400000' (worker exit 5). after: '200 {\"ok\":true,\"budget\":true}; job {status: failed, attempts: 2}; ledger {n: 2, s: 1.600000}'"
+      },
+      {
+        "command": "node <scratch>/trials/fix2-loop.mjs (L5: the real client.js over app.request of createApp on PGlite, the loop, an api provider stub spending 0.2 on a job booked at 1.4 of 1.5 by an earlier attempt; no network, no key), before -> after",
+        "output": "before: exit 5, job leased, ledger 1.4, 2 unbooked files, events [start, claimed, unbooked_kept:refused, refused:spend_refused, exit:spend_refused]. after: exit 0, 1 provider run, 1 claim with a job of 3 claims, job failed/budget, ledger 1.6 in 2 rows, 0 unbooked files, events [start, claimed, failed:budget, idle_exit, exit]"
+      },
+      {
+        "command": "node <scratch>/trials/fix2-server.mjs (X1-X8 on PGlite, in-process app.request), before -> after",
+        "output": "before FAILURES 23 of 53; after ALL OK 53: X1 the F6 path (no second claim 204; repeat complete 409; /spend replay 200 booked 0; new 0 entry booked; new 0.01 -> 422; older epoch 409); X2 30 x 1.5 after done -> 30 x 422, ledger 0.02 (the 45 USD still refused), 20 x 1.5 in one post -> 422, a within-cap post after done booked; X3 three posts of 1.0 on cap 1.5 at once and in all 6 orders: spend first -> ledger 2.0, one budget answer, one refusal, job failed/budget; complete first -> done, ledger 1.0, both spends 422; X4 six fail cases (network at cap -> budget; timeout below -> queued; rate_limited seeded at cap, no spend -> budget; refused at exactly the cap -> failed/refused no budget; refused and network over -> budget); X5 /spend crossing from the live lease -> {booked:2,budget:true}, then complete and heartbeat 409; expired lease -> 422; older epoch after re-claim -> 409; another worker -> 409; last epoch after the sweep's requeue -> 422; X6 claim skips jobs at and over their cap whatever their priority, 204 hint 30000, sweep at cap -> failed/budget, below -> queued, last attempt below -> failed/timeout; X7 usd 1e21, 1e300, 9007199254.740991, 1000000, 999999.9999995 -> 422 (never 500), 999999.999999 booked as the one crossing; X8 cap 0 with nothing booked is claimed, retried, and a 0.01 complete crosses -> budget"
+      },
+      {
+        "command": "node <scratch>/trials/fix2-loop.mjs L1-L4 (rev2 harness), before -> after",
+        "output": "before FAILURES 6; after ALL OK 6: L1 stop during the claim -> [start, stopping, claimed, failed:timeout, exit], 0 provider runs, one fail {timeout, spend []}, exit 0 at once (before: 1 provider run, exit 100 s); L1b that fail answered 503 -> one fail, no repeat, no file, exit 0; L2/L3 budget answers -> failed:budget, the next claim sent, no exit 5, no file; L4 /spend budget answer -> spend_posted:budget"
+      },
+      {
+        "command": "the reviewer's probes <scratch>/../m2work-04b/trials/rev2.mjs and rev-loop.mjs, before -> after",
+        "output": "P2 'provider runs after the stop 1, exit 100 s' -> '0, exit 0 s' (Low 2); rev-loop T3 now exits at once with the fail sent at 0 s and no unbooked file (the job is handed back before the provider, so there is no spend to keep: the intended change of Low 2); P1, P1b (1 probe, contact_lost/contact_back as the corrected comment says), P3 (115 s), P4, P5, P6, T1, T2 unchanged"
+      },
+      {
+        "command": "earlier trials on the fixed clone (<scratch>/run-trials.sh; guard trials with MSYS_NO_PATHCONV=1 and the /tmp form of the work folder)",
+        "output": "trial-db 54 ok ALL OK; trial-loop 22 ALL OK; trial-units 110 ALL OK; trial-guard-stamp-pid 21 ALL OK (trial-guard 20 ok + WG-4, the old quarantine name of 05a, the same before and after); fix-loop 9 ALL OK; fix-worker 21 ALL OK; fix-guard 18 ALL OK; worker-attack 54/54; loop-attack 14/14; recheck-worker 12 ALL OK"
+      },
+      {
+        "command": "the trials whose over-cap step is the intentionally changed behaviour",
+        "output": "unpatched after: trial-app 100 ok 5 FAIL then a crash, fix-server 22 ok 3 FAIL, server-attack 74/92, recheck-server 3 FAIL: each first failure is the old expectation 'a crossing post of the live lease -> 422, job leased' (trial-app 'fail with spend above the cap 1.5', fix-server I2 'complete of 0.8 + 0.8' and 'fail of 1.6', server-attack spendOverCap, recheck-server A 999999.999999 and B), the rest are the same sequential script hitting the ended job. Patched copies in <scratch>/patched with only that step taken out (or, recheck-server B, its expectation set to Addition 9): trial-app 172 ALL OK, fix-server 23 ALL OK, recheck-server 18 ALL OK, server-attack 87/91 with exactly the 4 failures it had before this round (3 own-oracle of step 03, 1 per-address limit of 05a); server-attack's 'after done the last-epoch holder booked 0 more entries; ledger 0.020000 USD' unchanged"
+      },
+      {
+        "command": "python: CR bytes of every changed file; git diff -- app docs | grep '^+' for paths of this PC, the reference name, .skip(, eslint-disable, ts-ignore, || true, TODO, FIXME; grep -rln over app/test for the changed functions",
+        "output": "0 CR in all 7 changed files (LF); no match; app/test holds no test of these routes yet (TEST-DESIGNER writes them at step 5), so no existing test changes"
+      },
+      {
+        "command": "not run on this PC (decisions/0110, 0127, 0129): npm run check, cd app && npm run ..., node --test, the e2e tests; gh run list --workflow app.yml --limit 3",
+        "output": "newest 46255001820 success on main (the base); no run of this round yet: its CI proof is still to come"
+      },
+      {
+        "command": "cd tools && npm run -s traces; npm run -s handoffs-check (after this result was written)",
+        "output": "traces: 3298 files checked, 0 traces, 77 binary files skipped (exit 0); handoffs-check: 1744 files checked, 0 violations, 110 of 110 exceptions used (exit 0)"
+      }
+    ],
+    "issues": [
+      {
+        "kind": "FOR_ORCH",
+        "text": "The overshoot of one honest crossing is bounded by one post, as Addition 9 says, but one post is up to 20 entries of up to SPEND_USD_MAX each (about 20 million USD; X7 books 999999.999999 on a 1.5 cap). Before Addition 9 the ledger of a job never exceeded its cap. A tighter bound per entry (for example the kind's cap) is the per-entry form of О18 that Addition 7 withdrew, so it is not taken here; ORCH decides (now or with M5)."
+      },
+      {
+        "kind": "FOR_ORCH",
+        "text": "Two readings taken where the text of Addition 9 alone would break a working path, both written in the design section: (a) 'at or over the cap' counts only booked spend above 0, so a job of cap 0 that has spent nothing is still claimed and retried (the literal form never claimed it: the developers' trial-app build case went red); (b) the sweep's requeue of an expired lease counts as a retryable fail, so a lease that expires at its cap ends failed/budget (without it the job stays queued forever: the claim no longer takes it)."
+      },
+      {
+        "kind": "FOR_ORCH",
+        "text": "Addition 9 lists 'from an older epoch, from another worker' among the posts refused with 422. They keep the 409 lease_lost of rules (a) and (d) of Addition 3: they are refused before the cap is read and nothing is booked. Changing them to 422 would contradict Addition 3 and give the worker exit 5 where it now keeps the entries as unbookable; not done."
+      },
+      {
+        "kind": "RESIDUAL",
+        "text": "A late /spend of the last epoch after the sweep's requeue that takes the total exactly to the cap (not over: it is booked) leaves a queued job that no claim takes, no sweep ends (S1 reads only leases) and no poll hint counts as busy: it stays queued, never runs, costs nothing. Ending queued jobs at their cap would be a change beyond Addition 9; for ORCH."
+      },
+      {
+        "kind": "SAME_KIND_OUTSIDE_THE_INPUT",
+        "text": "app/worker/loop.js turns(): when stop() comes before the first turn, a 200 first claim of the start checks (deps.firstClaim, held in nextAnswer) is not handed back: turns() returns quietExit at the step 'if (stopping)' and the job waits for its lease to expire and the sweep. No provider call and no spend, so not a cost; not edited (beyond the input of Addition 9, which names the claim after the stop began)."
+      },
+      {
+        "kind": "TESTS_OF_CHANGED_BEHAVIOUR",
+        "text": "No test file in app/test covers these routes yet. The developers' and reviewers' trials that assert the old behaviour, with the new expected behaviour: trial-app 'fail with spend above the cap 1.5 -> 422' -> 200 {requeued:false, budget:true}, job failed/budget; 05a fix-server I2 'complete of 0.8 + 0.8 -> 422, job leased' -> 200 {ok:true,budget:true}, job failed/budget, 1.6 booked (and 'fail of 1.6' then 409); server-attack spendOverCap (complete with 1.6 on a live lease) -> 200 budget; recheck-server A 999999.999999 -> booked with budget (1000000 is the first refused value) and B -> two booked, one budget answer, one 409, total 2.0; rev-loop T3 and rev2 P2 -> no provider run after the stop. The tests TEST-DESIGNER adds are in the last column of the design section 'Changes after the re-checks (step 05b)'."
+      }
+    ],
+    "artifacts_out": [
+      "app/server/services/jobs.js",
+      "app/server/db/job-store.js",
+      "app/server/routes/worker.js",
+      "app/worker/loop.js",
+      "app/public/shared/ai/spend.js",
+      "docs/design/M2WORK-queue-worker.md"
+    ]
+  }
+}

@@ -83,6 +83,7 @@ async function main() {
       migrations,
       log: (e) => process.stdout.write(`${JSON.stringify(e)}\n`),
       demo: { intake, langs: SOURCE_LANGS },
+      jobs: { allowFake: config.allowFake },
     });
     server.on("request", getRequestListener(app.fetch));
     process.stdout.write(

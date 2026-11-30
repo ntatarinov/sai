@@ -1,0 +1,87 @@
+{
+  "handoff_id": "step01f-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "01f",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGN-VALIDATOR",
+  "file": "handoffs/M2WORK-20261129-01/step-01f-code-design-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-01d-code-design-validator.json (the pass-2 FAIL: findings 1-5)",
+      "handoffs/M2WORK-20261129-01/step-01b-code-design-validator.json (the pass-1 FAIL: findings 1-14, all found fixed in pass 2)",
+      "handoffs/M2WORK-20261129-01/step-01e-code-designer.json (the pass-3 rework, facts F30-F33, notes I1-I3)",
+      "docs/design/M2WORK-queue-worker.md (the 'Changes of pass 3' table and every section it names, then the whole design for regressions)",
+      "decisions/0142 with Additions 1-4",
+      "docs/requirements.yaml blocks REQ-118 and REQ-119; app/ at main 6f80008; .github/workflows/app.yml"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "rework_of": "handoffs/M2WORK-20261129-01/step-01d-code-design-validator.json",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-01f-code-design-validator.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 1b, CODE-DESIGN-VALIDATOR, pass 3 — the LAST pass (a third FAIL stops the run and goes to the owner, decisions/0079 item 4; so judge strictly but name as blocking only what really blocks a correct build, and put the rest as Low findings the build fixes). Check findings 1-5 of pass 2 are really fixed, repeating in your own <scratch> the spend trial on PGlite (rules (a)-(d) of Addition 3, the four mutants) and the copied CI rules on the D1-D4 lines and their traps; check the fail-closed worker table (every answer has one action, one log code, one exit code; the loop order; the unbooked file holds only usage numbers); check that pass 3 broke nothing that passed (26 criteria mapped, counts recompute, replacement table complete, no implementation code). PASS or FAIL with numbered findings (severity, what to change). result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T17:45:15Z",
+  "started_at": "2026-11-29T17:45:16Z",
+  "completed_at": "2026-11-29T17:56:58Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Pass 3 (the last gate pass) of docs/design/M2WORK-queue-worker.md (1508 lines; sha256 dfbc9c238abc2c7e0e5eea790efce3235866b861d3441efced91d3a66cc4e23c before and after, the same hash step 01e recorded), read whole against REQ-118/REQ-119 (13 + 13 criteria, both in_progress), decisions/0142 with Additions 1-4 and the code of base/M2WORK-20261129-01 (6f80008) on my own fresh clone in <scratch> (npm ci in app/, Node 22.23.4). No expected verdict is named by the task (AP-018). Pass-2 findings, each checked on the file and by my own trials: 1 fixed — my own PGlite trial with the columns of 4.2.2/4.2.3 (org_id composite keys, epoch integer >= 1, unique (job_id, ref)), the sweep S1, the claim S2, S5/S6 with the spend of the body, and W5 as the body shape then S8 then S7 `on conflict (job_id, ref) do nothing returning id` in one transaction: rule (a) another worker, a job never held, a job never claimed, an epoch not reached yet -> 409, epoch 0 -> 400; rule (b) every row (by /spend, complete and fail) stores the epoch posted; rule (c) a repeat at the same epoch, a repeat inside one body, a body of one new and one booked ref (booked 1), a ref booked at epoch 1 posted by the holder of epoch 2 and a ref booked by complete posted again after done -> replay, one row, the first epoch kept; rule (d) the last epoch's holder books after the sweep requeued, after done (twice, new refs), after failed and after an interrupted build, while the same worker's epoch 1 after its own re-claim and after done -> 409. Six mutants, each changing an outcome a JOB-18 case names: key3 (M75), leasedOnly (M76), anyWorker (M77), anyEpoch (M46), a plain insert without the conflict target (M32: 23505), and an upsert that moves the stored epoch (killed by JOB-18 rule (c) «its epoch 1»). О24 is recorded as answered (C25, Q12, 13, 15). 2 fixed — C26, EXIT_CODES 0-7 closed, the table «Answers of the app» gives each route x status one action, one event, one code and one exit (gaps in findings 1-3, Low), a refusal is sent once, the unbooked file has a closed shape of ids and usage numbers only (ts, reason, route, status, code, job_id, epoch, the entries ref/mode/model/usd/accounted/tokens; never a result, payload, token or key), written by exclusive create then rename; the turn order guard, idle exit, contact, pending post, STOP, claim keeps the three checks running while spend is pending (Addition 3), and every exit writes the pending entries first; WL-7, WLS-7, WLS-8 and M78-M82, M86 exist. 3 fixed — D1-D4 exact; my own copy of the rules of ci-workflow.test.js (the code up to its first test, copied at run time, not run as a test) over a copy of app.yml with all fourteen new steps inserted before «Logs of the containers» and their lines in DOCKER_STEPS, with the G20 exception written from its words: base [], copy [], copy without G20 two «image of docker run»; ten traps each red: require(\"node:crypto\") (rule (3)), `|| true` in D4 and a SQL `||` in D3 («a hidden exit code»), a line `! docker exec …` («a negated command»), the token mask line and the hash mask line removed (exact line), --pull=never removed and --pull=missing on the bridge line (rule (1)), the build step removed (rule (1) on both runs). SECRET_PEPPER comes to the step from GITHUB_ENV of «Make the passwords of this run» (read in app.yml), setup-node 22.23.4 is in the job, no kill_switch row and no site gate in the docker job (read in app.js, migrations), so the seeded owner job is claimable; my bash run of D1's lines: token shape ok (47), hash shape ok, and the D1 node -e form equals makeKeys(pepper).mac for the label session of the base's keys.js. 4 fixed — PB-1, PW-5, KZ-6, FW-8 rows in 9.1, the kk constraint in 4.7 and 4.9; my copy of PB-1's leak set: 461 values, no hit in a draft of the served limits.js of 4.7, «Тест ЖИ», «ЖИ», «Тест» as a kk-only wrk_mode_fake each found, a longer phrase not; 18 kk-only values with «ЖИ» today, none found. 5 fixed — section 6 says S8 then S7 in one transaction is safe and why. Regressions: 26 criteria still map (7.1, 7.2); counts recomputed: unit 38 + TX-14 + BODY-W1/W2 = 41, int 27 + 5 + 4 + 7 = 43, pg 9, e2e 1 = 94; 221/219/37/18; 86 numbered mutants M1-M86, 29 guard rows, golden 222, 37 routes; Q1-Q14 and R1-R3 named; no implementation code (D1-D4 are the CI lines the test pins, asked by finding 3); C8, C25, C26, section 0, 4.4.3 W5, 4.6.2, 4.10.3, 4.10.4, section 5 and 12 agree with each other. Replacement table: searched app/test and tools/test again for readers of app.yml (ci-workflow, runbooks reads only migration-rehearsal, tools repo/node-floor read check.yml), of GITHUB_ENV/add-mask (ci-workflow only), of fixture folders (rehearsal-seeds reads only fixtures/rehearsal; npmrc only int/pg), so the new fixtures/ci/worker-job.sql, the D1-D4 lines and the epoch column need no row beyond G15, G16, G19. Sub-steps (section 10): unchanged in size and order; W6 now also carries D1-D4 and the CI seed, which only the docker job of a ci/* snapshot proves (named, AP-183). The old tests were not run on this PC (decisions/0110, 0129; issue I1). Verdict PASS: every item of passes A-D is met; findings 1-3 are Low and are fixed by the build without a guess that changes behaviour.",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "Low",
+        "blocks": false,
+        "place": "4.10.4 table «Answers of the app», row «any | 5xx …, status 0 (network, timeout)»; 4.10.9 (the closed `code` list); 4.10.4 «Hand back» (the `failed` event)",
+        "text": "The row logs `backoff` with «the code», which for status 0 is `network` or `timeout`. The closed `code` list of 4.10.9 (the codes of WORKER_CODES, `other`, and the eleven own codes) holds neither, and log.js throws on a value outside its form, so the status-0 backoff line would be a program error. The code of the `failed` event is not named either: a category such as `mode_forbidden`, `budget` or `timeout` is not in the list. Needed: add `network` and `timeout` to the closed list (or name `other` with status 0), name the code of `failed` (the category of RETRYABLE or NOT_RETRYABLE, added to the list), and have a WLS-1 or WLG-1 case log a status-0 backoff. Also correct «The worker writes one kind of file»: installGuard writes `bin/claude-guard` too."
+      },
+      {
+        "id": "2",
+        "severity": "Low",
+        "blocks": false,
+        "place": "4.10.4 table, row «any | any other status (a 403, a 3xx: redirect: \"error\" makes it status 0)» and row «heartbeat | 400, 404, 413, 415»",
+        "text": "The «any other» row names a 3xx as a refusal (exit 7/6/5), but in the same words it says a 3xx becomes status 0, and the status-0 row backs off. fetch with redirect: \"error\" rejects a redirect with the same TypeError as a network failure, so the client cannot tell them apart. Needed: say that a redirect reads as status 0 `network` (backoff and the contact rules), and drop the 3xx from the «any other» row. Also name the exit when a heartbeat refusal's spend post meets a 5xx or status 0 until the idle exit or a signal: 7, or the code of that exit."
+      },
+      {
+        "id": "3",
+        "severity": "Low",
+        "blocks": false,
+        "place": "7.2 c3 WLS-7 and WLS-8; c1 WSC-1",
+        "text": "The row «any | 401» (exit 4, `exit`/`token_refused`, the pending entries to the unbooked file as `unposted`) has no loop case: WLS-7 lists no 401, and WLS-8 proves the unposted file only for exits 3 and 0. Needed: a WLS-7 row for a 401 after the start, with spend pending. WSC-1's note «the injected fetch records 0 calls (the 401 row: 1, the claim itself)» should also name the pass-3 400 row, which M86 checks with 1 call."
+      }
+    ],
+    "self_check": [
+      "Read: CLAUDE.md, .claude/agents/code-design-validator.md, docs/quality-bar.md, docs/workflows/handoffs.md, WF-02, my handoff, step-01d (findings 1-5, I1, I2), step-01e (changes, F30-F33, I1-I3), decisions/0142 with Additions 1-4, the design whole (1508 lines), the REQ-118 and REQ-119 blocks (13 + 13 criteria; c1 compares the columns with «the list of the code design»).",
+      "sha256 docs/design/M2WORK-queue-worker.md at 2026-11-29T17:45:37Z and at 17:53:50Z: dfbc9c238abc2c7e0e5eea790efce3235866b861d3441efced91d3a66cc4e23c (the same, equal to step 01e's); decisions/0142 3dab0caeaf9731f02fbfdfb43c479e2fffa33e3bf0ef6f48d947ca1f04deca3b both times; HEAD 63a1600, base 6f80008.",
+      "git clone -q -c core.autocrlf=false -b base/M2WORK-20261129-01 <repository> <scratch>/base -> 6f80008; Node v22.23.4 first on PATH; npm ci in app -> added 102 packages.",
+      "node <scratch>/trials/spend-own.mjs <scratch>/base/app <mutant> (my own script; the tables of 4.2 reduced to the columns the rules read) -> none: a1 1; a2 booked 1; c1 0; c2 [r2, r2] 1; c3 [r1, r3] 1; a3 B 409; a4 e0 400; a5 e2 before any re-claim 409; d1 sweep 1; d2 after requeue 1; d3 re-claim 2; d4 e1 409; c4 e2 with the ref of e1 0; b1 complete e2 with [cmp1, r1] ok booked 1; c5 cmp1 after done 0; d5, d6 after done 1, 1; d7 e1 after done 409; a6 B e2 after done 409; e2 B fails j2 booked 1; d8 after failed 1; a7 A on j2 409; d9 after interrupted build 1; a8 never claimed 409; ledger 10 rows each with its epoch. key3: c4 booked 1, a second row j1/2/msg:r1. leasedOnly: d2, c5, d5, d6, d8, d9 -> 409. anyWorker: a3, a6, a7 booked 1. anyEpoch: a5, d4, d7 booked 1. plainInsert: c1-c4 and b1 -> error 23505. updateEpoch: the row msg:r1 moves to epoch 2.",
+      "node <scratch>/trials/ci-own.mjs <scratch>/base (the code of ci-workflow.test.js from `const PATHS` to the helpers, copied at run time; rule (1) replaced by the G20 exception written from its words; DOCKER_STEPS = the base list + every line of the fourteen new steps of 4.11.4 in order) -> base app.yml []; copy with the steps, rules + G20 []; no G20 [image of docker run x2]; node:crypto [image node:crypto, the line]; || true [the line, a hidden exit code]; SQL || [the line, a hidden exit code]; ! negated [the line, a negated command]; no token mask [the line]; no hash mask [the line]; --pull=never removed [image of docker run, the line]; --pull=missing on the bridge [image of docker run, the line]; the build step removed [image of docker run x2, the line].",
+      "bash <scratch>/trials/hmac-own.sh <scratch>/base/app (SECRET_PEPPER = openssl rand -hex 32 as the job makes it) -> token shape ok 47; hash shape ok; session: D1 form equals makeKeys(pepper).mac. Read app.yml docker job (Make the passwords of this run -> GITHUB_ENV, setup-node 22.23.4), app.js (siteGate), the migrations (no kill_switch row).",
+      "node <scratch>/trials/pb1-own.mjs <scratch>/base/app (PB-1's leak set and fold copied from public-build.test.js:115-117, 266-316) -> leak values 461, hits in a draft of limits.js []; planted kk-only «Тест ЖИ», «ЖИ», «Тест» found true; «Тест ЖИ режимі», «Тестілік ЖИ» false; kk-only values with «ЖИ» today 18, none found.",
+      "Counts: grep -oE '^| M[0-9]+ |' -> 86 distinct; '^| G[0-9]+ |' -> 29; the acceptance_criteria items of REQ-118 and REQ-119 -> 13, 13; the ids of 7.3 summed -> 41/43/9/1. Searches on the clone: grep -rln 'app.yml|workflows/' app/test tools/test; grep -rln 'GITHUB_ENV|add-mask' app/test; readdirSync of fixture folders in app/test (rehearsal-seeds, npmrc int/pg only).",
+      "Not run (decisions/0110, 0127, 0129): no npm run check, no app or tools test script, no node --test, no e2e, no Docker engine, no real model call, no API key; no git commit, push, pull, checkout, stash, reset or tag in the repository; no port bound. The loop mutants M78-M82, M86 and the Postgres-only M74 cannot be applied without the code; they stay for TEST-DESIGN-VALIDATOR.",
+      "cd tools && npm run -s traces (17:53Z, before writing this result) -> файлов проверено 3253, следов 0, exit 0; after writing: see the last line.",
+      "after writing this result (2026-11-29T17:55:21Z): cd tools && npm run -s traces -> файлов проверено 3253, следов 0, exit 0; npm run -s handoffs-check -> файлов проверено 1735, нарушений 0, exit 0; design sha256 still dfbc9c238abc2c7e0e5eea790efce3235866b861d3441efced91d3a66cc4e23c"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "As in the earlier passes: the old tests were not run on this PC. The CI rules, the PB-1 leak rule and the spend rules were repeated from their code or their words in my own scripts. Whether the guards are red or green after the change was read, not run. TEST-RUNNER checks it on a ci/* snapshot. The race of S8 then S7 against a concurrent claim (finding 5 of pass 2) is argued, not measured: PGlite has one connection. CR-3 and the pg job are the only measure."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

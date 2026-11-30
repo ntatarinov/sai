@@ -1,0 +1,232 @@
+{
+  "handoff_id": "step05a-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "05a",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-FIXER",
+  "file": "handoffs/M2WORK-20261129-01/step-05a-code-fixer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M2WORK-20261129-01/step-04-reviewer.json (FAIL: findings 1-10, issues I1-I3; the reviewer's trial <scratch>/../m2work-04/trials/rev-loop.mjs reproduces 2 and 3)",
+      "handoffs/M2WORK-20261129-01/step-03-security-reviewer.json (PASS with Low 1-5 and I1-I4; attack scripts in <scratch>/../m2work-03/attacks/)",
+      "decisions/0142 Addition 7 (ORCH's exact answers: what to fix and how, incl. the job-total cap and the empty message id)",
+      "docs/design/M2WORK-queue-worker.md; docs/requirements.yaml REQ-118, REQ-119",
+      "the developers' trials in <scratch>/../m2work-02b/trials and <scratch>/../m2work-02w/trials",
+      ".claude/agents/code-fixer.md; docs/workflows/WF-02-development.md"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "app/server/**, app/worker/**, app/public/shared/ai/**, app/compose.yaml — only the files the findings of decisions/0142 Addition 7 name or need",
+      "docs/design/M2WORK-queue-worker.md — ONLY a dated section 'Changes after the reviews (step 05a)' listing each finding -> the code change and the test TEST-DESIGNER must add or change (e.g. the job-total cap replaces the per-entry cap, WPA-7 asserts Authorization: Bearer and no X-Api-Key, the new WL/WSC/WG cases)",
+      "handoffs/M2WORK-20261129-01/step-05a-code-fixer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02, CODE-FIXER of task M2.4 at commit 978d0a0: fix every finding decisions/0142 Addition 7 names — REVIEWER 1-4 (Medium) and 5-7 (Low), SECURITY Low 1-5, SECURITY I2 (the cap checked on the job's total booked spend, a post that would exceed it refused whole with 422, so no booking past the cap after done) and I3 (an answer without a message id is invalid_output, never a spend ref). No change for REVIEWER 8-10. No test file (TEST-DESIGNER writes tests at the next step; list in the design section what they must cover). Prove each fix on a fresh copy in <scratch>: re-run the reviewer's rev-loop.mjs (no false contact_lost when idle at the 60000 poll hint or behind STOP; the stop path ends under 120 s with the spend in the unbooked file), the security attack cases (spendLeak gone, 700 unknown tokens now get 429, a 0640 token file refused, a secret under SAI_WORKER_HOME refused, the guard re-check catches a planted link in logs/, quarantine names unique), the cap case (the 45 USD after done now refused), a planted build kind completing with the injected registry, and the developers' full trials (db, app 173, loop 22, units 110, guard 21) still passing. prettier, eslint, tsc over app/. Verify traces 0, handoffs-check 0, LF, no secret. In result: per finding the change (file:line) and its proof, and the list for TEST-DESIGNER. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T19:43:11Z",
+  "started_at": "2026-11-29T19:43:28Z",
+  "completed_at": "2026-11-29T20:16:58Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-29T20:15:35Z",
+    "summary": "WF-02 CODE-FIXER of task M2.4 at 978d0a0, by decisions/0142 Addition 7: REVIEWER 1-7 and SECURITY F1-F5, I2 and I3 fixed in app/ (14 files changed, 1 new: app/public/shared/ai/spend.js), REVIEWER 8-10 unchanged, no test file touched; the dated section 'Changes after the reviews (step 05a), 2026-11-29' of docs/design/M2WORK-queue-worker.md lists each finding -> the code change -> the test TEST-DESIGNER adds or changes. Every fix proved on a fresh clone in <scratch> (git clone -c core.autocrlf=false, npm ci, Node 22.23.4) against the unchanged base clone: the reviewer's rev-loop.mjs now gives T1 0 health probes and 0 contact_lost (was 6 and 6), T2 an exit 0 ms after the stop (was 60 000), T3 the exit 100 s after the stop with one fail and the spend in the unbooked file (was 165 s and 6 fails); the security probes: spendLeak gone (loop-attack 14/14, was 13/14), 700 unknown tokens -> 700 x 429 (was 0), a 0640 token file refused, the 30 x 1.5 USD after done -> 0 booked, total stays at the cap (was 45.02 USD), an answer without id -> invalid_output with no spend (was ref 'msg:'); my own trials fix-loop 9/9, fix-server 25/25, fix-worker 21/21, fix-guard 18/18 (on the base: 4, 11, 15 and 13 of them fail); the developers' trials db 54, app 173, loop 22, units 110 all ALL OK; guard 20/21 (WG-4 asserts the old quarantine folder form, intentionally changed: with that one regex changed 21/21). prettier, eslint, tsc over app/, check-public and vendored exit 0; LF only; no secret; traces 0 and handoffs-check 0. Not run on this PC by the rules: npm run check, node --test, e2e, Docker (compose config proved by CI later; the YAML parsed locally).",
+    "changes": [
+      {
+        "finding": "REVIEWER 1 (Medium)",
+        "file": "app/server/services/jobs.js",
+        "place": ":162 enqueue; :348 and :357 complete",
+        "what": "validatePayload(kind, payload, kinds) at enqueue; complete takes { now, mac, jobs } and calls validateResult(job.kind, result, jobs.kinds); the KindRegistry typedef of jobs.js is now the one of public/shared/ai/schemas.js (REVIEWER 5's double typedef)",
+        "proof": "<scratch>/trials/fix-server.mjs R1: a planted registry with build: enqueue of a build payload -> new job, a refused payload -> TypeError, an api worker claims it, a refused result -> 422 invalid_output, a good one -> 200 done; the default registry -> TypeError. On the base clone the first R1 case throws 'a payload the kind's schema refuses'"
+      },
+      {
+        "finding": "REVIEWER 2 (Medium)",
+        "file": "app/worker/loop.js",
+        "place": ":24-35 CONTACT_PAUSE_MS / CONTACT_ABORT_MS docs; :332-335 failingSince; :363-378 note(); :380-386 failingFor(); :644 handBack; :740-761 runJob; :950 turns() step (3)",
+        "what": "the contact loss is counted from the first failing request (5xx or status 0) since the last answer that was not a failure, never from the last success (lastContact removed): claims and posts pause after 60 s of failing, a running job aborts after 150 s of failing; an idle wait and the STOP file send no request and never lose contact",
+        "proof": "rev-loop.mjs T1: 7 claims, 0 health probes, 0 contact_lost, 0 contact_back (base: 6, 6, 6); fix-loop F2-a STOP for 10 min and F2-c 20 claims of 60 000 ms: no probe, no contact_lost (base: FAIL both); F2-b a 503 outage still gives contact_lost once, the first probe 62 s after the first failure, contact_back; F2-d failing heartbeats abort the job, no complete, spend posted after contact_back"
+      },
+      {
+        "finding": "REVIEWER 3 (Medium)",
+        "file": "app/worker/loop.js",
+        "place": ":41-47 STOP_GRACE_MS doc; :349-352 pause(); :615-650 handBack retry_after and backoff; :763-772 runJob heartbeat bound",
+        "what": "after stop() pause() returns at once; handBack does not retry a 5xx, status 0 or 429 once stopping: it keeps the spend (the exit writes it to the unbooked file, reason unposted) and returns; no heartbeat is sent when the grace ends within REQUEST_TIMEOUT_MS, so the stop path is bounded by STOP_GRACE_MS 100 s + one request of 15 s + the file write = 115 s < the compose stop_grace_period 120 s",
+        "proof": "rev-loop.mjs T2: 0 ms from the stop to the exit (base 60 000), T3: exit at 100 s, 1 fail call, unbooked_kept:unposted (base 165 s, 6 fail calls); fix-loop F3-a with every request taking the full 15 s and 503 everywhere: exit 0 at 115 s, one fail, the spend in the unbooked file (base 123 s, 3 heartbeats); F3-b stop during a 204 claim: exit right after the claim (base 75 s); F3-c a 429 on complete after the stop: one complete, exit 0, spend in the file (base: retried without end in the virtual clock, out of memory)"
+      },
+      {
+        "finding": "REVIEWER 4 (Medium)",
+        "file": "app/worker/providers/contract.js",
+        "place": ":17-24 header comment",
+        "what": "checkOutcome is the shape the conformance suite reads; the loop does not call it, it hands back what the provider answered and the app checks the content again",
+        "proof": "reading; grep -n checkOutcome app/worker/loop.js -> no line"
+      },
+      {
+        "finding": "REVIEWER 5 (Low)",
+        "file": "app/public/shared/ai/spend.js (new); app/server/services/jobs.js:79-90; app/worker/providers/contract.js:1-15; app/server/app.js:15 and :247",
+        "place": "spendEntryRule and its constants",
+        "what": "one spend-entry rule spendEntryRule(entry, mode) with SPEND_ENTRY_KEYS, SPEND_TOKEN_KEYS, SPEND_ACCOUNTED, SPEND_REF, SPEND_TOKENS_MAX in a served pure module, used by checkSpend of the server and re-exported by the provider contract (the two copies removed); app.js reads POLL_HEADER of routes/worker.js instead of the literal; APP_CODES of worker/client.js stays a copy (the worker imports nothing of app/server): pinned equal by a test of TEST-DESIGNER",
+        "proof": "trial-units 110/110 (checkOutcome and the provider suites over the shared rule), trial-app 173/173 (checkSpend over the shared rule); check-public: app/public is clean (the new served file passes rule 1); eslint and tsc 0"
+      },
+      {
+        "finding": "REVIEWER 6 (Low)",
+        "file": "app/worker/loop.js:887-890; app/worker/log.js:47",
+        "place": "the stopWorker exit; OWN_CODES",
+        "what": "a refused API key (an outcome with stopWorker) ends with exit 4 and the exit line's code key_refused, a new own code of log.js",
+        "proof": "fix-loop R6: exit 4, exit line code key_refused"
+      },
+      {
+        "finding": "REVIEWER 7 (Low)",
+        "file": "app/server/app.js",
+        "place": ":18-21 header comment",
+        "what": "'before the session pipeline (takesPipeline)' instead of 'before any other rule'",
+        "proof": "reading"
+      },
+      {
+        "finding": "REVIEWER 8-10 (Low)",
+        "file": "-",
+        "place": "-",
+        "what": "no change, as decisions/0142 Addition 7 says",
+        "proof": "git diff --stat: app/public/js/admin/admin.js and app/public/shared/ai/schemas.js unchanged"
+      },
+      {
+        "finding": "SECURITY F1 (Low)",
+        "file": "app/worker/providers/contract.js:84-133 spendRecordOf; app/worker/loop.js:11 and :447",
+        "place": "writeUnbooked",
+        "what": "the unbooked file writes each entry as spendRecordOf(entry): exactly ref, mode, model, usd, accounted, tokens; a text kept only in its closed form, else null; numbers only finite, else null; only the four token keys",
+        "proof": "<scratch>/../m2work-03/attacks/loop-attack.mjs: spendLeak 'unbooked files hold no customer text or token' OK, probes 14/14 (base 13/14, the file held note PLANTED-LOOP-IDEA-9090); fix-loop S1: an extra key and planted texts in model and tokens -> the six keys only, model null, tokens {input: 1}"
+      },
+      {
+        "finding": "SECURITY F2 (Low)",
+        "file": "app/server/http/rate-limit.js:11 and :24-28; app/server/services/workers.js:138-188; app/server/http/worker-mw.js:14-17, :56, :69-91; app/server/app.js:238",
+        "place": "the limit worker_unknown; workerTransaction's unknown step; T1",
+        "what": "a token of the worker form that names no live worker (unknown or revoked) is counted in T1 under worker_unknown, 60 a minute per client address, and T1 commits that count before the uniform 401; past the limit 429 rate_limited with Retry-After (the increment rolled back, the count stays at 60); the worker pipeline gets clientIp; a malformed token runs no statement and is not counted; a live worker is never limited by it",
+        "proof": "<scratch>/../m2work-03/attacks/server-attack.mjs: '700 unknown-token requests from one address: 700 answered 429' (base 0); fix-server F2: 60 unknown -> 60 x the 401 byte-equal to a missing token; the 61st and a revoked token -> 429 with Retry-After 60; another address and a malformed token -> 401; a live worker of that address -> 204; rate_limits max count 60; the next minute -> 401 (base: 4 of these fail)"
+      },
+      {
+        "finding": "SECURITY F3 (Low)",
+        "file": "app/worker/guard/claude-guard.js",
+        "place": ":5-15 header; :93-111 the script; :232-279 ownFolderNow and verifyGuard",
+        "what": "verifyGuard also checks before every job: logs/ and quarantine/ folders (not links) of mode 0700, logs/guard.log absent or a regular file (not a link), all owned by the owner of bin/ (the worker's user, checked by the install; no signature change); the script's quarantine folder is quarantine/<UTC stamp>-<pid>/ made by mkdir without -p (an existing one refuses, 126), mv -n, and 126 when the source is still there",
+        "proof": "fix-guard 18/18 (base 13 FAIL): each of 11 planted changes (a link at logs/, quarantine/, guard.log; guard.log a folder; another owner of each; logs/ 0777; quarantine/ 0755; logs/ removed; a file at quarantine) -> guard_tampered; a fresh install and files of the worker pass; two script runs under sh -> two folders 20261129T200313Z-10750 and -10760 with both copies (base: one folder, the first copy overwritten); mkdir of an existing name fails; mv -n keeps the target"
+      },
+      {
+        "finding": "SECURITY F4 (Low)",
+        "file": "app/compose.yaml",
+        "place": ":31-36 comment; :48 networks: [worker-net]; :67-68 networks",
+        "what": "the worker joins only its own network worker-net, which no other service joins; db and web stay on default",
+        "proof": "<scratch>/trials/compose-net.cjs with yaml 2.8.1 of the developer's folder: db (default), web (default), worker [worker-net], top-level networks {worker-net: null} (base: worker (default)); docker compose config not run on this PC (no Docker): the CI step 'Validate the worker service' proves it"
+      },
+      {
+        "finding": "SECURITY F5 (Low)",
+        "file": "app/worker/start-checks.js:151-178; app/worker/config.js:1, :4-9, :117-131, :156, :164",
+        "place": "secretFile; outsideHome",
+        "what": "a secret file with any permission for its group or others (mode & 0o077) refuses the start (was mode & 0o004); a token or key file equal to or under SAI_WORKER_HOME (normalised; a trailing slash and ./ parts included) refuses at the config check",
+        "proof": "<scratch>/../m2work-03/attacks/worker-attack.mjs: 'a group-readable (0640) token file is refused' (base: accepted), probes 54/54; fix-worker F5: 0640, 0604, 0660, 0620, 0602 token files and a 0640 key file refused with no request, 0600, 0400 pass; the token file under the home (also with a trailing slash, a ./ part, the home itself) and the key file deeper under it -> config refusals; a sibling <home>-secrets/ accepted (base: 12 of these fail)"
+      },
+      {
+        "finding": "SECURITY I2 (О18 withdrawn)",
+        "file": "app/server/services/jobs.js:76-141, :359, :401, :444; app/server/db/job-store.js:3, :164-196",
+        "place": "checkSpend, microUsd, overCap, checkSpendOf; S8 readLastEpoch; new S11 bookedSpend",
+        "what": "the cap is checked on the job's total booked spend: checkSpend checks only the form; complete, fail and /spend read the total and the booked refs (S11) before their first write and refuse the whole request 422 invalid_spend when booked total + new entries (a booked ref and a ref repeated in the body not counted) > jobs.cap_usd, in whole micro-dollars; S8 takes the row lock (for update) so posts of one job check the total one after the other",
+        "proof": "server-attack.mjs: 'after done the last-epoch holder booked 0 more entries; ledger sum 0.020000 USD' (base 30 entries, 45.020000 USD); fix-server I2 10/10 (base 7 FAIL): 1.0 then 0.6 after done -> 422, ledger unchanged; 0 + 0.500001 -> 422 and the 0 entry not booked; 0.5 to exactly 1.5 -> booked; a replay -> booked 0; 30 x 1.5 -> 0 booked; complete 0.8 + 0.8 and fail 1.6 -> 422, job still leased, no row; a repeated ref counted once -> 200"
+      },
+      {
+        "finding": "SECURITY I3",
+        "file": "app/worker/providers/api.js",
+        "place": ":107-143 spendOf; :145-158 outcomeOf",
+        "what": "an answer whose id is not a text or is empty -> {ok: false, category: invalid_output, spend: []}; never a ref 'msg:' alone",
+        "proof": "<scratch>/../m2work-03/attacks/abort.mjs: the answer without id -> spend [] (base ref 'msg:'); fix-worker I3: no id, '', 7, null -> invalid_output with no entry; an id -> one entry msg:msg_01abc (base: 4 FAIL, ok with ref 'msg:')"
+      },
+      {
+        "finding": "design section",
+        "file": "docs/design/M2WORK-queue-worker.md",
+        "place": "the new section 'Changes after the reviews (step 05a), 2026-11-29' before 'Changes of pass 3'",
+        "what": "each finding -> the code change (file) -> the test TEST-DESIGNER adds or changes; no other part of the design edited",
+        "proof": "git diff --stat docs/design/M2WORK-queue-worker.md: one inserted block"
+      }
+    ],
+    "self_check": [
+      "fresh clone: git clone -q -c core.autocrlf=false of the repository into <scratch>/sai at 978d0a0; cd app && npm ci --no-audit --no-fund -> added 110 packages; node -v -> v22.23.4 (Node 22 first on PATH); a second clone <scratch>/base/sai (the base, files of app/worker checked equal to git show HEAD by sha256) with npm ci for the before runs",
+      "the edited files of the working tree copied into <scratch>/sai by <scratch>/sync.sh (git status of the clone lists exactly the 15 changed files and the new spend.js)",
+      "before (unchanged clone), <scratch>/before/: rev-loop.out 'T1 exit 4 claims 7 health probes 6 contact_lost lines 6 contact_back lines 6'; 'T2 ... ms from the stop to the exit 60000'; 'T3 ... virtual s from the stop to the exit 165 fail calls 6'; loop-attack.out 'FAIL spendLeak: unbooked files hold no customer text or token ... \"note\": \"PLANTED-LOOP-IDEA-9090\"', probes 14, ok 13, fail 1; worker-attack.out 'INFO a group-readable (0640) token file is accepted'; server-attack.out 'INFO residual O18: ... booked 30 more entries; ... ledger sum 45.020000 USD', 'INFO 700 unknown-token requests from one address: 0 answered 429'; abort.out 'ref \"msg:\"'",
+      "after (fixed clone), <scratch>/final/rev-loop.out: 'T1 exit 4 claims 7 health probes 0 contact_lost lines 0 contact_back lines 0'; 'T2 exit 0 ms from the stop to the exit 0 sleeps []'; 'T3 exit 0 virtual s from the stop to the exit 100 fail calls 1 first fail at s 100 last fail at s 100 events [start, stopping, claimed, backoff:db_unavailable, unbooked_kept:unposted, exit]'",
+      "after, <scratch>/after/: loop-attack.out 'OK spendLeak: unbooked files hold no customer text or token', probes 14, ok 14, fail 0; worker-attack.out 'INFO a group-readable (0640) token file is refused: sai-worker: refused: token file: ...', probes 54, ok 54 (exit 13 before and after: an unsettled top-level await of the probe script itself); server-attack.out 'booked 0 more entries; ledger sum 0.020000 USD', '700 unknown-token requests from one address: 700 answered 429', probes 92, ok 88, fail 4 (the 3 own-oracle errors of step 03, unchanged, and 'revoked worker mid-lease -> the same 401' now 429 because the script sent more than 60 unknown or revoked tokens from one address in one window before it: the intended limit of F2, issue I1); abort.out 'answer without id -> []'",
+      "own trials, <scratch>/trials/*.mjs, outputs <scratch>/final and <scratch>/before: fix-loop.mjs ALL OK 9/9 (base: F2-a, F2-c, F3-a, F3-b FAIL, F3-c never ends in the virtual clock); fix-server.mjs ALL OK 25/25 (base: 4 F2, 7 I2 FAIL, R1 throws); fix-worker.mjs ALL OK 21/21 (base 15 FAIL); fix-guard.mjs ALL OK 18/18 (base 13 FAIL), run by the sh of Git for Windows with MSYS_NO_PATHCONV=1 and the /tmp form of the work folder (pwd -P of sh names it so)",
+      "the developers' trials on the fixed clone, <scratch>/final: trial-db 54 ok ALL OK; trial-app 173 ok ALL OK; trial-loop 22 ok ALL OK; trial-units ALL OK (110); trial-guard 20 ok, 1 FAIL: WG-4 asserts /^\\d{8}T\\d{6}Z$/ for the quarantine folder, the intentionally changed form of F3 (all five moves and log lines correct); the same trial with only that regex changed to /^\\d{8}T\\d{6}Z-\\d+$/ (<scratch>/trials/trial-guard-stamp-pid.mjs) -> ALL OK (21)",
+      "cd app (fixed clone): npx prettier --check . -> exit 0 (after prettier --write of claude-guard.js and contract.js, copied back); npx eslint . --max-warnings 0 -> exit 0; npx tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> check-public: app/public is clean (0); node scripts/vendored.js -> vendored: 1 file matches its source (0)",
+      "line ends: grep of a CR over every changed and new file of the working tree -> none; secret search of git diff -- app (sk-ant-, swk_ with 20+ signs, ghp_, AKIA, BEGIN) -> empty",
+      "scope: git status --short of the repository -> only the 14 app files, app/public/shared/ai/spend.js, docs/design/M2WORK-queue-worker.md and this handoff; no test file, no tools/ file; not run by the rules of this PC: npm run check, cd app && npm run, node --test, e2e, Docker",
+      "cd tools && npm run -s traces -> exit 0; npm run -s handoffs-check -> exit 0 (run after this result was written)"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "tests of intentionally changed behaviour",
+        "text": "(a) the developer trial trial-guard WG-4 and design WG-4 assert quarantine/<UTC>/ (^\\d{8}T\\d{6}Z$): now quarantine/<UTC stamp>-<pid>/ (SECURITY F3). (b) WA-1 and security-invariants row 23 (one 401 for unknown and revoked tokens) hold within 60 such tokens per address and minute; past it both answer the same 429 rate_limited (a missing or malformed token stays 401): the step-03 probe 'revoked worker mid-lease -> the same 401' turned 429 only because its script had sent more than 60 unknown or revoked tokens from one address in the same window (SECURITY F2). WA-3's clause 'a request with an unknown token stores no count' now reads: no worker count, one count of the address limit worker_unknown. (c) checkSpend(entries, { worker }) checks only the form: JOB-19 'above the cap' and any case that calls checkSpend with capUsd move to the total rule (SECURITY I2). (d) WLS-1's 'after 60 s without a successful answer' reads 'after 60 s of failing requests' (REVIEWER 2). (e) WSC-1's 'mode 0644' row stays refused, now with the line 'gives a permission to its group or others'. Each new expected behaviour is in the design section of step 05a."
+      },
+      {
+        "id": "I2",
+        "kind": "FOR_ORCH",
+        "text": "Two choices of mine inside Addition 7 that it does not fix in numbers: the limit of unknown worker tokens is 60 a minute per address (rate-limit.js worker_unknown); and verifyGuard checks that logs/, guard.log and quarantine/ belong to the owner of bin/ (the worker's user, checked by the install) instead of a new uid argument, so its signature verifyGuard(fs, home, sha256) of design 4.10.1 stays. STOP_GRACE_MS stays 100 s; the bound below 120 s comes from no retry after the stop and no heartbeat in the last 15 s of the grace."
+      },
+      {
+        "id": "I3",
+        "kind": "FOR_ORCH (residual)",
+        "text": "SECURITY I3: an answer without a message id is invalid_output with no spend entry, so its usage is not booked (like an answer without usage, design section 5). It costs nothing while no real model call is made (G2, G6); name it with the other residuals until M5."
+      },
+      {
+        "id": "I4",
+        "kind": "FOR_ORCH",
+        "text": "The new section of the design supersedes, without rewriting them (write set), these older texts: 4.6.2 S8 'a plain read' (now for update) and the О18 per-entry cap (decisions/0142 Addition 7), 4.10.3 'mode & 0o004', 4.10.4 step (3) 'no successful contact', 4.10.5 'quarantine/<UTC stamp>/' and the verifyGuard sentence, 7.2 WPA-7 'x-api-key'. docs/security-invariants.md row 23 may need the words 'within the per-address limit' (DOC-UPDATER; not in this write set)."
+      },
+      {
+        "id": "I5",
+        "kind": "note",
+        "text": "In-process app.request without an env gives no client address: every such request counts under the address key 'unknown' of worker_unknown, so a test that sends more than 60 unknown or revoked tokens in one window of the injected clock sees 429 (pass a clientIp env or move the clock). The compose network is proved only by a YAML parse here (yaml 2.8.1); the CI step 'Validate the worker service' runs docker compose config on it."
+      }
+    ],
+    "for_test_designer": [
+      "REVIEWER 1 / JOB-6: a planted registry holding build WITH payload and result shapes (the validators now read the registry's shapes; a registry without them makes complete throw): enqueue a build payload, claim it with an api worker, a refused result -> 422 invalid_output, a good one -> 200 done; with the default registry enqueue of build -> TypeError",
+      "REVIEWER 2 / WLS-1, WLS-2: claims answered 204 with Sai-Next-Poll-Ms 60000 for 20 minutes -> no /api/health, no contact_lost; STOP standing 10 minutes -> no request, no contact_lost; a 503 outage -> contact_lost once, the first probe >= 60 s after the first failure, contact_back on 200; the abort of a running job >= 150 s after the first failing heartbeat",
+      "REVIEWER 3 / WL-4 or WLS: with an injected clock and every request taking 15 s: SIGTERM while a claim answers 204 with 60000 -> exit 0 right after it; SIGTERM during a job whose heartbeats and fail answer 503 -> exactly one fail, exit 0 under 120 s after the stop, the spend in logs/unbooked-...json with reason unposted; SIGTERM then a 429 on complete -> one complete, exit 0, spend in the file",
+      "REVIEWER 5: pin APP_CODES of worker/client.js deep-equal to WORKER_CODES of server/http/errors.js and POLL_HEADER of worker/client.js equal to the one of server/routes/worker.js; spendEntryRule of public/shared/ai/spend.js on one literal table of good and bad entries (both sides now use it)",
+      "REVIEWER 6: an outcome with stopWorker -> exit 4, the exit line code key_refused; WLG-1's closed code list gains key_refused",
+      "SECURITY F1 / WLG-1 or WLS-7: an injected provider whose spend entry has an extra key and planted texts in model and tokens -> the unbooked entry has exactly ref, mode, model, usd, accounted, tokens, model null, no planted text",
+      "SECURITY F2 / WA: 60 unknown tokens from one address -> 60 x the one 401 (byte-equal to a missing token); the 61st and a revoked token -> 429 rate_limited with Retry-After; another address and a malformed token -> 401; a live worker of that address -> 2xx; the next window -> 401; rate_limits count of the address stays 60; WA-3's last clause changed (I1 b); keep WA-1 under 60 unknown or revoked tokens per address and window",
+      "SECURITY F3 / WG-4, WG-5: quarantine/<UTC stamp>-<pid>/<depth>/ (^\\d{8}T\\d{6}Z-\\d+$); verifyGuard -> guard_tampered for: a link at logs/, at quarantine/, at logs/guard.log; guard.log a folder; another owner of logs/, quarantine/, guard.log; logs/ 0777; quarantine/ 0755; logs/ removed; a file at quarantine; files of the worker in logs/ and folders in quarantine/ pass; two guard runs in one second keep both quarantined copies; mkdir of an existing quarantine folder and mv -n onto an existing target refuse",
+      "SECURITY F4 / WI-1, WI-2: the worker service has networks: [worker-net], the top-level networks holds worker-net, no other service names it; a damaged copy without it is red",
+      "SECURITY F5 / WSC-1: token files of mode 0640, 0604, 0660, 0620, 0602 and a key file of 0640 refused with no request; 0600 and 0400 pass; a token or key file under SAI_WORKER_HOME (also a trailing slash on the home, a ./ part, the home itself, deeper folders) -> the config refusal '<NAME> must not lie under SAI_WORKER_HOME; ...'; a sibling <home>-secrets/ accepted",
+      "SECURITY I2 / JOB-19: the cap on the job's total: complete 1.0 on cap 1.5 -> 200; after done 0.6 -> 422 and ledger unchanged; 0 + 0.500001 -> 422 and the 0 entry not booked; 0.5 to exactly the cap -> booked; a replay -> booked 0 (not counted); 30 x 1.5 after done -> none booked; complete 0.8 + 0.8 and fail 1.6 -> 422 with the job still leased and no row; a ref repeated in one body counted once; a concurrent pair of posts of one job (pg) cannot pass the cap together (S8 now locks the row)",
+      "SECURITY I3 / WPA: answers with no id, an empty id, a number, null -> invalid_output and no spend entry; an answer with an id -> one entry msg:<id>",
+      "SECURITY I1: the security-invariants rows 20-24 name the test files of step 5; TABLES of app/test/fixtures/auth.js gains workers, jobs, spend_ledger",
+      "Addition 6 I2 / WPA-7: assert Authorization: Bearer <key> and no X-Api-Key header"
+    ],
+    "artifacts_out": [
+      "app/compose.yaml",
+      "app/public/shared/ai/spend.js",
+      "app/server/app.js",
+      "app/server/db/job-store.js",
+      "app/server/http/rate-limit.js",
+      "app/server/http/worker-mw.js",
+      "app/server/services/jobs.js",
+      "app/server/services/workers.js",
+      "app/worker/config.js",
+      "app/worker/guard/claude-guard.js",
+      "app/worker/log.js",
+      "app/worker/loop.js",
+      "app/worker/providers/api.js",
+      "app/worker/providers/contract.js",
+      "app/worker/start-checks.js",
+      "docs/design/M2WORK-queue-worker.md"
+    ]
+  }
+}

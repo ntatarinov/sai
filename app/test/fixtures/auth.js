@@ -18,13 +18,17 @@ export const ORIGIN = "http://127.0.0.1:1";
 export const HTTPS_ORIGIN = "https://sai.example";
 export const PREVIEW = "http://localhost:1";
 
-/** Every table of 0001, 0002 and 0003, in name order (guard row G21 of the code design M2PROJ). */
+/**
+ * Every table of 0001 to 0004, in name order (guard row G21 of the code design M2PROJ; guard row G14 of the code
+ * design M2WORK: jobs, spend_ledger and workers of 0004).
+ */
 export const TABLES = Object.freeze([
   "audit_log",
   "auth_sessions",
   "deletion_requests",
   "idea_versions",
   "invites",
+  "jobs",
   "login_delays",
   "login_failures",
   "org_members",
@@ -35,8 +39,10 @@ export const TABLES = Object.freeze([
   "rate_limits",
   "reauth_tokens",
   "schema_migrations",
+  "spend_ledger",
   "user_consents",
   "users",
+  "workers",
 ]);
 
 /** The planted identity of the platform admin made by setup. */
@@ -259,9 +265,10 @@ export function sameText(status, text, headers) {
  * `setupTokenHash` (default the hash of `h.setupToken`; null leaves it unset), `pepper`, `clock` start (ms),
  * `random` (the cleanup source; default never), `txDeadlineMs`, `wrap(raw)` (the adapter the app is given,
  * built around the PGlite adapter), `routeTable`, `demo`, `auth` (more of deps.auth: the G7 gate
- * `personalDataGate` and the planted `consentTexts`, REQ-116).
+ * `personalDataGate` and the planted `consentTexts`, REQ-116), `jobs` (deps.jobs of the worker routes, REQ-118:
+ * a planted kind registry and the ALLOW_FAKE flag; guard row G14 of the code design M2WORK).
  * @param {import("node:test").TestContext} t
- * @param {{ origin?: string, hasher?: ReturnType<typeof fastHasher>, setupTokenHash?: string | null, pepper?: Buffer, clock?: number, random?: () => number, txDeadlineMs?: number, wrap?: (raw: any) => any, routeTable?: any, demo?: any, auth?: { personalDataGate?: "owner_only" | "invited", consentTexts?: Record<string, Record<string, string>> } }} [o]
+ * @param {{ origin?: string, hasher?: ReturnType<typeof fastHasher>, setupTokenHash?: string | null, pepper?: Buffer, clock?: number, random?: () => number, txDeadlineMs?: number, wrap?: (raw: any) => any, routeTable?: any, demo?: any, auth?: { personalDataGate?: "owner_only" | "invited", consentTexts?: Record<string, Record<string, string>> }, jobs?: { kinds?: any, allowFake?: boolean } }} [o]
  */
 export async function authHarness(t, o = {}) {
   const db = await authDb();
@@ -294,6 +301,7 @@ export async function authHarness(t, o = {}) {
     log: (e) => logs.push(e),
     demo: o.demo,
     routeTable: o.routeTable,
+    jobs: o.jobs,
     auth: {
       pepper,
       setupTokenHash:

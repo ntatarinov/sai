@@ -1,0 +1,53 @@
+{
+  "handoff_id": "step05c-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "05c",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-FIXER",
+  "file": "handoffs/M2WORK-20261129-01/step-05c-code-fixer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "decisions/0142 Addition 13 I1",
+      "handoffs/M2WORK-20261129-01/step-06-test-designer-server.json (I1: DBC-1 and DBC-2 of app/test/unit/db-calls.test.js are red because of BEARER.exec(header))",
+      "app/test/unit/db-calls.test.js (read how the guard decides; do NOT edit it)",
+      "app/server/http/worker-mw.js"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "app/server/http/worker-mw.js (one call only)",
+      "handoffs/M2WORK-20261129-01/step-05c-code-fixer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "CODE-FIXER: change only the one call in app/server/http/worker-mw.js that the guard DBC-1/2 reads as a database call (BEARER.exec(header)) so the guard is green without widening it: use the regex literal at the call or header.match(BEARER) — the same behaviour (non-global regex: match equals exec). Prove on a copy in <scratch> with a stand-in for node:test: DBC-1 and DBC-2 green, the bearer forms of the security review (missing, malformed, lowercase, extra spaces, Basic, cookie-only) still give the one 401 byte for byte, and the server lane's tests int/worker-auth.test.js and int/workers.test.js still green. prettier, eslint, tsc. traces 0, handoffs-check 0. result.status COMPLETED. Be very short. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T22:36:15Z",
+  "started_at": "2026-11-29T22:36:16Z",
+  "completed_at": "2026-11-29T22:39:44Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Changed the one call that the guard DBC-1/2 read as a database call: BEARER.exec(header) is now header.match(BEARER) in bearerOf. BEARER is a non-global regex, so match equals exec; behaviour is unchanged and the guard is not widened. DBC-1 and DBC-2 are green on a copy.",
+    "changes": [
+      "I1 (decisions/0142 Addition 13, DBC-1/DBC-2): app/server/http/worker-mw.js, function bearerOf, line 48: `BEARER.exec(header)` became `header.match(BEARER)`; nothing else in the file or the repository changed."
+    ],
+    "self_check": [
+      "Before, on a copy in <scratch> with the node:test stand-in: db-calls.test.js DBC-1 not ok, DBC-2 not ok, DBC-3 ok (pass 1, fail 2); worker-auth.test.js 5/5 ok; workers.test.js 5/5 ok.",
+      "After, same copy and stand-in: db-calls.test.js DBC-1, DBC-2, DBC-3 ok (3/3); worker-auth.test.js 5/5 ok (WA-1 holds the one 401 for no header, malformed, short, 44 signs, Basic, lower-case scheme, two spaces, unknown, revoked, cookie only); workers.test.js 5/5 ok.",
+      "Probe of bearerOf over 13 header forms (null, empty, malformed, short, 44 signs, Basic, lower-case bearer, two spaces, valid, trailing space, leading space, trailing newline, valid with - and _): output before and after the edit is byte for byte identical (cmp).",
+      "prettier --check on the file: all matched files use Prettier code style; eslint --max-warnings 0 on the file: clean; tsc --noEmit -p jsconfig.json: no errors.",
+      "Not run on this PC by rule (decisions/0110, 0127, 0129): npm run check, node --test, the test scripts, e2e."
+    ],
+    "issues": [],
+    "artifacts_out": [
+      "app/server/http/worker-mw.js"
+    ]
+  }
+}

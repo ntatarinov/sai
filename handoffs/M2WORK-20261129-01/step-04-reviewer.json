@@ -1,0 +1,160 @@
+{
+  "handoff_id": "step04-M2WORK-20261129-01",
+  "run_id": "M2WORK-20261129-01",
+  "workflow_id": "WF-02",
+  "step": "04",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M2WORK-20261129-01/step-04-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-118",
+      "REQ-119"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M2WORK-queue-worker.md (the design as gated, commit 7d66162)",
+      "decisions/0142 with Additions 1-6",
+      "docs/requirements.yaml REQ-118 and REQ-119",
+      "handoffs/M2WORK-20261129-01/step-02-backend-dev.json, step-02-frontend-dev-admin-workers.json, step-02b-backend-dev-worker.json (what was built, proved and the divergences)",
+      "the code: git diff base/M2WORK-20261129-01..bdc5aff -- app .github docs/security-invariants.md",
+      ".claude/agents/reviewer.md; docs/quality-bar.md; docs/anti-patterns.md"
+    ],
+    "base_tag": "base/M2WORK-20261129-01",
+    "write_set": [
+      "handoffs/M2WORK-20261129-01/step-04-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "SECURITY-REVIEWER step 03 reads the same diff"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 4, REVIEWER of task M2.4 at commit bdc5aff: read every changed file against the design and the criteria. Look for crutches and shortcuts, dead or duplicated code, a divergence from the design not recorded in decisions/0142, a criterion the code does not meet, error paths that leave state changed, unclear names, comments that lie, tests the design names that the code makes impossible to write, files outside the write sets, and texts on the page that a non-programmer would not understand. Repeat on a fresh clone in <scratch>: prettier, eslint, tsc over app/; the developers' main trials (reuse their scripts from <scratch>/../m2work-02b/trials and m2work-02w/trials, but read them critically). Also judge ORCH's open points: decisions/0142 Addition 6 I2 (how the key is passed to the SDK), I5 (services/jobs.js lines that call the validators without the injected registry), FRONTEND-DEV I1 (the table on a phone) and I6 (anyOf at the root of apiSchema). Numbered findings with severity, file and line, and the fix. PASS or FAIL. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-29T19:23:06Z",
+  "started_at": "2026-11-29T19:23:26Z",
+  "completed_at": "2026-11-29T19:39:37Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-11-29T19:38:49Z",
+    "verdict": "FAIL",
+    "summary": "WF-02 step 4, REVIEWER of task M2.4 at bdc5aff, read against docs/design/M2WORK-queue-worker.md (7d66162), decisions/0142 Additions 1-6 and REQ-118/REQ-119. Every changed file of git diff base/M2WORK-20261129-01..bdc5aff -- app .github docs/security-invariants.md was read (59 files). FAIL on four Medium findings (1-4); six Low remarks (5-10). The five questions: (1) cause, not symptom: the server side is sound: every worker write is the fenced UPDATE or a row lock followed by it in one transaction, refusals are thrown so the sweep rolls back too, content checks run before the first write, spend is idempotent by the key (job_id, ref) with the epoch stored; no error is swallowed (the unbooked-file write failure is logged by design). Two worker-loop defects are wrong behaviour, not hidden symptoms: the contact rule reads the app's own 60 s poll hint and a STOP pause as lost contact (finding 2), and a stop does not bound the run below the compose stop_grace_period, so a SIGKILL can land before the unbooked file is written (finding 3). (2) agreement with the record: the migration, grants, withWorker (one call, criterion 2 grep green), the pipeline T1/T2, the routes A1-A3/W1-W5, the spend rules (a)-(d), the error codes, the worker modules, Dockerfile.worker, the ignore allowlist, the compose service and the docker steps match the design; one known divergence stays open: services/jobs.js does not pass the injected kind registry to the validators (C2, Addition 5 I7, Addition 6 I5; finding 1); one comment states a contract the code does not keep (finding 4). (3) more than ordered: no file outside the three write sets; no test file and no tools/ file changed; the extra elements of the admin section are needed (the code row of the second factor) and named by FRONTEND-DEV; the board's error path of admin.js changed to keep loading the section (Low 10). (4) the bar: the erosion search over the changed files is empty (no skip, todo, eslint-disable, ts-ignore, || true, continue-on-error, set +e), no check step removed, no secret. (5) idioms: Node 22 ES modules, promises awaited, no shared request state, constant SQL with parameters, a timeout on every outbound call (15 s to the app, 120 s to the Messages API), the SDK without retries and with its own logger and a fixed level; rule code duplicated between worker and server (Low 5). ORCH's open points: Addition 6 I2 - correct: providers/api.js:253-261 passes the key as the SDK's apiKey; in the pinned 1.8.0 an explicit apiKey makes the client read no ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or profile, and the key is sent as Authorization: Bearer <key> (apiKeyAuth in node_modules/@anthropic-ai/sdk/client.js of the installed package), so the developer's stub reflects the real SDK; design 7.2 WPA-7's x-api-key is outdated and TEST-DESIGNER asserts the Authorization header. Addition 6 I5 - confirmed (finding 1). FRONTEND-DEV I1 - acceptable inside the write set, not a blocker; a rule in site.css is the cleaner form (Low 8). FRONTEND-DEV I6 - the claude-api skill lists anyOf among the supported JSON-schema keywords of structured outputs and states no rule about the root; unproven until the first real call (G2, G6), and validateResult re-checks every answer, so not a blocker (Low 9). Repeated on a fresh clone of bdc5aff in <scratch>/m2work-04 (npm ci, Node 22.23.4): prettier, eslint, tsc, check-public and vendored all exit 0; the developers' trials, read first (own oracles over app.request, PGlite and a local stub; no test runner), all green on my clone: trial-db 54 ok, trial-app 173 ok, trial-loop 22 ok, trial-units 110 ok, trial-guard 21 ok. My own trial <scratch>/m2work-04/trials/rev-loop.mjs (injected client, virtual clock) reproduces findings 2 and 3. For TEST-DESIGNER especially: WPA-7 on the Authorization header; a case where claims answer 204 with Sai-Next-Poll-Ms 60000 and there is no health probe and no contact_lost line (after finding 2 is fixed); a case where SIGTERM comes during a job whose fail keeps answering 503 and the run ends, with the unbooked file written, before 120 s; a case that completes a planted build job through the injected registry (finding 1); a pin of APP_CODES of worker/client.js equal to WORKER_CODES of server/http/errors.js; the two spend-entry rules of worker and server on one case table.",
+    "findings": [
+      {
+        "id": 1,
+        "severity": "Medium",
+        "blocking": true,
+        "place": "app/server/services/jobs.js:173 and :367 (complete destructures only { now, mac } at :358)",
+        "what": "enqueue calls validatePayload(kind, payload) and complete calls validateResult(job.kind, result) without the injected kind registry, while enqueue checks the kind against the injected one (:171) and claim leases by it. With a planted registry that holds build (design C2, the tests of REQ-118 c5), a claimed build job can never be completed (422 invalid_output) and a build payload can never be enqueued. Measured: validateResult('build', {}) and validatePayload('build', {}) with the default registry give {path:'$', rule:'kind'}; with a planted registry null. A divergence from design C2 ('claim, complete and enqueue use the injected one') and decisions/0142 Addition 5 I7 / Addition 6 I5; behaviour with the production registry unchanged.",
+        "fix": "validatePayload(kind, payload, kinds) at :173; complete takes { now, mac, jobs } and calls validateResult(job.kind, result, jobs.kinds) at :367. No other change."
+      },
+      {
+        "id": 2,
+        "severity": "Medium",
+        "blocking": true,
+        "place": "app/worker/loop.js:910-922 (with :354-365 and :932-938)",
+        "what": "The contact rule fires on the time since the last successful answer, not on failures. A healthy idle worker that obeys the app's own hint of 60 000 ms (POLL_SLEEP_MS after 10 idle minutes, C13), and a worker behind the STOP file (it sends no request at all), reach clock() - lastContact >= CONTACT_PAUSE_MS on the next turn: they log contact_lost, send a /api/health probe instead of the claim, log contact_back, then claim. Measured (<scratch>/m2work-04/trials/rev-loop.mjs, T1): 7 claims answered 204 with 60 000 give 6 health probes, 6 contact_lost and 6 contact_back lines, with no failed request at all. The owner's log then says every minute that contact was lost, which is false, and each idle poll costs two requests. The fail-safe of REQ-119 c3 and C18 is meant for an app that does not answer.",
+        "fix": "Base the pause on failures: keep the time of the first failed request since the last success and pause claims only while failures > 0 and that time is at least CONTACT_PAUSE_MS ago (the same base for CONTACT_ABORT_MS in runJob); the STOP file sends no request, so it never loses contact. At the least, CONTACT_PAUSE_MS must stay strictly above the longest poll wait. See issue I1."
+      },
+      {
+        "id": 3,
+        "severity": "Medium",
+        "blocking": true,
+        "place": "app/worker/loop.js:338-347 (pause), :593-622 (handBack, backoff), :37 (STOP_GRACE_MS), :970-977 (stop)",
+        "what": "After stop() (SIGTERM) a pause that starts later is not cut short (only the sleeps running at the moment of the stop are aborted), and the hand-back of the grace fail keeps retrying a 5xx or a missing answer until the contact pause. Measured (rev-loop.mjs): T2 - SIGTERM while a claim is in flight that answers 204 with 60 000: the worker exits 60 s after the stop; T3 - SIGTERM during a job, the app answering the fail with 503: fail sent at 100 s (the grace), retried up to 162 s, the pending spend written to the unbooked file and the exit at 165 s. The compose service gives stop_grace_period 120s, then SIGKILL: the unbooked file of a spend entry (real money in mode api) is never written, against decisions/0142 Addition 3 ('never drops the entry silently') and the comment of STOP_GRACE_MS ('so the fail is sent before the kill').",
+        "fix": "pause() returns at once while stopping; once stopping, handBack does not wait and retry on a backoff or a 429: it keeps the spend for the unbooked file and returns, so the run ends with the file written inside the grace; bound the whole stop path below stop_grace_period (STOP_GRACE_MS plus one request timeout of 15 s plus the file write, under 120 s). TEST-DESIGNER adds the T2 and T3 cases with the asserted time of the exit."
+      },
+      {
+        "id": 4,
+        "severity": "Medium",
+        "blocking": true,
+        "place": "app/worker/providers/contract.js:11-12",
+        "what": "The header comment says 'checkOutcome is the shape the conformance suite and the loop read before a hand-back'. The loop never calls checkOutcome (loop.js:787-795 checks only the frame; BACKEND-DEV issue I4 chose this so that the app answers 422). A comment that states a guard the code does not have misleads the next reader of a money path.",
+        "fix": "Write that checkOutcome is the shape the conformance suite reads, and that the loop hands back what the provider answered and the app re-validates it (as loop.js:787-788 already says)."
+      },
+      {
+        "id": 5,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/worker/providers/contract.js:97-129 and app/server/services/jobs.js:107-152; app/worker/client.js:11-27 and WORKER_CODES of app/server/http/errors.js; the literal 'Sai-Next-Poll-Ms' in app/server/app.js:244 and POLL_HEADER of app/server/routes/worker.js:24; KindRegistry typedefs in app/server/services/jobs.js:40-43 and app/public/shared/ai/schemas.js:110-114",
+        "what": "The spend-entry rule (keys, ref form, mode, model list, usd with 6 decimals, tokens) is written twice, once per side, with the same constants; the code list and the header name are copied; one registry has two typedefs. A later edit of one side drifts silently (AP-014).",
+        "fix": "Proposal outside this run's design: one pure spend-entry rule in public/shared/ai/ imported by both sides. Until then TEST-DESIGNER pins APP_CODES equal to WORKER_CODES and runs both spend rules on one case table; app.js reads POLL_HEADER from routes/worker.js."
+      },
+      {
+        "id": 6,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/worker/loop.js:849-850",
+        "what": "A Messages API 401 or 403 (stopWorker: the API key refused) ends the run with exit 4 and the log code token_refused, the code of the worker token: the owner would look at the wrong secret.",
+        "fix": "A closed own code such as key_refused in OWN_CODES of log.js for this exit line (exit 4 as the design says), or name the case in the owner's guide."
+      },
+      {
+        "id": 7,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/server/app.js:18-20 (header comment)",
+        "what": "'The worker routes take the worker pipeline ... before any other rule': the site gate, the body limit and the preview-host rule run before it (design 4.4.2).",
+        "fix": "'before the session pipeline (takesPipeline)'."
+      },
+      {
+        "id": 8,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/public/js/admin/admin.js:217-246 and :258-264 (FRONTEND-DEV I1)",
+        "what": "At the phone width the list is drawn a second way by matchMedia (one stacked cell per worker); on wide screens the header cells are centred and the rows have no separators. It works and stays in the write set; the stacked form by CSS would avoid the second drawing.",
+        "fix": "Later, with app/public/css/site.css in a write set: th left-aligned, cell padding, a row border, the stacked form by a media query; or judged at G21 on the UAT screens."
+      },
+      {
+        "id": 9,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/public/shared/ai/schemas.js:270-278 (FRONTEND-DEV I6)",
+        "what": "apiSchema('interview_turn') puts anyOf at the root of output_config.format.schema. The claude-api skill lists anyOf among the supported keywords and states no rule about the root; acceptance at the root is unproven until the first real call (G2, G6). validateResult re-checks every answer, so a refused schema is a failed request, never a bad stored result.",
+        "fix": "Keep; name it a residual of the first real run (G6) with the fallback FRONTEND-DEV named (one object, kind as an enum)."
+      },
+      {
+        "id": 10,
+        "severity": "Low",
+        "blocking": false,
+        "place": "app/public/js/admin/admin.js:344-356",
+        "what": "The board's error path changed: before, a failed GET /api/admin/requests returned at once; now it shows the error and goes on to load the workers. Needed so the new section loads, but outside the element list of 4.9 and not named in the FRONTEND-DEV report.",
+        "fix": "No change needed; recorded for the UAT of the admin page (an error of the board and one of the list both write #err, the second replaces the first)."
+      }
+    ],
+    "self_check": [
+      "fresh clone: git clone -q -c core.autocrlf=false of the Sai repository into <scratch>/m2work-04/sai; its HEAD is bdc5aff (main); a git switch --detach bdc5aff to the same commit was also run in that clone (a no-op; noted because the common rule 3 asks for a new clone rather than moving a copy)",
+      "Node first on PATH: node -v -> v22.23.4; cd app && npm ci --no-audit --no-fund -> added 110 packages",
+      "npx prettier --check . -> All matched files use Prettier code style! (exit 0); npx eslint . --max-warnings 0 -> exit 0; npx tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> check-public: app/public is clean (0); node scripts/vendored.js -> vendored: 1 file matches its source (0)",
+      "the developers' trials, read first, run on my clone (outputs in <scratch>/m2work-04/trials): trial-db.mjs -> 54 ok, ALL OK; trial-app.mjs -> 173 ok, ALL OK; trial-loop.mjs (createApp over HTTP on 127.0.0.1 port 0, PGlite, scripted provider) -> 22 ok, ALL OK; trial-units.mjs (local servers on 127.0.0.1 port 0, the Messages API stub, a planted test key) -> ALL OK (110); trial-guard.mjs (an in-memory POSIX tree, the script run by sh) -> ALL OK (21), once given the /tmp form of the work path (sh's pwd -P names the temporary folder under /tmp on this PC: an artefact of the PC, not of the code)",
+      "own trial <scratch>/m2work-04/trials/rev-loop.mjs (injected client, virtual clock) -> 'T1 exit 4 claims 7 health probes 6 contact_lost lines 6 contact_back lines 6'; 'T2 exit 0 ms from the stop to the exit 60000 sleeps [[1000000,60000]]'; 'T3 exit 0 virtual s from the stop to the exit 165 fail calls 6 first fail at s 100 last fail at s 162 events [start, stopping, claimed, backoff:db_unavailable x6, unbooked_kept:unposted, exit]'",
+      "node --input-type=module over public/shared/ai/schemas.js: validateResult('build', {}) default registry -> {\"path\":\"$\",\"rule\":\"kind\"}, planted registry -> null; validatePayload the same; grep -n of server/services/jobs.js -> 173 validatePayload(kind, payload), 367 validateResult(job.kind, result)",
+      "SDK 1.8.0 read in the installed node_modules/@anthropic-ai/sdk/client.js: an explicit apiKey -> the environment is not read for another credential; apiKeyAuth -> Authorization: Bearer <apiKey>",
+      "grep -rnE 'withWorker\\(' app/server -> server/db/tx.js:86 and server/services/workers.js:152 only; grep -rn child_process app/server -> 0 lines; grep -rnE 'if \\(code ===' app/worker -> 0; switchToTenant|withTenant|withPlatform over the six worker files -> 0",
+      "erosion search: grep -nE '\\.skip\\(|\\.todo\\(|todo|TODO|FIXME|eslint-disable|@ts-ignore|@ts-nocheck|\\|\\| true|continue-on-error|set \\+e' over the changed files of the diff (the lockfile left out) -> empty",
+      "scope: git diff --stat base/M2WORK-20261129-01..bdc5aff -- tools app/test/unit app/test/int app/test/pg app/test/e2e -> empty; git diff --stat 02fc31d..bdc5aff -- app/public app/server -> only app/public/shared/ai/schemas.js (the registry argument, inside the step-02b write set)",
+      "gh run list --workflow app.yml --limit 5 -> no run on bdc5aff (newest 46255001820, success on 6f80008): the CI proof of this commit is still to come",
+      "cd tools && npm run -s traces -> exit 0; npm run -s handoffs-check -> exit 0 (run after this result was written)"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "FOR_ORCH",
+        "text": "Finding 2 touches the reading of design C18 and REQ-119 c3 ('no successful contact for 60 s'). The literal reading (time since the last success) makes a healthy idle worker that obeys the app's 60 000 ms hint, and a worker behind STOP, read themselves as cut off. If the fix of CODE-FIXER (pause on failures, not on silence) counts as a change of the design, CODE-DESIGNER confirms it in one line; the criterion text needs no change."
+      },
+      {
+        "id": "I2",
+        "kind": "FOR_ORCH",
+        "text": "decisions/0142 Addition 6 I2 judged: the worker passes apiKey; the pinned SDK sends it as Authorization: Bearer, which the developer's stub reflects. TEST-DESIGNER writes WPA-7 on the Authorization header (design 7.2's x-api-key is outdated). No code change."
+      },
+      {
+        "id": "I3",
+        "kind": "FOR_ORCH",
+        "text": "Low 5 is a proposal outside this run's design (one shared spend-entry rule); ORCH decides whether it waits for a later task. Until then the equality pins named in the summary keep the two copies from drifting."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
