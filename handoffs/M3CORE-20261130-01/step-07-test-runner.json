@@ -1,0 +1,79 @@
+{
+  "handoff_id": "step07-M3CORE-20261130-01",
+  "run_id": "M3CORE-20261130-01",
+  "workflow_id": "WF-02",
+  "step": "07",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-RUNNER",
+  "file": "handoffs/M3CORE-20261130-01/step-07-test-runner.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "GitHub branch ci/m3core-4, snapshot 6934c33 (parent origin/main, tree of the work line 5df3d22): check.yml 47146720754 (attempt 1 red only at the e2e browser start timeout after 2369/2369 pass; attempt 2 green) and app.yml 47146720151 (read-only with gh)",
+      "the earlier snapshots ci/m3core-1 (4 document-guard reds, fixed), ci/m3core-2 and ci/m3core-3 (green)",
+      "decisions/0144 Additions 7, 8 and the bullets; .claude/agents/test-runner.md"
+    ],
+    "base_tag": "base/M3CORE-20261130-01",
+    "write_set": [
+      "handoffs/M3CORE-20261130-01/step-07-test-runner.json (result only)"
+    ],
+    "orch_check": {
+      "at": "2026-12-03T16:30:47Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "result read; gh run view 47146720754 -> success\t2; gh run view 47146720151 -> success; snapshot tree equals 5df3d22 (ORCH read both trees: 5733c681…); the browser-start timeout of attempt 1 is opened as a Low defect by DOC-UPDATER (I1)."
+    }
+  },
+  "task": {
+    "description": "WF-02 step 6, TEST-RUNNER: record the GitHub evidence of snapshot 4 (never run anything on this PC): every job of both runs and both attempts, the counts (tools 2369 with 0 fail/skipped/todo, the tools e2e counts, app unit/int/pg/e2e), the cause of attempt 1 (the browser start timeout) and that attempt 2 is green on the same commit; the snapshot tree equals 5df3d22's tree and its parent is origin/main; the app check job's duration against its 15-minute limit. Record the red history of snapshots 1-3 in one line each. PASS or FAIL. result.status COMPLETED. Be short. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T16:24:55Z",
+  "started_at": "2026-12-03T16:24:58Z",
+  "completed_at": "2026-12-03T16:30:51Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Nothing was run on this PC; every number is read from GitHub with gh (read-only). Snapshot 4 (ci/m3core-4, commit 6934c33) is green on both workflows. Tools check run 47146720754: attempt 1 went red only at the last stage (npm run e2e): START_TIMEOUT, the browser did not start in 20000 ms, after format, lint, traces, handoffs-check and all 2369/2369 tests had passed. Attempt 2 on the same commit is green: 2369/2369 tests, 0 fail, 0 skipped, 0 todo, and the browser tests 36/36 (picker 9, pixel-office 7, smoke 13, team-web 7), exit 0. App run 47146720151 (one attempt) is green in all 5 jobs: unit 243, integration 225, pg 39, e2e 18, all 0 fail, 0 skipped, 0 todo. The tree of 6934c33 equals the tree of 5df3d22 and its parent is origin/main. The app check job took 10 min 18 s of its 15-minute limit. The attempt-1 red is an infrastructure flake of the browser start, not a test failure; a defect for it is requested in issues I1.",
+    "findings": [
+      {
+        "id": "F1",
+        "place": "check.yml run 47146720754, attempt 1, job check (144396637647), stage npm run e2e (tools/test/e2e/run.js)",
+        "severity": "Medium",
+        "kind": "flaky infrastructure failure, not a test failure and not from this work",
+        "output": "2026-12-03T16:12:21Z  # tests 2369 / # pass 2369 / # fail 0 / # cancelled 0 / # skipped 0 / # todo 0 / # duration_ms 289543.779286\n2026-12-03T16:12:21Z  > sai-tools@0.1.0 e2e  > node test/e2e/run.js\n2026-12-03T16:12:41Z  e2e: error=START_TIMEOUT: the browser did not start in 20000 ms (no \"DevTools listening\" line on its stderr); it was killed\n2026-12-03T16:12:41Z  e2e: command=npm run e2e selection=all exit=1 duration_ms=20055\n2026-12-03T16:12:41Z  ##[error]Process completed with exit code 1.",
+        "evidence": [
+          "the same commit 6934c33, attempt 2 of the same run (job 144402398291): the whole npm run check passes, exit 0, the e2e stage prints browser=Chrome/158.0.8127.88 and exit=0 with 36 browser tests green (a repeat called again separately, quality-bar section 6, item 4)",
+          "git diff --stat origin/main 6934c33 -- tools/test/e2e/kit tools/test/e2e/run.js tools/package.json .github/workflows/check.yml -> empty: the work did not touch the browser runner, its kit, the check composition or the workflow",
+          "the error is printed before any browser test started (20055 ms, no browser output), so no test of the work was running",
+          "snapshots 2 and 3 (other commits, same e2e stage) are green on the first attempt"
+        ],
+        "fix": "none in the work; ORCH opens a defect for the flake (issues I1). The red was not re-run until green by this role: attempt 2 was the one re-run, made by ORCH, and it is recorded here with attempt 1's output."
+      }
+    ],
+    "self_check": [
+      "Environment: node -v -> v22.x (Node 22 first on PATH). Nothing from the check, test or e2e commands was run on this PC; the records were read with gh run view --log and gh api (read-only).",
+      "Snapshot: git rev-parse 6934c33^{tree} 5df3d22^{tree} -> the same tree id 5733c681d949879e29b4017bc8735d8973171ad3; git rev-parse 6934c33^ origin/main -> the same commit 56387b5f3d7576b28002fa935a246efefa939d19; git ls-remote shows ci/m3core-4 at 6934c3344a1401c7e988a919d0a056c9d8302a53; git diff --stat 6934c33 5df3d22 is empty.",
+      "check.yml run 47146720754 (workflow check, head 6934c33), one job check: attempt 1 started 2026-12-03T16:07:02Z, completed 16:12:44Z, failure (e2e START_TIMEOUT, see F1); attempt 2 started 16:15:02Z, completed 16:24:16Z (9 min 14 s), success. Attempt 2 stages in order: format:check, lint, traces, handoffs-check, test (starts 16:15:47Z), e2e (16:20:25Z to 16:24:11Z, exit=0, duration_ms=226254). Attempt 2 test summary: # tests 2369, # suites 0, # pass 2369, # fail 0, # cancelled 0, # skipped 0, # todo 0, # duration_ms 278288. Attempt 1 test summary: the same 2369/2369, 0 fail, 0 skipped, 0 todo, duration_ms 289543. Attempt 2 e2e per file: picker 9 pass, pixel-office 7 pass, smoke 13 pass, team-web 7 pass; each 0 fail, 0 skipped, 0 todo (total 36).",
+      "app.yml run 47146720151 (workflow app, head 6934c33), attempt 1, success, 2026-12-03T16:06:58Z to 16:17:21Z. Jobs: check success 16:07:02Z to 16:17:20Z (10 min 18 s; timeout-minutes 15 in the workflow; its unit step test:unit # tests 243, # pass 243, # fail 0, # skipped 0, # todo 0, and test:int # tests 225, # pass 225, # fail 0, # skipped 0, # todo 0, duration_ms 540944; the audit of production dependencies step ran and passed); pg success 16:07:02Z to 16:07:52Z (# tests 39, # pass 39, # fail 0, # skipped 0, # todo 0); e2e success 16:07:02Z to 16:16:07Z (# tests 18, # pass 18, # fail 0, # skipped 0, # todo 0, duration_ms 522039); migration-rehearsal success 16:07:02Z to 16:07:34Z; docker success 16:07:02Z to 16:07:47Z.",
+      "Red history, one line each: ci/m3core-1 (7448966): check run 47124263324 red, 2364 tests, 2360 pass, 4 fail - the four document guards (the root PLAN.md rule of REQ-103 criterion 3, the rule self-test CD-10, the PLT-15 README rights phrase, the RB-17 amendment notes), fixed by step 05a; app run 47124263289 green. ci/m3core-2 (93b824a): check run 47128184731 green, 2364/2364, app run 47128184899 green. ci/m3core-3 (084da90): check run 47136844547 green, 2369/2369 (the flaky WA-1 parallel tests fixed in step 06e), app run 47136844372 green.",
+      "The test counts of the tools check match the expectation of decisions/0144: 2369 tests, 0 fail, 0 skipped, 0 todo (Q6: nothing skipped).",
+      "Search for the names of other projects and computer paths -> empty (npm run -s traces, code 0, run at the end; see the last line).",
+      "At the end: cd tools && npm run -s traces -> code 0 (3405 files checked, 0 traces, 95 binary files skipped); npm run -s handoffs-check -> code 0 (1809 files checked, 0 violations, 110 of 110 exceptions used). The handoff stays PENDING with the result filled, as the task requires."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "FLAKY",
+        "severity": "Medium",
+        "text": "The browser start of the e2e stage timed out once (START_TIMEOUT, 20000 ms, no DevTools line) on a GitHub runner in check.yml run 47146720754 attempt 1; attempt 2 on the same commit passed. ORCH opens a defect and tells the owner (decisions/0079, item 2). The cause is not established: the saved output is attempt 1's log of job 144396637647 (kept outside the project, <scratch>), the time is 2026-12-03T16:12:21Z to 16:12:41Z, and the only parallel work was the app.yml run 47146720151 of the same commit on other runners. Not from the changes of this work (see F1 evidence)."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

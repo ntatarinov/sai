@@ -250,7 +250,7 @@ The data folder is `~/.sai-team`; another folder is set by the variable `SAI_TEA
 
 - `events.jsonl` — the event journal, the only truth about the project;
 - `files/` — result files (written only by the core);
-- `work/` — the working folder of the executor: the agent writes into it, the core only reads it; its content is not masked (these are the agent's drafts in a 0700 folder), and a file from `work/` gets into a result only through the core, byte-exact when it holds no secret (a file with a secret is not accepted);
+- `work/` — the working folder of the executor: the agent writes into it, the core only reads it (except the site files that the `scripted` executor writes into `work/site/` under the software profile, section «Sai Team — executors»); its content is not masked (these are the agent's drafts in a 0700 folder), and a file from `work/` gets into a result only through the core, byte-exact when it holds no secret (a file with a secret is not accepted);
 - `scenario.json` — only in test projects (the executor `scripted`): a byte-for-byte copy of the scenario file;
 - `writer.lock` — the lock of the writer, present while the right to write is taken.
 
@@ -359,7 +359,7 @@ The settings of a build (REQ-125; each one unset keeps the behaviour above, byte
 
 - `SAI_TEAM_ROLE_PROFILE` — `business` (by default) or `software`, the profile of the roles (section «Tools of the roles under SAI_TEAM_ROLE_PROFILE=software»);
 - `SAI_TEAM_BARE` — `1` adds `--bare` to every run of `claude-cli` and gives the process four constants `DISABLE_AUTOUPDATER`, `DISABLE_TELEMETRY`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`, each `1` (never copied from the environment); `0` or not set — neither;
-- `SAI_TEAM_AUTH` — `subscription` (by default: no credential in the process, the login of Claude Code) or `api-key`; `SAI_TEAM_BARE=1` with `subscription` is refused, so a bare run never falls back to the subscription login;
+- `SAI_TEAM_AUTH` — `subscription` (by default: no credential in the process, the login of Claude Code) or `api-key`; `SAI_TEAM_BARE=1` with `subscription` is refused, so a bare run never falls back to the subscription login; the `oauth-token` mode of the plan is not in V1 (decisions/0143 Addition 2);
 - `SAI_TEAM_ANTHROPIC_API_KEY` — the key of the `api-key` mode, 1 to 1 024 printable ASCII characters without spaces; it reaches only the Claude Code process, as `ANTHROPIC_API_KEY`, read at the moment of the start (never kept in the settings, a file, a log or a message); with `subscription` it is ignored;
 - `SAI_TEAM_MODEL` — adds `--model <name>`: 1 to 100 characters of Latin letters, digits, `.`, `_` and `-`, starting with a letter (it can never be read as a flag);
 - `SAI_TEAM_CLAUDE_VERSION` — the pin of the Claude Code CLI, exactly `x.y.z`: before the first process of a `start`, `resume` or `run-task` of a `claude-cli` project, and before any event of it, one process `<SAI_TEAM_CLAUDE_BIN> --version` runs in `work/` of the project, without a credential, for at most 5 s and 4 096 bytes of output (the conditions of real runs are checked first, so nothing starts without `SAI_TEAM_REAL_RUNS=1`); its first word must equal the pin. Otherwise `E_CONFIG` naming the variable, nothing written; the output is never kept or shown.
@@ -523,6 +523,8 @@ From the folder `tools/` (the ids in the examples are made up):
 The exit codes are the same: 0 — success; 1 — a refusal (for example, `E_NOT_STARTABLE`, `E_ENGINE_RUNNING`, `E_ALREADY_RUNNING`, `E_STOPPED`, `E_OPEN_QUESTION`, `E_BUDGET_NEEDED`, `E_BUDGET_LOW`, `E_CHANNEL_TIMEOUT`, `E_CHANNEL_UNCONFIRMED`); 2 — wrong arguments (`E_USAGE`, for example `--parallel: число 1, 2 или 3` (the number 1, 2 or 3)); 3 — an internal error.
 
 ### A host process
+
+The one-shot structured call `runStructured` of the plan is not in V1: the barrel does not export it, and the interview and ТЗ jobs go through the worker provider instead (decisions/0136 О2).
 
 A program that runs the engine in its own process (the build worker of REQ-124) imports the core through one file, `tools/src/team/index.js`: `createProject`, `createEngine`, `readEvents`, `readProject`, `ROLES`, `publicRole`, `PHRASES`, `FAIL_DETAIL`, `maskSecrets` and `findSecrets`, nothing else; the import creates nothing and starts nothing. `createEngine(id, { env, mode, …, isAuthorized, onEvent })` takes two optional functions (REQ-125); without them the engine works exactly as above, and anything other than a function is an internal error. Both functions must be synchronous: the engine calls them inside its own writes and decides at once, so the promises below hold only for what a function does before it returns.
 
