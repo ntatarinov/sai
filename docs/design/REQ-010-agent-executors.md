@@ -45,6 +45,8 @@ scripted: `fs.readFileSync(путь, {flag: O_RDONLY|O_NOFOLLOW})`, без `open
 
 Редакция **r8** (действующая) — малая правка документа по итоговым воротам (`handoffs/PROD-20261006-01/step-46-code-design-validator.json`, L2, L3; правка — `handoffs/PROD-20261006-01/step-48-code-designer.json`, повторная проверка — `handoffs/PROD-20261006-01/step-50-code-design-validator.json`, PASS); формы, события, тексты, правила и код не менялись. Что изменено: п. 1 — в перечне файлов тестов указана группа `exec-group` (16 файлов `exec-*.test.js`); п. 5.4 — удалено устаревшее предложение о расхождении кода (I11 закрыт).
 
+**History pointer, 2026-12-03 (run `M3CORE-20261130-01`, step 10, DOC-UPDATER; REQ-125, the design `docs/design/M3CORE-team-core.md`, `decisions/0144`):** REQ-125 extended the executors; the text below stays as the record of the earlier version, and each place is marked `[history: …]`. (1) Settings and arguments (2, 5.2): `SAI_TEAM_BARE=1` adds `--bare` and `SAI_TEAM_MODEL` adds `--model <value>`, both right after `-p`; `SAI_TEAM_AUTH` is `subscription` (default) or `api-key`, `oauth-token` is not in V1; bare with subscription is refused (M3CORE 4.2, 4.3). (2) The child environment (5.3): unchanged without bare; with bare four constants `DISABLE_AUTOUPDATER`, `DISABLE_TELEMETRY`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY` are `1`, and in the api-key mode `SAI_TEAM_ANTHROPIC_API_KEY` reaches the child as `ANTHROPIC_API_KEY`; the parent's `ANTHROPIC_API_KEY` is never copied (M3CORE 4.3). (3) With `SAI_TEAM_CLAUDE_VERSION` a `--version` call runs once before the first task process (M3CORE 4.6). (4) The scenario form (6.2): under the software profile a scenario step may list site files, which the scripted executor writes into `work/site/` through the core's site writer (M3CORE 4.5, 4.11). (5) EX-51 (15.1, 14): the places of writing are six and `scripted.js` itself still writes nothing (the site files go through `files.js`); the role tools and prompts of the software profile are in M3CORE 4.4. The current text of the executors is `tools/README.md`, «## Sai Team — executors».
+
 ## 0. Проверенные факты (своими запусками)
 
 Каждый запуск — с ограничением времени (`perl -e 'alarm N; exec @ARGV' …`; на macOS нет `timeout`). Настоящий Claude Code
@@ -299,6 +301,8 @@ RunResult = {
 
 ### 5.2. Аргументы процесса
 
+[history: since REQ-125 `--bare` (with `SAI_TEAM_BARE=1`) and `--model <value>` (with `SAI_TEAM_MODEL`) may follow `-p`; with both unset the list below holds byte for byte; M3CORE 4.3]
+
 `buildArgs(request, config) → string[]` — чистая функция; порядок фиксирован:
 
 | # | Аргумент | Значение | Зачем |
@@ -326,6 +330,8 @@ RunResult = {
 собой без настоящего запуска не проверить — I4, UAT (критерий 14).
 
 ### 5.3. Процесс, окружение, ввод
+
+[history: since REQ-125 the child environment with bare also gets the four fixed constants, and in the api-key mode `ANTHROPIC_API_KEY` from `SAI_TEAM_ANTHROPIC_API_KEY`; without bare it is the allowlist below; M3CORE 4.3]
 
 - `spawn(config.claudeBin, args, { cwd: limits.work_dir, env: childEnv, stdio: ["pipe", "pipe", "pipe"], shell: false,
   detached: true, windowsHide: true })`. `shell: false` пишется явно (критерий 4); `detached: true` даёт процессу свою группу
@@ -460,6 +466,8 @@ WebFetch/WebSearch и неуспеха попытки (критерий 9).
 учитывается так же, как у claude-cli, и отказ `E_BUDGET_EXHAUSTED` даёт ту же строку `RUN_REFUSED` у вызывающего.
 
 ### 6.2. Форма сценария
+
+[history: since REQ-125 a scenario step may list site files, written into `work/site/` under the software profile only; M3CORE 4.5 and 4.11]
 
 ```
 Scenario = { version: 1, runs: ScenarioRun[] (1…200) }
@@ -893,6 +901,8 @@ Q11-разбор форм адреса: `[::1]` в правиле — по ан�
 «демонстрац» рядом со scripted (`grep` критерия 2).
 
 ## 14. Места записи REQ-010 (дополнение к п. 13 ядра)
+
+[history: since REQ-125 the places of writing are six (the site writer of `files.js`), and EX-51 counts six; `scripted.js` itself still has no call that writes; M3CORE 4.5 and section 8, guard row 3а]
 
 | № | Файл | Вызов | Что |
 |---|---|---|---|
