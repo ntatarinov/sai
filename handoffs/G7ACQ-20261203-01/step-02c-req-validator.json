@@ -1,0 +1,99 @@
+{
+  "handoff_id": "step02c-G7ACQ-20261203-01",
+  "run_id": "G7ACQ-20261203-01",
+  "workflow_id": "WF-01",
+  "step": "02c",
+  "from_agent": "ORCH",
+  "to_agent": "REQ-VALIDATOR",
+  "file": "handoffs/G7ACQ-20261203-01/step-02c-req-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-126"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/G7ACQ-20261203-01/step-02b-req-validator.json (your pass-2 FAIL: F8, Low F9) and step-02 (pass 1)",
+      "handoffs/G7ACQ-20261203-01/step-01c-req-analyst.json (the last rework, I1-I3)",
+      "decisions/0145, the last bullet (ORCH chose option (i))",
+      "docs/requirements.yaml REQ-126 (read whole), REQ-116 (micro-amendment, passed at pass 2)",
+      "app/ and app/test at HEAD (grants.sql, the orgs policies, migrate.test.js MG-6/MG-7 and swap cases, rls.test.js RLS-2/RLS-5, job-store.js claimOne)"
+    ],
+    "base_tag": "base/G7ACQ-20261203-01",
+    "rework_of": "handoffs/G7ACQ-20261203-01/step-02b-req-validator.json",
+    "write_set": [
+      "handoffs/G7ACQ-20261203-01/step-02c-req-validator.json (result only)"
+    ],
+    "orch_check": {
+      "at": "2026-12-03T19:01:07Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: requirements.yaml sha256 801ea1b9ca1b equals the validator's start and end hash; verdict PASS at pass 3 of 3; F10 and F11 are Low, non-blocking and go to the REQ-126 code design; no PENDING left in this step"
+    }
+  },
+  "task": {
+    "description": "WF-01 step 2, REQ-VALIDATOR pass 3 — the LAST (a FAIL stops the run and goes to the owner). Judge strictly but call blocking only what makes a correct build impossible or a criterion unverifiable; the rest is Low for the design. Check F8 and F9 are fixed as decisions/0145's last bullet says (option (i) only; the column grant in grants.sql, the restrictive policy in the migration; row 13 states truly what MG-6, RLS-5, MG-7 see and adds a column-privilege oracle red for a wider grant; criterion 11's four parts and the policy-drop control; the FOR UPDATE note on claimOne true — read the code), the extra fixes of I1, and that nothing that passed broke. PASS or FAIL. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T18:55:58Z",
+  "started_at": "2026-12-03T18:55:59Z",
+  "completed_at": "2026-12-03T19:01:08Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Pass 3 (the last) of the gate of REQ-126, read from the file (lines 20345-20781), not from the author's summary, against F8 and F9 of step-02b, the last bullet of decisions/0145 Addition 1, step-01c I1-I3, and app/ at HEAD afa2fbb (= base/G7ACQ-20261203-01). Verdict PASS: F8 and F9 are fixed, the extra fixes of I1 are true, nothing that passed broke; two non-blocking Low remarks for the code design (F10, F11). What changed: git diff --numstat base/G7ACQ-20261203-01 -- docs/requirements.yaml → 450 9; hunks: the REQ-116 micro-amendment and ORCH's two status lines as at pass 2, and @@ -20340,0 +20345,437 @@ (REQ-126). Lines 1-20344 hash ccf95754… as at pass 2; diff of the step-01b copy (sha256 0f0bea61…, the version pass 2 read) with the file → hunks 20345c … 20717-20725c only, all inside REQ-126. sha256 801ea1b9…f450 at start and end (equal to the author's), 0 CR. F8 fixed (option (i) only). Rule (c): the column grant `grant update (ai_allowed) on public.orgs to sai_app;` in the orgs block of grants.sql after the unchanged select-insert line, no other orgs privilege; a restrictive UPDATE policy to sai_app admitting only app.role platform in the migration; option (ii) is gone (grep of the block for (ii)/option/design picks/either means/both means/opens nothing more/a table grant → none; «trigger» only in lock 1). Checked against the code: grants.sql statements sit inside do-blocks, and grantsFindings splits each block on «;» after sqlCode, so the literal statement is exactly what MG-7 would see; MG-7's regex refuses a column list today, so admitting exactly that literal only in the orgs block is a real was → became, and the two new cases produce labels in the real format `block <table>: <statement>`. MG-6 grantsOf reads aclexplode(pg_class.relacl) and RLS-5 information_schema.role_table_grants — table privileges only — so «unchanged, red for a table-level UPDATE» is true. The new oracle (pg_attribute.attacl plus information_schema.column_privileges, which spreads table-level privileges over every column) is empty on the base (no column grant anywhere: MG-7 refuses column lists, no migration but 0001 holds a grant, 0001 holds only role and schema grants), so it fails there, and it turns red for `grant update (ai_allowed, name)` and for a table-level UPDATE; `revoke all on all tables` also removes column privileges, so «comes back by one migrate run» is testable. Both swap cases named (labels at migrate.test.js:586 and :607; each asserts only `found.includes(label)`), F9 fixed. RLS-2: the orgs `update orgs set id` stays 42501 by privilege, the row-security list [invites, projects, jobs] unchanged — true. RLS-1, MP-1 count policies > 0, jobs-pg.test.js:272 names only jobs/spend_ledger/workers — a second orgs policy breaks none. Criterion 11 against PostgreSQL semantics and the test harness: (1) any other column → 42501 by the column privilege, checked before row security, under every setting (the mark included, consistent with lock 1); (2) ai_allowed under tenant or worker settings → the restrictive USING is false, rows are skipped silently → 0 rows; (3) under platform both policies pass → 1 row, red on the base (grants.sql:18 select, insert only); (4) the control: pg tests switch with `set local role sai_app` inside a transaction (rls.test.js:311, :423, :539), so the owner (superuser) can drop the policy and then act as sai_app in one rolled-back transaction; without the restrictive policy orgs_tenant admits the own row → 1 row. «Policy missing or made permissive fails (2)» is true (a permissive policy is OR-ed with orgs_tenant). The deletion runs in the caller's platform transaction (services/orgs.js:357-358), so rule (f) keeps working; the admin switch runs under platform settings (db/tx.js withPlatform). The locking-read note is true: PostgreSQL applies UPDATE policies to SELECT … FOR UPDATE/SHARE; claimOne (job-store.js:49) is `update jobs … from orgs o … (select … from jobs j2 join orgs o2 … for update of j2 skip locked)`, so orgs is read with SELECT policies only and not locked; grep -rniE \"for (update|share)\" app/server → users, login_failures, login_delays, jobs, projects — none on orgs; foreign-key checks bypass row security; the M3IV design (REQ-122/123, built before this block) locks projects and interviews, not orgs (grep of docs/design/M3IV-*.md and decisions/0146). Extra fixes of I1: criterion 4 and lock 1 now clear the mark as the owner role (true: for sai_app the privilege refusal comes first, so the trigger would be untested otherwise); О2-О8 references point at decisions/0145 Addition 1, which holds those answers; О5's row is PROGRESS.md:276; row (17): grep -rlE \"insert into (public\\.)?(orgs|invites)\\b\" app/test → 13 files, every match `insert into orgs (` or `insert into invites (` (column lists). Each is a precision, no criterion weaker. Items: (а) PASSED — criterion 11 now has four concrete parts with a base-commit failure and a control; the oracle of row (13) is concrete and red on the base; no vague word (grep). (б) PASSED — F8, F9 closed; guards re-searched (role_table_grants/aclexplode/relacl/column_privileges/attacl/has_*_privilege only in migrate.test.js and rls.test.js; no orgs policy named; orgs updated in app/test only by fixtures/jobs.js as the owner role and RLS-2's set-id case). (в) PASSED — depends_on unchanged. (г) PASSED — one result. (д) PASSED — Q8 criteria 2, 7, 8, 11; Q7, Q10 as before; no lowering. (е) PASSED — original_request unchanged (no hunk in lines 20351-20365). The criteria's tests check code that does not exist yet; by decisions/0110 and 0129 no app test was run on this PC; the PostgreSQL behaviour named above is documented behaviour, not run here.",
+    "findings": [
+      {
+        "id": "F10",
+        "requirement": "REQ-126",
+        "item": "б",
+        "severity": "Low",
+        "blocks": false,
+        "place": "REQ-126 rule (c) and Files (the grant in grants.sql, the restrictive policy in the migration)",
+        "what": "grants.sql is applied after the migrations on every run and is independent of MIGRATIONS_DIR (app/server/db/migrate.js:33 «the rehearsal migrates a previous set with it»). A database built from an older prefix of the migrations (the rehearsal's database B, MG-6 (b)) that already has orgs therefore gets UPDATE (ai_allowed) for sai_app without the restrictive policy of the new migration, so in that state a tenant could change its own ai_allowed. Production cannot sit in that state: MIGRATIONS_DIR is refused with NODE_ENV=production (config.js:105) and a failed migration stops the run before the grants step (migrate.js). The block does not name this window.",
+        "needed": "The code design names the window and why it is harmless (test and rehearsal databases only, no app served there), or orders the means so it cannot arise; not a requirement change."
+      },
+      {
+        "id": "F11",
+        "requirement": "REQ-126",
+        "item": "а",
+        "severity": "Low",
+        "blocks": false,
+        "place": "REQ-126 criterion 11 (1)-(2), «the sha256 of all orgs rows equals the one before it»",
+        "what": "The role that reads «all orgs rows» is not named; read as sai_app under tenant settings, orgs_tenant shows only the own row, so the hash would not cover the other organisations.",
+        "needed": "The test design reads the hash as the owner role of the tables (as the fixtures do); a design note, not a requirement change."
+      }
+    ],
+    "self_check": [
+      "git log -1 --format=%h → afa2fbb; git rev-parse --short base/G7ACQ-20261203-01 → afa2fbb.",
+      "sha256sum docs/requirements.yaml at start → 801ea1b9ca1bfd4e11b7a17db3297bb8d0ba1de095cff537e26ca1a2ee7ef450; grep -c CR → 0; wc -l → 20781.",
+      "git status --short → M decisions/0145-…, M decisions/README.md, M docs/program/public-v1/PROGRESS.md, M docs/requirements.yaml, ?? decisions/0146-…, ?? docs/design/M3IV-interview-spec.md, ?? docs/design/M3IV-ui.md, ?? handoffs/G7ACQ-20261203-01/, ?? handoffs/M3IV-20261203-01/ (ORCH and the parallel run; nothing of this step).",
+      "git diff --numstat base/G7ACQ-20261203-01 -- docs/requirements.yaml → 450 9; hunks @@ -17400,0 +17401 @@, -17423, -17436, -17498, -17506,2, -17520,2, -19228, -19624, @@ -20340,0 +20345,437 @@.",
+      "head -n 20344 docs/requirements.yaml | sha256sum → ccf95754425d95fece622d681827823ce74d8a1581f5882fec264b8ed4f83b2c; the step-01b copy in <scratch> has sha256 0f0bea61…b0f0 (= pass 2's); diff copy file → 20345c, 20395-20396c, 20403-20405c, 20419-20430c, 20433c, 20436-20437c, 20442c, 20454-20455c, 20482-20484c, 20493c, 20497-20499c, 20537-20552c, 20575-20577c, 20648-20650c, 20717-20725c (REQ-126 only).",
+      "Read docs/requirements.yaml 20345-20781 (REQ-126 whole) and decisions/0145 Addition 1 (last bullet).",
+      "app/db/grants.sql: orgs block `grant select, insert on public.orgs to sai_app;` inside `do $$ begin if to_regclass('public.orgs') is not null then … end if; end $$;`; app/db/migrations/0002_identity.sql:189-193 orgs RLS enabled and forced, policy orgs_tenant FOR ALL to sai_app (own id or app.role platform/worker); 0001 grants only roles and schema.",
+      "app/test/int/migrate.test.js: :300-327 APP_GRANTS `orgs INSERT, SELECT`; :345 grantsOf aclexplode(c.relacl); :377 MG-6 revoke-all and rerun; :461 sqlCode; :478-545 grantsFindings (block regex, per-statement regex refusing a column list, label `block <table>: <st>`); :586 and :607 the two swap-case labels; :640-641 found.includes(label).",
+      "app/test/pg/rls.test.js: :71 RLS-1 policy count > 0; :311, :423, :539 `set local role sai_app`; :326-334 orgs writes (insert; update set id); :417-421 row-security list [invites, projects, jobs]; :575-611 RLS-5 role_table_grants. migrate-pg.test.js:109 MP-1 count > 0; jobs-pg.test.js:272 jobs/spend_ledger/workers only.",
+      "grep -rnE \"column_privileges|attacl|has_column_privilege|has_table_privilege\" app/test app/server tools/test → none (the oracle is new).",
+      "app/server/db/job-store.js:49 claimOne (update jobs … from orgs o … for update of j2 skip locked); grep -rniE \"for (update|share|no key|key share)\" app/server → users (auth-store.js:148, org-store.js:239), login_failures, login_delays, jobs (job-store.js:29, :88, :179), projects (project-store.js:55); none on orgs. grep -rniE \"update (public\\.)?orgs|orgs set\" app/server app/test → fixtures/jobs.js:203-206 (owner role) and rls.test.js:333 only.",
+      "grep -niE \"for (update|share|no key)|update orgs|orgs set|ai_allowed\" docs/design/M3IV-interview-spec.md docs/design/M3IV-ui.md decisions/0146-… → locks of the interview and project only, ai_allowed read; no lock or update of orgs.",
+      "app/server/db/migrate.js:33 grants file independent of MIGRATIONS_DIR; :108-143 a failed migration throws before the grants step; app/server/config.js:105 MIGRATIONS_DIR refused in production (F10).",
+      "app/server/services/orgs.js:357-358 deleteAccount «in the caller's one platform transaction»; app/server/db/tx.js withTenant/withPlatform/withWorker set app.role.",
+      "grep -rlE \"insert into (public\\.)?(orgs|invites)\\b\" app/test | wc -l → 13; grep -rhoE of the match plus 2 chars → 15 `insert into orgs (`, 5 `insert into invites (`.",
+      "docs/program/public-v1/PROGRESS.md:276 the «Plan amendments» row of decisions/0145 items 2-3 and Addition 1.",
+      "sed -n '20345,$p' docs/requirements.yaml | grep -noiE \"\\(ii\\)|option|design picks|either means|both means|opens nothing more|form the design|a table grant|trigger[^ ]*|if necessary|enough|convenient\" → only line 107 of the block (= 20451, lock 1 «a trigger or a constraint»).",
+      "No app test, npm run check, node --test or e2e run (decisions/0110, 0129); no git write; requirements.yaml not edited.",
+      "sha256sum docs/requirements.yaml at the end → 801ea1b9ca1bfd4e11b7a17db3297bb8d0ba1de095cff537e26ca1a2ee7ef450 (unchanged).",
+      "cd tools && npm run -s traces and npm run -s handoffs-check: run after this result was written; their output is in the final message to ORCH."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Pass 3 of 3: PASS. F10 and F11 are Low, for the code design of REQ-126 (after REQ-122 and REQ-123); no rework of the requirement is needed."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
