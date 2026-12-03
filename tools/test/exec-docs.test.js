@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { ROLES } from "../src/team/roles.js";
-import { TOOLS_DIR } from "./exec-helpers.js";
+import { TEAM_SRC, TOOLS_DIR } from "./exec-helpers.js";
 
 const README = fs.readFileSync(path.join(TOOLS_DIR, "README.md"), "utf8");
 const HEAD = "## Sai Team — executors";
@@ -124,4 +124,44 @@ test("EX-37 the section gives the real arguments and the real never-passed list"
     /sk-ant-|ghp_|AKIA[0-9A-Z]{8}/u,
     "a secret in the README",
   );
+});
+
+// REQ-125 criterion 14 (design M3CORE, B9, EXD-1): a setting the code reads and the
+// README does not name is a setting nobody can find.
+test("EXD-1 every SAI_TEAM_* name that tools/src/team reads appears in tools/README.md, SAI_TEAM_ROLE_PROFILE among them", () => {
+  const names = new Set();
+  const walk = (dir) => {
+    for (const name of fs.readdirSync(dir).sort()) {
+      const abs = path.join(dir, name);
+      if (fs.statSync(abs).isDirectory()) walk(abs);
+      else if (name.endsWith(".js")) {
+        for (const m of fs
+          .readFileSync(abs, "utf8")
+          .matchAll(/SAI_TEAM_[A-Z0-9_]*[A-Z0-9]/gu)) {
+          names.add(m[0]);
+        }
+      }
+    }
+  };
+  walk(TEAM_SRC);
+  for (const name of [
+    "SAI_TEAM_BARE",
+    "SAI_TEAM_AUTH",
+    "SAI_TEAM_ANTHROPIC_API_KEY",
+    "SAI_TEAM_MODEL",
+    "SAI_TEAM_CLAUDE_VERSION",
+    "SAI_TEAM_ROLE_PROFILE",
+  ]) {
+    assert.ok(names.has(name), `the code no longer reads ${name}`);
+  }
+  const missing = [...names].filter(
+    (name) =>
+      !new RegExp(`(^|[^A-Z0-9_])${name}([^A-Z0-9_]|$)`, "u").test(README),
+  );
+  assert.deepStrictEqual(
+    missing,
+    [],
+    "read by the code, missing in the README",
+  );
+  assert.ok(README.split("SAI_TEAM_ROLE_PROFILE").length - 1 >= 1);
 });

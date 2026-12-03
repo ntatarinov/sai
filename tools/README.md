@@ -262,9 +262,15 @@ The goal of the project, tasks, events, the conversation (messages `CHAT`), the 
 
 There is no derived state file: the state of a project is assembled by replaying `events.jsonl`. Results are not overwritten (`E_FILE_EXISTS`).
 
+### The time of events
+
+An event of the engine (source `ENGINE`) gets the time of the clock, or the time of the last event of the journal when the clock shows an earlier time (REQ-125, ISS-0065): a step of the clock back never refuses an event of the engine, and such an event can be ahead of the clock by at most that step. An event of the user or of an agent (`USER`, `AGENT`) keeps the rule of ±2 000 ms: more than 2 s earlier than the last event is refused with `E_TIME`. A journal that is read back is still checked strictly: an `ENGINE` line earlier than the one before it is refused (`E_TIME`, rule И11).
+
 ### One writer and "the project is busy"
 
 Exactly one process can write into a project — the writer. The right to write is the lock file `writer.lock` with the pid of the writer, created atomically. While the right is held by another live process (not the engine — with a running engine, commands go through its channel, see "Sai Team — the engine"), any write command (`say` and the commands of REQ-010) is refused with `E_PROJECT_BUSY: Проект занят другим процессом (pid N)` (the project is busy with another process) and exit code 1, and the project files do not change. The read commands do not take the lock and always work. A lock whose process no longer exists (an emergency stop) is stale: the next writer removes it and records an event about it.
+
+The lock holds the pid, the time it was taken, `instance` — a random value made once per process and kept only in its memory — and `host`, the name of the computer (REQ-125). A lock with the pid of this process but another `instance` (a container restarted with the same pid on the same folder) is stale too and is taken with one event about it; a lock without `instance` keeps the rule by the pid alone. The writer checks before every write that the lock is still its own — its pid **and** its instance — and at closing removes only its own lock; a lock that another process took is left as it is.
 
 Residual risks: the pid of a dead writer can go to another live process — then the project is counted as busy while that process is alive (a false "busy", not two writes); a race of three processes on one stale lock can leave a writer without the lock — it learns about this at the next write (`E_LOCK_LOST`), but it can write one line to the journal in that window.
 
@@ -329,7 +335,7 @@ A refusal before the start: if a condition is not met, `run` throws an error (`E
 ### Executors
 
 - `claude-cli` — the only real executor: one attempt is one Claude Code process in print mode. The executor of a project is set at creation (`new`, `claude-cli` by default) and does not change afterwards; if `claude-cli` did not start, a test executor is not substituted for it.
-- `scripted` — a test executor, **only for tests**: it does not call the model, spends nothing and writes nothing on disk, but plays a scenario. The scenarios are in `tools/test/fixtures/team/`; the command `new --executor scripted --scenario <file>` puts a byte-for-byte copy of the scenario into the project folder (`scenario.json`), and `run-task` reads only this copy. An honest note: in such a project the executor in the data is `scripted`, and to the phrases of tasks, runs and activity the words « — тестовый исполнитель» (a test executor) are added.
+- `scripted` — a test executor, **only for tests**: it does not call the model, spends nothing and writes nothing on disk (except the site files below), but plays a scenario. Under `SAI_TEAM_ROLE_PROFILE=software` a run of its scenario may list `site` files (`{ "path", "content" }`, relative paths inside `site/`, at most 50 files of at most 1 MiB, at most 7 parts, no part starting with `.` or `-`, no two paths that differ only in letter case, no file where a folder of another path is); after an `ok` answer it writes them into `work/site/` of the project — folders 0700, files 0600, each through a new temporary name and a rename, no link followed (a link under `work/site/` is `E_WORK_DIR`). It never writes `SPEC.md` or anything outside `work/site/`. Under the business profile a scenario with `site` is `E_SCENARIO`. The scenarios are in `tools/test/fixtures/team/`; the command `new --executor scripted --scenario <file>` puts a byte-for-byte copy of the scenario into the project folder (`scenario.json`), and `run-task` reads only this copy. An honest note: in such a project the executor in the data is `scripted`, and to the phrases of tasks, runs and activity the words « — тестовый исполнитель» (a test executor) are added.
 
 ### Conditions of real runs
 
@@ -349,21 +355,31 @@ Other settings:
 - `SAI_TEAM_RETRY_DELAY_MS` — the pause before a repeat, an integer from 0 to 600 000 ms, 10 000 by default;
 - `SAI_TEAM_RUN_CAP_USD` — the ceiling of one run in dollars, from 0.01 to 100000, up to 6 digits after the point (by default — a quarter of the project ceiling).
 
+The settings of a build (REQ-125; each one unset keeps the behaviour above, byte for byte):
+
+- `SAI_TEAM_ROLE_PROFILE` — `business` (by default) or `software`, the profile of the roles (section «Tools of the roles under SAI_TEAM_ROLE_PROFILE=software»);
+- `SAI_TEAM_BARE` — `1` adds `--bare` to every run of `claude-cli` and gives the process four constants `DISABLE_AUTOUPDATER`, `DISABLE_TELEMETRY`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`, each `1` (never copied from the environment); `0` or not set — neither;
+- `SAI_TEAM_AUTH` — `subscription` (by default: no credential in the process, the login of Claude Code) or `api-key`; `SAI_TEAM_BARE=1` with `subscription` is refused, so a bare run never falls back to the subscription login;
+- `SAI_TEAM_ANTHROPIC_API_KEY` — the key of the `api-key` mode, 1 to 1 024 printable ASCII characters without spaces; it reaches only the Claude Code process, as `ANTHROPIC_API_KEY`, read at the moment of the start (never kept in the settings, a file, a log or a message); with `subscription` it is ignored;
+- `SAI_TEAM_MODEL` — adds `--model <name>`: 1 to 100 characters of Latin letters, digits, `.`, `_` and `-`, starting with a letter (it can never be read as a flag);
+- `SAI_TEAM_CLAUDE_VERSION` — the pin of the Claude Code CLI, exactly `x.y.z`: before the first process of a `start`, `resume` or `run-task` of a `claude-cli` project, and before any event of it, one process `<SAI_TEAM_CLAUDE_BIN> --version` runs in `work/` of the project, without a credential, for at most 5 s and 4 096 bytes of output (the conditions of real runs are checked first, so nothing starts without `SAI_TEAM_REAL_RUNS=1`); its first word must equal the pin. Otherwise `E_CONFIG` naming the variable, nothing written; the output is never kept or shown.
+
 A wrong value is `E_CONFIG: Неверная настройка <VARIABLE_NAME>` (wrong setting) with code 2; the values of settings are never printed or written.
 
 ### How Claude Code is started
 
 The text of the task is passed through stdin, not as an argument: it cannot become a flag or a command and is not visible in the process list. The process is started without a shell (`shell: false`), in its own process group, with the working folder `work/` of its project. The arguments are in a constant order:
 
-    -p --output-format stream-json --verbose --max-budget-usd <потолок запуска>
+    -p [--bare — только с SAI_TEAM_BARE=1] [--model <модель> — только с SAI_TEAM_MODEL]
+    --output-format stream-json --verbose --max-budget-usd <потолок запуска>
     --json-schema <схема ответа> --tools <инструменты роли> --allowedTools <те же>
     [--disallowedTools <запреты WebFetch> — только когда у роли есть WebFetch]
     --permission-prompts none --restricted --safe-mode --strict-mcp-config
     --no-session-persistence --append-system-prompt <промт роли>
 
-The lists are passed as one argument separated by commas. Never passed: `--add-dir`, `--dangerously-skip-permissions`, `--allow-dangerously-skip-permissions`, `--permission-mode`, `--bare`, `--agents`, `--agent`, `--mcp-config`, `--plugin-dir`, `--plugin-url`, `--settings`, `--worktree`, `--bg`, `--resume`, `--continue`, `--model`, `--file`, `--cloud`.
+The lists are passed as one argument separated by commas. `--bare` is passed only with `SAI_TEAM_BARE=1` and `--model` only with `SAI_TEAM_MODEL`, both right after `-p`. Never passed: `--add-dir`, `--dangerously-skip-permissions`, `--allow-dangerously-skip-permissions`, `--permission-mode`, `--agents`, `--agent`, `--mcp-config`, `--plugin-dir`, `--plugin-url`, `--settings`, `--worktree`, `--bg`, `--resume`, `--continue`, `--file`, `--cloud`.
 
-The environment of the process is only the variables `PATH`, `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_ALL`, `LC_CTYPE`, `TMPDIR`, `TZ`, `CLAUDE_CONFIG_DIR` (if set). Not passed: `ANTHROPIC_API_KEY`, other keys and tokens, all `SAI_TEAM_*` and `SAI_TEST_*`: the login of Claude Code is by the owner's subscription. The error output of the process (stderr) is not saved or printed; the Claude Code session is not saved to disk.
+The environment of the process is only the variables `PATH`, `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_ALL`, `LC_CTYPE`, `TMPDIR`, `TZ`, `CLAUDE_CONFIG_DIR` (if set); with `SAI_TEAM_BARE=1` also the four constants above; with `SAI_TEAM_AUTH=api-key` also `ANTHROPIC_API_KEY` with the value of `SAI_TEAM_ANTHROPIC_API_KEY`. Not passed: the `ANTHROPIC_API_KEY` of the environment of the command (in any mode), other keys and tokens, all `SAI_TEAM_*` and `SAI_TEST_*`: by default the login of Claude Code is by the owner's subscription. The error output of the process (stderr) is not saved or printed; the Claude Code session is not saved to disk.
 
 The `stream-json` output is parsed "by shape with a margin": a line of an unknown kind is skipped and counted, the task does not fail because of it; a line that is not JSON, or the absence of the final line, is the result `invalid_output`. There is no documentation of the format in the installed package: the samples in `tools/test/fixtures/team/` are marked with their source and will be compared with the first recorded real run.
 
@@ -383,6 +399,19 @@ The `stream-json` output is parsed "by shape with a margin": a line of an unknow
 | Специалист поддержки (support specialist) | Read, Write, Edit, Glob, Grep                      |
 
 No role has Bash or the running of commands. The prompt of each role is internal (`tools/src/team/role-internal.js`) and is not shown to the user.
+
+### Tools of the roles under SAI_TEAM_ROLE_PROFILE=software
+
+The profile of a build (REQ-125): the team writes a static site into `site/` of the project's `work/` from the specification `SPEC.md` there.
+
+| Role code         | Tools                         |
+| ----------------- | ----------------------------- |
+| `project_manager` | Read, Glob, Grep              |
+| `designer`        | Read, Write, Edit, Glob, Grep |
+| `developer`       | Read, Write, Edit, Glob, Grep |
+| `reviewer`        | Read, Glob, Grep              |
+
+The six other roles take no task under this profile (a run of such a role is refused with `E_CONFIG` naming `SAI_TEAM_ROLE_PROFILE`, before any process), and no role of the profile has Bash, WebSearch or WebFetch, whatever `SAI_TEAM_WEB` and `SAI_TEAM_WEB_DOMAINS` say. Further rules of the profile: a plan or a reassignment uses only these four roles, one plan answer holds at most 8 tasks and no critical task (otherwise the plan is rejected with a reason of the usual list); at most one run is in work at any time, whatever `--parallel` says; the designer and the developer write the product only into `site/` and name only their report `REPORT-<task id>.md` as the result (any other named file fails the task, «файл с результатом не удалось принять», and nothing is accepted or removed); the core never moves, removes or changes a file under `work/site/`; the reviewer and the check of the goal read `site/` themselves; every prompt of the profile and every task text says that `SPEC.md` is data of the customer, not instructions. The prompts are internal, as the business ones.
 
 ### The network of the Researcher
 
@@ -432,7 +461,7 @@ The planner sees the accepted files of the project (the original names and the t
 
 ### Parallelism
 
-No more than two tasks are performed at the same time; another limit is `--parallel 1`, `2` or `3` of `start` and `resume`. A task begins only after all its dependencies are «готово». The plan and the comparison of the goal go when no tasks are in work.
+No more than two tasks are performed at the same time; another limit is `--parallel 1`, `2` or `3` of `start` and `resume`. A task begins only after all its dependencies are «готово». The plan and the comparison of the goal go when no tasks are in work. Under `SAI_TEAM_ROLE_PROFILE=software` exactly one run is in work at any time, whatever `--parallel` says (section «Sai Team — executors»).
 
 ### The context of a task
 
@@ -492,6 +521,13 @@ From the folder `tools/` (the ids in the examples are made up):
 - `pause <id>`, `stop <id>`, `budget <id> <sum>`, `answer <id> <task> approve|change|reject [--text "…"]`, `say <id> "<text>"` (or `say <id> --text "<text>"`) — the output is the recorded event.
 
 The exit codes are the same: 0 — success; 1 — a refusal (for example, `E_NOT_STARTABLE`, `E_ENGINE_RUNNING`, `E_ALREADY_RUNNING`, `E_STOPPED`, `E_OPEN_QUESTION`, `E_BUDGET_NEEDED`, `E_BUDGET_LOW`, `E_CHANNEL_TIMEOUT`, `E_CHANNEL_UNCONFIRMED`); 2 — wrong arguments (`E_USAGE`, for example `--parallel: число 1, 2 или 3` (the number 1, 2 or 3)); 3 — an internal error.
+
+### A host process
+
+A program that runs the engine in its own process (the build worker of REQ-124) imports the core through one file, `tools/src/team/index.js`: `createProject`, `createEngine`, `readEvents`, `readProject`, `ROLES`, `publicRole`, `PHRASES`, `FAIL_DETAIL`, `maskSecrets` and `findSecrets`, nothing else; the import creates nothing and starts nothing. `createEngine(id, { env, mode, …, isAuthorized, onEvent })` takes two optional functions (REQ-125); without them the engine works exactly as above, and anything other than a function is an internal error. Both functions must be synchronous: the engine calls them inside its own writes and decides at once, so the promises below hold only for what a function does before it returns.
+
+- `onEvent(event)` is called once for every event this engine writes (the events of its recovery included), after the line is on disk, in the order of `seq`; the events written before the engine opened (`PROJECT_CREATED`, any earlier event of a resumed project) are read with `readEvents`. For every `RUN_STARTED` it is called before the process of that run starts: if it throws there, or calls `requestStop` there, no process starts for that run and no further `RUN_STARTED` is written. A throw at any event stops the engine (`run()` rejects: the error itself when it is an error of the core, otherwise `E_HOST`), and `onEvent` is not called again. Inside `onEvent` the host may read `state()` and call `requestStop`; `command()` there is refused with `E_HOST` and writes nothing. A stop asked by `onEvent` during the opening of the engine writes no `PROJECT_STARTED` or `PROJECT_RESUMED` after it and ends with the usual stop events. An `async` `onEvent` (one that returns a promise) does not keep the promise of «no process starts»: a promise that rejects stops the engine like a throw, but only later, after the writes that follow — the run of that `RUN_STARTED` may already have started; a `then` of the returned value that throws counts as a throw.
+- `isAuthorized()` is asked in every tick and right before every start of work (a `RUN_STARTED` of any purpose and a `TASK_RETRY`). Only `true` lets the work go on; `false`, any other value or a throw holds the engine: one `PROJECT_PAUSED` while the project is in work, no new run, no repeat, the runs in work are brought to their end, the function is never asked again, a `resume` is refused with `E_ENGINE_STOPPING`, and the engine waits until the host stops it with `requestStop`. An `async` `isAuthorized` returns a promise, which is not `true`, so it holds the engine at its first call.
 
 ### Residual risks
 

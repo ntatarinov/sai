@@ -174,7 +174,9 @@ test("EN-72 the places that write files: the four of the core, and in the engine
   const places = writePlaces(TEAM_SRC);
   const core = places.filter((x) => !x.file.startsWith(`engine${path.sep}`));
   const engine = places.filter((x) => x.file.startsWith(`engine${path.sep}`));
+  // REQ-125 (row G3c): files.js twice, the second the site writer
   assert.deepStrictEqual(core.map((x) => x.file).sort(), [
+    "files.js",
     "files.js",
     "lock.js",
     "store.js",

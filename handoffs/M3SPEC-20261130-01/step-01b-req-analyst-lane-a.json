@@ -1,0 +1,139 @@
+{
+  "handoff_id": "step01b-lane-a-M3SPEC-20261130-01",
+  "run_id": "M3SPEC-20261130-01",
+  "workflow_id": "WF-01",
+  "step": "01b",
+  "from_agent": "ORCH",
+  "to_agent": "REQ-ANALYST",
+  "file": "handoffs/M3SPEC-20261130-01/step-01b-req-analyst-lane-a.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3SPEC-20261130-01/step-02-req-validator-lane-a.json (FAIL: F1-F10; fix every one)",
+      "decisions/0143 Addition 1 (ORCH's exact answers)",
+      "handoffs/M3SPEC-20261130-01/step-01-req-analyst-lane-a.json (your first result)",
+      "docs/requirements.yaml REQ-116 c6, REQ-117 c9 (the purge), REQ-118 (0004 cascade, JPG-6), the blocks REQ-122, REQ-123, REQ-124",
+      "app/ at main 56387b5 (purgeOrg, app.purge_org, the guard tests MG-1, MG-6, JPG-5, TX-11, RT-7, TP-4, DEL-7, DEL-8, the state lists)"
+    ],
+    "base_tag": "base/M3SPEC-20261130-01",
+    "rework_of": "handoffs/M3SPEC-20261130-01/step-01-req-analyst-lane-a.json",
+    "write_set": [
+      "docs/requirements.yaml (ONLY the blocks REQ-122 and REQ-123)",
+      "handoffs/M3SPEC-20261130-01/step-01b-req-analyst-lane-a.json (result only)"
+    ],
+    "parallel_work_now": [
+      "REQ-ANALYST lane-c may append REQ-125 at the end of the same file: re-read right before each edit, edit exactly, retry if the file changed; never rewrite the whole file"
+    ]
+  },
+  "task": {
+    "description": "WF-01 rework (pass 2 of at most 3) of REQ-122 and REQ-123: fix F1-F10 of the gate exactly as decisions/0143 Addition 1 answers them (F1 the purge with its test and guard rows; F2 every red guard listed; F3 field and body limits so the largest accepted body renders to at most 40 000 characters, measured by a test; F4 the named canonical/hash module and the validator mode without project refs; F5 one rule for a second start; F6-F10 as written). Keep everything that passed. In result: finding -> exact change. Verify traces 0, handoffs-check 0, nothing outside the two blocks changed (hash the rest). result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T16:07:35Z",
+  "started_at": "2026-11-30T16:07:36Z",
+  "completed_at": "2026-11-30T16:19:04Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "WF-01 rework (pass 2) of REQ-122 (the AI interview) and REQ-123 (the ТЗ versions and approval): every finding F1-F10 of the REQ-VALIDATOR FAIL (step 02) is fixed exactly as decisions/0143 Addition 1 answers it, and nothing that passed was weakened. Main changes: the append-only triggers keep one exception, the purge of a deleted customer organisation (app.purge_org inside purgeOrg of app/server/db/project-store.js), which removes interviews, turns, ТЗ versions and approvals, with a new criterion in each block (REQ-122 c15, REQ-123 c14); the guard table gains the rows (11)-(17) (MG-1, MG-6, JPG-5, TX-11, RT-7/TP-4, the state lists, DEL-7/DEL-8) and row (8) is corrected; the ТЗ body gets per-text, per-list and total limits, and REQ-123 c3 builds the largest accepted body by a fixed rule and measures its render at most 40 000 code points; app/public/shared/spec/canonical.js is named and the validator has a mode without a reference context; one start rule; text keys, decisions/0143 pointers, «Не знаю», the regression guard, edit:vN and the edit roles. REQ-122 now has 15 criteria, REQ-123 14. Only the two blocks changed (hashes below); lane C's REQ-125 (appended meanwhile) is untouched.",
+    "changes": [
+      "F1 (High) -> REQ-122 description, new paragraph «Append-only and the purge»: interview_turns refuse every UPDATE and DELETE except a DELETE while app.purge_org equals the row's organisation (the form of the idea_versions trigger of 0003); the purge of REQ-116 c6 / REQ-117 c9 removes interviews, interview_turns, spec_versions and approvals inside purgeOrg of app/server/db/project-store.js, the one place that sets app.purge_org; jobs still by cascade; audit rows stay. Files of both blocks: + app/server/db/project-store.js (changed: purgeOrg). REQ-122 c1: the DELETE refusal now reads «while app.purge_org is unset or names another organisation (the one exception, the purge, is criterion 15)». New REQ-122 c15: DEL-7 (changed) — after deleting the only member, 0 rows of that organisation in interviews, interview_turns, jobs, spec_versions and approvals, audit rows kept, other and owner organisations unchanged; pg test interview-spec-pg.test.js — purgeOrg removes A's rows and none of B's, and outside the purge an UPDATE and a DELETE of A's turn raise; DEL-8 green. REQ-123 description: triggers refuse UPDATE/DELETE of an approved version, UPDATE of body/sha256 of any version, UPDATE/DELETE of an approvals row, with the same purge exception; the purge removes versions (approved included) and approvals. REQ-123 c1: a DELETE of an approved row or of an approvals row raises outside the purge (criterion 14). New REQ-123 c14: the DEL-7 case for spec_versions and approvals and the pg case for A's approved version and approvals row. Guard row (17): DEL-7 and DEL-8 'was -> became'. The Bar lines of both blocks name the purge criterion.",
+      "F2 (Medium) -> REQ-122 guard row (8) corrected: «MP-2 of app/test/pg/migrate-pg.test.js and MG-7 of app/test/int/migrate.test.js» (rule walks) instead of «MP-2 and MG-1», with a pointer that MG-1 and MG-6 hold literal lists. New rows: (11) MG-1 TABLES 20 -> 24; (12) MG-6 APP_GRANTS plus the sai_app grants of the four new tables as app/db/grants.sql gives them (no UPDATE on interview_turns and approvals); (13) JPG-5 four -> five migrations, JPG-6 unchanged; (14) TX-11: AUTH_CODES_OF_THE_DESIGN, AUTH_CODES of errors.js and of public/js/api.js and the literal 31 grow by every new page code (ai_not_enabled and the others), each with its auth_err_<code> key; WORKER_CODES and RT-8 unchanged unless a worker code is added; (15) RT-7 and TP-4: the planned rows plus every new tenant write under withPlan, unchanged if none; (16) the state lists app/test/fixtures/auth.js TABLES, app/test/fixtures/jobs.js KEPT, app/test/fixtures/m23.js STATE_TABLES and the CS-4 list of app/test/int/auth-csrf.test.js plus the four tables; (17) DEL-7 and DEL-8 (F1). REQ-123 guard row (4) now applies rows (11)-(17) too, each list changed once in the one run.",
+      "F3 (Medium) -> REQ-123 description: «JSON, at most 65 536 bytes of its canonical form» replaced by «within the size limits below» and a «Size limits» passage: code points everywhere; a text = every string value except ids, refs and the enum values; per-text limits (title 120, summary 1 000, feature description 800, a 300 group, a 120 group, an 80 group), counts (goals 8, users_roles 6, features 25, screens 12, data 8, constraints 12, out_of_scope 12, assumptions 12, open_questions 8, acceptance_criteria 15; per item acceptance 5, elements 8, fields 12, options 4, source_refs 4), all texts together at most 10 000, canonical form at most 65 536 bytes checked first; the design's render form must fit 40 000 with these limits, a micro-amendment may lower a limit but never raise the bound; REQ-124 reads the same bound. The validator also refuses a size-limit breach. REQ-123 c3: «the largest body the validator accepts» replaced by a fixed rule — every list at its maximum count (literals in the test), the 4 refs idea:v2, turn:13, turn:14, turn:15 on every sourced item, every text 1 code point then filled to its own limit in section order until exactly 10 000, three such bodies made of '<', backslash and '*'; each accepted and rendered to at most 40 000 code points ([...markdown].length); one more character refused. REQ-123 c2 gains the bad cases: a feature description of 801, 26 features, texts totalling 10 001 with every text and count within its limit, and the 65 537-byte body refused by the size rule that runs first.",
+      "F4 (Low) -> REQ-123 description: one module app/public/shared/spec/canonical.js exports the canonical JSON (keys sorted, UTF-8, no spaces) and its sha256 (lowercase hex), the one function the server, the worker and REQ-124's build handler call, with no node: import; the validator has two modes — with a reference context (idea versions, answer turns, the version being made) and without one (REQ-124's build payload: every rule but the existence of idea:/turn:/edit: refs; the ref form and assumption:A<n> still checked). Files: {canonical,schema,render,diff}.js; guard row (5) lists canonical.js under the no-clock/no-random rule. c2: without a context turn:9 and idea:v4 are accepted, turn:x and assumption:A7 still refused. c3: the canonical JSON string and the sha256 come from canonical.js and equal literals of the test.",
+      "F5 (Low) -> REQ-122 description: one start rule (an active interview -> 200 with it, nothing new; an ended interview -> 409; no interview -> needs stage draft, else 409). c2: «a second start while that interview is active answers 200 with the same interview … and no audit row»; the refusals now list «a start after the project's interview is done (409)» and «a project with no interview at a stage other than draft (409)».",
+      "F6 (Low) -> REQ-122 c13 now starts «This criterion covers every new key of this block and of REQ-123 (the ТЗ, edit and compare pages, the section headings, the source labels such as «из вашей идеи»)»; REQ-123 «Texts» says REQ-122 c13 covers its keys. The heading sentence moved from REQ-123 c2 to c3 with its test app/test/unit/spec-render.test.js and a literal section list (summary, goals, users_roles, features, screens, data, constraints, out_of_scope, assumptions, open_questions, acceptance_criteria), each key with non-empty ru, kk and en; the description says each heading comes from a texts.js key.",
+      "F7 (Low) -> every «open question Оn» in both blocks now points to «decisions/0143 Оn» (REQ-122: О1, О2, О3, О8, О9, О12 and the Q12 line О1-О4, О8, О9, О12; REQ-123: О5, О6, О7, О10, О11, О13 and the Q12 line); «Replaces» now cites decisions/0143 «Old blocks» (REQ-080, REQ-016 and REQ-088 cancelled, REQ-088's text kept for REQ-090 … REQ-095) instead of result.rescoped. О4 written into REQ-122: a stored answer turn keeps its kind (option, dont_know, free text); in the next payload's transcript «Не знаю» is the fixed text of the project language (ru «Не знаю», en «I don't know»), so the released payload shape stays.",
+      "F8 (Low) -> REQ-122 c8: the command is marked a regression guard (prints nothing at base 56387b5; it guards the texts, prompts, fixtures and pages this work adds) and now covers app/worker: grep -rnI 'Claude Code' app/public app/server app/worker (prints nothing today).",
+      "F9 (Low) -> REQ-123 description: «the edit that makes version N may cite edit:vN, the version it creates». c2: bad case «edit:v3 in the edit that makes version 2», accepted «edit:v2 in the edit that makes version 2». c5: the added screen's source is «edit:v2, the version this edit creates»; a screen citing edit:v3 in the edit that makes v2 is refused.",
+      "F10 (Low) -> REQ-123 description: a manual edit by an org_owner, an org_admin or a member (the write roles of REQ-122; a viewer refused), only the org_owner approves (decisions/0143 О5 and Addition 1 F10). c5: after the member's v2, an org_admin and an org_owner each make v3 and v4 (author_kind user); the viewer stays refused. c7 unchanged (member, org_admin and viewer refused to approve).",
+      "Layout only: two lines of my own edits rewrapped (REQ-122 «Not covered», REQ-123 «Approval»). No other line of the file changed."
+    ],
+    "before_copy": {
+      "file": "docs/requirements.yaml",
+      "tag": "base/M3SPEC-20261130-01",
+      "note": "The tag (56387b5, 18772 lines, sha256 e257cae7bc4e97e8f1d0a5dac2af328d7e5408c93251eda66736c5344ebbd777) holds neither block: both were appended at step 01. The «before» of this rework is the file at 2026-11-30T16:08:06Z (19548 lines, whole-file sha256 7e1894e30a36566f3be4bb327816882fa955ee1dedf537d7ca22bd97667d1cc5, the state REQ-VALIDATOR read), copied to <scratch>/before-01b.yaml; my region, lines 19064-19548 (the two header comments and both blocks), sha256 6a2f101c37d6de80f731109fb3eadd755b176feb973a437d2720f999986d438f, equal to the step-01 result and the validator's reading. diff before-after has hunks only inside 19064-19548 of the before file (78 lines out, 518 lines in) plus the append after line 19548 (my REQ-123 c14, then lane C's REQ-125)."
+    },
+    "hashes": {
+      "rest_above_before": "lines 1-19063: 6bc350ac8b9f6a2e11d8592a7061ffcdf991f012dc0645d42c69585283bfeb33",
+      "rest_above_after": "lines 1-19063: 6bc350ac8b9f6a2e11d8592a7061ffcdf991f012dc0645d42c69585283bfeb33 (equal)",
+      "lane_c_tail": "from lane C's header comment of REQ-125 to the end (316 lines): 64ec9b3ff316c62d4c96ef7bcc239e6e5c2ff262622c957d99c0f1a66e7edb67 at 16:11Z (after its append, before my insertion next to it), at 16:15Z and at the end of this step (equal)",
+      "my_region_before": "485 lines, 6a2f101c37d6de80f731109fb3eadd755b176feb973a437d2720f999986d438f",
+      "my_region_after": "609 lines (line 19064 to the line before lane C's header comment), f2e4adbeccf5d987ecac3a87d4e42ebee9af931d8af7bbed11ee11a4b778dec4"
+    },
+    "self_check": [
+      {
+        "check": "facts of the findings (read-only, 2026-11-30 16:08-16:15Z)",
+        "output": "read the validator handoff (F1-F10), decisions/0143 with Addition 1, my step-01 result, both blocks whole, REQ-116 c6 and REQ-117 c9 (the purge helper), REQ-124's references to REQ-123. Code at HEAD = base 56387b5: purgeOrg (project-store.js:248; sets app.purge_org, deletes idea_versions, clears it, deletes projects); the 0003 trigger idea_versions_insert_only (the purge exception); 0004 jobs on delete cascade; grants.sql (idea_versions DELETE, jobs no DELETE); errors.js AUTH_CODES (31) and WORKER_CODES; text-rules.js (no length rule)."
+      },
+      {
+        "check": "guard tests named in the new rows exist and hold literal lists",
+        "command": "grep -n in app/test",
+        "output": "DEL-7/DEL-8 deletion.test.js:594/762; MG-1 TABLES migrate.test.js:51; MG-6 APP_GRANTS :300; MG-7 :556; MP-2 pg/migrate-pg.test.js:168; JPG-5 jobs-pg.test.js:312 (four names literal), JPG-6 :327; TX-11 texts.test.js:1621 (literal 31 and the api.js list); RT-7 route-table.test.js:551 and TP-4 tenant-plan.test.js:360 (two planned rows literal); RT-8 (APP_CODES = WORKER_CODES, equality only); fixtures auth.js TABLES :25, jobs.js KEPT :89, m23.js STATE_TABLES :19, auth-csrf.test.js CS-4 :522 (list :534). DEL-7 deepEquals the helper's return {versions, projects} (noted in row 17); no test lists the audit actions (grep of ACTIONS and action_check in app/test: none)."
+      },
+      {
+        "check": "paths named in the edits",
+        "command": "test -e for the 16 paths named as existing; test -e app/public/shared/spec/canonical.js",
+        "output": "all 16 exist; canonical.js does not exist (named as created by this work)"
+      },
+      {
+        "check": "commands of the criteria that can run now",
+        "command": "grep -rnI 'Claude Code' app/public app/server app/worker",
+        "output": "prints nothing (a regression guard, as REQ-122 c8 now says). Every other command checks code this work creates; by decisions/0110, 0127, 0129 no npm run check, node --test or e2e was run."
+      },
+      {
+        "check": "structure of the two blocks (no YAML parser on this PC; my own node script over the region)",
+        "output": "REQ-122 15 criteria, REQ-123 14; every criterion line indented 8, every description line 6, no tab, no CR in the file; one pre-existing 9-space line in REQ-122 c6 («provider that is invalid twice…», from step 01, valid YAML) left as is."
+      },
+      {
+        "check": "nothing outside the two blocks changed",
+        "command": "head -n 19063 | sha256sum; tail from lane C's header | sha256sum; diff <scratch>/before-01b.yaml docs/requirements.yaml",
+        "output": "see hashes: the part above equal; lane C's part equal at every reading; diff hunks only inside my region plus the append."
+      },
+      {
+        "check": "bar items (§1, Q1, Q7, Q8, Q10, Q12)",
+        "output": "every new rule has a named test (REQ-122 c15, REQ-123 c14, the guard rows, spec-schema, spec-render); no phrase lowers the bar; no path of this computer, no reference product name and no secret in the edits."
+      },
+      {
+        "check": "traces and handoffs-check",
+        "command": "cd tools && npm run -s traces; npm run -s handoffs-check",
+        "output": "after the edits: traces 0 (3361 files checked), handoffs-check 0 violations; run again after this result was written (reported in the final message to ORCH)."
+      }
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "QUESTION",
+        "text": "F10 reading. Addition 1 says «org_owner and org_admin may edit, only org_owner approves». I read it as adding org_owner and org_admin to the member who passed in pass 1 (the write roles of REQ-122), so c5 tests all three. If ORCH meant that a member may not edit, c5 moves the member to the refused list (a one-line micro-amendment)."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "The F3 numbers are mine: ORCH fixed the form (text, list and total limits, a measured largest body), not the values. My estimate of the worst render: 10 000 text code points × 2 (one escape per character) + about 91 items × ~150 code points of ids, labels and four source labels + ~380 list lines × ~4 + headings ≈ 36 000, under 40 000; the worst canonical size ≈ 35 000 bytes, under 65 536, so the largest body is accepted. If the code design's render form is longer, a micro-amendment lowers a limit (the block says the bound never rises). 10 000 code points is about 1 500 Russian words, enough for a static-web ТЗ, but it may feel tight for big ideas."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "REQ-124 (lane B, not my block) should by its own micro-amendment name app/public/shared/spec/canonical.js, the validator mode without a reference context and the 40 000 render bound. REQ-122 c8 now greps app/worker for 'Claude Code': REQ-124 brings the CLI into app/worker; identifiers such as `claude` or CLAUDE_CODE_OAUTH_TOKEN do not match the phrase, but if REQ-124 needs the phrase in a worker file it narrows the command by its amendment."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "Beyond the remark list (AP-019), not edited: 0005 must widen audit_log_action_check of 0003 and ACTIONS of app/server/services/audit.js for the new audit actions (interview start, ТЗ version, approval); no guard test lists them (grep), so it is a code-design item. The two header comment lines above the blocks still say «a proposal in result.rescoped»: they are the step-01 history lines outside the blocks and were left as written."
+      },
+      {
+        "id": "I5",
+        "kind": "NOTE",
+        "text": "Lane C appended REQ-125 (header comment 16:08:02Z) while I worked; I re-read before every edit; my only edit next to it is the insertion of REQ-123 c14 just before its header comment; lane C's lines are byte-equal before and after (hash above)."
+      }
+    ],
+    "artifacts_out": [
+      "docs/requirements.yaml"
+    ]
+  }
+}

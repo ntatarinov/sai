@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { maskSecrets } from "../src/pixel-office/mask.js";
+import { reduce } from "../src/team/reducer.js";
 import { EVENT_TYPES, checkInput } from "../src/team/schema.js";
 import { openWriter, readProject } from "../src/team/store.js";
 import {
@@ -302,37 +303,33 @@ test("TM-08 the types and the values that only the core writes are refused by th
 
 // ---- TM-09 ---------------------------------------------------------------------------
 
-test("TM-09 an event of the engine one millisecond earlier than the previous one is refused; the same time is accepted", (t) => {
+test("TM-09 an event of the engine with the clock behind gets the time of the last event; one that brings its own time is refused", (t) => {
   const home = makeHome(t);
   const clock = makeClock();
   const p = startProject(t, home, clock);
   const { writer: w, dir } = p;
   const last = ms(lastTs(p));
+  clock.set(last);
+  const started = w.append(usr("PROJECT_STARTED", { parallel: 1 }));
+  assert.equal(ms(started.ts), last);
+  // REQ-125 CORE-1 (row G1): the clock 1 ms behind the last event - written with
+  // the last event's time and the next seq, no E_TIME
   clock.set(last - 1);
-  const err = assertAppendRefused(
-    w,
-    dir,
-    eng("PLANNING_STARTED", { round: 0 }),
-    "E_TIME",
-  );
-  assert.match(err.message, /Часы компьютера/);
-  clock.set(last);
-  w.append(usr("PROJECT_STARTED", { parallel: 1 }));
-  clock.set(last);
   const planning = w.append(eng("PLANNING_STARTED", { round: 0 }));
   assert.equal(ms(planning.ts), last);
+  assert.equal(planning.seq, started.seq + 1);
   clock.set(last - 1);
-  assertAppendRefused(
-    w,
-    dir,
+  const rejected = w.append(
     eng("PLAN_REJECTED", {
       round: 0,
       attempt: 1,
       reason: "schema",
       detail: "Нет",
     }),
-    "E_TIME",
   );
+  assert.equal(ms(rejected.ts), last);
+  assert.equal(rejected.seq, planning.seq + 1);
+  assert.equal(readProject(p.id, { home }).state.last_seq, rejected.seq);
   // an engine event may not bring its own time
   clock.set(last + 1000);
   assertAppendRefused(
@@ -341,7 +338,7 @@ test("TM-09 an event of the engine one millisecond earlier than the previous one
     {
       ...eng("PLAN_REJECTED", {
         round: 0,
-        attempt: 1,
+        attempt: 2,
         reason: "schema",
         detail: "Нет",
       }),
@@ -349,6 +346,26 @@ test("TM-09 an event of the engine one millisecond earlier than the previous one
     },
     "E_EVENT",
   );
+  // rule И11 is still the rule of a journal read back: reduce() refuses an ENGINE
+  // event 1 ms earlier than the state's last time
+  let err = null;
+  try {
+    reduce(w.state, {
+      seq: w.state.last_seq + 1,
+      ts: new Date(last - 1).toISOString(),
+      project: p.id,
+      task: null,
+      source: "ENGINE",
+      type: "PLAN_RETRY",
+      data: { round: 0, attempt: 2 },
+    });
+  } catch (caught) {
+    err = caught;
+  }
+  assert.ok(err !== null, "reduce accepted an earlier ENGINE event");
+  assert.equal(err.code, "E_TIME");
+  assert.equal(err.details.rule, "И11");
+  assert.match(err.message, /Часы компьютера/);
 });
 
 // ---- TM-10 ---------------------------------------------------------------------------

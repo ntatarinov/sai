@@ -1,0 +1,55 @@
+{
+  "handoff_id": "step04b-M3CORE-20261130-01",
+  "run_id": "M3CORE-20261130-01",
+  "workflow_id": "WF-02",
+  "step": "04b",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M3CORE-20261130-01/step-04b-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3CORE-20261130-01/step-04-reviewer.json (your first pass)",
+      "handoffs/M3CORE-20261130-01/step-05a-code-fixer.json (the fixes: change -> proof; probes in <scratch>/../m3core-05a)",
+      "decisions/0144 Additions 5, 6 and the bullet after Addition 6",
+      "the code: git diff ddc7567..3ec682c -- tools"
+    ],
+    "base_tag": "base/M3CORE-20261130-01",
+    "rework_of": "handoffs/M3CORE-20261130-01/step-04-reviewer.json",
+    "write_set": [
+      "handoffs/M3CORE-20261130-01/step-04b-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer re-checks the same diff; TEST-DESIGNER writes tools/test files now"
+    ]
+  },
+  "task": {
+    "description": "WF-02, REVIEWER narrow re-check of the fix round 05a of the team core changes (diff ddc7567..3ec682c): on a fresh clone in <scratch> with a linux preload, re-run your own reproductions from your first pass and confirm every finding of decisions/0144 Additions 5 and 6 is really fixed, and that the fixes broke nothing (the stop loops, the business byte-for-byte comparison, the site writer's rules, the host hooks). Start every probe hidden (windowsHide), stop any trial longer than 5 minutes by its exact pid, leave nothing running. Never start the real claude CLI; never run the repository test scripts. PASS or FAIL with numbered findings. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T13:24:35Z",
+  "started_at": "2026-12-03T13:24:54Z",
+  "completed_at": "2026-12-03T13:57:59Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "REVIEWER, WF-02 step 04b, narrow re-check of the fix round 05a (diff ddc7567..3ec682c, tools: 6 files, +89 -50). PASS, no findings. Fresh clone <scratch>/m3core-04b/c at 3ec682c (npm ci) and a second at ddc7567 for every before; Node 22 first, linux preload of my first pass, every probe started hidden through a launcher and stopped by its pid; nothing left running. (1) F1 (Medium): my site-eio.mjs now gives fsync -> E_DISK, work/site [] and write -> E_DISK, work/site [] (first pass: one .sai-site-* each). The catch removes the name unless the error is the EEXIST of the wx open itself; own check: a planted file at the temporary name is kept (E_DISK, content intact). (2) F2: my probe of buildPrompt for five purposes with and without a task: software shows the REPORT-<id>.md line only for work with a task (before: also review, reassign, plan, goal_check); business prompts have none, as before. (3) F3: one profileRoles (plan.js, 4 roles software / 10 business) and one isSoftware (executor.js, takes the profile value); review.js no longer exports a profileRoles; reading the diff, the four inline roleProfile tests outside the write set stay by 0144 Addition 6 (fixer I1). (4) F4 and I4: the README sentences match what I measured: async onEvent rejection stops the engine only after the following writes (host.mjs a: one more RUN_STARTED written, then E_HOST, unhandled []), async isAuthorized holds at its first call (host.mjs b: calls 1, one PROJECT_PAUSED). (5) Security Low 1: psite.mjs 133 trials wrong 0, fuzz 20000 paths 0 mismatches; own sw.mjs: accessor content, extra key, sparse array, a Proxy whose length is 1.5, 51 files, empty list all E_WORK_FILE with nothing written; a Proxy whose path getter flips writes only the copied name, nothing outside work/site/; the plain list writes. Low 2 and 3: pmisc.mjs: a throwing then or a throwing then getter of an isAuthorized answer -> held, one PROJECT_PAUSED, 0 RUN_STARTED; of an onEvent result -> run() rejects E_HOST at the first event, 0 RUN_STARTED, unhandled []; a rejecting promise and a TeamError-like throw still E_HOST; null and string options E_INTERNAL; command() inside onEvent refused E_HOST, 0 CHAT. Broke nothing: stop loops k.mjs, every event k and every isAuthorized call k (modes throw, stop, signal, astop, ano, athrow x parallel 1 and 3 x two scenarios): wrong 0 everywhere except the scr.json k 68 line (the scenario's own final pause, the probe's oracle), which is identical on ddc7567; z2.mjs first no at every k, parallel 1-3, false and throw: wrong 0, one pause, 0 starts after; o.mjs identical to ddc7567; r.mjs start stop/signal/throw and resume stop/throw identical, resume signal differs only by event numbers of the killed child's timing, same outcome; x.mjs (outside stop during open) as before; business byte for byte: the digest of 133 pure keys, two fake-claude engine runs (59 events, 8 starts each), five scripted runs (41-73 events) and run-task: 0 differences between ddc7567 and 3ec682c, and equal to the fixer's digest. Scope: only the files of the write set, no test file touched, no skip, TODO, eslint-disable or || true in the added lines.",
+    "findings": [],
+    "self_check": [
+      "git clone -c core.autocrlf=false -> <scratch>/m3core-04b/c at 3ec682c (cd tools && npm ci) and <scratch>/m3core-04b/base at ddc7567; git diff ddc7567..3ec682c -- tools read in full (README, engine.js, plan.js, review.js, executor.js, files.js).",
+      "node hid.cjs <limit> --import ./pre.mjs site-eio.mjs <root> fsync|write -> E_DISK | work/site: [] (both); psite.mjs -> fuzz 20000 random paths: mismatches 0; site writer: 133 trials, wrong 0; sw.mjs (own): refusals E_WORK_FILE, planted temporary name kept, flipping Proxy writes ok.txt only, evil outside false.",
+      "host.mjs: (a) async reject -> rejected E_HOST, RUN_STARTED after mark 1; (b) promise of true -> held, calls 1; (c) command in onEvent -> E_HOST, CHAT 0; (d) throw at call 3 -> held, pauses 1, RUN_STARTED after pause 0; (e) null option E_INTERNAL; unhandled []. pmisc.mjs: lines for then/getter throws as in the summary; unhandled [] on every line. x.mjs: four lines as before, unhandled [].",
+      "rl.mjs (own): REPORT line per purpose and task, new vs base, as in the summary; isSoftware(\"software\") true, other values false; profileRoles 4 / 10 / 10; review.js exports no profileRoles.",
+      "k.mjs: 24 runs (sc.json, scr.json; parallel 1 and 3; throw, stop, signal, astop, ano, athrow): 'wrong 0' in 18, 'wrong 1' in 6, all six the single line k 68 of scr.json; the same line on the ddc7567 clone (k.mjs base scr.json 1 throw 68 68). z2.mjs: six runs, wrong 0.",
+      "bb.mjs on both clones with the validator fixtures folder (the plan streams of the probes are not in the repository): cmp bb-base.json bb-new.json -> identical (133421 bytes); equal to the fixer's digest. First attempts with the repository fixtures stalled at a rejected plan (the probe stream is missing there), so they were stopped at their time limit by pid; not a code finding.",
+      "git diff added lines: grep for .skip(, todo, eslint-disable, || true -> none. cd tools && npm run -s traces -> 3396 files, traces 0, skipped 95 (binary); npm run -s handoffs-check -> violations 0."
+    ],
+    "issues": [],
+    "artifacts_out": []
+  }
+}
