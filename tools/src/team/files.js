@@ -285,14 +285,43 @@ function keepMode(p, st, mode) {
   if ((st.mode & 0o777) !== mode) fs.chmodSync(p, mode);
 }
 
+// The list copied once into a fresh array of fresh { path, content } values, read
+// from the own data properties of each entry (length and every index read once);
+// null for a list that is not an array of plain objects with exactly these two
+// keys, or with an accessor (decisions/0144 Addition 6, Low 1).
+function copySiteList(files) {
+  if (!Array.isArray(files)) return null;
+  const length = files.length;
+  if (!Number.isSafeInteger(length) || length > SITE_FILES_MAX) return null;
+  const copy = [];
+  for (let i = 0; i < length; i += 1) {
+    const file = files[i];
+    if (!isPlainObject(file)) return null;
+    const keys = Object.keys(file);
+    if (keys.length !== 2) return null;
+    const [p, c] = ["path", "content"].map((key) =>
+      keys.includes(key)
+        ? Object.getOwnPropertyDescriptor(file, key)
+        : undefined,
+    );
+    if (p === undefined || c === undefined) return null;
+    if (!Object.hasOwn(p, "value") || !Object.hasOwn(c, "value")) return null;
+    copy.push({ path: p.value, content: c.value });
+  }
+  return copy;
+}
+
 // Writes the site files of a run into work/site/ (0700 folders, 0600 files). It
-// relies on no check of its caller: 0. the list itself, before any access;
-// 1. every link or entry of a wrong kind on the way is refused before the first
-// write (E_WORK_DIR); 2. each file through a new temporary name in its folder
-// ("wx" refuses an existing name or link) and a rename, which replaces the name
-// itself. Each file is all or nothing; the set is not (a failure fails the run).
-export function writeSiteFiles(workDir, files) {
-  if (!checkSiteList(files)) throw workFileError("site");
+// relies on no check of its caller: 0. the list itself, copied once and checked,
+// before any access; only the copy is used after; 1. every link or entry of a
+// wrong kind on the way is refused before the first write (E_WORK_DIR); 2. each
+// file through a new temporary name in its folder ("wx" refuses an existing name
+// or link) and a rename, which replaces the name itself. Each file is all or
+// nothing: a failure after the open removes the temporary name; the set is not
+// (a failure fails the run).
+export function writeSiteFiles(workDir, list) {
+  const files = copySiteList(list);
+  if (files === null || !checkSiteList(files)) throw workFileError("site");
   const work = siteEntry(workDir);
   if (work === null || !work.isDirectory()) throw siteDirError();
   const siteDir = path.join(workDir, SITE_DIR);
@@ -338,7 +367,10 @@ export function writeSiteFiles(workDir, files) {
       fs.renameSync(temp, path.join(folder, parts[parts.length - 1]));
       created = false;
     } catch (err) {
-      if (created) unlinkQuietly(temp);
+      // The "wx" open made the name unless it refused an existing one (EEXIST:
+      // not ours); a write or flush that failed after the open leaves the name
+      // behind, so it is removed as well.
+      if (created || err?.code !== "EEXIST") unlinkQuietly(temp);
       throw fromOsError(err, "write");
     }
   }

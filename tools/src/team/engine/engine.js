@@ -29,6 +29,7 @@ import {
   PLAN_ANSWER_SCHEMA,
   PLAN_DETAIL,
   planNote,
+  profileRoles,
   validatePlan,
 } from "./plan.js";
 import {
@@ -36,7 +37,6 @@ import {
   REASSIGN_ANSWER_SCHEMA,
   REVIEW_ANSWER_SCHEMA,
   goalContext,
-  profileRoles,
   reassignNote,
   reviewContext,
 } from "./review.js";
@@ -162,44 +162,45 @@ export function createEngine(id, opts) {
   // The observer of the writer: called inside the write of each event, after the
   // line is on disk. A throw (or a rejected promise) of the host stops the engine;
   // the abort it causes is synchronous, so no process starts for a RUN_STARTED it
-  // threw at.
+  // threw at. Reading and calling a `then` of the result is host code too, so it
+  // is inside the try: a throw there breaks the host the same way.
   function observe(event) {
     if (hostBroken) return;
-    let returned;
     inObserve = true;
     try {
-      returned = onEvent(structuredClone(event));
+      const returned = onEvent(structuredClone(event));
+      if (returned !== null && typeof returned?.then === "function") {
+        returned.then(undefined, (err) => {
+          breakHost(err);
+          queueMicrotask(wake);
+        });
+      }
     } catch (err) {
       inObserve = false;
       breakHost(err);
-      return;
     } finally {
       inObserve = false;
-    }
-    if (returned !== null && typeof returned?.then === "function") {
-      returned.then(undefined, (err) => {
-        breakHost(err);
-        queueMicrotask(wake);
-      });
     }
   }
 
   // The gate of the host: only `true` passes; false, any other value or a throw
   // holds the engine — one PROJECT_PAUSED while the project is live, and the host
   // is never asked again (fail closed; the host ends the engine with requestStop).
+  // Reading and calling a `then` of the answer is inside the try: a throw there
+  // holds as well.
   function authorize() {
     if (isAuthorized === null) return true;
     if (held) return false;
     let answer;
     try {
       answer = isAuthorized();
+      if (answer !== true && typeof answer?.then === "function") {
+        answer.then(undefined, () => {});
+      }
     } catch {
       answer = false;
     }
     if (answer === true) return true;
-    if (answer !== null && typeof answer?.then === "function") {
-      answer.then(undefined, () => {});
-    }
     held = true;
     if (LIVE.includes(state().status)) {
       tw.append({

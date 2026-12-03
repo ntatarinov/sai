@@ -1,0 +1,154 @@
+{
+  "handoff_id": "step05a-M3CORE-20261130-01",
+  "run_id": "M3CORE-20261130-01",
+  "workflow_id": "WF-02",
+  "step": "05a",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-FIXER",
+  "file": "handoffs/M3CORE-20261130-01/step-05a-code-fixer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3CORE-20261130-01/step-04-reviewer.json (FAIL: finding 1 Medium, 2-4 Low; probes in <scratch>/../m3core-04/t)",
+      "handoffs/M3CORE-20261130-01/step-03-security-reviewer.json (PASS, Low 1-3, I1-I5; probes in <scratch>/../m3core-03/t)",
+      "decisions/0144 Additions 5 and 6 (exactly what to fix)",
+      "docs/design/M3CORE-team-core.md; tools/src/team/** and tools/README.md at HEAD"
+    ],
+    "base_tag": "base/M3CORE-20261130-01",
+    "write_set": [
+      "tools/src/team/files.js, engine/engine.js, executor.js, engine/plan.js, engine/review.js, tools/README.md — only what Additions 5 and 6 need",
+      "docs/design/M3CORE-team-core.md — ONLY a dated section 'Changes after the reviews (step 05a)': finding -> change -> the tests TEST-DESIGNER must add",
+      "handoffs/M3CORE-20261130-01/step-05a-code-fixer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 CODE-FIXER of the team core changes: fix exactly what decisions/0144 Additions 5 and 6 list — the site writer's temporary file removed on every failure after the open, the list copied once into plain values and only the copy used, the REPORT line only for purpose work, one profileRoles and one isSoftware, the thenable code of isAuthorized and onEvent inside the try (hold / break the host), and the README sentences (both host functions synchronous). Prove each on a fresh clone in <scratch> with a linux preload: re-run the reviewer's site-eio.mjs (fsync and write failures leave no .sai-site-* file) and the security reviewer's psite.mjs and pmisc.mjs (getter and Proxy cases write nothing outside work/site/; a throwing then holds or breaks), the earlier stop loops and the business byte-for-byte comparison (0 differences). Start every probe hidden (windowsHide, no visible window), stop any trial longer than 5 minutes by its exact pid, leave nothing running. Never start the real claude CLI; never run the repository test scripts. prettier, eslint. traces 0, handoffs-check 0. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T12:46:35Z",
+  "started_at": "2026-12-03T12:46:36Z",
+  "completed_at": "2026-12-03T13:24:31Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "CODE-FIXER, WF-02 step 05a, the team core changes of REQ-125 on top of ddc7567: exactly what decisions/0144 Additions 5 and 6 list, nothing else. (1) REVIEWER F1 (Medium): writeSiteFiles removes its temporary .sai-site-* name on every failure after the «wx» open (a failed write or flush), not only after writeFileSync returned; the EEXIST of the open itself (a name that is not ours) is left alone; writeFileSync with flush stays. (2) SECURITY Low 1: the site list is copied once (length and each index read once, path and content taken from own data descriptors, an accessor refused), checkSiteList runs on the copy and only the copy is used. (3) REVIEWER F2 / I2: the REPORT-<id>.md line only in software prompts of purpose work. (4) REVIEWER F3: one isSoftware (executor.js, exported) and one profileRoles (engine/plan.js) used by the plan check, the plan note, the reassign note, the engine and judgeRule; review.js no longer defines profileRoles. (5) SECURITY Low 2 and Low 3: reading and calling a then of an isAuthorized answer or of an onEvent result is inside the try: a throwing then holds the engine (one PROJECT_PAUSED) or breaks the host (E_HOST). (6) REVIEWER F4 / SECURITY I4: tools/README.md says both host functions must be synchronous, what an async onEvent and an async isAuthorized do. The design got the dated section «Changes after the reviews (step 05a)» with finding -> change -> the tests TEST-DESIGNER adds. Proof on a fresh clone in <scratch> (Linux preloads of the reviewers), before = a second fresh clone at ddc7567: site-eio fsync and write leave no .sai-site-* (before: one each); psite 133 trials wrong 0 (before 3: two getters, one Proxy escaped); pmisc: throwing then of isAuthorized -> held with one pause (before: rejected with the raw error), of onEvent -> rejected E_HOST at the first event with 0 RUN_STARTED (before: done, 6 RUN_STARTED); the stop loops k.mjs 30 series wrong 0 except the scr.json k 68 line that is identical on ddc7567 (the probe's oracle at the scenario's own final pause), o.mjs, r.mjs, x.mjs, host.mjs and z2.mjs as before; business byte for byte 0 differences (against ddc7567 and against the developer's digest). prettier and eslint clean; no test file touched; nothing left running.",
+    "changes": [
+      {
+        "id": "REVIEWER F1 (Medium) / 0144 Addition 5",
+        "file": "tools/src/team/files.js",
+        "place": "writeSiteFiles, phase 2 catch",
+        "what": "`if (created || err?.code !== \"EEXIST\") unlinkQuietly(temp)`: the temporary name is removed after any failure past the «wx» open (write, flush, chmod, rename); the EEXIST of the open itself (a name not ours) is kept; fs.writeFileSync with flush: true unchanged (counting rows G3a-G3c); the function comment says so."
+      },
+      {
+        "id": "SECURITY Low 1 / 0144 Addition 6",
+        "file": "tools/src/team/files.js",
+        "place": "new copySiteList; writeSiteFiles phase 0",
+        "what": "The list is copied once into a fresh array of fresh { path, content }: Array.isArray, length read once (a safe integer <= 50), each index read once, each entry a plain object with exactly the own keys path and content, both from Object.getOwnPropertyDescriptor (an accessor makes the list bad, E_WORK_FILE site); checkSiteList runs on the copy; phases 1 and 2 use only the copy. The parameter is renamed list. Visible only to an in-process caller: a content getter or a non-integer length is refused now (a scenario file gives plain data)."
+      },
+      {
+        "id": "REVIEWER F2 / I2 / 0144 Addition 5",
+        "file": "tools/src/team/executor.js",
+        "place": "softwareRules(purpose, task); buildPrompt",
+        "what": "The line «Результат задачи — отчёт REPORT-<id>.md …» only when request.purpose === \"work\" and the request has a task; review, reassign (with a task), plan and goal_check prompts under software have no such line; business prompts unchanged."
+      },
+      {
+        "id": "REVIEWER F3 / 0144 Addition 5",
+        "file": "tools/src/team/executor.js",
+        "place": "isSoftware",
+        "what": "`export function isSoftware(profile)` (takes the profile value); its two own callers pass config?.roleProfile."
+      },
+      {
+        "id": "REVIEWER F3 / 0144 Addition 5",
+        "file": "tools/src/team/engine/plan.js",
+        "place": "imports; profileRoles; validatePlan step 3; planNote",
+        "what": "The local isSoftware removed and imported from executor.js; new `export function profileRoles(profile)` (the one place of the profile -> roles rule); validatePlan and planNote use it instead of the two inline ternaries."
+      },
+      {
+        "id": "REVIEWER F3 / 0144 Addition 5",
+        "file": "tools/src/team/engine/review.js",
+        "place": "imports; judgeRule; profileRoles removed",
+        "what": "profileRoles imported from plan.js (reassignNote unchanged in text); judgeRule uses isSoftware; the SOFTWARE_ROLE_CODES and ROLE_CODES imports dropped."
+      },
+      {
+        "id": "REVIEWER F3 / 0144 Addition 5",
+        "file": "tools/src/team/engine/engine.js",
+        "place": "imports",
+        "what": "profileRoles imported from ./plan.js instead of ./review.js (the reassignment check at the TASK_REASSIGNED write unchanged)."
+      },
+      {
+        "id": "SECURITY Low 3 / 0144 Addition 6",
+        "file": "tools/src/team/engine/engine.js",
+        "place": "observe",
+        "what": "The `then` read and call of the onEvent result moved inside the try: a throwing then (method or getter) breaks the host like a throw of onEvent (run() rejects E_HOST, onEvent not called again); the then runs while inObserve is true, so a command() from it is refused E_HOST."
+      },
+      {
+        "id": "SECURITY Low 2 / 0144 Addition 6",
+        "file": "tools/src/team/engine/engine.js",
+        "place": "authorize",
+        "what": "The `then` read and call of the isAuthorized answer moved inside the try (only when the answer is not true): a throwing then holds the engine like any non-true answer (one PROJECT_PAUSED, never asked again)."
+      },
+      {
+        "id": "REVIEWER F4 / SECURITY I4 / 0144 Additions 5 and 6",
+        "file": "tools/README.md",
+        "place": "### A host process (intro, onEvent bullet, isAuthorized bullet)",
+        "what": "Both host functions must be synchronous; an async onEvent's rejection stops the engine only after the writes that follow (the run of that RUN_STARTED may have started), a throwing then counts as a throw; an async isAuthorized holds the engine at its first call."
+      },
+      {
+        "id": "design record",
+        "file": "docs/design/M3CORE-team-core.md",
+        "place": "new section «Changes after the reviews (step 05a), 2026-12-03» before «Changes of pass 3»",
+        "what": "One row per finding: code change and the tests (with mutants) TEST-DESIGNER adds; the out-of-round places named."
+      }
+    ],
+    "self_check": [
+      "Fresh clone <scratch>/m3core-05a/c (git clone -c core.autocrlf=false of the repository, HEAD ddc7567) with the six changed files copied in (cmp: equal to the repository working tree); a second fresh clone <scratch>/m3core-05a/base at ddc7567 for every «before». Node 22.23.4 first on PATH. Every probe started through a hidden launcher (spawn, windowsHide: true, stopped by the child's pid after its limit); the nested spawns of o.mjs and r.mjs got windowsHide: true in my copies.",
+      "cd tools && npm ci → added 80 packages; npx prettier --check . → first run: plan.js and files.js reformatted (prettier --write in the clone, copied back), then «All matched files use Prettier code style!», exit 0; npx eslint --max-warnings 0 . → exit 0. git ls-files --eol: the changed files are w/lf.",
+      "F1, the reviewer's site-eio.mjs: before fsync → «E_DISK | work/site: [\".sai-site-5057b96c5d2ba6c0\"]», write → «E_DISK | work/site: [\".sai-site-5b80256862e5e5a7\"]»; after fsync → «E_DISK | work/site: []», write → «E_DISK | work/site: []».",
+      "F1, my site-x.mjs (before and after the same): a planted file at the temporary name (fixed randomBytes) → E_DISK and the planted file kept («someone else's»); rename EIO, rename EEXIST, chmod EPERM → E_DISK, site/ empty; a good write → only index.html.",
+      "Low 1, the security reviewer's psite.mjs (pre.mjs): before «site writer: 133 trials, wrong 3» (getter after 3 reads, getter after 2 reads, Proxy iterator: outside tree changed); after «133 trials, wrong 0», the two getters → E_WORK_FILE/site, the Proxy → ok with only a.html, fuzz 20 000 paths mismatches 0. My site-copy.mjs after: Proxy entry whose get trap switches path → only site/a.html (before: p/esc.html outside); Proxy array whose index 0 changes on the 2nd read → only site/a.html (before: p/esc2.html); length 1e9 and NaN, a hole, a String object path → E_WORK_FILE; plain JSON list and an Object.create(null) entry → written as before.",
+      "Low 2 and Low 3, the security reviewer's pmisc.mjs (pre.mjs): before «isAuthorized … then throws: rejected undefined | pauses 0» (method and getter), «onEvent … then throws: done | RUN_STARTED 6» (method and getter); after isAuthorized → «waiting (held) | RUN_STARTED 0 | pauses 1 | lock false», onEvent → «rejected E_HOST | RUN_STARTED 0»; the other eight lines unchanged; unhandled [] everywhere.",
+      "My then.mjs (pre.mjs, sc.json): after, a then calling onRejected synchronously → E_HOST, onEvent calls 1; a then calling command() at PLAN_RECEIVED → command refused E_HOST, CHAT 0 (before: CHAT 1); an A+ thenable that fulfils → done, 8 RUN_STARTED (as before); a non-A+ thenable that calls the missing onFulfilled → E_HOST (its then throws a TypeError; this is the decided «a throwing then»).",
+      "F2 and F3, my purpose.mjs: before review/reassign software prompts carried the REPORT line (1 each); after work 1, review 0, reassign 0, plan 0, goal_check 0, SPEC_DATA_RULE in all five; plan.profileRoles and executor.isSoftware exported, review.profileRoles gone; software roles and validatePlan results unchanged.",
+      "Stop loops on the fixed clone, the validator's k.mjs (pre.mjs), 30 series (sc.json p1, sc.json p3, scf.json p1, scr.json p1, sc6.json p3 × throw, stop, signal, astop, ano, athrow): wrong 0 in 27; scr.json throw/stop/signal each «WRONG k 68 … markType PROJECT_PAUSED, badAfter []» — the same three lines on the ddc7567 clone and in the developer's out-kk files (the oracle's «stop did not settle by itself» at the scenario's own final pause), so not caused by this change; unhandled [] in all. o.mjs (stale lock, stop/signal/throw at each opening event), r.mjs (start and resume with recovery × stop/signal/throw), x.mjs (outside stop right after run()), host.mjs (async reject, promise of true, command in onEvent, throw at call 3, null option) and z2.mjs (first no at every gate call: sc p1 26, sc p3 24, sc p3 throw 24, sc6 p3 42 calls) → wrong 0, the same results as on ddc7567, unhandled [], no lock left.",
+      "Business byte for byte, the developer's bb.mjs with the step-02 fake (fixture folder copied into <scratch>/m3core-05a/fake): cmp.cjs ddc7567 vs fixed → pure, fake-p1, fake-p3, five scripted journals, runtask «same», differences 0; the fixed digest vs the developer's bb-new.json → differences 0. (A first base run with the HEAD fixture ran into my 280 s limit and was stopped by its pid; rerun with the step-02 fake.)",
+      "Processes: Get-CimInstance node.exe filtered on m3core-05a or fake-claude → none left.",
+      "npm run check, node --test and the test scripts were not run on this PC (decisions/0110, 0127, 0129); TEST-DESIGNER and the GitHub run carry the tests.",
+      "cd tools && npm run -s traces and npm run -s handoffs-check: see the final report (run after this result is written)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "SAME_KIND_OUTSIDE_WRITE_SET",
+        "text": "The profile test is still inline as `config?.roleProfile === \"software\"` in tools/src/team/engine/schedule.js:193, executors/claude-cli.js:167, executors/scripted.js:205 and runner.js:677 (outside this step's write set; REVIEWER F3 named only plan.js, review.js and executor.js). They can call the exported isSoftware(config?.roleProfile) in a later change; behaviour is the same."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "publishResultFile (files.js:95-120) keeps the old «created only after writeFileSync» pattern (REVIEWER I1): not changed here, by decisions/0144 Addition 5 it is a Low defect for DOC-UPDATER."
+      },
+      {
+        "id": "I3",
+        "kind": "BEHAVIOUR_CHANGE_FOR_TESTS",
+        "text": "Intentionally changed behaviour an existing or new test may check: (a) writeSiteFiles refuses an accessor property (path or content getter), a non-integer length and a Proxy whose length is not a safe integer with E_WORK_FILE site (before: a content getter was accepted, a NaN length wrote nothing and returned); (b) a software review or reassign prompt has no REPORT line (design 4.4.3 read as «purpose work»); (c) onEvent returning a thenable whose then throws → run() rejects E_HOST (before: ignored); (d) isAuthorized returning such a thenable → held with one PROJECT_PAUSED (before: run() rejected with the raw error); (e) profileRoles is exported by engine/plan.js, no longer by engine/review.js. No existing test in tools/test imports profileRoles or asserts the REPORT line (grep: 0 hits)."
+      },
+      {
+        "id": "I4",
+        "kind": "FOR_TEST_DESIGNER",
+        "text": "Tests to add (design section «Changes after the reviews (step 05a)»): SP-13 fsync EIO and write ENOSPC → E_DISK and no .sai-site-* (mutant: back to `if (created)`), a planted temporary name kept; SP-13 a path getter, a Proxy entry and a Proxy array whose index changes → nothing outside work/site/ (mutant: check the list and iterate it again); a software buildPrompt row per purpose (work 1 REPORT line, review/reassign/plan/goal_check 0; mutant: drop the purpose test); WA-1 isAuthorized thenable with a throwing then (method and getter) → held, one PROJECT_PAUSED, 0 RUN_STARTED (mutant: the then call out of the try); WA-3 onEvent thenable with a throwing then → E_HOST at the first event, onEvent called once, a then calling command() refused E_HOST (mutant: the then call out of the try); the business byte-for-byte rows stay green; README text pins if EXD rows read it."
+      }
+    ],
+    "artifacts_out": [
+      "tools/src/team/files.js",
+      "tools/src/team/engine/engine.js",
+      "tools/src/team/executor.js",
+      "tools/src/team/engine/plan.js",
+      "tools/src/team/engine/review.js",
+      "tools/README.md",
+      "docs/design/M3CORE-team-core.md"
+    ]
+  }
+}

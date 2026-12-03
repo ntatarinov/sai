@@ -1,11 +1,11 @@
 // The check of a result, the check of the goal and the choice of another role in
 // the engine of Sai Team (design REQ-013, sections 7.2 and 8; criteria 5 and 8):
 // the schemas of the answers and the inputs of these runs.
+import { isSoftware } from "../executor.js";
 import { depsOf, defaultContext } from "../runner.js";
-import { SOFTWARE_ROLE_CODES } from "../role-internal.js";
-import { ROLE_CODES, roleByCode, publicRole } from "../roles.js";
+import { roleByCode, publicRole } from "../roles.js";
 import { TASK_STATUS_TEXT } from "../schema.js";
-import { catalogText } from "./plan.js";
+import { catalogText, profileRoles } from "./plan.js";
 
 function deepFreeze(value) {
   if (value !== null && typeof value === "object") {
@@ -54,12 +54,7 @@ export const SITE_RULE =
   "Файлы сайта лежат в папке site/ текущей папки — открой и проверь их сам; отчёт исполнителя — среди принятых файлов ниже. Критерий выполнен, только если сами файлы в site/ ему отвечают.";
 
 function judgeRule(profile) {
-  return profile === "software" ? SITE_RULE : SAVED_AS_RULE;
-}
-
-// The roles a task may be given under the profile (the plan and a reassignment).
-export function profileRoles(profile) {
-  return profile === "software" ? SOFTWARE_ROLE_CODES : ROLE_CODES;
+  return isSoftware(profile) ? SITE_RULE : SAVED_AS_RULE;
 }
 
 // The run of the reviewer for one task: the files of this task as `deps`, the

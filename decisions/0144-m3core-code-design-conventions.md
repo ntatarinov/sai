@@ -52,3 +52,21 @@ Four Low findings go to the build and the tests, not to another design pass: (1)
 
 - **B10 (the test fixtures)** goes to TEST-DESIGNER at step 05, as the design allows: `fake-claude.js` `--version` and `record_env`, the scenario-site files, the fixtures README rows. A direct `checkVersion` call in BA-3 passes a project.
 - **The developer's small choices** (the role check only under the software profile and with a role; nothing runs when the version pin is unset; `checkVersion` builds the child environment from `io.env ?? process.env`; the site file's mode read back by `lstat` of the temporary name; only `undefined` is an absent option, `null` refused; a rejection handler on a host function's promise; `profileRoles` exported by `review.js`; the README child-environment line corrected) go to both reviewers as the design's reading; none changes a criterion.
+
+## Addition 5 — ORCH's answers to the code review (step 04, FAIL on one Medium), 2026-12-03
+
+One CODE-FIXER round after the security review fixes, together with its findings:
+- **Finding 1 (Medium):** `writeSiteFiles` removes its temporary file on every failure after the «wx» open (a failed write or fsync), not only when `created` is set; `writeFileSync` stays so the counting rows hold; TEST-DESIGNER adds an SP-13 case with a failing fsync and a failing write.
+- **Finding 2 / I2:** the «REPORT-<id>.md only» line goes into the prompt only for purpose «work», not review or reassign; design 4.4.3 is read that way.
+- **Finding 3:** one `profileRoles` (in `plan.js`) used everywhere; one `isSoftware`.
+- **Finding 4:** the README says onEvent must be synchronous for the «no process starts» promise.
+- **I1:** the same flaw in the existing `publishResultFile` (a `.partial-<name>` left in `files/` when fsync fails) is outside this run: DOC-UPDATER opens it as a Low defect.
+
+## Addition 6 — ORCH's answers to the security review (step 03, PASS with three Low), 2026-12-03
+
+Into the same CODE-FIXER round (step 05a):
+- **Low 1:** `writeSiteFiles` copies the list once into plain `{ path, content }` values, checks that copy and uses only the copy (no getter or Proxy can change a path between the check and the write).
+- **Low 2, Low 3:** the code that reads and calls a `then` of an `isAuthorized` answer or of an onEvent result is inside the try: a throwing `then` holds the engine (isAuthorized) or marks the host broken (onEvent).
+- **I4 (and REVIEWER finding 4):** the README says both host functions must be synchronous.
+- **I1, I3 go to the build handler (REQ-124), not this run:** its host passes `env` (never a ready `opts.config`) and runs software builds with bare; the worker guard of REQ-119 already moves planted `.claude/`, `.mcp.json` and `CLAUDE.md` into quarantine before a run. **I2, I5** rest on the GitHub run and the first real run (G2, G6).
+- (fixer 05a) I1: the four inline `roleProfile === "software"` tests outside the write set (schedule.js, claude-cli.js, scripted.js, runner.js) stay as they are this run; using `isSoftware` there joins the Low test defect. I3: the deliberate changes (a getter refused, no REPORT line in review/reassign, a throwing `then` gives E_HOST or a hold, `profileRoles` exported by plan.js) are as decided.

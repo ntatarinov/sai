@@ -5,7 +5,12 @@
 // The values of an answer are data: no field of a plan changes the executor, the
 // ceiling, the flags or the fields of the project (Q7).
 import { maskSecrets } from "../../pixel-office/mask.js";
-import { ACCEPTED_LINES_MAX, checkAnswer, parseAccepted } from "../executor.js";
+import {
+  ACCEPTED_LINES_MAX,
+  checkAnswer,
+  isSoftware,
+  parseAccepted,
+} from "../executor.js";
 import { taskIdFor } from "../reducer.js";
 import { SOFTWARE_ROLE_CODES } from "../role-internal.js";
 import { ROLES, ROLE_CODES, publicRole } from "../roles.js";
@@ -64,9 +69,12 @@ const KEY_PATTERN = /^[a-z0-9_-]{1,20}$/;
 // plan answer holds at most this many tasks, none critical, of the four roles.
 export const SOFTWARE_PLAN_TASKS_MAX = 8;
 
-function isSoftware(profile) {
-  return profile === "software";
+// The roles a task may be given under the profile (the plan, the catalog of the
+// notes and a reassignment): the one place of this rule.
+export function profileRoles(profile) {
+  return isSoftware(profile) ? SOFTWARE_ROLE_CODES : ROLE_CODES;
 }
+
 const TASK_ID = /^t-[0-9]{4}$/;
 
 // The constant texts of a rejected plan (section 5.3); `<key>` only after its
@@ -231,7 +239,7 @@ export function validatePlan(answer, state, profile = "business") {
     return reject("too_many", PLAN_DETAIL.too_many_project());
   }
   // 3. The roles of the catalog (of the profile).
-  const codes = software ? SOFTWARE_ROLE_CODES : ROLE_CODES;
+  const codes = profileRoles(profile);
   for (const item of items) {
     if (!codes.includes(item.role)) {
       return reject("unknown_role", PLAN_DETAIL.unknown_role(item.key));
@@ -359,9 +367,7 @@ export function planNote(state, facts, rejection = null, profile = "business") {
   ];
   if (software) rules.push("critical всегда false.");
   parts.push(rules.join(" "));
-  parts.push(
-    `Роли каталога:\n${catalogText(software ? SOFTWARE_ROLE_CODES : ROLE_CODES)}`,
-  );
+  parts.push(`Роли каталога:\n${catalogText(profileRoles(profile))}`);
   parts.push(`Раунд плана: ${state.plan.round}`);
   if (state.tasks.length > 0) {
     parts.push(`Задачи проекта:\n${state.tasks.map(taskLine).join("\n")}`);
