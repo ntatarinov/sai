@@ -53,6 +53,17 @@ export const AUTH_CODES = Object.freeze([
   "consent_stale",
   "account_exists",
   "bad_request",
+  "ai_not_enabled",
+  "wrong_stage",
+  "interview_closed",
+  "question_closed",
+  "bad_answer",
+  "spec_invalid",
+  "spec_unchanged",
+  "not_newest",
+  "sha_mismatch",
+  "confirm_needed",
+  "nothing_to_retry",
 ]);
 
 /** The paths after which the session is another one, so the cached CSRF token is dropped. */

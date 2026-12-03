@@ -4,7 +4,11 @@ import {
   NOT_RETRYABLE,
   RETRYABLE,
 } from "../../public/shared/ai/limits.js";
-import { KINDS, validateResult } from "../../public/shared/ai/schemas.js";
+import {
+  KINDS,
+  resultFinding,
+  validateResult,
+} from "../../public/shared/ai/schemas.js";
 import {
   SPEND_ACCOUNTED,
   SPEND_REF,
@@ -18,8 +22,9 @@ export { spendEntryRule };
 // has a code, the mode it serves, the job kinds it can run, its capabilities, check(config) and run(job, ctx). run
 // answers a RunOutcome: a result with its demo flag and spend entries, or a failure category of ARCH §8.5 with the
 // spend known so far; an aborted signal makes it reject a WorkerError E_ABORTED with no result. checkOutcome is
-// the shape the conformance suite reads; the loop does not call it: it hands back what the provider answered,
-// and the app checks the content again (a refusal is a closed exit). The form of a spend entry is the one rule of
+// the shape the conformance suite reads; given the job's payload it checks the result by resultFinding, the same
+// check the loop runs on every result before it completes a job (the code design M3IV, 4.9.1), and the app checks
+// the content again (a refusal is a closed exit). The form of a spend entry is the one rule of
 // public/shared/ai/spend.js, the same the app checks. spendRecordOf is the closed form in which the loop writes
 // an entry to its unbooked file: usage numbers and closed codes only.
 
@@ -133,14 +138,17 @@ export function spendRecordOf(e) {
 }
 
 /**
- * The first finding of an outcome of a run of `kind` by a provider of `mode`, or null.
+ * The first finding of an outcome of a run of `kind` by a provider of `mode`, or null. Given the job's payload, the
+ * result is checked by resultFinding (for spec_draft: the ТЗ body against the refs of its payload); without it, by
+ * validateResult.
  * @param {string} kind
  * @param {unknown} outcome
  * @param {string} mode
  * @param {import("../../public/shared/ai/schemas.js").KindRegistry} [kinds]
+ * @param {unknown} [payload] the payload of the job that was run
  * @returns {null | { path: string, rule: string }}
  */
-export function checkOutcome(kind, outcome, mode, kinds = KINDS) {
+export function checkOutcome(kind, outcome, mode, kinds = KINDS, payload) {
   if (!isPlainObject(outcome)) return { path: "$", rule: "type" };
   if (!Array.isArray(outcome.spend)) return { path: "$.spend", rule: "type" };
   for (let i = 0; i < outcome.spend.length; i += 1) {
@@ -154,7 +162,10 @@ export function checkOutcome(kind, outcome, mode, kinds = KINDS) {
       return { path: "$.demo", rule: "type" };
     if (outcome.demo !== (mode === "fake"))
       return { path: "$.demo", rule: "mode" };
-    const found = validateResult(kind, outcome.result, kinds);
+    const found =
+      payload === undefined
+        ? validateResult(kind, outcome.result, kinds)
+        : resultFinding(kind, outcome.result, payload, kinds);
     return found === null
       ? null
       : { path: `$.result${found.path.slice(1)}`, rule: found.rule };

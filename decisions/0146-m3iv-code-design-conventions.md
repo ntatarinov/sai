@@ -50,3 +50,13 @@ The recommendation is taken for every question, as written in the design:
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-01d-code-design-validator.json` (findings 1-4); decisions/0142 (the spend rules), this decision's Addition 2.
+
+## Addition 4 — ORCH's answers to the build of B1-B4 (step 02a), 2026-12-03
+
+- **The eight divergences of 02a** (result.issues of `handoffs/M3IV-20261203-01/step-02a-backend-dev-b1-b4.json`) are taken: canonicalJson refuses a symbol and a big integer and validateSpec answers `{$, type}` for a body without a canonical form; answerFinding names `length`, `empty` and `type`; an assumption's source label uses its id («допущение A1»); resultFinding returns the payload's own finding for an invalid spec_draft payload; checkOutcome takes an optional fifth `payload` parameter; the loop passes the demo flag on as today; the imports that eslint would refuse as unused are dropped (table 10.1's «keeps its tag imports» yields to the lint rule); scripted.js checks only spec_draft results with resultFinding. TEST-DESIGNER pins each of them.
+- **The tests the design listed as red that stay green** (RL-4, JOB-17, WPC-5, WLS-15 after B4) are read again after B6/B7 by the builder of those sub-steps; a red list that differs from the design is reported, not silently changed.
+- **The wording the builder wrote itself** (6 of the 11 error texts ru/en) goes through the text rules and the fresh reader like every other text; the kk drafts (25 render keys, 11 error keys) go to the native-speaker list.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-02a-backend-dev-b1-b4.json`; this decision's Additions 1-3.
