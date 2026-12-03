@@ -81,3 +81,16 @@ The recommendation is taken for every question, as written in the design:
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-02b-backend-dev-b5-b8.json`; this decision's Additions 1-5.
+
+## Addition 7 — ORCH's answers to the code review (step 04), 2026-12-03
+
+- **I3 — removing an assumption that other items cite:** the removal also drops `assumption:<id>` from every item that cites it; each such item counts as edited and gets `edit:v<n>` like any changed item (so it never ends without a source). The removal never makes the save impossible. The error mark and focus go only to field controls, never to «Убрать» or «Добавить».
+- **I2 — D11 of Addition 5 is corrected:** an item counts as changed only when one of its controls differs from what it was filled with; an untouched control keeps the stored value byte for byte (no trimming, no line-break change). This replaces D11's «list lines compared trimmed».
+- **I4 — the waiting page reads the interview every 2 s for the first 60 s, then every 5 s, and not at all while the tab is hidden** (it reads once at once when the tab is shown again). The seconds counter and the late line at 120 s do not change. Two waiting tabs stay well under the session's request limit.
+- **One rule in one place** (findings 3-7): the 8 002-byte JSON rule, the source-ref words, the field and option labels, the limits (`TEXT.answer`, the reason limit, `SPEC_LIMITS.counts`, `INTERVIEW.maxQuestions`), the job key forms and `isoOf` each live in one shared export that every user imports; `readDoneJob` is renamed to what it does (`readJob`) or checks the status itself.
+- **The language list** (CI red of PB-5 on the build snapshot, not in the design's red list): `shared/ai/schemas.js` and `shared/spec/schema.js` import `PUBLIC_LANGS`-style language lists from their one place instead of writing `["ru","en"]` again.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-04-reviewer.json` (findings 1-8, issues I1-I4); CI run 47222846286 (unit PB-5).
+- **F1 of the security review (step 03) — a limit on draft retries:** the real model is paid from a small balance (decisions/0145: 5 USD in all), so a ТЗ draft cannot be retried without end. An interview has at most 3 `spec_draft` jobs in all; a fourth «Повторить» answers 409 with a new code `draft_limit` and writes nothing; the page shows a plain sentence (ru, en natural, kk draft) that the ТЗ could not be written and the owner should be asked. The test pins the 3rd allowed and the 4th refused.
