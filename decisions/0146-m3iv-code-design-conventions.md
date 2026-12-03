@@ -50,3 +50,34 @@ The recommendation is taken for every question, as written in the design:
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-01d-code-design-validator.json` (findings 1-4); decisions/0142 (the spend rules), this decision's Addition 2.
+
+## Addition 4 — ORCH's answers to the build of B1-B4 (step 02a), 2026-12-03
+
+- **The eight divergences of 02a** (result.issues of `handoffs/M3IV-20261203-01/step-02a-backend-dev-b1-b4.json`) are taken: canonicalJson refuses a symbol and a big integer and validateSpec answers `{$, type}` for a body without a canonical form; answerFinding names `length`, `empty` and `type`; an assumption's source label uses its id («допущение A1»); resultFinding returns the payload's own finding for an invalid spec_draft payload; checkOutcome takes an optional fifth `payload` parameter; the loop passes the demo flag on as today; the imports that eslint would refuse as unused are dropped (table 10.1's «keeps its tag imports» yields to the lint rule); scripted.js checks only spec_draft results with resultFinding. TEST-DESIGNER pins each of them.
+- **The tests the design listed as red that stay green** (RL-4, JOB-17, WPC-5, WLS-15 after B4) are read again after B6/B7 by the builder of those sub-steps; a red list that differs from the design is reported, not silently changed.
+- **The wording the builder wrote itself** (6 of the 11 error texts ru/en) goes through the text rules and the fresh reader like every other text; the kk drafts (25 render keys, 11 error keys) go to the native-speaker list.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-02a-backend-dev-b1-b4.json`; this decision's Additions 1-3.
+
+## Addition 5 — ORCH's answers to the build of B9 (step 02c), 2026-12-03
+
+- **The page script name:** the released convention the page guards enforce (a page `x.html` has its own script `js/pages/x.js`) wins over the design's name: the comparison page's script is `js/pages/spec-diff.js`, not `js/pages/diff.js`.
+- **The eleven divergences D1-D11 of 02c** (released imports beyond table 10.1, separate title keys, a separate «not found» block, the change-card heading for title/summary and list sections, the approval stamp shown to every reader, helper selectors, a new item with no tap value until picked, every job state except failed read as waiting, an unreadable time read as 0 s, the announce-once method, the trimmed comparison of list lines) are taken; DESIGN-QA and UAT see them on the running pages, and the differences from the sample go to the owner's side-by-side page.
+- **The 26 texts the builder wrote itself** go to the fresh reader; the 60 kk drafts go to the native-speaker list.
+- **I6 (a process slip):** the builder ran a formatter once from the project folder with the system Node before its clone was ready; the files were formatted again with the pinned version and are byte-equal. Nothing else outside its folder changed. The launch rules already forbid it; it is noted for the error journal at the end of the run.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-02c-frontend-dev-b9.json`; this decision's Additions 1-4.
+
+## Addition 6 — ORCH's answers to the build of B5-B7 (step 02b), 2026-12-03
+
+- **Taken as built** (result.issues of `handoffs/M3IV-20261203-01/step-02b-backend-dev-b5-b8.json`): the import differences from table 10.1 (all from the tag or an earlier sub-step; `newestVersion` answers finding 1 of 01f); `draftState` and `DRAFT_REPAIR_MS` exported from specs.js so the 60-second rule lives in one place; a done draft without its version reads `leased` before 60 s; the newest job of an interview breaks a `created_at` tie by the key's numbers; `blocking_confirmed` is true only when a blocking question existed and was confirmed; the stage-move audit actor is `admin` for the platform admin's session, otherwise `user`; with ai_allowed switched off after the start, answer and retry refuse 403 `ai_not_enabled` and roll back; `applyDraft` also checks the job's kind and that its key names the project's interview; `after` travels as a field of the worker route's answer and is removed before the answer is written. TEST-DESIGNER pins each.
+- **The red lists:** IS-2 stays green and PM-1 turns red with PM-2 (one golden file); RL-4, JOB-17, WPC-5 and WLS-15 stay green. The CI snapshot of the whole build is read against these lists.
+- **Finding 2 of 01f** stays a design-text point: the build keeps the released spend rules (an over-cap spend post on a job no longer leased is 422 `invalid_spend`).
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-02b-backend-dev-b5-b8.json`; this decision's Additions 1-5.

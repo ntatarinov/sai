@@ -384,10 +384,12 @@ export async function auditPage(q, after) {
 
 /**
  * The only place that changes a stage: refuses unless `canMove` of the stage table allows the pair, sets the
- * stage and `updated_at`, audits `project.stage`. No route of M2 calls it (the first moves are M3).
+ * stage and `updated_at`, audits `project.stage`. It runs under platform settings (the audit writer's rule): the
+ * start of an interview and the approval of a ТЗ in their plans (actor `user`), version 1 of a ТЗ in the platform
+ * transaction after the worker's complete (actor `worker`, its worker id; the code design M3IV, 4.8).
  * @param {Q} q
  * @param {AuthContext} ctx
- * @param {{ projectId: string, orgId: string, to: string, actor: { kind: "user" | "admin", id: string }, now: number, ip?: string | null }} input
+ * @param {{ projectId: string, orgId: string, to: string, actor: { kind: "user" | "admin" | "worker", id: string }, now: number, ip?: string | null }} input
  * @returns {Promise<void>}
  */
 export async function moveStage(q, ctx, input) {

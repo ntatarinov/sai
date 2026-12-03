@@ -1,6 +1,6 @@
 // Stable error codes of the JSON API (ARCH §13): the body is always {"error": "<code>"}.
 
-/** @typedef {"not_found" | "bad_request" | "body_too_large" | "bad_encoding" | "site_closed" | "server_error" | "server_config" | "bad_json" | "bad_body" | "bad_answers" | "unknown_question" | "unknown_option" | "wrong_kind" | "demo_unavailable" | "auth_required" | "invalid_credentials" | "totp_required" | "totp_invalid" | "origin_refused" | "csrf_refused" | "reauth_required" | "unsupported_type" | "password_rules" | "unknown_purpose" | "reset_invalid" | "totp_state" | "locked" | "reauth_locked" | "rate_limited" | "db_unavailable" | "personal_data_gate" | "registration_closed" | "forbidden" | "owner_identity_required" | "consent_required" | "consent_stale" | "account_exists" | "lease_lost" | "invalid_output" | "invalid_spend" | "invalid_category"} ErrorCode */
+/** @typedef {"not_found" | "bad_request" | "body_too_large" | "bad_encoding" | "site_closed" | "server_error" | "server_config" | "bad_json" | "bad_body" | "bad_answers" | "unknown_question" | "unknown_option" | "wrong_kind" | "demo_unavailable" | "auth_required" | "invalid_credentials" | "totp_required" | "totp_invalid" | "origin_refused" | "csrf_refused" | "reauth_required" | "unsupported_type" | "password_rules" | "unknown_purpose" | "reset_invalid" | "totp_state" | "locked" | "reauth_locked" | "rate_limited" | "db_unavailable" | "personal_data_gate" | "registration_closed" | "forbidden" | "owner_identity_required" | "consent_required" | "consent_stale" | "account_exists" | "lease_lost" | "invalid_output" | "invalid_spend" | "invalid_category" | "ai_not_enabled" | "wrong_stage" | "interview_closed" | "question_closed" | "bad_answer" | "spec_invalid" | "spec_unchanged" | "not_newest" | "sha_mismatch" | "confirm_needed" | "nothing_to_retry"} ErrorCode */
 
 /** @type {Readonly<Record<ErrorCode, number>>} */
 export const ERROR_STATUS = Object.freeze({
@@ -52,6 +52,18 @@ export const ERROR_STATUS = Object.freeze({
   invalid_output: 422,
   invalid_spend: 422,
   invalid_category: 422,
+  // The interview and ТЗ routes (the code design M3IV, 4.6.2).
+  ai_not_enabled: 403,
+  wrong_stage: 409,
+  interview_closed: 409,
+  question_closed: 409,
+  bad_answer: 422,
+  spec_invalid: 422,
+  spec_unchanged: 422,
+  not_newest: 409,
+  sha_mismatch: 409,
+  confirm_needed: 409,
+  nothing_to_retry: 409,
 });
 
 /**
@@ -93,6 +105,18 @@ export const AUTH_CODES = Object.freeze([
   "consent_stale",
   "account_exists",
   "bad_request",
+  // The eleven codes of the interview and ТЗ routes (the code design M3IV, 4.6.2).
+  "ai_not_enabled",
+  "wrong_stage",
+  "interview_closed",
+  "question_closed",
+  "bad_answer",
+  "spec_invalid",
+  "spec_unchanged",
+  "not_newest",
+  "sha_mismatch",
+  "confirm_needed",
+  "nothing_to_retry",
 ]);
 
 /**

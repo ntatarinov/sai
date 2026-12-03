@@ -42,6 +42,8 @@ const ACTIONS = Object.freeze({
   "account.delete": "adm_act_account_delete",
   "worker.create": "adm_act_worker_create",
   "worker.revoke": "adm_act_worker_revoke",
+  "spec.version": "adm_act_spec_version",
+  "spec.approve": "adm_act_spec_approve",
 });
 
 /** The text key of each actor kind (the four of the audit table). */
