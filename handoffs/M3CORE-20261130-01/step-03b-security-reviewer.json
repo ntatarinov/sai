@@ -1,0 +1,70 @@
+{
+  "handoff_id": "step03b-M3CORE-20261130-01",
+  "run_id": "M3CORE-20261130-01",
+  "workflow_id": "WF-02",
+  "step": "03b",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M3CORE-20261130-01/step-03b-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3CORE-20261130-01/step-03-security-reviewer.json (your first pass)",
+      "handoffs/M3CORE-20261130-01/step-05a-code-fixer.json (the fixes: change -> proof; probes in <scratch>/../m3core-05a)",
+      "decisions/0144 Additions 5, 6 and the bullet after Addition 6",
+      "the code: git diff ddc7567..3ec682c -- tools"
+    ],
+    "base_tag": "base/M3CORE-20261130-01",
+    "rework_of": "handoffs/M3CORE-20261130-01/step-03-security-reviewer.json",
+    "write_set": [
+      "handoffs/M3CORE-20261130-01/step-03b-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer re-checks the same diff; TEST-DESIGNER writes tools/test files now"
+    ]
+  },
+  "task": {
+    "description": "WF-02, SECURITY-REVIEWER narrow re-check of the fix round 05a of the team core changes (diff ddc7567..3ec682c): on a fresh clone in <scratch> with a linux preload, re-run your own reproductions from your first pass and confirm every finding of decisions/0144 Additions 5 and 6 is really fixed, and that the fixes broke nothing (the stop loops, the business byte-for-byte comparison, the site writer's rules, the host hooks). Start every probe hidden (windowsHide), stop any trial longer than 5 minutes by its exact pid, leave nothing running. Never start the real claude CLI; never run the repository test scripts. PASS or FAIL with numbered findings. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T13:24:33Z",
+  "started_at": "2026-12-03T13:24:54Z",
+  "completed_at": "2026-12-03T13:35:38Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "SECURITY-REVIEWER narrow re-check of the fix round 05a (diff ddc7567..3ec682c, 6 files: tools/README.md, engine/engine.js, engine/plan.js, engine/review.js, executor.js, files.js), on a fresh clone of HEAD 3ec682c in <scratch>/m3core-03b/c (and a second clone at ddc7567 as 'before'), with my own Linux preload and fake claude from the first pass, all probes started hidden and ended by themselves (nothing left running; no process of this folder in the process list at the end). Verdict PASS: all three Low findings of the first pass are fixed, the fixes broke nothing I probed, no new finding. Map of the fix diff: goes to nothing in the browser (no public file changed); writes files - files.js writeSiteFiles (copy of the list, temp-file cleanup); the host (comes from outside) - engine.js observe and authorize; customer data prompts - executor.js softwareRules, plan.js, review.js (profile rules, no I/O); README (documents). Q7 met: the diff adds no secret and no secret path (search of the added lines: only the names maskSecrets and findSecrets); pkey (8 engine configurations, 6 readConfig checks) gives the same output as ddc7567 line for line (the key only in api-key task processes, never in the version process, no leak in any file or message). Q8 met/not changed: no new path to project data, no project id from a request. Q9 not applicable (no query language). Q10 met: F1 (list read twice) is closed, F2 (isAuthorized then) and F3 (onEvent then) are closed, see findings; the temp-file cleanup cannot remove a name that is not ours (EEXIST of the open itself is kept, the name is random 8 bytes and unlink does not follow a link). Q11 not applicable (no address, no network). R3 not applicable (decision 0033). R2 not applicable (Pixel Office untouched). Probes (numbers): psite 133 trials and 20 000 fuzzed paths: wrong 0 (before: 3 wrong); pcopy, my 10 new hostile in-process lists (a Proxy entry whose descriptor trap changes the path at every read, a Proxy entry whose get trap changes it, an array subclass with a length getter 1e9, an array Proxy whose index changes, a String object as content, a getter as content, a path object with toString, a symbol key, a good list): wrong 0, nothing written outside work/site/ (the ninth line shows 'undefined' only because my probe cannot define an accessor length on a plain array, a probe error, not the code); pmisc: isAuthorized thenable with a throwing then or then getter -> waiting, 0 RUN_STARTED, 1 PROJECT_PAUSED, lock released (before: rejected with a raw error); onEvent thenable with a throwing then or then getter -> rejected E_HOST at the first event, 0 RUN_STARTED (before: done with 6 RUN_STARTED); the other lines the same as before; no unhandled rejection or uncaught error in any line; stop loops phost, parallel 3, claude-cli executor with real fake processes, oracle = global sequence of host calls and spawns: business throw 46, stop 46, signal 46, command() inside onEvent 46, isAuthorized false 34, non-true string 33, throw 33, requestStop inside isAuthorized 34 trials; software 46, 46, 46, 46, 36, 37, 36, 37 trials: wrong 0 in all 16 series (545+ trials in total), 0 process started after the mark, the version process always first, the lock always released, command() inside onEvent always refused E_HOST, no unhandled; pss (scripted site with a host stop/throw/signal at each of 37 events): wrong 0, no site file after the mark, business with a site list refused before any event; plock (14 planted lock bodies and 3 replaced held locks): output identical to ddc7567 after masking the numbers; pver (19 answer cases, 6 conditions, 2 bad binaries, 1 unset): the same as in the first pass (17 ok, the two NOTE lines are the unchanged platform limits of this PC); run-task CLI prt (10 cases): the same as before (pin mismatch exit 2 and the version text never shown; the site-path/report rules refuse, report only accepted); psoft one software run: done, max 1 run in flight with parallel 3, the data rule in 8/8 prompts and 8/8 stdin texts, the tool lists unchanged; business byte for byte pbiz: 323 pure outputs and 4 scripted engine journals, 0 differences against ddc7567 (the build and the base have the same journal hash). The runtime effect of the prompt change was read in the diff and in psoft/pmisc: the REPORT line is only in a work prompt under software; no check of mine looks for it in review or reassign prompts, and no business text changed.",
+    "findings": [],
+    "self_check": [
+      "Change captured: git diff --stat ddc7567..3ec682c -- tools: 6 files (README.md, engine/engine.js, engine/plan.js, engine/review.js, executor.js, files.js), all in the map; HEAD of the clone = 3ec682c43c62, before clone = ddc75673567. The repository working tree of these six files equals the clone byte for byte: sha256 (12 chars) README 1fa46273711b, engine.js e014beaa7e6c, plan.js 0dc88201145c, review.js e565dee4ff27, executor.js dd3334f2a703, files.js b5306d989dc9 - the same at the start and at the end of the check, and the same in the clone. `git ls-files -s tools/src/team | sha256sum` c3828b5bbbad at the start and at the end. I changed no file of the project; the only new file in the repository is this handoff's result (git status shows, besides it, the untracked handoffs of the other steps and a modified tools/test/fixtures/team/fake-claude.js written by TEST-DESIGNER in parallel: outside this diff and not part of my check).",
+      "Commands (all hidden, in <scratch>/m3core-03b/t, root = the clone): node hid.cjs <limit> --import ./pre.mjs <probe>.mjs <root> ... for psite, pmisc, pkey, plock, pver, psoft, pbiz (base and build), phost (modes throw, stop, signal, cmd, no, nostr, athrow, astop x business, software; parallel 3), pss (throw, stop, signal), pcopy (new), and node hid.cjs <limit> prt.mjs <root>. Outputs are in <scratch>/m3core-03b/t/out. Longest probe 90 s (limit 295 s), none was stopped by the limit.",
+      "Secret search: the added lines of git diff ddc7567..3ec682c -- tools for C: paths, /Users/, user names, the reference product name, sk-ant, api_key, secret, password, token: only the words maskSecrets and findSecrets in a README line; the search for key values (sk-ant- or ANTHROPIC_API_KEY set to an sk value) in tools/src/pixel-office/public, tools/src/picker/public and tools/src/team: no match. The page folders were not changed by the diff.",
+      "Process check after the work: no node process with this folder in its command line (Get-CimInstance Win32_Process, count 0).",
+      "Never run: npm run check, node --test, the repository test scripts, e2e; no git write in the repository; ports 4780-4782 and 4790 untouched; the real claude CLI never started (only my fake)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "The first-pass notes I1-I5 stand as decided in decisions/0144 Addition 6 (I1 and I3 to REQ-124, I2 and I5 to the GitHub run and the first real run, I4 now in the README). Nothing new."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "Boundary with REVIEWER: the plan/review/executor edits are a profile-rule move (one profileRoles, one isSoftware). Behaviour I could see is as decided; the circular import plan.js <-> executor.js / review.js <-> plan.js loads fine on Node 22 (all probes import the modules)."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "A probe of mine that tried to define an accessor length on a plain array failed by itself (a JavaScript rule), so that one case says 'undefined' as the error code: not a code finding."
+      }
+    ],
+    "prototype": "<scratch>/m3core-03b: clones c (3ec682c) and base (ddc7567); t/ = copies of my first-pass probes (pre.mjs, mf.js, psite, pmisc, pkey, plock, pver, psoft, pbiz, phost, pss, prt, scsite.json), the launcher hid.cjs and the new pcopy.mjs; out/ = their outputs.",
+    "artifacts_out": []
+  }
+}
