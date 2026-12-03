@@ -13,7 +13,11 @@ import { readConfig } from "../src/team/config.js";
 import { createEngine } from "../src/team/engine/engine.js";
 import { planNote, validatePlan } from "../src/team/engine/plan.js";
 import { TeamError } from "../src/team/errors.js";
-import { WORK_ANSWER_SCHEMA, buildPrompt } from "../src/team/executor.js";
+import {
+  WORK_ANSWER_SCHEMA,
+  buildPrompt,
+  getExecutor,
+} from "../src/team/executor.js";
 import { checkSiteList, writeSiteFiles } from "../src/team/files.js";
 import { ROLE_INTERNAL, SPEC_DATA_RULE } from "../src/team/role-internal.js";
 import { ROLES, roleByCode } from "../src/team/roles.js";
@@ -28,9 +32,11 @@ import {
   fakeLog,
   fakeStarts,
   fakeStdin,
+  ioFor,
   journal,
   makeProject,
   makeSandbox,
+  requestFor,
   runTeam,
   sha256,
   snapshot,
@@ -345,6 +351,38 @@ test(
     }
   },
 );
+
+test("SP-2 the software note of the planner lists exactly the four roles of the catalogue and holds «Не больше 8 задач.» and «critical всегда false.», also after a rejection, with no code of the six others; the business note lists all the roles and holds neither rule", () => {
+  // the codes of the catalogue lines «— <code>: <title>» of a note, in order
+  const listed = (note) =>
+    note
+      .split("\n")
+      .map((line) => /^— ([a-z_]+): \S/u.exec(line))
+      .filter((m) => m !== null)
+      .map((m) => m[1]);
+  const codes = ROLES.map((r) => r.code);
+  const others = six();
+  assert.equal(others.length, 6, others.join(","));
+  for (const rejection of [null, "Вымышленная причина отказа"]) {
+    const label = String(rejection);
+    const soft = planNote(EMPTY_STATE, NO_FACTS, rejection, "software");
+    assert.deepStrictEqual(
+      listed(soft),
+      codes.filter((c) => FOUR.includes(c)),
+      label,
+    );
+    assert.deepStrictEqual([...listed(soft)].sort(), [...FOUR].sort(), label);
+    assert.ok(soft.includes("Не больше 8 задач."), label);
+    assert.ok(soft.includes("critical всегда false."), label);
+    for (const code of others) {
+      assert.equal(soft.includes(code), false, `${label}: ${code}`);
+    }
+    const biz = planNote(EMPTY_STATE, NO_FACTS, rejection, "business");
+    assert.deepStrictEqual(listed(biz), codes, label);
+    assert.equal(biz.includes("critical всегда false."), false, label);
+    assert.equal(biz.includes("Не больше 8 задач."), false, label);
+  }
+});
 
 function reassignScenario(role) {
   return [
@@ -899,6 +937,85 @@ test(
   },
 );
 
+test(
+  'SP-9 a software scripted run stopped during its developer step writes no site file: requestStop("stop") at the developer\'s RUN_STARTED ends the project stopped with that run cancelled and no work/site/; the executor called directly with a signal aborted after its last step (while the answer is checked) answers cancelled and writes no work/site/, and without the abort writes the list',
+  {
+    timeout: 120_000,
+  },
+  async (t) => {
+    const list = siteList();
+    // the engine: the stop comes at the developer's RUN_STARTED (task t-0002)
+    const p = siteProject(t, SITE_SCENARIO);
+    const outside = workOutsideSite(p);
+    let engine = null;
+    engine = createEngine(p.id, {
+      home: p.sb.home,
+      env: p.env,
+      mode: "start",
+      onEvent: (e) => {
+        if (e.type === "RUN_STARTED" && e.task === "t-0002") {
+          engine.requestStop("stop");
+        }
+      },
+    });
+    const done = await withLimit(engine.run());
+    assert.equal(done.status, "stopped");
+    const events = journal(p);
+    assert.deepStrictEqual(
+      ofType(events, "RUN_FINISHED")
+        .filter((e) => e.task === "t-0002")
+        .map((e) => e.data.outcome),
+      ["cancelled"],
+      types(events).join(","),
+    );
+    assert.equal(fs.existsSync(p.site), false);
+    assert.deepStrictEqual(workOutsideSite(p), outside);
+    assert.deepStrictEqual(fakeLog(p.sb), []);
+    // the executor alone: the signal turns aborted when the answer is checked,
+    // after the last step of the run and before the site files
+    const direct = (abort) => {
+      const sb = makeSandbox(t);
+      const made = makeProject(sb, {
+        role: "developer",
+        executor: "scripted",
+        scenario_bytes: Buffer.from(JSON.stringify(SITE_SCENARIO)),
+      });
+      const ctl = new AbortController();
+      const request = requestFor(sb, made.id);
+      Object.defineProperty(request, "answer_schema", {
+        enumerable: true,
+        get() {
+          if (abort) ctl.abort();
+          return WORK_ANSWER_SCHEMA;
+        },
+      });
+      const io = ioFor(sb, { signal: ctl.signal }, SOFTWARE);
+      return {
+        site: path.join(sb.home, made.id, "work", "site"),
+        ctl,
+        sb,
+        result: getExecutor("scripted").run(request, io),
+      };
+    };
+    const cut = direct(true);
+    const r = await withLimit(cut.result);
+    assert.equal(cut.ctl.signal.aborted, true);
+    assert.equal(r.outcome, "cancelled");
+    assert.equal(fs.existsSync(cut.site), false);
+    assert.deepStrictEqual(fakeLog(cut.sb), []);
+    const whole = direct(false);
+    const ok = await withLimit(whole.result);
+    assert.equal(whole.ctl.signal.aborted, false);
+    assert.equal(ok.outcome, "ok");
+    assert.deepStrictEqual(
+      walk(whole.site),
+      Object.fromEntries(
+        list.map((f) => [f.path, sha256(Buffer.from(f.content, "utf8"))]),
+      ),
+    );
+  },
+);
+
 const one = (p, content = "x") => [{ path: p, content }];
 const many = (k) =>
   Array.from({ length: k }, (_, i) => ({ path: `f${i}.html`, content: "x" }));
@@ -963,7 +1080,7 @@ test(
 );
 
 test(
-  "SP-11 work/site/, or a folder inside it, replaced by a link to a folder outside the project with a marker: the run is refused, the marker folder is unchanged and nothing is written outside the project",
+  "SP-11 work/site/, or a folder inside it, replaced by a link to a folder outside the project with a marker: the run is refused, the marker folder is unchanged, nothing is written outside the project and nothing inside work/site/ (the good first file included)",
   {
     timeout: 120_000,
   },
@@ -978,6 +1095,16 @@ test(
       fs.symlinkSync(outside, path.join(p.work, where), "junction");
       const outsideBefore = snapshot(outside);
       const rootBefore = fs.readdirSync(p.sb.root).sort();
+      // work/site/ itself, links not followed: the link alone, or site/ with the
+      // link css; the first file of the list (index.html) is fine and only the
+      // second (css/site.css) meets the link, so a write before the refusal shows
+      const siteBefore = snapshot(p.site);
+      assert.deepStrictEqual(
+        siteList()
+          .slice(0, 2)
+          .map((f) => f.path),
+        ["index.html", "css/site.css"],
+      );
       let engine = null;
       engine = createEngine(p.id, {
         home: p.sb.home,
@@ -1004,6 +1131,8 @@ test(
         rootBefore,
         where,
       );
+      // nothing was written inside work/site/ either: no index.html, no .sai-site-*
+      assert.deepStrictEqual(snapshot(p.site), siteBefore, where);
       assert.equal(
         readProject(p.id, { home: p.sb.home }).events.length,
         events.length,
@@ -1061,7 +1190,7 @@ function assertSiteRefused(w, files, code, label) {
   return caught;
 }
 
-test("SP-13 writeSiteFiles called directly checks the list itself: every bad list, no files, not a list, content over 1 MiB, a good path then ../y are E_WORK_FILE and the tree is the same (no .sai-site-*); a good list is written", (t) => {
+test("SP-13 writeSiteFiles called directly checks the list itself: every bad list, no files, not a list, content over 1 MiB, a good path then ../y are E_WORK_FILE and the tree is the same (no .sai-site-*); a good list is written; a good first file before a file or a link named css on the way is E_WORK_DIR with nothing written", (t) => {
   const w = workDir(t);
   for (const [label, files] of [
     ...BAD_LISTS,
@@ -1089,6 +1218,24 @@ test("SP-13 writeSiteFiles called directly checks the list itself: every bad lis
   fs.mkdirSync(v.site, { mode: 0o700 });
   fs.writeFileSync(path.join(v.site, "css"), "Вымышленный файл\n");
   assertSiteRefused(v, one("css/a.css"), "E_WORK_DIR", "a file named css");
+  // the first file of the list is fine and only the second meets the file named
+  // css or a link: the whole list is checked before the first write, so nothing
+  // is written in work/site/ (no index.html, no .sai-site-*)
+  const first = [
+    { path: "index.html", content: "<p>Вымышленная страница</p>\n" },
+    { path: "css/a.css", content: "p { margin: 0; }\n" },
+  ];
+  assertSiteRefused(v, first, "E_WORK_DIR", "a good file, then a file css");
+  assert.deepStrictEqual(fs.readdirSync(v.site), ["css"]);
+  const l = workDir(t);
+  const outside = path.join(l.root, "outside");
+  fs.mkdirSync(outside, { mode: 0o700 });
+  fs.mkdirSync(l.site, { mode: 0o700 });
+  // "junction" is the type of a folder link on Windows; Linux and macOS ignore it
+  fs.symlinkSync(outside, path.join(l.site, "css"), "junction");
+  assertSiteRefused(l, first, "E_WORK_DIR", "a good file, then a link css");
+  assert.deepStrictEqual(fs.readdirSync(l.site), ["css"]);
+  assert.deepStrictEqual(fs.readdirSync(outside), []);
 });
 
 test("SP-13 a failure after the «wx» open (fsync EIO, write ENOSPC) is E_DISK and leaves no .sai-site-* name; a file planted at the temporary name is E_DISK and kept byte for byte", (t) => {

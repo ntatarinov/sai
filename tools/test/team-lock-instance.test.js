@@ -27,6 +27,9 @@ import {
 // The oracle of the instance: 32 lowercase hexadecimal characters (design 4.7).
 const INSTANCE = /^[0-9a-f]{32}$/u;
 const SINCE = "2026-10-06T08:00:00.000Z";
+// An instance of 32 hex digits in upper case: letters by construction, so it is
+// never a 32-lowercase-hex instance (never this process's own), with no seed.
+const UPPER_INSTANCE = "AB0123456789ABCDEF0123456789ABCD";
 
 function project(t) {
   const home = makeHome(t);
@@ -158,13 +161,17 @@ test("LI-2 with this pid and this process's own instance, with no instance or an
     ["31 hex", { pid: process.pid, since: SINCE, instance: other.slice(1) }],
     [
       "upper case",
-      { pid: process.pid, since: SINCE, instance: other.toUpperCase() },
+      { pid: process.pid, since: SINCE, instance: UPPER_INSTANCE },
     ],
     ["33 hex", { pid: process.pid, since: SINCE, instance: `${other}a` }],
     ["a number", { pid: process.pid, since: SINCE, instance: 123456 }],
     ["another live pid", { pid: child.pid, since: SINCE, instance: other }],
     ["another live pid, own", { pid: child.pid, since: SINCE, instance: own }],
   ];
+  // the fixed upper-case instance: 32 hex digits with letters, not the pattern
+  assert.match(UPPER_INSTANCE, /^[0-9A-F]{32}$/u);
+  assert.match(UPPER_INSTANCE, /[A-F]/u);
+  assert.doesNotMatch(UPPER_INSTANCE, INSTANCE);
   for (const [label, body] of cases) {
     const p = project(t);
     plant(p, body);

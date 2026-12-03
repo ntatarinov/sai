@@ -302,6 +302,112 @@ test(
   },
 );
 
+// Changes an object it is given in place: every own key removed, deep.
+function scramble(value) {
+  if (value === null || typeof value !== "object") return;
+  for (const key of Object.keys(value)) {
+    scramble(value[key]);
+    delete value[key];
+  }
+}
+
+// What a journal is, without its times and run numbers: seq, type, task, source.
+const shapeOf = (events) =>
+  events.map((e) => [e.seq, e.type, e.task, e.source]);
+
+// Runs `runs` one task at a time (the order of the journal is fixed) to its end, or
+// to the first wait for the user and then requestStop("signal") from a timer;
+// `see` gets each event first.
+async function runToRest(t, runs, see = null) {
+  const p = engineProject(t, runs());
+  let engine = null;
+  engine = engineOf(p, {
+    parallel: 1,
+    onEvent: (e) => {
+      const waits =
+        e.type === "TASK_WAITING_USER" || e.type === "PROJECT_WAITING";
+      if (see !== null) see(e);
+      if (waits) setTimeout(() => engine.requestStop("signal"));
+    },
+  });
+  const done = await withLimit(engine.run());
+  return { p, status: done.status };
+}
+
+test(
+  "WA-2 onEvent is given its own copy: an onEvent that empties every event it gets (every key removed, deep) changes nothing — for the three-task, the retry and the failing-review scenarios the run ends as without the change, the journal has the same shape, the tasks read back are the same, and each event it got was deep-equal to its line",
+  {
+    timeout: 120_000,
+  },
+  async (t) => {
+    const watch = processWatch(t);
+    for (const [name, runs] of [
+      ["three tasks", threeTasks],
+      ["retry", () => retryTasks(5)],
+      ["failing review", reassignTasks],
+    ]) {
+      // the same scenario with an onEvent that only reads: what to compare with
+      const plain = await runToRest(t, runs);
+      const got = [];
+      const emptied = await runToRest(t, runs, (e) => {
+        got.push(structuredClone(e));
+        scramble(e);
+        assert.deepStrictEqual(Object.keys(e), []);
+      });
+      const { p } = emptied;
+      assert.equal(emptied.status, plain.status, name);
+      assertPassedIsJournal(p, got, 1, name);
+      assert.deepStrictEqual(
+        shapeOf(journal(p)),
+        shapeOf(journal(plain.p)),
+        name,
+      );
+      const st = readProject(p.id, { home: p.sb.home }).state;
+      const stPlain = readProject(plain.p.id, { home: plain.p.sb.home }).state;
+      assert.equal(st.status, stPlain.status, name);
+      assert.equal(st.last_seq, stPlain.last_seq, name);
+      assert.deepStrictEqual(
+        st.tasks.map((x) => [x.id, x.role, x.status]),
+        stPlain.tasks.map((x) => [x.id, x.role, x.status]),
+        name,
+      );
+    }
+    assert.deepStrictEqual(await watch(), []);
+  },
+);
+
+test(
+  "WA-2 inside onEvent the state of the engine already holds the event: engine.state().last_seq equals the seq of the event at every event of a three-task run",
+  {
+    timeout: 60_000,
+  },
+  async (t) => {
+    const watch = processWatch(t);
+    const p = engineProject(t, threeTasks());
+    const seen = [];
+    let engine = null;
+    engine = engineOf(p, {
+      parallel: 3,
+      onEvent: (e) => {
+        seen.push([e.seq, e.type, engine.state().last_seq]);
+      },
+    });
+    const done = await withLimit(engine.run());
+    assert.equal(done.status, "done");
+    assert.ok(seen.length > 40, `${seen.length} events`);
+    assert.deepStrictEqual(
+      seen.map(([seq]) => seq),
+      journal(p)
+        .filter((e) => e.seq > 1)
+        .map((e) => e.seq),
+    );
+    for (const [seq, type, last] of seen) {
+      assert.equal(last, seq, `${type} seq ${seq}: state at ${last}`);
+    }
+    assert.deepStrictEqual(await watch(), []);
+  },
+);
+
 // ---- WA-3: onEvent throws -------------------------------------------------------------
 
 // Throws at the event `at(e, n)` picks; returns what happened.
@@ -884,6 +990,8 @@ function gate(no = "false") {
       open = false;
     },
     callsAfterNo: () => callsAfterNo,
+    // the gate has been asked after off() and answered no
+    saidNo: () => saidNo,
   };
 }
 
@@ -1016,7 +1124,7 @@ test(
 );
 
 test(
-  "WA-1 isAuthorized turned false while the project waits for the user: the same single PROJECT_PAUSED",
+  "WA-1 isAuthorized turned false while the project waits for the user: asked and answered no before any signal, the same single PROJECT_PAUSED (USER, {}) after PROJECT_WAITING; the signal then adds no second pause",
   {
     timeout: 60_000,
   },
@@ -1038,6 +1146,16 @@ test(
     });
     const run = engine.run();
     assert.equal(await settle(run, 1500), "waiting");
+    // before any signal: the gate was asked while the project waits and said no,
+    // and that no alone wrote the single PROJECT_PAUSED (USER, {}) after the wait
+    const held = journal(p);
+    assert.ok(waited !== null, types(held).join(","));
+    assert.equal(g.saidNo(), true, "the gate was not asked while waiting");
+    const heldPauses = ofType(held, "PROJECT_PAUSED");
+    assert.equal(heldPauses.length, 1, types(held).join(","));
+    assert.ok(heldPauses[0].seq > waited, `${heldPauses[0].seq} <= ${waited}`);
+    assert.equal(heldPauses[0].source, "USER");
+    assert.deepStrictEqual(heldPauses[0].data, {});
     engine.requestStop("signal");
     await withLimit(run);
     const events = journal(p);
@@ -1045,6 +1163,8 @@ test(
     const pauses = ofType(after(events, waited), "PROJECT_PAUSED");
     assert.equal(pauses.length, 1);
     assert.equal(ofType(events, "PROJECT_PAUSED").length, 1);
+    // the signal added no pause of its own: the one held before it
+    assert.equal(pauses[0].seq, heldPauses[0].seq);
     assert.equal(g.callsAfterNo(), 0);
   },
 );

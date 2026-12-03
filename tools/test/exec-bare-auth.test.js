@@ -821,6 +821,44 @@ test(
 );
 
 test(
+  "BA-3 the text on stderr is never part of the answer: the pin line on stderr only (stdout empty or a blank line) is E_CONFIG naming SAI_TEAM_CLAUDE_VERSION; the pin line on stdout with a warning text on stderr is taken",
+  {
+    timeout: 120_000,
+  },
+  async (t) => {
+    const cases = [
+      ["the pin on stderr, stdout empty", { stderr: PIN_LINE }, false],
+      [
+        "the pin on stderr, a blank line on stdout",
+        { stdout: "\n", stderr: PIN_LINE },
+        false,
+      ],
+      [
+        "the pin on stderr before a warning, stdout empty",
+        { stderr: `${PIN_LINE}предупреждение: вымышленное\n` },
+        false,
+      ],
+      [
+        "the pin on stdout, a warning on stderr",
+        { stdout: PIN_LINE, stderr: "предупреждение: вымышленное\n" },
+        true,
+      ],
+    ];
+    for (const [label, version, taken] of cases) {
+      const { sb, error } = await versionCall(t, version);
+      assert.equal(onlyVersionCalls(sb, label).length, 1, label);
+      if (taken) {
+        assert.equal(error, null, `${label}: ${error?.message}`);
+      } else {
+        assert.ok(error instanceof TeamError, `${label}: ${error}`);
+        assert.equal(error.code, "E_CONFIG", label);
+        assert.ok(error.message.endsWith(` ${VERSION}`), label);
+      }
+    }
+  },
+);
+
+test(
   "BA-3 an answer beyond the byte bound followed by a hang, on stdout and on stderr, is refused at the bound in less than 2 000 ms, and the version process is gone",
   {
     timeout: 120_000,
