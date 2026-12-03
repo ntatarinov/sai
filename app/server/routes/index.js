@@ -1,19 +1,24 @@
 import { KINDS } from "../../public/shared/ai/schemas.js";
+import { JOB_EFFECTS } from "../services/job-effects.js";
 import { adminProjectRoutes } from "./admin-projects.js";
 import { adminWorkerRoutes } from "./admin-workers.js";
 import { adminRoutes } from "./admin.js";
 import { authRoutes } from "./auth.js";
 import { demoRoutes } from "./demo.js";
 import { healthHandler } from "./health.js";
+import { interviewRoutes } from "./interview.js";
 import { inviteRoutes } from "./invites.js";
 import { projectRoutes } from "./projects.js";
+import { specRoutes } from "./specs.js";
 import { workerRoutes } from "./worker.js";
 
 // The route table (ARCH §13; REQ-115 criterion 6; the code design M2AUTH, 4.4): method, path and metadata of
 // every /api route. The two demo routes of the public landing come first when the app is given the demo (the
 // code design of the public landing, 4.7), then the health route, then the auth and admin routes, then the
 // invitation, admin project and tenant project routes of the code design M2PROJ (4.3: 29 rows in all), then the
-// admin worker routes and the worker routes of the code design M2WORK (4.4.1: 37 rows in all); without the demo
+// admin worker routes and the worker routes of the code design M2WORK (4.4.1: 37 rows in all), and after the tenant
+// project routes the tenant routes of the AI interview and of the ТЗ versions of the code design M3IV (4.6.1 I1-I5,
+// T1-T6: 48 rows in all); without the demo
 // their paths answer the uniform 404. The worker routes (`worker` true) take the worker pipeline of
 // server/http/worker-mw.js; the other routes whose `session` is true or whose `rateLimit` is not null take the
 // request pipeline of server/http/auth-mw.js; the others the path of the app as before.
@@ -65,11 +70,13 @@ const PUBLIC_META = Object.freeze({
 /**
  * @param {Parameters<typeof healthHandler>[0] & { demo?: Parameters<typeof demoRoutes>[0], auth: import("../http/auth-mw.js").AuthContext, jobs?: import("../services/jobs.js").JobsContext }} deps
  *   `jobs`: the kind registry and the ALLOW_FAKE flag of the worker routes; by default the registry of
- *   public/shared/ai/schemas.js and false
+ *   public/shared/ai/schemas.js and false; the job effects of services/job-effects.js are added unless given
  * @returns {ReadonlyArray<Route>}
  */
 export function routeTable(deps) {
-  const jobs = deps.jobs ?? { kinds: KINDS, allowFake: false };
+  /** @type {import("../services/jobs.js").JobsContext} */
+  const given = deps.jobs ?? { kinds: KINDS, allowFake: false };
+  const jobs = { ...given, effects: given.effects ?? JOB_EFFECTS };
   return Object.freeze([
     ...(deps.demo ? demoRoutes(deps.demo) : []),
     Object.freeze({
@@ -83,6 +90,8 @@ export function routeTable(deps) {
     ...inviteRoutes(deps.auth),
     ...adminProjectRoutes(deps.auth),
     ...projectRoutes(deps.auth),
+    ...interviewRoutes(deps.auth),
+    ...specRoutes(deps.auth),
     ...adminWorkerRoutes(deps.auth),
     ...workerRoutes({ ...deps.auth, jobs }),
   ]);
