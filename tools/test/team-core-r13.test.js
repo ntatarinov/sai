@@ -332,7 +332,14 @@ test("TM-71 C4: the lock of the engine names its holder; lockHolder returns it; 
   const engine = openWriter(id, { home, now: clock, holder: "engine" });
   try {
     const lock = lockOf(dir);
-    assert.deepStrictEqual(Object.keys(lock), ["pid", "since", "holder"]);
+    // REQ-125 CORE-5 (row G2): the lock also names the process instance and the host
+    assert.deepStrictEqual(Object.keys(lock), [
+      "pid",
+      "since",
+      "holder",
+      "instance",
+      "host",
+    ]);
     assert.equal(lock.holder, "engine");
     assert.equal(lock.pid, process.pid);
     assert.deepStrictEqual(lockHolder(dir), {
@@ -345,7 +352,12 @@ test("TM-71 C4: the lock of the engine names its holder; lockHolder returns it; 
   }
   const plain = openWriter(id, { home, now: clock });
   try {
-    assert.deepStrictEqual(Object.keys(lockOf(dir)), ["pid", "since"]);
+    assert.deepStrictEqual(Object.keys(lockOf(dir)), [
+      "pid",
+      "since",
+      "instance",
+      "host",
+    ]);
     assert.equal(lockHolder(dir).holder, null);
   } finally {
     plain.close();

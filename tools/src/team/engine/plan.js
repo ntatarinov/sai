@@ -5,8 +5,14 @@
 // The values of an answer are data: no field of a plan changes the executor, the
 // ceiling, the flags or the fields of the project (Q7).
 import { maskSecrets } from "../../pixel-office/mask.js";
-import { ACCEPTED_LINES_MAX, checkAnswer, parseAccepted } from "../executor.js";
+import {
+  ACCEPTED_LINES_MAX,
+  checkAnswer,
+  isSoftware,
+  parseAccepted,
+} from "../executor.js";
 import { taskIdFor } from "../reducer.js";
+import { SOFTWARE_ROLE_CODES } from "../role-internal.js";
 import { ROLES, ROLE_CODES, publicRole } from "../roles.js";
 import { LIMITS, TASK_STATUS_TEXT } from "../schema.js";
 import { closedTasks } from "./answers.js";
@@ -58,6 +64,17 @@ export const PLAN_ANSWER_SCHEMA = deepFreeze({
 });
 
 const KEY_PATTERN = /^[a-z0-9_-]{1,20}$/;
+
+// REQ-125 CORE-4 (design M3CORE, section 4.4.4): under the software profile one
+// plan answer holds at most this many tasks, none critical, of the four roles.
+export const SOFTWARE_PLAN_TASKS_MAX = 8;
+
+// The roles a task may be given under the profile (the plan, the catalog of the
+// notes and a reassignment): the one place of this rule.
+export function profileRoles(profile) {
+  return isSoftware(profile) ? SOFTWARE_ROLE_CODES : ROLE_CODES;
+}
+
 const TASK_ID = /^t-[0-9]{4}$/;
 
 // The constant texts of a rejected plan (section 5.3); `<key>` only after its
@@ -67,7 +84,7 @@ export const PLAN_DETAIL = Object.freeze({
     field === null
       ? "План не соответствует схеме"
       : `План не соответствует схеме: ${field}`,
-  too_many_plan: () => `В плане больше ${LIMITS.PLAN_TASKS_MAX} задач`,
+  too_many_plan: (max = LIMITS.PLAN_TASKS_MAX) => `В плане больше ${max} задач`,
   too_many_project: () =>
     `В проекте будет больше ${LIMITS.PROJECT_TASKS_MAX} задач`,
   unknown_role: (key) => `Роль задачи ${key} не из каталога`,
@@ -180,7 +197,9 @@ export function orderPlan(items) {
 }
 
 // Section 5.3: { ok: true, tasks: PlanTask[] } or { ok: false, reason, detail }.
-export function validatePlan(answer, state) {
+// profile: "business" (today's rules) or "software" (REQ-125 CORE-4).
+export function validatePlan(answer, state, profile = "business") {
+  const software = isSoftware(profile);
   // 1. The schema, the pattern of the keys, no repeated key, no blank text.
   const checked = checkAnswer(PLAN_ANSWER_SCHEMA, answer);
   if (!checked.ok) {
@@ -199,16 +218,30 @@ export function validatePlan(answer, state) {
       }
     }
   }
+  if (software) {
+    for (const [i, item] of items.entries()) {
+      if (item.critical === true) {
+        return reject("schema", PLAN_DETAIL.schema(`tasks.${i}.critical`));
+      }
+    }
+  }
   // 2. The number of tasks.
+  if (software && items.length > SOFTWARE_PLAN_TASKS_MAX) {
+    return reject(
+      "too_many",
+      PLAN_DETAIL.too_many_plan(SOFTWARE_PLAN_TASKS_MAX),
+    );
+  }
   if (items.length > LIMITS.PLAN_TASKS_MAX) {
     return reject("too_many", PLAN_DETAIL.too_many_plan());
   }
   if (state.tasks.length + items.length > LIMITS.PROJECT_TASKS_MAX) {
     return reject("too_many", PLAN_DETAIL.too_many_project());
   }
-  // 3. The roles of the catalog.
+  // 3. The roles of the catalog (of the profile).
+  const codes = profileRoles(profile);
   for (const item of items) {
-    if (!ROLE_CODES.includes(item.role)) {
+    if (!codes.includes(item.role)) {
       return reject("unknown_role", PLAN_DETAIL.unknown_role(item.key));
     }
   }
@@ -274,8 +307,11 @@ function roleTitle(code) {
   return role === undefined ? "" : publicRole(role).title;
 }
 
-export function catalogText() {
-  return ROLES.map((r) => `— ${r.code}: ${publicRole(r).title}`).join("\n");
+// codes: the roles to list (the catalogue of the profile), in catalogue order.
+export function catalogText(codes = ROLE_CODES) {
+  return ROLES.filter((r) => codes.includes(r.code))
+    .map((r) => `— ${r.code}: ${publicRole(r).title}`)
+    .join("\n");
 }
 
 const FAILED_WORDS = Object.freeze({
@@ -319,17 +355,19 @@ function acceptedBlock(accepted) {
 }
 
 // The note of a run of the planner: constant headers, data as it is (masked by the
-// core). rejection: the detail of the rejected first attempt, or null.
-export function planNote(state, facts, rejection = null) {
+// core). rejection: the detail of the rejected first attempt, or null. profile:
+// "software" lists the four roles, at most 8 tasks and no critical task.
+export function planNote(state, facts, rejection = null, profile = "business") {
+  const software = isSoftware(profile);
   const parts = [];
   if (rejection !== null) parts.push(`Предыдущий план отклонён: ${rejection}`);
-  parts.push(
-    [
-      "Составь план: tasks — список задач; у каждой key (латиница, цифры, _ и -, до 20 знаков), role (код роли из каталога), text, done_when (критерий готовности), depends_on (ключи задач этого плана или номера задач проекта), critical (true — действие вовне: готовится только черновик).",
-      `Не больше ${LIMITS.PLAN_TASKS_MAX} задач.`,
-    ].join(" "),
-  );
-  parts.push(`Роли каталога:\n${catalogText()}`);
+  const rules = [
+    "Составь план: tasks — список задач; у каждой key (латиница, цифры, _ и -, до 20 знаков), role (код роли из каталога), text, done_when (критерий готовности), depends_on (ключи задач этого плана или номера задач проекта), critical (true — действие вовне: готовится только черновик).",
+    `Не больше ${software ? SOFTWARE_PLAN_TASKS_MAX : LIMITS.PLAN_TASKS_MAX} задач.`,
+  ];
+  if (software) rules.push("critical всегда false.");
+  parts.push(rules.join(" "));
+  parts.push(`Роли каталога:\n${catalogText(profileRoles(profile))}`);
   parts.push(`Раунд плана: ${state.plan.round}`);
   if (state.tasks.length > 0) {
     parts.push(`Задачи проекта:\n${state.tasks.map(taskLine).join("\n")}`);

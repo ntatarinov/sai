@@ -2,7 +2,9 @@
 // plays the scenario copied into the folder of the project (writer.scenarioPath)
 // and touches the disk only to read that copy: the result files it gives are kept
 // in memory (RunResult.outputs) and accepted by the core (importResultBytes).
-// Every event it causes is marked with the executor "scripted".
+// Every event it causes is marked with the executor "scripted". REQ-125 item 5
+// (design M3CORE, section 4.5): under SAI_TEAM_ROLE_PROFILE=software the "site"
+// files of a run go into work/site/ through the one site writer of the core.
 import fs from "node:fs";
 import { abortablePause, has, isPlainObject } from "../common.js";
 import { executorError } from "../errors.js";
@@ -12,6 +14,7 @@ import {
   checkAnswer,
   checkBudget,
 } from "../executor.js";
+import { checkSiteList, writeSiteFiles } from "../files.js";
 import { FAIL_DETAIL } from "../language.js";
 import { ROLE_CODES } from "../roles.js";
 import { LIMITS, PATTERNS, checkResultName } from "../schema.js";
@@ -101,8 +104,11 @@ function checkStep(step) {
 }
 
 function checkResult(result) {
-  onlyKeys(result, ["outcome", "answer", "cost_usd", "files"]);
+  onlyKeys(result, ["outcome", "answer", "cost_usd", "files", "site"]);
   if (!RESULT_OUTCOMES.includes(result.outcome)) throw scenarioError();
+  if (has(result, "site") && !checkSiteList(result.site)) {
+    throw scenarioError();
+  }
   if (has(result, "answer") && !isPlainObject(result.answer)) {
     throw scenarioError();
   }
@@ -188,12 +194,19 @@ function readScenario(file) {
 }
 
 // The checks before a run (section 6.1); returns the scenario. Writes nothing.
-export function check(request, _io) {
+// Site files are allowed only under the software profile.
+export function check(request, io) {
   if (request.project.executor !== code) throw executorError("E_EXECUTOR");
   if (request.scenario_path === null || request.scenario_path === undefined) {
     throw scenarioError();
   }
   const scenario = readScenario(request.scenario_path);
+  if (
+    io?.config?.roleProfile !== "software" &&
+    scenario.runs.some((r) => has(r.result, "site"))
+  ) {
+    throw scenarioError();
+  }
   checkBudget(request);
   return scenario;
 }
@@ -263,7 +276,7 @@ export async function run(request, io) {
     } else {
       recorded.push({
         name: step.record_input,
-        bytes: Buffer.from(buildPrompt(request), "utf8"),
+        bytes: Buffer.from(buildPrompt(request, io.config), "utf8"),
         kind: "result",
       });
     }
@@ -300,6 +313,12 @@ export async function run(request, io) {
   }
   const names = new Set(outputs.map((o) => o.name));
   if (names.size !== outputs.length) return invalid(FAIL_DETAIL.schema);
+  if (has(result, "site")) {
+    if (signal?.aborted) {
+      return { ...out, outcome: "cancelled", transient: false };
+    }
+    writeSiteFiles(request.limits.work_dir, result.site);
+  }
   return {
     ...out,
     outcome: "ok",

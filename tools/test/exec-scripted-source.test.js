@@ -161,6 +161,13 @@ test("EX-51 scripted.js has no call that writes, only one read that does not fol
     body,
     /from\s+["']node:(child_process|net|http|https)["']/u,
   );
+  // REQ-125 (row G3a'): the site files go through the one writer of the core; the
+  // only import of ../files.js is these two names, and the writer is called once
+  const fromFiles = body.match(/^import [^;]*from "\.\.\/files\.js";$/gmu);
+  assert.deepEqual(fromFiles, [
+    'import { checkSiteList, writeSiteFiles } from "../files.js";',
+  ]);
+  assert.equal(body.split("writeSiteFiles(").length - 1, 1);
 });
 
 test("EX-51 a scenario in the project replaced by a link: refused with E_SCENARIO, the journal and work/ do not change", (t) => {
@@ -232,7 +239,7 @@ test("EX-51 a scenario that is missing, empty, not UTF-8 or of a wrong form is E
   }
 });
 
-test("EX-51 the places of the code that write files are exactly the four of the core and the channel of REQ-013 (TM-04)", () => {
+test("EX-51 the places of the code that write files are exactly the four of the core, the channel of REQ-013 and the site writer of REQ-125 (TM-04)", () => {
   const places = [];
   walk(TEAM_SRC, (f) => {
     fs.readFileSync(f, "utf8")
@@ -243,9 +250,11 @@ test("EX-51 the places of the code that write files are exactly the four of the 
         }
       });
   });
-  assert.equal(places.length, 5, places.join(", "));
+  // REQ-125 (row G3a): the sixth place is the site writer of files.js
+  assert.equal(places.length, 6, places.join(", "));
   assert.deepEqual(places.map((p) => p.split(":")[0]).sort(), [
     "channel.js",
+    "files.js",
     "files.js",
     "lock.js",
     "store.js",

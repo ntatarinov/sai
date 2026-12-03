@@ -2,7 +2,9 @@
 // to write to a project. The lock is created atomically (a temporary file and
 // linkSync, which refuses an existing name); a lock whose pid is not alive is stale
 // and is taken away by renameSync with a check of its content.
+import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { TeamError, fromOsError } from "./errors.js";
 import { LOCK_FILE } from "./home.js";
@@ -13,6 +15,17 @@ const LOCK_BYTES_MAX = 4096;
 const ROUNDS_MAX = 3;
 const NEW_PATTERN = /^writer\.lock\.([0-9]+)\.new$/;
 const STALE_PATTERN = /^writer\.lock\.stale-([0-9]+)$/;
+const INSTANCE_PATTERN = /^[0-9a-f]{32}$/;
+
+// REQ-125 CORE-5 (design M3CORE, section 4.7): a random value made once per
+// process, at the first call, kept in memory only. A lock carries it, so a lock
+// of this pid made by another process (a container restarted with the same pid)
+// is not taken for this process's own.
+let instance = null;
+export function instanceId() {
+  if (instance === null) instance = crypto.randomBytes(16).toString("hex");
+  return instance;
+}
 
 function busy(pid) {
   return new TeamError(
@@ -65,7 +78,17 @@ function keyOf(projectDir) {
 
 // (0026 R2) The only place of the rule "the holder is alive": a live pid, except
 // the pid of this process on a folder its closed broken writer left behind.
-export function holdsLive(pid, projectDir) {
+// (REQ-125 CORE-5) A lock of this pid with another instance (32 lowercase hex)
+// is stale; an instance of any other shape counts as absent (today's rule).
+export function holdsLive(pid, projectDir, lockInstance = undefined) {
+  if (
+    pid === process.pid &&
+    typeof lockInstance === "string" &&
+    INSTANCE_PATTERN.test(lockInstance) &&
+    lockInstance !== instanceId()
+  ) {
+    return false;
+  }
   return (
     isAlive(pid) && !(pid === process.pid && ORPHANED.has(keyOf(projectDir)))
   );
@@ -91,11 +114,21 @@ export function noteOrphanedLock(projectDir, ticket) {
   }
 }
 
-// The pid in a lock file, or null when there is no file; throws E_LOCK_BAD for a
-// lock that is not a small regular file with JSON {"pid": int >= 1}.
-function readLockPid(file) {
+// The owner of a lock file — its pid and its instance (a string, else null) — or
+// null when there is no file; throws E_LOCK_BAD for a lock that is not a small
+// regular file with JSON {"pid": int >= 1}.
+function readLockOwner(file) {
   const value = readLock(file);
-  return value === null ? null : value.pid;
+  if (value === null) return null;
+  return {
+    pid: value.pid,
+    instance: typeof value.instance === "string" ? value.instance : null,
+  };
+}
+
+// The lock is this process's own: our pid and our instance.
+function isOwn(owner, pid) {
+  return owner !== null && owner.pid === pid && owner.instance === instanceId();
 }
 
 // The content of a lock file ({ pid, ...} as JSON), or null when there is no file.
@@ -139,7 +172,7 @@ export function lockHolder(projectDir) {
   if (value === null) return null;
   return {
     pid: value.pid,
-    alive: holdsLive(value.pid, projectDir),
+    alive: holdsLive(value.pid, projectDir, value.instance),
     holder: value.holder === ENGINE_HOLDER ? ENGINE_HOLDER : null,
   };
 }
@@ -171,7 +204,9 @@ export function acquireLock(
   const lockFile = path.join(projectDir, LOCK_FILE);
   const tempFile = path.join(projectDir, `${LOCK_FILE}.${pid}.new`);
   const staleFile = path.join(projectDir, `${LOCK_FILE}.stale-${pid}`);
-  const body = holder === null ? { pid, since } : { pid, since, holder };
+  const own = { instance: instanceId(), host: os.hostname() };
+  const body =
+    holder === null ? { pid, since, ...own } : { pid, since, holder, ...own };
   const content = Buffer.from(`${JSON.stringify(body)}\n`, "utf8");
   let stalePid = null;
   for (let round = 0; round < ROUNDS_MAX; round += 1) {
@@ -206,9 +241,9 @@ export function acquireLock(
       return { stalePid, ticket };
     }
 
-    const holder = readLockPid(lockFile);
-    if (holder === null) continue;
-    if (holdsLive(holder, projectDir)) throw busy(holder);
+    const owner = readLockOwner(lockFile);
+    if (owner === null) continue;
+    if (holdsLive(owner.pid, projectDir, owner.instance)) throw busy(owner.pid);
     try {
       fs.renameSync(lockFile, staleFile);
     } catch (err) {
@@ -217,13 +252,18 @@ export function acquireLock(
     }
     let moved;
     try {
-      moved = readLockPid(staleFile);
+      moved = readLockOwner(staleFile);
     } catch {
       moved = null;
     }
-    if (moved === holder) {
+    // The moved lock is the one we read: the same pid and the same instance.
+    if (
+      moved !== null &&
+      moved.pid === owner.pid &&
+      moved.instance === owner.instance
+    ) {
       unlinkQuietly(staleFile);
-      stalePid = holder;
+      stalePid = owner.pid;
       continue;
     }
     // Between our read and our rename another process took the lock: give it back.
@@ -234,32 +274,34 @@ export function acquireLock(
       // is lost, and it finds out on its next append (E_LOCK_LOST).
     }
     unlinkQuietly(staleFile);
-    throw busy(moved);
+    throw busy(moved === null ? null : moved.pid);
   }
   throw busy(null);
 }
 
-// Gives the right back: removes the lock only when it holds our pid.
+// Gives the right back: removes the lock only when it holds our pid and our
+// instance (REQ-125 CORE-5); another owner's lock is left byte for byte.
 export function releaseLock(projectDir, pid) {
   const lockFile = path.join(projectDir, LOCK_FILE);
-  let holder;
+  let owner;
   try {
-    holder = readLockPid(lockFile);
+    owner = readLockOwner(lockFile);
   } catch {
     return;
   }
-  if (holder === pid) unlinkQuietly(lockFile);
+  if (isOwn(owner, pid)) unlinkQuietly(lockFile);
 }
 
-// Throws E_LOCK_LOST unless writer.lock is a regular file with our pid (F6).
+// Throws E_LOCK_LOST unless writer.lock is a regular file with our pid and our
+// instance (F6; REQ-125 CORE-5).
 export function assertLockHeld(projectDir, pid) {
-  let holder;
+  let owner;
   try {
-    holder = readLockPid(path.join(projectDir, LOCK_FILE));
+    owner = readLockOwner(path.join(projectDir, LOCK_FILE));
   } catch {
     throw lockLost();
   }
-  if (holder !== pid) throw lockLost();
+  if (!isOwn(owner, pid)) throw lockLost();
 }
 
 // Removes temporary and stale lock files whose pid is not alive.
