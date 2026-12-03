@@ -94,7 +94,7 @@ const SPEC_DRAFT_PAYLOAD = Object.freeze({
   keys: Object.freeze({
     language: Object.freeze({
       type: "enum",
-      values: Object.freeze(["ru", "en"]),
+      values: OPTIONS.lang,
     }),
     idea: Object.freeze({
       type: "object",

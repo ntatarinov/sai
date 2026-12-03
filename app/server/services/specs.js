@@ -1,11 +1,14 @@
-import { answerText } from "../../public/shared/interview/answer.js";
+import {
+  answerText,
+  jsonTextFits,
+} from "../../public/shared/interview/answer.js";
 import {
   canonicalJson,
   specSha256,
 } from "../../public/shared/spec/canonical.js";
 import { diffSpecs } from "../../public/shared/spec/diff.js";
 import { validateSpec } from "../../public/shared/spec/schema.js";
-import { iso, msOf } from "../db/auth-store.js";
+import { isoOf, msOf } from "../db/auth-store.js";
 import {
   countJobsOfInterview,
   lockInterviewOfProject,
@@ -44,7 +47,8 @@ import { canWrite, moveStage } from "./projects.js";
 // row-level security, and every read carries the session's organisation (a project of another organisation reads
 // as a missing one, Q8). Version 1 is written by `applyDraft`, the platform transaction T3 that runs after the
 // worker's complete of a done `spec_draft` job (4.8): it is idempotent, so the worker's retry of complete runs it
-// again with no second version. `draftPayload` is the one builder of a `spec_draft` payload.
+// again with no second version. `draftPayload` is the one builder of a `spec_draft` payload, `draftKey` and
+// `draftOfKey` the one builder and reader of a `spec_draft` key, and an interview has at most DRAFT_MAX_JOBS drafts.
 
 /** @typedef {import("../http/auth-mw.js").AuthContext} AuthContext */
 /** @typedef {import("../http/auth-mw.js").PipelineRequest} PipelineRequest */
@@ -79,13 +83,14 @@ import { canWrite, moveStage } from "./projects.js";
 /** A done draft whose version is still missing this long after its job finished reads as failed (C15). */
 export const DRAFT_REPAIR_MS = 60000;
 
-/** The most bytes of the UTF-8 text of JSON.stringify of an edit's reason, the quotes included (C9). */
-const REASON_JSON_BYTES = 8002;
+/**
+ * The most `spec_draft` jobs of one interview: the first draft and two retries (decisions/0146 Addition 7, F1 of the
+ * security review); one more retry answers 409 draft_limit.
+ */
+export const DRAFT_MAX_JOBS = 3;
 
 /** A version number from a path: 1 to 10 000, no leading zero (4.1). */
 const VERSION_PARAM = /^[1-9][0-9]{0,4}$/;
-
-const encoder = new TextEncoder();
 
 /**
  * A version number of a path, or null.
@@ -98,18 +103,41 @@ function versionOf(text) {
   return n <= 10000 ? n : null;
 }
 
-/**
- * A time column as an ISO text with milliseconds.
- * @param {unknown} value
- * @returns {string}
- */
-const isoOf = (value) => iso(/** @type {number} */ (msOf(value)));
+/** The text of a uuid inside a job key (the form of UUID of db/tx.js without its anchors). */
+export const UUID_TEXT = UUID.source.slice(1, -1);
 
 /** The key prefix of the `spec_draft` jobs of an interview (the first draft's key is the prefix itself, C4). */
-const draftPrefix = (
+export const draftPrefix = (
   /** @type {string} */ projectId,
   /** @type {string} */ interviewId,
 ) => `draft:${projectId}:${interviewId}`;
+
+/**
+ * The key of draft k of an interview (C4): the prefix for the first, then `<prefix>:<k>` from 2 on.
+ * @param {string} projectId
+ * @param {string} interviewId
+ * @param {number} k
+ * @returns {string}
+ */
+export const draftKey = (projectId, interviewId, k) =>
+  k === 1
+    ? draftPrefix(projectId, interviewId)
+    : `${draftPrefix(projectId, interviewId)}:${k}`;
+
+/** The form of a draft key of draftKey. */
+const DRAFT_KEY = new RegExp(
+  `^draft:(${UUID_TEXT}):(${UUID_TEXT})(:[2-9]|:[1-9][0-9]+)?$`,
+);
+
+/**
+ * The project and the interview a draft key names, or null for a key of another form.
+ * @param {string} key
+ * @returns {{ projectId: string, interviewId: string } | null}
+ */
+export function draftOfKey(key) {
+  const m = key.match(DRAFT_KEY);
+  return m === null ? null : { projectId: m[1], interviewId: m[2] };
+}
 
 /**
  * The draft state of a project's interview (4.6.1): null before the end of the interview and once a version
@@ -348,10 +376,7 @@ export async function planEdit(req) {
   const newest = await newestVersion(req.q, project.id, orgId);
   const n = newest === null ? 0 : Number(newest.version);
   if (req.body.base_version !== n) throw new HttpError("not_newest");
-  if (
-    encoder.encode(JSON.stringify(req.body.reason)).length > REASON_JSON_BYTES
-  )
-    throw new HttpError("bad_body");
+  if (!jsonTextFits(req.body.reason)) throw new HttpError("bad_body");
   const body = /** @type {Record<string, unknown>} */ (req.body.body);
   const context = await contextOf(req.q, project.id, orgId, {
     version: n + 1,
@@ -504,9 +529,10 @@ export async function runApprove(req) {
 /**
  * The handler of `POST /api/projects/:id/specs/retry`, under tenant settings: the project locked (404), a write
  * role (403), the stage `interview` with its interview done (409 wrong_stage), the draft failed (409
- * nothing_to_retry while a draft job is queued or leased, done within DRAFT_REPAIR_MS, or a version exists); then a
- * new `spec_draft` job `draft:<project>:<interview>:<k + 1>` (k the number of its draft jobs) with the payload of
- * draftPayload (403 ai_not_enabled when the organisation has no ai_allowed). Answers the ТЗ list.
+ * nothing_to_retry while a draft job is queued or leased, done within DRAFT_REPAIR_MS, or a version exists), fewer
+ * than DRAFT_MAX_JOBS draft jobs of the interview so far (409 draft_limit, nothing written); then a new `spec_draft`
+ * job `draft:<project>:<interview>:<k + 1>` (k the number of its draft jobs) with the payload of draftPayload (403
+ * ai_not_enabled when the organisation has no ai_allowed). Answers the ТЗ list.
  * @param {PipelineRequest} req
  * @returns {Promise<RouteAnswer>}
  */
@@ -532,8 +558,13 @@ export async function runDraftRetry(req) {
   });
   if (draft === null || draft.state !== "failed")
     throw new HttpError("nothing_to_retry");
-  const prefix = draftPrefix(project.id, interview.id);
-  const k = await countJobsOfInterview(req.q, orgId, prefix, "spec_draft");
+  const k = await countJobsOfInterview(
+    req.q,
+    orgId,
+    draftPrefix(project.id, interview.id),
+    "spec_draft",
+  );
+  if (k >= DRAFT_MAX_JOBS) throw new HttpError("draft_limit");
   const job = await enqueue(req.q, {
     orgId,
     projectId: project.id,
@@ -543,7 +574,7 @@ export async function runDraftRetry(req) {
       projectId: project.id,
       interviewId: interview.id,
     }),
-    idempotencyKey: k === 0 ? prefix : `${prefix}:${k + 1}`,
+    idempotencyKey: draftKey(project.id, interview.id, k + 1),
     now: req.now,
   });
   if (job === null) throw new HttpError("ai_not_enabled");

@@ -7,7 +7,14 @@
 // The id comes from ?id=; anything but a uuid, or a version that is not a number, shows the text of not_found.
 
 import { TEXTS } from "../../shared/i18n/texts.js";
-import { SECTION_KEYS } from "../../shared/spec/render.js";
+import {
+  ENUM_LABELS,
+  enumLabelKey,
+  FIELD_LABELS,
+  MAIN_FIELDS,
+  SECTION_KEYS,
+  sourceParts,
+} from "../../shared/spec/render.js";
 import { call, errorKey, me, mountFrame } from "../api.js";
 import { el, fill, text } from "../dom.js";
 
@@ -15,60 +22,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A version number of the address: 1 to 10 000, digits only. */
 const VERSION = /^[1-9][0-9]{0,4}$/;
-
-/** The field that is the main text of an item of each section with ids. */
-const MAIN = Object.freeze({
-  goals: "text",
-  users_roles: "name",
-  features: "title",
-  screens: "title",
-  data: "entity",
-  constraints: "text",
-  assumptions: "text",
-  open_questions: "question",
-});
-
-/** The label key of each field name a change can carry. */
-const FIELD_LABELS = Object.freeze({
-  title: "spec_f_title",
-  summary: "spec_f_summary",
-  text: "spec_f_text",
-  name: "spec_f_name",
-  needs: "spec_f_needs",
-  description: "spec_f_description",
-  priority: "spec_f_priority",
-  acceptance: "spec_f_acceptance",
-  purpose: "spec_f_purpose",
-  elements: "spec_f_elements",
-  entity: "spec_f_entity",
-  fields: "spec_f_fields",
-  storage: "spec_f_storage",
-  why: "spec_md_why",
-  question: "spec_f_question",
-  why_it_matters: "spec_md_matters",
-  blocking: "spec_f_blocking",
-  options: "spec_f_options",
-  source_refs: "spec_f_source_refs",
-});
-
-/** The key of the label of each value of the three closed sets. */
-const ENUM_LABELS = Object.freeze({
-  priority: {
-    must: "spec_prio_must",
-    should: "spec_prio_should",
-    could: "spec_prio_could",
-  },
-  storage: { none: "spec_store_none", browser: "spec_store_browser" },
-  blocking: { true: "spec_blocking", false: "spec_not_blocking" },
-});
-
-/** The key of the label of each kind of source ref. */
-const SOURCE_KEYS = Object.freeze({
-  idea: "spec_src_idea",
-  turn: "spec_src_turn",
-  edit: "spec_src_edit",
-  assumption: "spec_src_assumption",
-});
 
 /** The key of each change mark and the class of its mark. */
 const CHANGES = Object.freeze({
@@ -121,7 +74,7 @@ function start(doc, win) {
 
   /**
    * The words of one value of a field: a list one entry per line, a closed set by its label, the sources by
-   * their labels, «—» when the field is absent.
+   * their labels (the words of sourceParts of the render), «—» when the field is absent.
    * @param {string} field
    * @param {unknown} value
    * @returns {string}
@@ -131,20 +84,15 @@ function start(doc, win) {
     if (field === "source_refs" && Array.isArray(value))
       return value
         .map((ref) => {
-          const [kind, rest = ""] = String(ref).split(":");
-          const key = /** @type {Record<string, string>} */ (SOURCE_KEYS)[kind];
-          if (key === undefined) return String(ref);
-          return fill(t(key), {
-            n: kind === "assumption" ? rest : rest.replace(/^v/, ""),
-          });
+          const parts = sourceParts(String(ref));
+          return parts === null
+            ? String(ref)
+            : fill(t(parts.key), { n: parts.n });
         })
         .join("; ");
-    const set = /** @type {Record<string, Record<string, string>>} */ (
-      ENUM_LABELS
-    )[field];
-    if (set !== undefined) {
-      const key = set[String(value)];
-      return key === undefined ? String(value) : t(key);
+    if (Object.hasOwn(ENUM_LABELS, field)) {
+      const key = enumLabelKey(field, value);
+      return key === null ? String(value) : t(key);
     }
     if (Array.isArray(value))
       return value.length === 0 ? "—" : value.map(String).join("\n");
@@ -171,7 +119,7 @@ function start(doc, win) {
    * @returns {string}
    */
   const mainText = (body, section, itemId) => {
-    const field = /** @type {Record<string, string>} */ (MAIN)[section];
+    const field = /** @type {Record<string, string>} */ (MAIN_FIELDS)[section];
     const items = Array.isArray(body?.[section]) ? body[section] : [];
     const item = items.find((/** @type {any} */ x) => x.id === itemId);
     return field === undefined || item === undefined

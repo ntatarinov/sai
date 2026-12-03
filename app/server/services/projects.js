@@ -4,7 +4,7 @@ import {
   canMove,
   isStage,
 } from "../../public/shared/project/stages.js";
-import { iso, msOf } from "../db/auth-store.js";
+import { isoOf } from "../db/auth-store.js";
 import {
   boardCounts,
   boardProjects,
@@ -52,13 +52,6 @@ export const canWrite = (role) => role !== null && WRITE_ROLES.includes(role);
 export const BOARD_LIMIT = 200;
 /** The most rows an audit page holds (C18). */
 export const AUDIT_PAGE = 50;
-
-/**
- * The time column of a row as an ISO text with milliseconds.
- * @param {unknown} value
- * @returns {string}
- */
-const isoOf = (value) => iso(/** @type {number} */ (msOf(value)));
 
 /**
  * @param {AuthContext} ctx

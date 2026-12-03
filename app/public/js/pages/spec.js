@@ -12,8 +12,23 @@
 
 import { TEXTS } from "../../shared/i18n/texts.js";
 import { formatDate, formatDateTime } from "../../shared/format/kz.js";
-import { validateSpec } from "../../shared/spec/schema.js";
-import { SECTION_KEYS } from "../../shared/spec/render.js";
+import { jsonTextFits } from "../../shared/interview/answer.js";
+import {
+  controlText,
+  controlValue,
+  itemSources,
+  readItem,
+  REASON_MAX,
+} from "../../shared/spec/edit.js";
+import {
+  ENUM_LABELS,
+  enumLabelKey,
+  FIELD_LABELS,
+  MAIN_FIELDS,
+  SECTION_KEYS,
+  sourceParts,
+} from "../../shared/spec/render.js";
+import { SPEC_LIMITS, validateSpec } from "../../shared/spec/schema.js";
 import { call, errorKey, me, mountFrame } from "../api.js";
 import { el, fill, text } from "../dom.js";
 
@@ -22,18 +37,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** A version number of the address: 1 to 10 000, digits only. */
 const VERSION = /^[1-9][0-9]{0,4}$/;
 
-/** The most code points of the reason, shown under its field. */
-const REASON_MAX = 2000;
-
-/** The most bytes of the JSON text of the reason, the quotes included (the rule of the server). */
-const REASON_JSON_BYTES = 8002;
-
 /**
  * The sections with ids, in body order: the letter of their ids, the fields of an item (a short text, a long
- * text, an entry per line, or one of a closed set), whether its items carry sources, and the field that is the
- * item's main text.
+ * text, an entry per line, or one of a closed set), whether its items carry sources, and the fields shown under
+ * the item's main text (MAIN_FIELDS of the render).
  * @typedef {"short" | "long" | "lines" | "enum"} FieldKind
- * @typedef {{ prefix: string, fields: ReadonlyArray<readonly [string, FieldKind]>, sources: boolean, main: string, second?: string, sub?: string }} SectionSpec
+ * @typedef {{ prefix: string, fields: ReadonlyArray<readonly [string, FieldKind]>, sources: boolean, second?: string, sub?: string }} SectionSpec
  * @type {Readonly<Record<string, SectionSpec>>}
  */
 const ITEM_SECTIONS = Object.freeze({
@@ -41,7 +50,6 @@ const ITEM_SECTIONS = Object.freeze({
     prefix: "G",
     fields: [["text", "long"]],
     sources: true,
-    main: "text",
   },
   users_roles: {
     prefix: "R",
@@ -50,7 +58,6 @@ const ITEM_SECTIONS = Object.freeze({
       ["needs", "long"],
     ],
     sources: true,
-    main: "name",
     second: "needs",
   },
   features: {
@@ -62,7 +69,6 @@ const ITEM_SECTIONS = Object.freeze({
       ["acceptance", "lines"],
     ],
     sources: true,
-    main: "title",
     second: "description",
     sub: "acceptance",
   },
@@ -74,7 +80,6 @@ const ITEM_SECTIONS = Object.freeze({
       ["elements", "lines"],
     ],
     sources: true,
-    main: "title",
     second: "purpose",
     sub: "elements",
   },
@@ -86,14 +91,12 @@ const ITEM_SECTIONS = Object.freeze({
       ["storage", "enum"],
     ],
     sources: false,
-    main: "entity",
     sub: "fields",
   },
   constraints: {
     prefix: "C",
     fields: [["text", "long"]],
     sources: true,
-    main: "text",
   },
   assumptions: {
     prefix: "A",
@@ -102,7 +105,6 @@ const ITEM_SECTIONS = Object.freeze({
       ["why", "long"],
     ],
     sources: false,
-    main: "text",
   },
   open_questions: {
     prefix: "Q",
@@ -113,7 +115,6 @@ const ITEM_SECTIONS = Object.freeze({
       ["options", "lines"],
     ],
     sources: false,
-    main: "question",
     sub: "options",
   },
 });
@@ -123,91 +124,6 @@ const LIST_SECTIONS = Object.freeze({
   out_of_scope: "N",
   acceptance_criteria: "K",
 });
-
-/** The most items of each section (the limits of the validator), so «Добавить» shows only while one more fits. */
-const MAX_ITEMS = Object.freeze({
-  goals: 8,
-  users_roles: 6,
-  features: 25,
-  screens: 12,
-  data: 8,
-  constraints: 12,
-  assumptions: 12,
-  open_questions: 8,
-});
-
-/**
- * The values of the three closed sets, each with the key of its label (the labels of the render).
- * @type {Readonly<Record<string, ReadonlyArray<readonly [unknown, string]>>>}
- */
-const ENUMS = Object.freeze({
-  priority: [
-    ["must", "spec_prio_must"],
-    ["should", "spec_prio_should"],
-    ["could", "spec_prio_could"],
-  ],
-  storage: [
-    ["none", "spec_store_none"],
-    ["browser", "spec_store_browser"],
-  ],
-  blocking: [
-    [true, "spec_blocking"],
-    [false, "spec_not_blocking"],
-  ],
-});
-
-/** The label key of each field of the form. */
-const FIELD_LABELS = Object.freeze({
-  title: "spec_f_title",
-  summary: "spec_f_summary",
-  text: "spec_f_text",
-  name: "spec_f_name",
-  needs: "spec_f_needs",
-  description: "spec_f_description",
-  priority: "spec_f_priority",
-  acceptance: "spec_f_acceptance",
-  purpose: "spec_f_purpose",
-  elements: "spec_f_elements",
-  entity: "spec_f_entity",
-  fields: "spec_f_fields",
-  storage: "spec_f_storage",
-  why: "spec_md_why",
-  question: "spec_f_question",
-  why_it_matters: "spec_md_matters",
-  blocking: "spec_f_blocking",
-  options: "spec_f_options",
-});
-
-/** The key of the label of each kind of source ref. */
-const SOURCE_KEYS = Object.freeze({
-  idea: "spec_src_idea",
-  turn: "spec_src_turn",
-  edit: "spec_src_edit",
-  assumption: "spec_src_assumption",
-});
-
-/**
- * The value of an enum field as the key of its label.
- * @param {string} field
- * @param {unknown} value
- * @returns {string | null}
- */
-function enumKey(field, value) {
-  const set = ENUMS[field];
-  const hit = set?.find(([v]) => v === value);
-  return hit === undefined ? null : hit[1];
-}
-
-/**
- * The entries of a list field: one per line, each trimmed, the empty lines left out.
- * @param {string} value
- * @returns {string[]}
- */
-const linesOf = (value) =>
-  value
-    .split(/\r\n|\r|\n/)
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
 
 /**
  * @param {Document} doc
@@ -273,20 +189,18 @@ function start(doc, win) {
     });
 
   /**
-   * The label of one source ref; an assumption is a link to its item.
+   * The label of one source ref (the words of sourceParts of the render); an assumption is a link to its item.
    * @param {string} ref
    * @returns {Node}
    */
   const sourceLabel = (ref) => {
-    const [kind, value] = ref.split(":");
-    const key = /** @type {Record<string, string>} */ (SOURCE_KEYS)[kind];
-    if (key === undefined) return doc.createTextNode(ref);
-    const n = kind === "assumption" ? value : value.replace(/^v/, "");
-    const words = fill(t(key), { n });
-    if (kind === "assumption")
+    const parts = sourceParts(ref);
+    if (parts === null) return doc.createTextNode(ref);
+    const words = fill(t(parts.key), { n: parts.n });
+    if (parts.kind === "assumption")
       return el("a", {
         cls: "lnk",
-        attrs: { href: `#spec-${value}` },
+        attrs: { href: `#spec-${parts.n}` },
         text: words,
       });
     return doc.createTextNode(words);
@@ -332,13 +246,16 @@ function start(doc, win) {
     );
     const bold = el("b", {}, [
       el("span", { cls: "sid", text: String(item.id) }),
-      String(item[spec.main] ?? ""),
+      String(
+        item[/** @type {Record<string, string>} */ (MAIN_FIELDS)[section]] ??
+          "",
+      ),
     ]);
     const mark =
       section === "features"
-        ? enumKey("priority", item.priority)
+        ? enumLabelKey("priority", item.priority)
         : section === "data"
-          ? enumKey("storage", item.storage)
+          ? enumLabelKey("storage", item.storage)
           : null;
     if (mark !== null) bold.append(keyed(mark, "stat"));
     if (section === "open_questions" && item.blocking === true)
@@ -610,6 +527,12 @@ function start(doc, win) {
   const baseItems = new Map();
   /** @type {Set<string>} every id the form has used, so «Добавить» never takes one again */
   const usedIds = new Set();
+  /**
+   * For every control of the form (a text field or a tap group): the kind of its field, the text it held right after
+   * it was filled (read back from it, so what the browser changed on filling is no edit) and the version's value.
+   * @type {WeakMap<Element, { kind: FieldKind, filled: string, stored: unknown }>}
+   */
+  const filledOf = new WeakMap();
 
   /**
    * One labelled field: an input for a short text, a text area for a long text or a list (with its hint), or a
@@ -638,8 +561,15 @@ function start(doc, win) {
         id: fid,
         attrs: { role: "radiogroup", "aria-labelledby": `${fid}-l` },
       });
-      group.setAttribute("data-value", JSON.stringify(value ?? null));
-      const set = ENUMS[enumField] ?? [];
+      group.setAttribute("data-value", controlText("enum", value));
+      filledOf.set(group, {
+        kind,
+        filled: String(group.getAttribute("data-value")),
+        stored: value,
+      });
+      const set = Object.hasOwn(ENUM_LABELS, enumField)
+        ? ENUM_LABELS[enumField]
+        : [];
       for (const [v, key] of set) {
         const option = el("button", {
           cls: "opt",
@@ -676,10 +606,9 @@ function start(doc, win) {
         ? el("input", { cls: "fld", id: fid, attrs: { type: "text" } })
         : el("textarea", { cls: "fld", id: fid, attrs: { rows: "3" } });
     if (kind === "lines") input.setAttribute("aria-describedby", `${fid}-h`);
-    /** @type {HTMLInputElement} */ (input).value =
-      kind === "lines"
-        ? (Array.isArray(value) ? value : []).map(String).join("\n")
-        : String(value ?? "");
+    const control = /** @type {HTMLInputElement} */ (input);
+    control.value = controlText(kind, value);
+    filledOf.set(input, { kind, filled: control.value, stored: value });
     input.addEventListener("input", () =>
       input.removeAttribute("aria-invalid"),
     );
@@ -747,6 +676,7 @@ function start(doc, win) {
       set.append(sourcesLine(item.source_refs));
     remove.addEventListener("click", () => {
       set.remove();
+      if (section === "assumptions") refreshCiting();
       updateAdd(section, add);
       add.focus();
     });
@@ -764,7 +694,55 @@ function start(doc, win) {
       `fieldset.spec-item[data-section="${section}"]`,
     ).length;
     add.hidden =
-      count >= /** @type {Record<string, number>} */ (MAX_ITEMS)[section];
+      count >=
+      /** @type {Record<string, readonly number[]>} */ (SPEC_LIMITS.counts)[
+        section
+      ][1];
+  };
+
+  /** @returns {Set<string>} the ids of the assumptions the form still holds */
+  const formAssumptions = () =>
+    new Set(
+      [
+        ...form.querySelectorAll(
+          'fieldset.spec-item[data-section="assumptions"]',
+        ),
+      ].map((set) => String(set.getAttribute("data-id"))),
+    );
+
+  /** The source of this edit: the newest version's number + 1. */
+  const editRefOf = () => {
+    const versions = /** @type {any[]} */ (shown?.list.versions ?? []);
+    return `edit:v${Number(versions[versions.length - 1]?.version ?? 0) + 1}`;
+  };
+
+  /**
+   * After «Убрать» on an assumption: the read-only source line of every item that cites an assumption no longer in
+   * the form shows at once the sources it will be saved with (itemSources: the ref dropped, the edit's source added).
+   * @returns {void}
+   */
+  const refreshCiting = () => {
+    const assumptions = formAssumptions();
+    const editRef = editRefOf();
+    for (const set of form.querySelectorAll("fieldset.spec-item")) {
+      const section = String(set.getAttribute("data-section"));
+      const spec = /** @type {Record<string, SectionSpec>} */ (ITEM_SECTIONS)[
+        section
+      ];
+      const stored = baseItems.get(
+        `${section}:${String(set.getAttribute("data-id"))}`,
+      );
+      if (!spec.sources || stored === undefined) continue;
+      const next = itemSources(stored.source_refs ?? [], {
+        changed: false,
+        editRef,
+        assumptions,
+      });
+      if (!next.changed) continue;
+      const line = set.querySelector("p.spec-src");
+      if (line === null) set.append(sourcesLine(next.refs));
+      else line.replaceWith(sourcesLine(next.refs));
+    }
   };
 
   /** The count of the reason under its field. */
@@ -887,35 +865,45 @@ function start(doc, win) {
   });
 
   /**
-   * The value of one field block of the form.
+   * The control of one field block of the form as the read rules of shared/spec/edit.js take it: the kind of its
+   * field, the text it was filled with, the text it holds now and the version's value; null for a block with none.
+   * @param {Element} box
+   * @returns {import("../../shared/spec/edit.js").Control | null}
+   */
+  const controlOf = (box) => {
+    const group = box.querySelector(".opts");
+    const node = group ?? box.querySelector("input, textarea");
+    const kept = node === null ? undefined : filledOf.get(node);
+    if (node === null || kept === undefined) return null;
+    const now =
+      group !== null
+        ? String(group.getAttribute("data-value"))
+        : /** @type {HTMLInputElement} */ (node).value;
+    return { kind: kept.kind, filled: kept.filled, now, stored: kept.stored };
+  };
+
+  /**
+   * The value of one field block of the form (controlValue of the shared read rules), or null.
    * @param {Element} box
    * @returns {unknown}
    */
   const valueOf = (box) => {
-    const group = box.querySelector(".opts");
-    if (group !== null) {
-      const raw = group.getAttribute("data-value");
-      return raw === null ? null : JSON.parse(raw);
-    }
-    const input = /** @type {HTMLInputElement | null} */ (
-      box.querySelector("input, textarea")
-    );
-    if (input === null) return null;
-    return box.querySelector(`#${input.id}-h`) !== null
-      ? linesOf(input.value)
-      : input.value;
+    const control = controlOf(box);
+    return control === null ? null : controlValue(control);
   };
 
   /**
-   * Reads the form into a body: the version's body with every section taken from the form. An item added or
-   * changed gets the source of this edit (in place of its last source when it already has four). Every field gets
-   * the path the validator names, so a finding marks it.
+   * Reads the form into a body: the version's body with every section taken from the form, by the shared read rules
+   * (an untouched control keeps the version's value byte for byte; an item added or changed, or one that cited an
+   * assumption removed in the form, gets the source of this edit and loses that ref). Every field gets the path the
+   * validator names, so a finding marks it.
    * @param {any} body the version edited
    * @param {number} making the number of the version this body will become
    * @returns {any}
    */
   const readForm = (body, making) => {
     const editRef = `edit:v${making}`;
+    const assumptions = formAssumptions();
     /** @type {any} */
     const out = { ...body };
     const top = /** @type {Element} */ (
@@ -945,32 +933,20 @@ function start(doc, win) {
         (set, i) => {
           const itemId = String(set.getAttribute("data-id"));
           set.setAttribute("data-path", `$.${section}[${i}]`);
-          const was = baseItems.get(`${section}:${itemId}`);
-          /** @type {any} */
-          const item = { id: itemId };
-          let changed = was === undefined;
+          /** @type {Array<[string, import("../../shared/spec/edit.js").Control]>} */
+          const controls = [];
           for (const box of set.querySelectorAll(".spec-fld")) {
             const field = String(box.getAttribute("data-field"));
             box.setAttribute("data-path", `$.${section}[${i}].${field}`);
-            const value = valueOf(box);
-            if (value !== null) item[field] = value;
-            if (
-              was !== undefined &&
-              JSON.stringify(was[field] ?? null) !== JSON.stringify(value)
-            )
-              changed = true;
+            const control = controlOf(box);
+            if (control !== null) controls.push([field, control]);
           }
-          if (spec.sources) {
-            const refs = [...(was?.source_refs ?? [])].filter(
-              (r) => r !== editRef,
-            );
-            if (changed) {
-              if (refs.length >= 4) refs[refs.length - 1] = editRef;
-              else refs.push(editRef);
-            }
-            item.source_refs = refs;
-          }
-          return item;
+          return readItem(
+            itemId,
+            controls,
+            baseItems.get(`${section}:${itemId}`),
+            { sources: spec.sources, editRef, assumptions },
+          ).item;
         },
       );
     }
@@ -979,7 +955,8 @@ function start(doc, win) {
 
   /**
    * Marks the field a finding names (the longest path of the form that the finding's path starts with), puts the
-   * focus on it and shows the text of a key.
+   * focus on it and shows the text of a key. Only a field control is marked (an item's or a section's first one for a
+   * finding on the item or the section), never «Убрать» or «Добавить»; with none the focus goes to the error line.
    * @param {string | null} path
    * @param {string} key
    * @returns {void}
@@ -1007,7 +984,9 @@ function start(doc, win) {
     const target = /** @type {HTMLElement | null} */ (
       best.matches(".spec-fld")
         ? best.querySelector(".opts, input, textarea")
-        : best.querySelector("input, textarea, button")
+        : best.querySelector(
+            ".spec-fld .opts, .spec-fld input, .spec-fld textarea",
+          )
     );
     if (target === null) {
       err.focus();
@@ -1040,8 +1019,7 @@ function start(doc, win) {
     if (
       reason.value.trim() === "" ||
       length > REASON_MAX ||
-      new TextEncoder().encode(JSON.stringify(reason.value)).length >
-        REASON_JSON_BYTES
+      !jsonTextFits(reason.value)
     ) {
       frame.say(err, errorKey("bad_body"));
       reason.setAttribute("aria-invalid", "true");

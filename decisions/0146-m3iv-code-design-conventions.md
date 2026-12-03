@@ -94,3 +94,12 @@ The recommendation is taken for every question, as written in the design:
 
 `handoffs/M3IV-20261203-01/step-04-reviewer.json` (findings 1-8, issues I1-I4); CI run 47222846286 (unit PB-5).
 - **F1 of the security review (step 03) — a limit on draft retries:** the real model is paid from a small balance (decisions/0145: 5 USD in all), so a ТЗ draft cannot be retried without end. An interview has at most 3 `spec_draft` jobs in all; a fourth «Повторить» answers 409 with a new code `draft_limit` and writes nothing; the page shows a plain sentence (ru, en natural, kk draft) that the ТЗ could not be written and the owner should be asked. The test pins the 3rd allowed and the 4th refused.
+
+## Addition 8 — the fix round (step 05a), 2026-12-04
+
+- **The draft retry limit reads exactly:** an interview has at most 3 `spec_draft` jobs in all — the first draft and two retries; the press of «Повторить» that would make a fourth job answers 409 `draft_limit` and writes nothing (this states Addition 7's last bullet precisely).
+- **The design text yields to the fixed code** where the fix round changed names or rules: the 8 002-byte rule is `JSON_TEXT_BYTES` with `jsonTextFits` (was `ANSWER_JSON_BYTES`); the waiting page's pause is `pollDelay` (2 s for 60 s, then 5 s, none while hidden) besides `POLL_MS`; `readDoneJob` reads only a done job; the form read rules live in the new shared module `shared/spec/edit.js`, and `render.js` exports the source words and the label maps; the language list of the shared schemas is `OPTIONS.lang` of `shared/project/quick-facts.js` (PB-5 lets only the build script and the server name `PUBLIC_LANGS`). D11 of Addition 5 is replaced by Addition 7 I2. In the second round: `isoOf` has one home in `server/db/auth-store.js`; `render.js` exports `MAIN_FIELDS`; `routes/specs.js` takes `REASON_MAX` from `shared/spec/edit.js`. DOC-UPDATER records these in the design's file table at step 10.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-05a-code-fixer.json` (issues I1-I5).

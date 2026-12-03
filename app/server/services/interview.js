@@ -4,7 +4,7 @@ import {
   answerFinding,
   answerText,
 } from "../../public/shared/interview/answer.js";
-import { iso, msOf } from "../db/auth-store.js";
+import { isoOf } from "../db/auth-store.js";
 import {
   endInterviewRow,
   insertInterview,
@@ -26,13 +26,13 @@ import { HttpError } from "../http/errors.js";
 import { countRequest } from "../http/rate-limit.js";
 import { enqueue } from "./jobs.js";
 import { canWrite, moveStage } from "./projects.js";
-import { draftPayload, draftState } from "./specs.js";
+import { draftKey, draftPayload, draftState, UUID_TEXT } from "./specs.js";
 
 // The AI interview (REQ-122; the code design M3IV, 4.7.1). Services hold the rules and never run a statement: every
 // statement is a named function of db/interview-store.js, db/project-store.js, db/spec-store.js or db/job-store.js.
-// One question is one `interview_turn` job made only by `enqueue` with the key `turn:<interview>:<n>:<try>`; the
-// question n is stored by the worker's complete (services/job-effects.js) at seq 2n − 1, its answer by
-// runAnswer at seq 2n. The interview ends on the AI's done, after the 15th answer, on «Хватит — составьте ТЗ», or
+// One question is one `interview_turn` job made only by `enqueue` with the key `turn:<interview>:<n>:<try>` (built
+// by turnKey and read by turnOfKey, both only here); the question n is stored by the worker's complete
+// (services/job-effects.js) at seq 2n − 1, its answer by runAnswer at seq 2n. The interview ends on the AI's done, after the 15th answer, on «Хватит — составьте ТЗ», or
 // when the booked spend of its question jobs reaches INTERVIEW.capUsd; the end enqueues exactly one `spec_draft`
 // job. Every path that takes more than one of a project, an interview and a job row takes them in this order
 // (4.8.1): the project, the interview, the job. Every refusal is thrown, so the whole request rolls back.
@@ -71,12 +71,22 @@ const turnKey = (
   /** @type {number} */ attempt,
 ) => `${turnPrefix(interviewId)}${n}:${attempt}`;
 
+/** The form of a key of turnKey. */
+const TURN_KEY = new RegExp(
+  `^turn:(${UUID_TEXT}):([1-9][0-9]?):([1-9][0-9]?)$`,
+);
+
 /**
- * A time column as an ISO text with milliseconds.
- * @param {unknown} value
- * @returns {string}
+ * The interview, the question n and the try a question job's key names, or null for a key of another form.
+ * @param {string} key
+ * @returns {{ interviewId: string, n: number, attempt: number } | null}
  */
-const isoOf = (value) => iso(/** @type {number} */ (msOf(value)));
+export function turnOfKey(key) {
+  const m = key.match(TURN_KEY);
+  return m === null
+    ? null
+    : { interviewId: m[1], n: Number(m[2]), attempt: Number(m[3]) };
+}
 
 /**
  * The questions of an interview from its turns, in order: question n at seq 2n − 1 with its answer at seq 2n.
@@ -266,7 +276,7 @@ export async function endInterview(q, interview, reason, now) {
       projectId: interview.project_id,
       interviewId: interview.id,
     }),
-    idempotencyKey: `draft:${interview.project_id}:${interview.id}`,
+    idempotencyKey: draftKey(interview.project_id, interview.id, 1),
     now,
   });
 }
@@ -512,14 +522,13 @@ export async function runRetry(req) {
     await endInterview(req.q, interview, "budget", req.now);
   else {
     const n = questions.length + 1;
-    const [, , jobN, jobTry] =
-      job === null ? [] : job.idempotency_key.split(":");
+    const last = job === null ? null : turnOfKey(job.idempotency_key);
     await askQuestion(req.q, {
       orgId,
       projectId: project.id,
       interviewId: interview.id,
       n,
-      attempt: Number(jobN) === n ? Number(jobTry) + 1 : 1,
+      attempt: last !== null && last.n === n ? last.attempt + 1 : 1,
       now: req.now,
     });
   }

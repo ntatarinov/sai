@@ -126,15 +126,15 @@ export async function cancelJob(q, c) {
 }
 
 /**
- * A job by id for the platform transaction that applies a done ТЗ draft (the code design M3IV, 4.8, T3): its kind,
- * status, organisation, project, key, result, demo flag and finish time, or null.
+ * A done job by id for the platform transaction that applies a done ТЗ draft (the code design M3IV, 4.8, T3): its
+ * kind, status, organisation, project, key, result, demo flag and finish time, or null when no job of that id is done.
  * @param {Q} q
  * @param {string} id
  * @returns {Promise<{ kind: string, status: string, org_id: string, project_id: string, key: string, result: unknown, demo: boolean, finished_at: unknown } | null>}
  */
 export async function readDoneJob(q, id) {
   const r = await q.query(
-    "select kind, status, org_id, project_id, idempotency_key as key, result, demo, finished_at from jobs where id = $1",
+    "select kind, status, org_id, project_id, idempotency_key as key, result, demo, finished_at from jobs where id = $1 and status = 'done'",
     [id],
   );
   return r.rows[0] ?? null;

@@ -2253,8 +2253,8 @@ export const TEXTS = Object.freeze({
     en: "The request is not valid.",
   }),
 
-  // Plain words for the eleven codes of the interview and ТЗ routes (the code design M3IV, 4.6.2). The kk values are
-  // drafts for a native speaker.
+  // Plain words for the twelve codes of the interview and ТЗ routes (the code design M3IV, 4.6.2, and draft_limit,
+  // the limit of the draft retries). The kk values are drafts for a native speaker.
   auth_err_ai_not_enabled: Object.freeze({
     ru: "Для этой организации ИИ пока не включён.",
     kk: "Бұл ұйым үшін ЖИ әлі қосылмаған.",
@@ -2309,6 +2309,11 @@ export const TEXTS = Object.freeze({
     ru: "Повторять пока нечего: работа уже идёт или закончена. Обновите страницу.",
     kk: "Әзірге қайталайтын ештеңе жоқ: жұмыс жүріп жатыр немесе аяқталды. Бетті жаңартыңыз.",
     en: "There is nothing to repeat now: the work is under way or finished. Reload the page.",
+  }),
+  auth_err_draft_limit: Object.freeze({
+    ru: "Аналитик так и не смог написать ТЗ, а повторять больше нельзя. Напишите владельцу Sai — он поможет.",
+    kk: "Талдаушы ТТ-ны жаза алмады, енді қайталауға болмайды. Sai иесіне жазыңыз — ол көмектеседі.",
+    en: "The analyst still could not write the specification, and it cannot be tried again. Please write to the Sai owner for help.",
   }),
 
   // The render of a ТЗ (the code design M3IV, 4.5.4 and 4.11): the eleven section headings, the fixed labels, the

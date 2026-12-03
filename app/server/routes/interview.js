@@ -2,6 +2,7 @@ import { HttpError } from "../http/errors.js";
 import { withPlan } from "../http/plan.js";
 import { withBody } from "../http/schema.js";
 import {
+  MAX_QUESTIONS,
   planStart,
   readInterview,
   runAnswer,
@@ -70,7 +71,7 @@ export function interviewRoutes(ctx) {
       "/api/projects/:id/interview/answer",
       (req) => runAnswer(ctx, req),
       {
-        question: { kind: "int", min: 1, max: 15 },
+        question: { kind: "int", min: 1, max: MAX_QUESTIONS },
         answer: { kind: "json", type: "object" },
       },
     ),

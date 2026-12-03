@@ -5,13 +5,15 @@
 // (one tap sends the answer, POST …/interview/answer, no «Далее»), the honest waiting line with the seconds since
 // the job was really queued (so a reload does not restart the count) and the late line from 120 s on, the error of
 // a failed job with «Повторить», «Хватит — составьте ТЗ» while the interview runs, and the answers given. While a
-// job is queued or running the page reads the interview again every POLL_MS. With no interview it goes to the
+// job is queued or running the page reads the interview again after pollDelay (2 s, after the first 60 s of the
+// wait 5 s), never while the tab is hidden, and once at once when it is shown again. With no interview it goes to the
 // project page; once version 1 of the ТЗ exists it goes to the ТЗ page. A viewer reads and presses nothing. The id
 // comes from ?id=; anything but a uuid shows the text of not_found.
 
 import { TEXTS } from "../../shared/i18n/texts.js";
+import { TEXT } from "../../shared/ai/limits.js";
 import { answerFinding } from "../../shared/interview/answer.js";
-import { POLL_MS, waitingState } from "../../shared/interview/waiting.js";
+import { pollDelay, waitingState } from "../../shared/interview/waiting.js";
 import { call, errorKey, me, mountFrame } from "../api.js";
 import {
   SYSTEM_DARK,
@@ -24,9 +26,6 @@ import {
 import { drawnTheme } from "../theme.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/** The most code points of an own answer, shown under its field. */
-const OWN_MAX = 2000;
 
 /** The codes after which a new read of the interview cannot help: the page stops reading. */
 const FINAL_CODES = Object.freeze(["not_found", "auth_required", "forbidden"]);
@@ -103,6 +102,8 @@ function start(doc, win) {
   let readFailed = false;
   /** @type {number | null} the timer of the next read */
   let timer = null;
+  /** Whether a read came due while the tab was hidden (it runs once when the tab is shown again). */
+  let due = false;
   /** @type {number | null} the timer of the seconds */
   let ticker = null;
 
@@ -217,7 +218,7 @@ function start(doc, win) {
   const countOwn = () => {
     const used = [...ownText.value].length;
     ownCount.textContent = fill(t("fld_limit"), { n: used });
-    ownCount.classList.toggle("over", used > OWN_MAX);
+    ownCount.classList.toggle("over", used > TEXT.answer);
   };
 
   /**
@@ -375,14 +376,54 @@ function start(doc, win) {
 
   // ---- reading ----
 
-  /** Plans the next read of the interview. @param {number} [ms] */
-  const later = (ms = POLL_MS) => {
+  /**
+   * The pause before the next read: pollDelay of the moment the job waited on was queued (the question job while the
+   * interview runs, else the draft job; none known while the next job is not queued yet).
+   * @returns {number}
+   */
+  const nextDelay = () => {
+    const job =
+      state === null
+        ? null
+        : state.status === "active"
+          ? state.job
+          : state.draft;
+    return pollDelay(job?.waiting_since ?? null, Date.now());
+  };
+
+  /**
+   * Plans the next read of the interview; while the tab is hidden none is planned, the read only comes due.
+   * @param {number} [ms]
+   */
+  const later = (ms = nextDelay()) => {
     if (timer !== null) win.clearTimeout(timer);
+    timer = null;
+    if (doc.hidden) {
+      due = true;
+      return;
+    }
     timer = win.setTimeout(() => {
       timer = null;
-      load();
+      if (doc.hidden) due = true;
+      else load();
     }, ms);
   };
+
+  // No read while the tab is hidden; one read at once when it is shown again, if one came due.
+  doc.addEventListener("visibilitychange", () => {
+    if (doc.hidden) {
+      if (timer !== null) {
+        win.clearTimeout(timer);
+        timer = null;
+        due = true;
+      }
+      return;
+    }
+    if (due) {
+      due = false;
+      load();
+    }
+  });
 
   /** Whether the state waits for a job (or for the next one to be queued), so the page reads again. */
   const waiting = () =>
@@ -411,8 +452,8 @@ function start(doc, win) {
       if (!FINAL_CODES.includes(result.code))
         later(
           result.retryAfter === undefined
-            ? POLL_MS
-            : Math.max(POLL_MS, result.retryAfter * 1000),
+            ? nextDelay()
+            : Math.max(nextDelay(), result.retryAfter * 1000),
         );
       return;
     }

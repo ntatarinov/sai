@@ -64,6 +64,7 @@ export const AUTH_CODES = Object.freeze([
   "sha_mismatch",
   "confirm_needed",
   "nothing_to_retry",
+  "draft_limit",
 ]);
 
 /** The paths after which the session is another one, so the cached CSRF token is dropped. */

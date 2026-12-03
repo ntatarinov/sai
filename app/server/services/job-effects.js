@@ -5,10 +5,9 @@ import {
   readTurns,
   updateInterviewCount,
 } from "../db/interview-store.js";
-import { UUID } from "../db/tx.js";
 import { HttpError } from "../http/errors.js";
-import { endInterview } from "./interview.js";
-import { applyDraft, contextOf } from "./specs.js";
+import { endInterview, turnOfKey } from "./interview.js";
+import { applyDraft, contextOf, draftOfKey } from "./specs.js";
 
 // The server side of a completed job (the code design M3IV, 4.8, C6): one effect per kind, given to the worker
 // routes in their JobsContext (routes/index.js). An effect acts only on a job whose key names an interview of the
@@ -23,27 +22,13 @@ import { applyDraft, contextOf } from "./specs.js";
 /** @typedef {import("./jobs.js").JobEffect} JobEffect */
 /** @typedef {import("../db/interview-store.js").InterviewRow} InterviewRow */
 
-/** The text of a uuid inside a key (the form of UUID of db/tx.js without its anchors). */
-const UUID_TEXT = UUID.source.slice(1, -1);
-
-/** The key of try t of question n of an interview (C4). */
-const TURN_KEY = new RegExp(
-  `^turn:(${UUID_TEXT}):([1-9][0-9]?):([1-9][0-9]?)$`,
-);
-
-/** The key of a draft of an interview of a project: the first one, then `:<k>` from 2 on (C4). */
-const DRAFT_KEY = new RegExp(
-  `^draft:(${UUID_TEXT}):(${UUID_TEXT})(:[2-9]|:[1-9][0-9]+)?$`,
-);
-
 /**
- * Whether a job is a draft of its own project by its key.
+ * Whether a job is a draft of its own project by its key (draftOfKey of services/specs.js).
  * @param {{ idempotency_key: string, project_id: string }} job
  * @returns {boolean}
  */
 function isOwnDraft(job) {
-  const m = job.idempotency_key.match(DRAFT_KEY);
-  return m !== null && m[1] === job.project_id;
+  return draftOfKey(job.idempotency_key)?.projectId === job.project_id;
 }
 
 /**
@@ -55,14 +40,14 @@ function isOwnDraft(job) {
  */
 const INTERVIEW_EFFECT = Object.freeze({
   async lock(q, head) {
-    const m = head.idempotency_key.match(TURN_KEY);
-    if (m === null) return null;
+    const turn = turnOfKey(head.idempotency_key);
+    if (turn === null) return null;
     const interview = await lockInterviewForJob(q, {
-      id: m[1],
+      id: turn.interviewId,
       orgId: head.org_id,
       projectId: head.project_id,
     });
-    return interview === null ? null : { interview, n: Number(m[2]) };
+    return interview === null ? null : { interview, n: turn.n };
   },
   async check() {},
   async store(q, job, locked, result, ctx) {

@@ -1,3 +1,4 @@
+import { REASON_MAX } from "../../public/shared/spec/edit.js";
 import { HttpError } from "../http/errors.js";
 import { withPlan } from "../http/plan.js";
 import { withBody } from "../http/schema.js";
@@ -100,7 +101,7 @@ export function specRoutes(ctx) {
       row("POST", "/api/projects/:id/specs", runEdit, {
         base_version: { kind: "int", min: 1, max: 10000 },
         body: { kind: "json", type: "object" },
-        reason: { kind: "text", min: 1, max: 2000 },
+        reason: { kind: "text", min: 1, max: REASON_MAX },
       }),
       planEdit,
     ),

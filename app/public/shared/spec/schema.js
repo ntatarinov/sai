@@ -9,6 +9,7 @@
 // and the idea, turn and edit refs is checked. Pure and safe in a browser.
 
 import { checkShape } from "../ai/shape.js";
+import { OPTIONS } from "../project/quick-facts.js";
 import { canonicalBytes } from "./canonical.js";
 import { renderSpec } from "./render.js";
 
@@ -163,7 +164,7 @@ export const SPEC_SHAPE = object({
   summary: text(L.summary),
   language: Object.freeze({
     type: "enum",
-    values: Object.freeze(["ru", "en"]),
+    values: OPTIONS.lang,
   }),
   goals: list(ITEMS.goals, C.goals),
   users_roles: list(ITEMS.users_roles, C.users_roles),
