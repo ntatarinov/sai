@@ -82,6 +82,8 @@ TM-66; новый TM-67), новый 15.1c, 15.2, 16 (Q10, Q12, Q13, R2), 17, 18
 риск учёта расхода: п. 12, 14, 16 (Q10), 19 (P14); **S3, S4** — п. 19 (информация); **L3** — шапка (r8, список r7); **L4** — п.
 11 (`mask.js` импортирует и `runner.js` REQ-010); **L5** — п. 6.7 (отказ жёсткой ссылке, `nlink = 1`).
 
+**History pointer, 2026-12-03 (run `M3CORE-20261130-01`, step 10, DOC-UPDATER; REQ-125, the design `docs/design/M3CORE-team-core.md`, `decisions/0144`):** REQ-125 changed three rules of this design; the text below stays as the record of the earlier version, and each place is marked `[history: …]`. (1) The time of ENGINE events (3.2): the writer gives an ENGINE event the time max(clock, time of the last event), so a clock step back never makes `E_TIME` for it; an ENGINE event that brings its own `ts` is still refused, USER and AGENT keep ±2 000 ms, and the rule И11 stays for a journal read back (M3CORE 4.1; ISS-0065 closed; REQ-009 criterion 3 narrowed by the WF-01 micro-amendment of run `M3SPEC-20261130-01`, step 03). (2) The lock body (6.2): it also holds `instance` (32 lower-case hex, made once per process) and `host`; a lock with this pid and another instance is stale, a lock without `instance` keeps the earlier rule (M3CORE 4.7). (3) The places of writing (13, 20.5): a sixth place, the site writer `writeSiteFiles` of `files.js`, writes the site files of a scripted run under the software profile inside the project's `work/site/` (M3CORE 4.5; REQ-009 criterion 2 narrowed by the same micro-amendment).
+
 ## 0. Проверенные факты (до проекта, своими запусками)
 
 Каждый запуск Node — с ограничением по времени (`perl -e 'alarm 20; exec @ARGV' …`: на macOS нет `timeout`), Node 22.21.1.
@@ -202,6 +204,8 @@ TM-66; новый TM-67), новый 15.1c, 15.2, 16 (Q10, Q12, Q13, R2), 17, 18
 Вымышленный пример строки: `{"seq":7,"ts":"2026-10-06T09:15:00.123Z","project":"p-20261006-a1b2c3","task":null,"source":"USER","type":"CHAT","data":{"text":"Добавьте сравнение цен","kind":"message","truncated":false}}`.
 
 ### 3.2. Время (критерий 3, R2)
+
+[history: since REQ-125 (run `M3CORE-20261130-01`) an ENGINE event is written with max(clock, time of the last event) and is not refused for a clock step back; see the history pointer at the head of this file and M3CORE 4.1]
 
 - `ENGINE`: `ts` ставит писатель **сам** по своим часам (`now()`), поле `ts` во входе запрещено (`E_EVENT`). Отказ, если
   `ts` раньше `ts` предыдущей строки хотя бы на 1 мс (равное — можно).
@@ -475,6 +479,8 @@ Task = {
 проект — только методами `Writer`. Команды чтения `openWriter` не вызывают, ничего не создают, не усекают, не меняют прав.
 
 ### 6.2. Замок (`lock.js`)
+
+[history: since REQ-125 the lock body also holds `instance` and `host`, and a lock of this pid with another instance is stale; M3CORE 4.7]
 
 Содержимое `writer.lock`: одна строка JSON `{"pid":<int>,"since":"<ts>"}` и `\n`.
 
@@ -1062,6 +1068,8 @@ EventView = { seq, ts, source, type, task, data, phrase }
 
 ## 13. Места записи (критерий 2: разбор `grep -rnE 'writeFile|appendFile|createWriteStream' tools/src/team/`)
 
+[history: since REQ-125 there is a sixth place, the site writer `writeSiteFiles` of `files.js` (site files of a scripted run under the software profile, only inside `work/site/`); M3CORE 4.5]
+
 | Файл | Вызов | Что пишет | В `grep` |
 |---|---|---|---|
 | `store.js` (`createProject`) | `fs.writeFileSync(<.creating-id>/events.jsonl, …, {flag:"wx", mode:0o600, flush:true})` | первая строка журнала | да |
@@ -1578,6 +1586,8 @@ TEST-DESIGN-VALIDATOR → TEST-RUNNER → RELEASE-VALIDATOR → DOC-UPDATER. Н�
 | старые журналы | событий с этими полями нет — воспроизводятся без изменений (`msgs = []`, `nonces = []`) |
 
 ### 20.5. Места записи (п. 13)
+
+[history: the five places became six with REQ-125 (the site writer of `files.js`); M3CORE 4.5]
 
 К четырём местам ядра добавляется пятое — `tools/src/team/engine/channel.js` (`writeInboxFile`), только внутри `inbox/`
 папки проекта (критерий 2 REQ-009 после правки WF-01; проект REQ-013, п. 18). Ядро новых мест записи не получает; `inbox/`

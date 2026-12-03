@@ -58,6 +58,8 @@ F4 — мутант EN-60 не эквивалентен, его убивает E
 два `.taking` во время `stop` (п. 13.2, 13.5); 4 — мутант «taken/ раньше inbox/» удалён как эквивалентный, (9а) заменён
 достижимым случаем (п. 22); 5 — «число сообщений» вместо «числа удалённых» (п. 13.4); п. 27, 0020.
 
+**History pointer, 2026-12-03 (run `M3CORE-20261130-01`, step 10, DOC-UPDATER; REQ-125, the design `docs/design/M3CORE-team-core.md`, `decisions/0144`):** REQ-125 extended the engine; the text below stays as the record of the earlier version, and each place is marked `[history: …]`. (1) `createEngine(id, opts)` (4.1) takes two more optional host functions: `isAuthorized()`, asked in every tick and before every start of a run (only `true` passes; a no or a throw gives one PROJECT_PAUSED and holds the engine for its life), and `onEvent(event)`, called once for every event the engine appends, after the write and in `seq` order (a throw stops the engine: no process and no RUN_STARTED after it, and `run()` rejects, a non-TeamError as `E_HOST`); `run()` makes its resolver before `open()` (ISS-0165 closed) (M3CORE 4.8, 4.9). (2) The schedule (6): under the software profile at most one run is in flight whatever `parallel` says, and the planner uses only the four roles of the profile, at most 8 tasks and no critical task (M3CORE 4.4.4, 4.4.7). (3) The places of writing (18): six, with the site writer of `files.js` (M3CORE 4.5; REQ-013 criterion 11 narrowed by the WF-01 micro-amendment of run `M3SPEC-20261130-01`, step 03). The current text is `tools/README.md`, «## Sai Team — the engine».
+
 ## 0. Проверенные факты (своими запусками)
 
 Каждый запуск — с ограничением времени (`perl -e 'alarm 20; exec @ARGV' …`; на macOS нет `timeout`). Настоящий Claude Code не
@@ -229,6 +231,8 @@ openWriter(id, opts: { …, holder?: "engine" })                             // 
 
 ### 4.1. Сигнатуры
 
+[history: since REQ-125 the options also hold `isAuthorized` and `onEvent`, and `env` is read by readConfig for the new settings; M3CORE 4.8 and 4.9]
+
 ```
 createEngine(id: string, opts: EngineOpts) → Engine
 EngineOpts = { home?, env, config, now?, parallel?: 1|2|3 | null, mode: "start" | "resume",
@@ -385,6 +389,8 @@ orderPlan(items) → items                                  // устойчив�
 сверх п. 5.1 нет. `E_BUDGET_EXHAUSTED` до запуска — п. 10.
 
 ## 6. Расписание и параллельность (`engine/schedule.js`, критерий 2)
+
+[history: since REQ-125 the software profile runs at most one run at a time whatever `parallel` is; the business profile keeps the rules below; M3CORE 4.4.7]
 
 ### 6.1. `nextActions(state, view, config) → Action[]`
 
@@ -1037,6 +1043,8 @@ tools/src/web/` находит ровно эти файлы. Случаи REQ-01
 | Ошибка программы | `E_INTERNAL: …` без стека | 3 | движок выходит после отмены действий (`finally`) |
 
 ## 18. Места записи (критерий 11 REQ-013, критерий 2 REQ-009 — пять мест)
+
+[history: since REQ-125 there are six places, the sixth the site writer of `files.js`; M3CORE 4.5]
 
 | Файл | Вызов | Что пишет | В `grep 'appendFile\|createWriteStream\|writeFile'` |
 |---|---|---|---|

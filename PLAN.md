@@ -33,3 +33,7 @@ The requirements of the program that are checked and not yet done, and REQ-102 (
 | REQ-119 | R2.6 | M2ACCT-20261123-01 |
 | REQ-120 | stage 7a (backup) | M2ACCT-20261123-01 |
 | REQ-121 | — (the owner's page «что происходит», decisions/0140 item 2; its build starts only after his «да», and its first build step is the REQ-103 micro-amendment with the gate's Low remarks N1-N4) | PAGE-20261129-01 |
+| REQ-122 | R3.1 | M3SPEC-20261130-01 |
+| REQ-123 | R3.2 | M3SPEC-20261130-01 |
+| REQ-124 | R3.3 | M3SPEC-20261130-01 |
+| REQ-125 | R1.5 (the team core changes the build needs; built first) | M3SPEC-20261130-01 |

@@ -1,0 +1,164 @@
+{
+  "handoff_id": "step01c-M3CORE-20261130-01",
+  "run_id": "M3CORE-20261130-01",
+  "workflow_id": "WF-02",
+  "step": "01c",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGNER",
+  "file": "handoffs/M3CORE-20261130-01/step-01c-code-designer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3CORE-20261130-01/step-01b-code-design-validator.json (FAIL: findings 1-9, I1-I3; the validator's probes and mutant runner in <scratch>/../m3core-01b/t/)",
+      "decisions/0144 Addition 1 (ORCH's exact answers)",
+      "docs/design/M3CORE-team-core.md; your sketch in <scratch>/../m3core-01",
+      "tools/src/team/**, tools/test/** at HEAD"
+    ],
+    "base_tag": "base/M3CORE-20261130-01",
+    "rework_of": "handoffs/M3CORE-20261130-01/step-01-code-designer.json",
+    "write_set": [
+      "docs/design/M3CORE-team-core.md",
+      "handoffs/M3CORE-20261130-01/step-01c-code-designer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 1 rework (pass 2 of at most 3) of docs/design/M3CORE-team-core.md: fix findings 1-9 exactly as decisions/0144 Addition 1 answers them, with a 'Changes of pass 2' table at the top (finding -> sections, tests, mutants). Re-run on your sketch the trials the changes touch, including the validator's probes for findings 1, 2, 6 and 7 (the throw at TASK_STARTED, the oversize version output with the pin first on stdout and stderr, asked-again-after-no, writeSiteFiles without the caller's check), and record the results as facts. Never start the real claude CLI. No implementation code. Verify traces 0, handoffs-check 0. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T19:19:01Z",
+  "started_at": "2026-11-30T19:19:03Z",
+  "completed_at": "2026-11-30T19:44:21Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Rework pass 2 of docs/design/M3CORE-team-core.md for the FAIL of step 01b: findings 1-9 fixed exactly as decisions/0144 Addition 1 answers them, with a «Changes of pass 2» table at the top (finding → sections, tests, mutants, facts). Finding 1: the engine writes no RUN_STARTED once a run's signal is aborted — runTask checks its signal as the last step before every RUN_STARTED (4.9.1 (c)), and each of the four engine callers of runSingle checks its entry's signal right after its gate and right before the call (engine/single-run.js stays unchanged, so the О8 file list holds); new tests WA-3 (throw at TASK_STARTED and at RUN_STARTED, scripted and fake), WA-6 (requestStop at TASK_STARTED; isAuthorized calling requestStop at every gate), mutants M52-M56. Finding 2: the fake writes stdout, then the stdout filler, then the stderr filler; BA-3 oversize cases begin with the exact pin, on stdout and stderr, plus the bounds 4 096 / 4 097; M20 (stdout) and M51 (stderr). Findings 3-9: checkSitePath refuses a part starting with a dash (SP-10, M63); Config has seven fields; the lock owner is pid AND instance in assertLockHeld, releaseLock and the rename check (LI-3, M59-M61; R-5 names only the pid-only temporary names); the WA-1 spy finds no call after the first no (M57); writeSiteFiles checks the list itself (checkSiteList, phase 0, E_WORK_FILE; SP-13, M62); the software tools table in the README uses role codes and sits after the business table (B9), so EX-37 stays green unchanged; command() inside onEvent is refused with E_HOST (WA-7, M58). The trials these changes touch were re-run on a new sketch (facts F19-F26), the validator's probes for findings 1, 2, 6 and 7 included: each now gives the expected result, and all 16 new mutants are killed. Two new [P] questions for ORCH: О15 (the E_HOST text) and О16 (E_WORK_FILE for a refused site list).",
+    "changes": [
+      {
+        "finding": "1",
+        "file": "docs/design/M3CORE-team-core.md",
+        "place": "C3; section 3 rows runner.js, engine/engine.js; 4.8 new bullet «no RUN_STARTED after a stop»; 4.9 «Asked»; 4.9.1 (c); 5 rows «onEvent throws», «onEvent or isAuthorized calls requestStop»; 6; 7 rows 10, 11 (WA-3 extended, WA-6 new); 9 B5; 10 M52-M56; 14",
+        "was": "only the executors checked the signal before their process; runTask wrote TASK_STARTED and RUN_STARTED with no signal check, so a throw at TASK_STARTED still wrote a RUN_STARTED (closed cancelled); WA-3 threw only at the third event",
+        "became": "the signal is checked as the last step before every RUN_STARTED write (runTask (c): TASK_INTERRUPTED + finish interrupted; the four runSingle callers: `if (!authorize() || entry.abort.signal.aborted) return`); after a stop only the closing events of runs already started, TASK_INTERRUPTED and PROJECT_STOPPED/PAUSED; tests WA-3 (TASK_STARTED, RUN_STARTED; fake: only the plan's start) and WA-6; mutants M52-M56"
+      },
+      {
+        "finding": "2",
+        "file": "docs/design/M3CORE-team-core.md",
+        "place": "4.11 fake contract; 7 row 4; 10 M20, M51",
+        "was": "`plan.version = { stdout?, exit?, hang?, bytes? }` with no order; BA-3 `bytes` > VERSION_OUTPUT_MAX; no stderr case",
+        "became": "`{ stdout?, bytes?, stderr_bytes?, exit?, hang? }` written in the fixed order stdout, stdout filler, stderr filler; oversize cases = the exact pin line + 5 000 bytes on stdout and on stderr; bounds 4 096 accepted / 4 097 refused; M20 (stdout bound), M51 (stderr not counted)"
+      },
+      {
+        "finding": "3",
+        "file": "docs/design/M3CORE-team-core.md",
+        "place": "4.5 checkSitePath; 5; 7 row 8 SP-10; 10 M63",
+        "was": "«each part matches PATTERNS.name — no …, leading dot or dash» (PATTERNS.name allows a dash)",
+        "became": "PATTERNS.name parts (no leading dot) AND an own rule of checkSitePath: no part starts with `-`; SP-10 cases `-x.html`, `a/-b.html`"
+      },
+      {
+        "finding": "4",
+        "file": "docs/design/M3CORE-team-core.md",
+        "place": "4.2 (two places); section 1 F26",
+        "was": "«the existing eight»",
+        "became": "«the existing seven (realRuns, claudeBin, web, webDomains, taskTimeoutMs, retryDelayMs, runCapUsd; F26)» and «the checks of the existing seven fields»"
+      },
+      {
+        "finding": "5",
+        "file": "docs/design/M3CORE-team-core.md",
+        "place": "4.7; 5 new row; 6; 7 row 9 LI-3; 8 G4; 9 B4; 10 M59-M61; 12 R-5; section 3 row lock.js",
+        "was": "only holdsLive carried the instance; «the rename check still compares pids»; assertLockHeld and releaseLock by pid",
+        "became": "the owner is pid AND instance in assertLockHeld, releaseLock and the rename check (readLockOwner); the other places of the same kind named (noteOrphanedLock bytes, lockHolder, channel.js 540, cleanLockLeftovers and the temporary names → residual R-5); LI-3; mutants M59-M61; G4 lists the lock tests that stay green"
+      },
+      {
+        "finding": "6",
+        "file": "docs/design/M3CORE-team-core.md",
+        "place": "4.9 first bullet; 7 row 10; 10 M57",
+        "was": "«Once held the host function is not asked again (О3)» with no test or mutant",
+        "became": "the held test before the host call; the WA-1 spy records no call after the first non-true answer; M57 (asked again after a no)"
+      },
+      {
+        "finding": "7",
+        "file": "docs/design/M3CORE-team-core.md",
+        "place": "4.5 checkSiteList and writeSiteFiles phase 0; 5 new row; 6; 7 row 8 SP-13; 8 G3a′; 9 B7; 10 M62; section 3 row files.js",
+        "was": "the list rules lived in parseScenario; writeSiteFiles relied on its caller's check",
+        "became": "`checkSiteList(files)` in files.js is the one place of the list rules; parseScenario and writeSiteFiles (phase 0, before any lstat or write → `workFileError(\"site\")`, E_WORK_FILE) both call it; G3a′ import names `{ checkSiteList, writeSiteFiles }`"
+      },
+      {
+        "finding": "8",
+        "file": "docs/design/M3CORE-team-core.md",
+        "place": "9 B9; 7 row 14; 8 G4 (EX-37)",
+        "was": "B9 «README sections», no place or form of the software tools",
+        "became": "a subsection `### Tools of the roles under SAI_TEAM_ROLE_PROFILE=software` after the business table, first column = role codes in backticks (never titles), no prompts quoted, «No role has Bash» kept, --bare/--model moved to «only with …»; G4 explains why EX-37 (exec-docs.test.js 52-94) stays green unchanged"
+      },
+      {
+        "finding": "9",
+        "file": "docs/design/M3CORE-team-core.md",
+        "place": "4.8 new bullet «Calls of the host inside onEvent»; 5 new row; 6; 7 row 11 WA-7; 10 M58; 13 О15",
+        "was": "nothing about a host write from inside onEvent",
+        "became": "while inside onEvent, command() returns a promise rejected with E_HOST and writes and executes nothing; state() and requestStop() allowed (requestStop writes nothing synchronously); the order the host may rely on; WA-7; M58"
+      },
+      {
+        "finding": "all",
+        "file": "docs/design/M3CORE-team-core.md",
+        "place": "top: section «Changes of pass 2»; section 1 header paragraph and F19-F26; 11 Q12; 13 О15, О16; 14 pass-2 sketch",
+        "was": "—",
+        "became": "the table finding → sections, tests, mutants, facts; the measured facts of pass 2; the pass-2 sketch described"
+      }
+    ],
+    "self_check": [
+      "date -u at the first pass-2 trial 2026-11-30T19:24:31Z (clones at about 19:21Z), last measurement 2026-11-30T19:40:36Z, traces and handoffs-check at 19:41:22Z",
+      "git clone -c core.autocrlf=false -b base/M3CORE-20261130-01 <repository> <scratch>/sk and <scratch>/base → both a9eea59, base git status empty; the pass-1 sketch diff (git diff of <scratch>/../m3core-01/sk) applied to <scratch>/sk with git apply, plus its index.js and stream-probe-plan3.jsonl; Node v22.23.4 first on PATH",
+      "finding 1 reproduced before the pass-2 edits: node --import ./pre.mjs a.mjs <sk> → «first TASK_STARTED | rejected E_HOST | RUN_STARTED after: 1 10:work»; c.mjs ts → «RUN_STARTED after: 9:work | fake starts: 1 | outcome cancelled»; g.mjs → «9 x 5000 (design's bytes case) | rejected E_CONFIG»",
+      "after the pass-2 edits (edit2.mjs, then edit3.mjs = the final caller-check variant): a.mjs → first TASK_STARTED / 3rd event / first PLAN_RECEIVED / first TASK_REVIEW: rejected E_HOST, RUN_STARTED after 0, seen == journal, unhandled []; c.mjs ts → no RUN_STARTED after, fake starts 1; c2.mjs (throw at the first work RUN_STARTED) → fake starts 1, that run cancelled, none after",
+      "p2.mjs stop1: requestStop(stop)/(signal) at TASK_STARTED → stopped/paused, tail TASK_INTERRUPTED,PROJECT_STOPPED / TASK_INTERRUPTED,PROJECT_PAUSED; isAuthorized calling requestStop(\"stop\") at call k = 1..30 (sc.json, scr.json): RUN_STARTED after 0 for every k, events after = closing events of started runs, TASK_INTERRUPTED, PROJECT_STOPPED; base 2: done, 8 RUN_STARTED after",
+      "p2.mjs ver2 (the finding 2 probe with the pin first): pin + 5000 stdout → E_CONFIG, 0 starts, journal same; pin + 5000 stderr → the same; total 4096 stdout/stderr → runs (8 starts); 4097 stdout/stderr → E_CONFIG",
+      "p2.mjs ask6 (the finding 6 probe): first no at call 7, calls after the first no 0, pauses 1 (false and throw)",
+      "p2.mjs site7 (the finding 7 probe, writeSiteFiles without the caller's check): 15 bad lists → E_WORK_FILE, tree same; good list written; f.mjs: -x.html, a/-b.html → E_SCENARIO (pass-1 sketch: written); checkWorkPath('site/-x.html') → {ok:true} (the base rule)",
+      "p2.mjs lock5: this pid + other instance → say E_LOCK_LOST, broken, journal same; close leaves that lock; rename swap A→B → E_PROJECT_BUSY, lock is B, journal same; own lock written and removed. Base 2: written / removed / busy before the rename",
+      "p2.mjs host9: command inside onEvent → refusal E_HOST, CHAT 0, done, seen == journal; from a timer → CHAT 1",
+      "b, d, e, g, h, c ver (the validator's probes) re-run on sketch 2: the same results as step 01b recorded for the sketch (b: one PROJECT_PAUSED, 0 RUN_STARTED after; d: ENGINE clamp, lock keys; e: refusals, business bytes argv ebc2741d…, env 82482888…, prompt 90826a60…; g: pin unset 0 calls, api-key env, stale lock + mismatch journal same; h: unset 3 in flight; c ver: match/2.1.4/2.1.30/empty/exit1/bytes/lead ws/missing/hang 5012 ms)",
+      "mutants (mut2.mjs, mut3.mjs; design numbers): M52 runTask check off → RUN_STARTED after 1 (a, stop1); M53 planRun k2, M54 reviewRun k8/14/21, M55 reassignRun k23 (scr.json), M56 goalRun k24 → RUN_STARTED after 1; M20 stdout bound off → stdout 5000/4097 run; M51 stderr not counted → stderr 5000/4097 run; M57 → 19 calls after the first no; M58 → CHAT 1/2; M59 → written; M60 → lock removed; M61 → opened over B; M62 → written outside site/ or E_DISK leftovers; M63 → -x.html written. 16 of 16 killed. sha256 of git diff of sketch 2 before and after the series: e67b0f30… (same)",
+      "node -e Object.keys(readConfig({})) on base 2 → 7 realRuns,claudeBin,web,webDomains,taskTimeoutMs,retryDelayMs,runCapUsd",
+      "reading: tools/test/exec-docs.test.js 52-94 (EX-37 takes the first row by title or «title (»); team-recovery.test.js 2440-2560, team-core-r13.test.js 335-410, team-writer.test.js 395-440, team-web-faults.test.js 466, team-engine-units.test.js 695-730; grep of `.abort(` and `requestStop(` in tools/test",
+      "no git commit/push/pull/checkout/stash/reset/tag in the repository or the clones; no npm run check, node --test or tools test scripts; the real claude CLI never started (only the fixture fake); ports 4780-4782, 4790 untouched",
+      "docs/design/M3CORE-team-core.md sha256 after the edits 7e5fcfa8e755f60e74928a0939579bc23141ff1f18c3c37eb3e8929f1ad9525f, LF only (0 CR), 804 lines",
+      "search for the names of other projects and computer paths in the design and this result → empty",
+      "cd tools && npm run -s traces → «traces: файлов проверено 3377, следов 0, пропущено 95», exit 0",
+      "cd tools && npm run -s handoffs-check → «handoffs-check: файлов проверено 1790, нарушений 0, исключений использовано 110 из 110», exit 0"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "QUESTION",
+        "text": "О15 (design section 13): Addition 1 makes the refusal of command() inside onEvent E_HOST, whose one message (О1) says the project's work was stopped, which is not true for that refusal. Proposal: reword ENGINE_MESSAGES.E_HOST once to fit both cases (e.g. «Программа, которая ведёт проект, нарушила порядок работы с ядром»), or keep it; ORCH to answer in a decisions/0144 addition."
+      },
+      {
+        "id": "I2",
+        "kind": "QUESTION",
+        "text": "О16 (design section 13): writeSiteFiles refuses a list that fails checkSiteList with the existing E_WORK_FILE (workFileError(\"site\")), a [P] choice made inside the answer to finding 7. Recommendation: take it."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "Finding 1 was first trialled with the check inside engine/single-run.js (a «cancelled before start» answer to the callers): the same F20 results, but a file outside the О8 list. The design takes the caller check (right after the gate, right before runSingle), which leaves single-run.js unchanged: between the call and its RUN_STARTED runSingle runs only executor.check and nextRunId, which write nothing (read and measured, F20)."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "As in pass 1, the old tests could not be run on this PC (decisions/0110, 0129); the trials used the validator's Linux/POSIX/process-group preload. One run of the base with the fake (c.mjs on base 2) did not finish within about 15 minutes and was stopped; the base values of F19/F20 come from the scripted probe (p2.mjs stop1 on base 2) and from step 01b (base with the fake: done, 8 starts)."
+      },
+      {
+        "id": "I5",
+        "kind": "NOTE",
+        "text": "Outside the findings and not changed (AP-019): the sketch still lacks gate (a) of 4.9.1 before TASK_RETRY (b.mjs tail shows TASK_RETRY, as step 01b I3) and accepts any string instance (d.mjs «upper-hex instance → opened»); the design is explicit on both (О4, О13) and BACKEND-DEV builds from the design."
+      }
+    ],
+    "prototype": "<scratch> = the folder of step 01c (outside the project): base (fresh clone of the tag), sk (fresh clone + the pass-1 sketch patch + the pass-2 trial edits of edit2.mjs/edit3.mjs), t (the validator's pre.mjs, a-h.mjs and scenarios copied; c2.mjs, p2.mjs, scr.json, mut2.mjs, mut3.mjs, mut2-out/), sketch1.patch. Shapes only, not the code to build.",
+    "artifacts_out": [
+      "docs/design/M3CORE-team-core.md"
+    ]
+  }
+}

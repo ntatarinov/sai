@@ -37,6 +37,8 @@ import {
 } from "./engine/commands.js";
 import { runEngineCommand } from "./engine/engine.js";
 import { deliver, engineHolder } from "./engine/channel.js";
+import { getExecutor } from "./executor.js";
+import { WORK_DIR, resolveHome, resolveProjectDir } from "./home.js";
 import { ROLES, roleByCode } from "./roles.js";
 import { runTask } from "./runner.js";
 import {
@@ -335,11 +337,30 @@ function addTask(args, env) {
   }
 }
 
+// REQ-125 (design M3CORE, section 4.6): the pin of the CLI before the writer is
+// opened, so a refusal leaves the folder and the journal byte for byte (no lock,
+// no recovery). Unset, or an executor without a CLI: nothing runs.
+async function checkPinnedVersion(id, env, config) {
+  if (typeof config.claudeVersion !== "string") return;
+  const { state } = readProject(id, { env });
+  const executor = getExecutor(state.executor);
+  if (typeof executor.checkVersion !== "function") return;
+  const home = resolveHome(env);
+  await executor.checkVersion(
+    {
+      project: { executor: state.executor, budget_usd: state.budget_usd },
+      limits: { work_dir: path.join(resolveProjectDir(home, id), WORK_DIR) },
+    },
+    { env, config },
+  );
+}
+
 // Section 9.3 of REQ-010: the first SIGTERM/SIGINT cancels the task; a second one
 // is ignored; if the cancel does not end within 15 s, exit 1 without writing (the
 // next writer recovers the project).
 async function runTaskCommand(args, env) {
   const config = readConfig(env);
+  await checkPinnedVersion(args.id, env, config);
   const writer = openPlainWriter(args.id, env);
   const controller = new AbortController();
   let forced = null;

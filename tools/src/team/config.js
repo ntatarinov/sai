@@ -107,11 +107,68 @@ function webDomainsSetting(env) {
   return Object.freeze([...new Set(list)]);
 }
 
+// REQ-125 (design M3CORE, section 4.2): the settings of a build. Each one unset
+// keeps today's behaviour. A refusal names the variable, never the value (Q7).
+const ROLE_PROFILES = Object.freeze(["business", "software"]);
+const AUTH_MODES = Object.freeze(["subscription", "api-key"]);
+// 1-1 024 printable ASCII characters, no space (decisions/0144, О14).
+const API_KEY_PATTERN = /^[\x21-\x7e]{1,1024}$/;
+const MODEL_PATTERN = /^[A-Za-z][A-Za-z0-9._-]{0,99}$/;
+const VERSION_PATTERN = /^(0|[1-9][0-9]{0,5})(\.(0|[1-9][0-9]{0,5})){2}$/;
+
+function oneOfSetting(env, name, values, fallback) {
+  const raw = env[name];
+  if (raw === undefined) return fallback;
+  if (typeof raw !== "string" || !values.includes(raw)) {
+    throw configError(name);
+  }
+  return raw;
+}
+
+function patternSetting(env, name, pattern) {
+  const raw = env[name];
+  if (raw === undefined) return null;
+  if (typeof raw !== "string" || !pattern.test(raw)) throw configError(name);
+  return raw;
+}
+
+// The key is only checked here: it is never put into the config object; the
+// child environment reads it from `env` at the moment of the spawn (Q7).
+function buildSettings(env) {
+  const roleProfile = oneOfSetting(
+    env,
+    "SAI_TEAM_ROLE_PROFILE",
+    ROLE_PROFILES,
+    "business",
+  );
+  const bare = oneOfSetting(env, "SAI_TEAM_BARE", ["0", "1"], "0") === "1";
+  const auth = oneOfSetting(env, "SAI_TEAM_AUTH", AUTH_MODES, "subscription");
+  if (auth === "api-key") {
+    const key = env.SAI_TEAM_ANTHROPIC_API_KEY;
+    if (typeof key !== "string" || !API_KEY_PATTERN.test(key)) {
+      throw configError("SAI_TEAM_ANTHROPIC_API_KEY");
+    }
+  }
+  // A build can never fall back to the subscription login.
+  if (bare && auth === "subscription") throw configError("SAI_TEAM_AUTH");
+  return {
+    roleProfile,
+    bare,
+    auth,
+    model: patternSetting(env, "SAI_TEAM_MODEL", MODEL_PATTERN),
+    claudeVersion: patternSetting(
+      env,
+      "SAI_TEAM_CLAUDE_VERSION",
+      VERSION_PATTERN,
+    ),
+  };
+}
+
 // Config = { realRuns, claudeBin, web, webDomains, taskTimeoutMs, retryDelayMs,
-// runCapUsd }.
+// runCapUsd, roleProfile, bare, auth, model, claudeVersion }.
 export function readConfig(env = process.env) {
   const e = env ?? {};
-  return Object.freeze({
+  const base = {
     realRuns: e.SAI_TEAM_REAL_RUNS === "1",
     claudeBin: claudeBinSetting(e),
     web: e.SAI_TEAM_WEB !== "0",
@@ -131,5 +188,6 @@ export function readConfig(env = process.env) {
       RETRY_DELAY_MS_DEFAULT,
     ),
     runCapUsd: runCapSetting(e),
-  });
+  };
+  return Object.freeze({ ...base, ...buildSettings(e) });
 }

@@ -22,6 +22,7 @@ import {
   checkAnswer,
   checkBudget,
   floor6,
+  internalFor,
   toolsForRole,
 } from "../executor.js";
 import { FAIL_DETAIL } from "../language.js";
@@ -54,13 +55,17 @@ export function formatUsd(value) {
 // The arguments, in the fixed order of section 5.2. The text of the task is not
 // an argument: it goes to stdin. --allowedTools holds WebFetch only as one rule
 // per site of SAI_TEAM_WEB_DOMAINS (ISS-0119); with --permission-prompts none
-// any other address is not allowed.
+// any other address is not allowed. REQ-125 (design M3CORE, section 4.3):
+// "--bare" only with SAI_TEAM_BARE=1 and "--model <name>" only with
+// SAI_TEAM_MODEL, both right after "-p"; unset, the list is today's.
 export function buildArgs(request, config) {
   const tools = toolsForRole(request.role, config);
   const list = tools.join(",");
   const allowed = allowedToolsForRole(request.role, config).join(",");
-  const args = [
-    "-p",
+  const args = ["-p"];
+  if (config.bare === true) args.push("--bare");
+  if (typeof config.model === "string") args.push("--model", config.model);
+  args.push(
     "--output-format",
     "stream-json",
     "--verbose",
@@ -72,7 +77,7 @@ export function buildArgs(request, config) {
     list,
     "--allowedTools",
     allowed,
-  ];
+  );
   if (tools.includes("WebFetch")) {
     args.push("--disallowedTools", WEB_DENY_RULES.join(","));
   }
@@ -84,19 +89,53 @@ export function buildArgs(request, config) {
     "--strict-mcp-config",
     "--no-session-persistence",
     "--append-system-prompt",
-    request.role.internal.prompt,
+    internalFor(request.role, config).prompt,
   );
   return args;
 }
 
-// Only the names of CHILD_ENV_ALLOW that are set; no key, token or SAI_TEAM_*.
-export function buildChildEnv(env) {
+// The fixed variables of a bare run (design M3CORE, section 4.3): constants,
+// never read from the parent's environment.
+export const BARE_ENV = Object.freeze({
+  DISABLE_AUTOUPDATER: "1",
+  DISABLE_TELEMETRY: "1",
+  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+  CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+});
+
+// Only the names of CHILD_ENV_ALLOW that are set; no token or SAI_TEAM_*. With
+// SAI_TEAM_BARE=1 also BARE_ENV; with SAI_TEAM_AUTH=api-key (and `credential`)
+// also ANTHROPIC_API_KEY = SAI_TEAM_ANTHROPIC_API_KEY, read here at the moment of
+// the spawn (Q7). The parent's ANTHROPIC_API_KEY never passes. Called with one
+// argument it returns today's object.
+export function buildChildEnv(env, config = null, { credential = true } = {}) {
   const out = {};
   const source = env ?? {};
   for (const name of CHILD_ENV_ALLOW) {
     if (typeof source[name] === "string") out[name] = source[name];
   }
+  if (config?.bare === true) Object.assign(out, BARE_ENV);
+  if (credential && config?.auth === "api-key") {
+    const key = source.SAI_TEAM_ANTHROPIC_API_KEY;
+    if (typeof key !== "string" || key === "") {
+      throw executorError("E_CONFIG", "SAI_TEAM_ANTHROPIC_API_KEY");
+    }
+    out.ANTHROPIC_API_KEY = key;
+  }
   return out;
+}
+
+// The only start of a process of this folder (EX-13): its own group, no shell.
+function startProcess(io, bin, args, { cwd, env, stdio }) {
+  const spawn = typeof io.spawn === "function" ? io.spawn : cp.spawn;
+  return spawn(bin, args, {
+    cwd,
+    env,
+    stdio,
+    shell: false,
+    detached: true,
+    windowsHide: true,
+  });
 }
 
 function checkWorkDir(dir) {
@@ -111,17 +150,132 @@ function checkWorkDir(dir) {
   }
 }
 
-// The conditions of a real run (section 5.1), in this order. Writes nothing.
-// The first: Linux and macOS only (ISS-0132); `io.platform` is set by tests.
-export function check(request, io) {
+// The conditions of a real run (section 5.1) without the ceiling of the run, in
+// this order. Writes nothing. The first: Linux and macOS only (ISS-0132);
+// `io.platform` is set by tests. REQ-125 (design M3CORE, section 4.4.3): under
+// SAI_TEAM_ROLE_PROFILE=software a role outside the four of the profile is
+// refused before any process (a request without a role — the version call of
+// run-task — has no role to check).
+export function checkConditions(request, io) {
   if (!isSupportedPlatform(io.platform ?? process.platform)) {
     throw executorError("E_PLATFORM");
   }
   if (request.project.executor !== code) throw executorError("E_EXECUTOR");
   if (io.config.realRuns !== true) throw executorError("E_REAL_RUNS_OFF");
   if (!(request.project.budget_usd > 0)) throw executorError("E_NO_BUDGET");
+  if (
+    io.config.roleProfile === "software" &&
+    request.role !== undefined &&
+    internalFor(request.role, io.config) === null
+  ) {
+    throw executorError("E_CONFIG", "SAI_TEAM_ROLE_PROFILE");
+  }
   checkWorkDir(request.limits.work_dir);
+}
+
+// The conditions of a real run (section 5.1), in this order. Writes nothing.
+export function check(request, io) {
+  checkConditions(request, io);
   checkBudget(request);
+}
+
+// REQ-125 (design M3CORE, section 4.6): the pin of the Claude Code CLI. With
+// SAI_TEAM_CLAUDE_VERSION set, one process "<bin> --version" in work/ of the
+// project, without a credential, bounded in time and output; its first word must
+// be the pin. Every failure is E_CONFIG naming the variable; the output is never
+// kept, written or shown. Unset: no process.
+export const VERSION_TIMEOUT_MS = 5_000;
+export const VERSION_OUTPUT_MAX = 4_096;
+const versionUtf8 = new TextDecoder("utf-8", { fatal: true });
+
+export async function checkVersion(request, io) {
+  const config = io.config;
+  if (config.claudeVersion === null || config.claudeVersion === undefined) {
+    return;
+  }
+  checkConditions(request, io);
+  const refusal = () => executorError("E_CONFIG", "SAI_TEAM_CLAUDE_VERSION");
+  let child;
+  try {
+    child = startProcess(io, config.claudeBin, ["--version"], {
+      cwd: request.limits.work_dir,
+      env: buildChildEnv(io.env ?? process.env, config, { credential: false }),
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } catch {
+    throw refusal();
+  }
+  const kept = [];
+  let total = 0;
+  let bad = false;
+  let exit = null;
+  await new Promise((resolve) => {
+    let done = false;
+    let stopping = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    // The whole group, once; the answer is refused without waiting for the
+    // timer (an answer too long and then a hang: refused at once).
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      bad = true;
+      clearTimeout(timer);
+      if (!Number.isInteger(child.pid)) {
+        finish();
+        return;
+      }
+      stopGroup(child.pid, {
+        graceMs: KILL_GRACE_MS,
+        waitMs: GROUP_GONE_WAIT_MS,
+      })
+        .catch(() => false)
+        .then(() => {
+          child.stdout?.destroy();
+          child.stderr?.destroy();
+          finish();
+        });
+    };
+    const timer = setTimeout(stop, VERSION_TIMEOUT_MS);
+    const count = (chunk, keep) => {
+      if (stopping) return;
+      total += chunk.length;
+      if (total > VERSION_OUTPUT_MAX) {
+        stop();
+        return;
+      }
+      if (keep) kept.push(chunk);
+    };
+    child.stdout?.on("data", (chunk) => count(chunk, true));
+    child.stderr?.on("data", (chunk) => count(chunk, false));
+    child.stdout?.on("error", () => {});
+    child.stderr?.on("error", () => {});
+    child.once("error", () => {
+      bad = true;
+      if (!Number.isInteger(child.pid)) {
+        clearTimeout(timer);
+        finish();
+      }
+    });
+    child.once("close", (exitCode, signalName) => {
+      exit = signalName === null ? exitCode : null;
+      if (stopping) return;
+      clearTimeout(timer);
+      finish();
+    });
+  });
+  if (bad || exit !== 0) throw refusal();
+  let text;
+  try {
+    text = versionUtf8.decode(Buffer.concat(kept));
+  } catch {
+    throw refusal();
+  }
+  const first = text.trimStart().split(/\s/u)[0];
+  if (first !== config.claudeVersion) throw refusal();
 }
 
 function baseResult(stats) {
@@ -187,8 +341,8 @@ export async function run(request, io) {
   check(request, io);
   const config = io.config;
   const args = buildArgs(request, config);
-  const env = buildChildEnv(io.env ?? process.env);
-  const prompt = buildPrompt(request);
+  const env = buildChildEnv(io.env ?? process.env, config);
+  const prompt = buildPrompt(request, config);
   const stats = { lines: 0, skipped: 0, activities: 0, dropped_activities: 0 };
   const signal = io.signal ?? null;
   if (signal !== null && signal.aborted) {
@@ -196,7 +350,6 @@ export async function run(request, io) {
   }
   // Again right before the process: the folder may have gone since check().
   checkWorkDir(request.limits.work_dir);
-  const spawn = typeof io.spawn === "function" ? io.spawn : cp.spawn;
   const answerSchema = request.answer_schema;
 
   const parser = createStreamParser();
@@ -209,13 +362,10 @@ export async function run(request, io) {
   };
   let child;
   try {
-    child = spawn(config.claudeBin, args, {
+    child = startProcess(io, config.claudeBin, args, {
       cwd: request.limits.work_dir,
       env,
       stdio: ["pipe", "pipe", "pipe"],
-      shell: false,
-      detached: true,
-      windowsHide: true,
     });
   } catch (err) {
     return spawnFailure(stats, err);
