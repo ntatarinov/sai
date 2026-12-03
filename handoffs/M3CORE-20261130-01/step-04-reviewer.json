@@ -1,0 +1,109 @@
+{
+  "handoff_id": "step04-M3CORE-20261130-01",
+  "run_id": "M3CORE-20261130-01",
+  "workflow_id": "WF-02",
+  "step": "04",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M3CORE-20261130-01/step-04-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3CORE-team-core.md (as gated)",
+      "decisions/0144 with Additions 1-4",
+      "docs/requirements.yaml REQ-125",
+      "handoffs/M3CORE-20261130-01/step-02-backend-dev.json (what was built and proved, divergences; probes in <scratch>/../m3core-02)",
+      "the code: git diff base/M3CORE-20261130-01..ddc7567 -- tools"
+    ],
+    "base_tag": "base/M3CORE-20261130-01",
+    "write_set": [
+      "handoffs/M3CORE-20261130-01/step-04-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer reads the same diff"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 4, REVIEWER of the team core changes at ddc7567. Read every changed line against the design and the criteria: crutches, dead or duplicated code, divergences not recorded in decisions/0144, error paths that leave state changed, misleading names or comments, tests the design names that the code makes impossible to write, files outside the design list. Repeat on a fresh clone: prettier, eslint over tools/; the developer's main probes read critically. Never start the real claude CLI; never run the repository test scripts; stop any trial longer than 5 minutes by its exact process id. PASS or FAIL. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T12:22:41Z",
+  "started_at": "2026-12-03T12:22:41Z",
+  "completed_at": "2026-12-03T12:33:24Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "REVIEWER, WF-02 step 4, the team core changes of REQ-125 at ddc7567 (base/M3CORE-20261130-01..ddc7567 -- tools, 17 files), every changed line read against docs/design/M3CORE-team-core.md (pass 3) and decisions/0144 Additions 1-4, on a fresh clone in <scratch>. FAIL on one Medium: the new site writer leaves its temporary file in work/site/ when the write or the flush fails (F1, proved), contrary to design 4.5 and to its own comment. Everything else holds. (1) Cause: CORE-1 is fixed in the writer itself (max(clock, last ts) for ENGINE only, И11 kept on read back); the onEvent and isAuthorized promises are made by checks right before the RUN_STARTED and TASK_RETRY writes, in the same synchronous section (runner (b)/(c), (a)/(a′); the four runSingle callers), the tick's held test, the resolver made before open(), and the opening rule (stop.opening); the only swallowed error is the observer's throw inside the writer, which the design assigns to the engine (breakHost → fail). (2) Records: the code matches the design's interfaces, failure paths and closed lists; the small choices I6 (a)-(h) are the ones decisions/0144 Addition 4 records; B10 is with TEST-DESIGNER (Addition 4). One undeclared departure: F1. (3) Extra work: none; the file list is the design's section 3 list minus B10; profileRoles is recorded (I6 g). (4) Bar: no test file touched; no skip, eslint-disable, TODO or || true added; prettier and eslint clean on the clone; traces 0, handoffs-check 0. (5) Idioms: promises awaited, host thenables get rejection handlers, the version child bounded in time and output and stopped by group, no shared state added outside the engine closure; lock owner = pid AND instance in all three places of the kind (AP-014 checked: noteOrphanedLock, lockHolder, channel.js holdsLive read and kept as the design says). Re-runs of my own on the real code: x.mjs (outside stop right after run(): settles, unhandled []), q.mjs ver and vertime (all twelve bounds as F21/F30; oversize then hang refused in about 50 ms), host.mjs (async onEvent rejection, a promise-returning isAuthorized, command() inside onEvent, a throwing isAuthorized at call 3, a null option), the developer's business byte-for-byte digests compared (0 differences over non-trivial content: 8 fake starts, journals of 53-73 events, run-task). TEST-DESIGNER should check especially: the F1 case (fsync or write failure → E_DISK and no .sai-site-* left); WA-8 at every opening event; that an async onEvent's rejection is taken only after the following synchronous writes (F4) and that a promise-returning isAuthorized holds the engine (fail closed, measured); BA-3 direct checkVersion calls pass request.project (I8 of step 02); the REPORT line in review and reassign prompts (F2); rows G1-G3c; real POSIX modes and process groups on GitHub only.",
+    "findings": [
+      {
+        "id": "F1",
+        "severity": "Medium",
+        "blocking": true,
+        "place": "tools/src/team/files.js:329-343 (writeSiteFiles, phase 2), comment at 293",
+        "what": "`created` turns true only after fs.writeFileSync returns. When the write or the flush fails after the \"wx\" open has created the temporary name (ENOSPC, EIO; Node's writeFileSync opens, writes, fsyncs and closes, leaving the file on a failure), the catch does not remove it: a hidden `.sai-site-<16 hex>` with partial content stays in work/site/, which REQ-124's worker scans and uploads as part of the site. Design 4.5 phase 2: «An OS error → fromOsError(err, \"write\") (E_DISK), the temporary file removed»; the function's comment says «Each file is all or nothing». Measured on the clone: fs.fsyncSync mocked to throw EIO → E_DISK, work/site = [\".sai-site-9ae114e63138f2b2\"]; fs.writeSync mocked to throw ENOSPC → E_DISK, work/site = [\".sai-site-e295065cac77631a\"].",
+        "fix": "In the catch remove the temporary name unless the error is the EEXIST of the \"wx\" open itself (that name is not ours): e.g. `if (created || err?.code !== \"EEXIST\") unlinkQuietly(temp)`. Keep fs.writeFileSync so the counting rows G3a-G3c stay as designed. TEST-DESIGNER: an SP-13 case with fs.fsyncSync (and fs.writeSync for fds > 2) mocked to throw → E_DISK, the tree has no .sai-site-* entry."
+      },
+      {
+        "id": "F2",
+        "severity": "Low",
+        "blocking": false,
+        "place": "tools/src/team/executor.js:233-237 (softwareRules)",
+        "what": "The line «Результат задачи — отчёт REPORT-<id>.md в текущей папке; в ответе files называй только его» is added whenever the request has a task, so review and reassign runs (runSingle gives them the task record) get it too: the reviewer and the project manager are told their result is a report they cannot write, to name it in `files` that their answer schemas do not have, and that it is in the current folder although the accepted report was moved to files/ and is shown among the deps. It follows design 4.4.3 literally («present only when the request has a task»).",
+        "fix": "Add the line only for purpose \"work\" (a one-word change of the design's rule; see issue I2)."
+      },
+      {
+        "id": "F3",
+        "severity": "Low",
+        "blocking": false,
+        "place": "tools/src/team/engine/plan.js:67, 234, 363; tools/src/team/engine/review.js:61-63; tools/src/team/executor.js:246",
+        "what": "The profile → role list rule is written three times (plan.js twice inline, review.js profileRoles) and `isSoftware` twice (plan.js, executor.js).",
+        "fix": "One profileRoles(profile) in plan.js (review.js already imports plan.js; engine.js imports review.js) used by validatePlan, planNote, reassignNote and the engine."
+      },
+      {
+        "id": "F4",
+        "severity": "Low",
+        "blocking": false,
+        "place": "tools/README.md:529 (### A host process, onEvent)",
+        "what": "The README does not say that onEvent is called synchronously and that «no process starts … no further RUN_STARTED» holds only for a synchronous throw. A rejected promise of an async onEvent is taken later (measured, host.mjs (a): a rejection at the first TASK_STARTED → that task's RUN_STARTED and its run are still written, then run() rejects E_HOST, unhandled []). Behaviour matches design 4.8; the host author of REQ-124 needs the sentence.",
+        "fix": "One sentence: onEvent must be synchronous for the guard promise; a returned promise that rejects stops the engine like a throw, but only after the writes that follow."
+      }
+    ],
+    "self_check": [
+      "Fresh clone in <scratch>/m3core-04/c (git clone -c core.autocrlf=false of the repository, git checkout ddc7567 in that clone only); tools/src/team and tools/README.md equal to the developer's clone <scratch>/../m3core-02/c (diff -r: SAME). git show --stat ddc7567: 17 tools files + the decision 0144 Addition 4 + the step-02 handoff; no test file.",
+      "Node 22.23.4 first on PATH. cd tools && npm ci → added 80 packages; npx prettier --check . → All matched files use Prettier code style!, exit 0; npx eslint --max-warnings 0 . → exit 0 (the same flags as format:check and lint of package.json).",
+      "Erosion search: git diff base/M3CORE-20261130-01..ddc7567 -- tools | grep -nE '^\\+.*(\\.skip\\(|todo|TODO|eslint-disable|\\|\\| true|only\\()' → no line (exit 1); CR count in the diff → 0 (LF).",
+      "EXD-1 by reading: every SAI_TEAM_[A-Z_]+ of tools/src/team appears in tools/README.md (SAI_TEAM_ROLE_PROFILE 5, SAI_TEAM_BARE 5, SAI_TEAM_AUTH 2, SAI_TEAM_ANTHROPIC_API_KEY 2, SAI_TEAM_MODEL 3, SAI_TEAM_CLAUDE_VERSION 1, the eight old ones ≥ 1). EX-51 forbidden pattern read against scripted.js: writeSiteFiles( and the import line do not match it.",
+      "F1 probe site-eio.mjs (mine, no preload): fsync → «patched calls: 1 | error: E_DISK | work/site: [\".sai-site-9ae114e63138f2b2\"]»; write → «patched calls: 1 | error: E_DISK | work/site: [\".sai-site-e295065cac77631a\"]».",
+      "Base pattern (issue I1) pub-eio.mjs: publishResultFile with fsync EIO → «E_DISK | files/: [\".partial-t-0001-1-a.md\"]».",
+      "x.mjs (the validator's, copied unchanged, preload pre.mjs): outside signal/stop right after run() of a start and a resume, no options → paused / stopped, written PROJECT_STARTED|PROJECT_RESUMED then PROJECT_PAUSED|PROJECT_STOPPED, unhandled [] (Addition 3 point 1 fixed).",
+      "q.mjs vertime and ver (the validator's; only the fake's path pointed at a copy of the step-02 fake in <scratch>/m3core-04/t/fx): oversize then hang on stdout and on stderr → E_CONFIG «stopped at the bound (< 2 s)»; totals 4 096 accepted and 4 097 refused on stdout, stderr and both; pin + 5 000 refused on each stream, also followed by a hang (51-55 ms); pin only accepted; 9 × 5 000 refused; unhandled [].",
+      "host.mjs (mine, scripted sc.json, preload): (a) async onEvent rejecting at the first TASK_STARTED → rejected E_HOST, after the mark RUN_STARTED, AGENT_ACTIVITY, RUN_FINISHED, BUDGET_SPENT, TASK_INTERRUPTED (one RUN_STARTED: F4); (b) isAuthorized returning a promise of true, parallel 3 → NOT SETTLED at 1 500 ms, then signal → paused, 1 call, events PROJECT_STARTED, PROJECT_PAUSED (fail closed); (c) command() inside onEvent at PLAN_RECEIVED → rejection E_HOST, 0 CHAT, run done; (d) isAuthorized throwing from call 3, parallel 3 → held, 3 calls before and after the stop, 1 PROJECT_PAUSED, 0 RUN_STARTED after it, then paused; (e) onEvent null → E_INTERNAL; unhandled [].",
+      "Developer's business byte-for-byte digests <scratch>/../m3core-02/bb-base.json vs bb-new.json compared by a deep walk: 0 differences; content non-trivial (fake p1/p3 done 59 events 8 starts; scripted sc p1/p3 53, scf 41, scr held→paused 69, sc6 73; run-task exit 0, 11 events, 1 start). bb.mjs read: ts and project normalised only; argv, stdin sha256 and env names of every start compared.",
+      "Processes: every probe after the first ran through <scratch>/m3core-04/t/hid.cjs (spawn windowsHide: true, a limit, stop by the child's pid); Get-CimInstance node.exe filtered on m3core-04 or fake-claude → none left.",
+      "cd tools && npm run -s traces → «traces: файлов проверено 3385, следов 0, пропущено 95», exit 0; npm run -s handoffs-check → «handoffs-check: файлов проверено 1796, нарушений 0, исключений использовано 110 из 110», exit 0 (before writing this result; re-run after it, see the final report)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DEFECT_OUTSIDE_TASK",
+        "text": "The same pattern in the base code (AP-014): tools/src/team/files.js:95-120 publishResultFile sets `created` only after writeFileSync returns, so a write or flush failure leaves `.partial-<name>` in files/ although its comment (line 94) says «On failure nothing is left». Measured: fsync EIO → E_DISK, files/ = [\".partial-t-0001-1-a.md\"]. Not in this run's scope (base code, REQ-009/REQ-102); ORCH: open a defect, importance Low (a disk error only)."
+      },
+      {
+        "id": "I2",
+        "kind": "DESIGN_WORDING",
+        "text": "Design 4.4.3 puts the REPORT-<id>.md line in every software prompt whose request has a task, which includes review and reassign runs (F2). Proposal: «only when the purpose is work». The code followed the design; the change is one condition."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "ORCH reported that my probe host.mjs (pid 39260, started from Git Bash through `timeout`) opened a visible console window. It had ended by itself; every later probe ran through a hidden launcher (windowsHide: true, stop by pid). Lesson for the error journal if ORCH agrees: on this PC start a probe through a launcher with windowsHide, not through `timeout` from Git Bash."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

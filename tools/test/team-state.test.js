@@ -148,7 +148,7 @@ function sourcesBelow(dir) {
   return out.sort();
 }
 
-test("TM-04 the places that write files in tools/src/team are exactly the five of the design (four of the core and the channel of REQ-013)", () => {
+test("TM-04 the places that write files in tools/src/team are exactly the six of the design (four of the core, the channel of REQ-013 and the site writer of REQ-125)", () => {
   const found = [];
   for (const file of sourcesBelow(TEAM_SRC)) {
     fs.readFileSync(file, "utf8")
@@ -165,8 +165,10 @@ test("TM-04 the places that write files in tools/src/team are exactly the five o
   }
   assert.deepStrictEqual(
     found.map((f) => f.file).sort(),
+    // REQ-125 (row G3b): files.js once more, the site writer
     [
       path.join("engine", "channel.js"),
+      "files.js",
       "files.js",
       "lock.js",
       "store.js",

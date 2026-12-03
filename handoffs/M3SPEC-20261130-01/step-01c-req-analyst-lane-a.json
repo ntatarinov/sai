@@ -1,0 +1,136 @@
+{
+  "handoff_id": "step01c-lane-a-M3SPEC-20261130-01",
+  "run_id": "M3SPEC-20261130-01",
+  "workflow_id": "WF-01",
+  "step": "01c",
+  "from_agent": "ORCH",
+  "to_agent": "REQ-ANALYST",
+  "file": "handoffs/M3SPEC-20261130-01/step-01c-req-analyst-lane-a.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3SPEC-20261130-01/step-02b-req-validator-lane-a.json (FAIL pass 2: G1, G2, G3; the validator's model <scratch>/../m3spec-02ab/bound.mjs)",
+      "decisions/0143 Addition 3 (ORCH's exact answers)",
+      "handoffs/M3SPEC-20261130-01/step-01b-req-analyst-lane-a.json (your previous round)",
+      "docs/requirements.yaml REQ-122, REQ-123",
+      "app/test/** and tools/test/** at main 56387b5 (search every enumerating list yourself)"
+    ],
+    "base_tag": "base/M3SPEC-20261130-01",
+    "rework_of": "handoffs/M3SPEC-20261130-01/step-01b-req-analyst-lane-a.json",
+    "write_set": [
+      "docs/requirements.yaml (ONLY the blocks REQ-122 and REQ-123)",
+      "handoffs/M3SPEC-20261130-01/step-01c-req-analyst-lane-a.json (result only)"
+    ],
+    "parallel_work_now": [
+      "REQ-VALIDATOR lane-bc reads the file now (no writes)"
+    ]
+  },
+  "task": {
+    "description": "WF-01 rework (the gate's NEXT pass is the third and LAST: a FAIL stops the run and goes to the owner) of REQ-122 and REQ-123: fix G1, G2, G3 exactly as decisions/0143 Addition 3 answers them — G1 the validator refuses a body whose render exceeds 40 000 code points, the test with line feed, carriage return, tab, <, backslash, * at the limits and the named longest enum values, at-bound accepted and one more refused (recompute it yourself with a script in <scratch>, starting from the validator's bound.mjs); G2 every guard test that enumerates tables, grants, sequences, routes, audit actions, codes, migrations or masked ids — search app/test and tools/test exhaustively and list each touched one with its 'was -> became' (RLS-2, RLS-5, IS-1, IS-5 at least), row (8) corrected; G3 no DELETE or UPDATE of any spec_versions row outside the purge, with a test. Then re-read both blocks as the gate would and fix anything else you find. Keep everything that passed. Verify traces 0, handoffs-check 0, nothing outside the two blocks changed. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T16:25:36Z",
+  "started_at": "2026-11-30T16:25:37Z",
+  "completed_at": "2026-11-30T16:49:39Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "WF-01 second rework (the next gate pass is the third and last) of REQ-122 (the AI interview) and REQ-123 (the ТЗ versions and approval): G1, G2 and G3 of the REQ-VALIDATOR FAIL of step 02b are fixed exactly as decisions/0143 Addition 3 answers them, and the blocks were then re-read as the gate would, with five more fixes. G1: the ТЗ validator renders every body last and refuses it when the render is over 40 000 code points (so the bound holds by construction); criterion 3 of REQ-123 proves it on a base body, an at-bound body (exactly 40 000 accepted, 40 001 refused by the render rule) and six bodies of line feed, carriage return, tab, `<`, backslash and `*`, with the longest priority, storage and blocking values named; to make the at-bound body exist for any render form the total of the texts is 40 000 (was 10 000) and, to keep every accepted body sendable within the 65 536-byte request limit, the canonical limit is 56 000 bytes (was 65 536). G2: an exhaustive search of app/test and tools/test; REQ-122's guard table gains rows (18)-(24) (RT-1, RLS-2..RLS-6, IS-1/IS-2/IS-4/IS-5 and MASKED, CS-1, PRJ-5/PRJ-10/BRD-3, the audit actions and DETAIL_KEYS, RL-4/ENV-1/TC-2), rows (1), (2), (3), (4), (7), (8), (10), (12), (14), (15), (16) are sharpened or corrected (row (8) no longer calls rls.test.js and isolation.test.js unchanged; row (15) no longer says «unchanged if none is»), and REQ-123's rows gain WPC-3 with api-stub.js, WSC-3 and WLS-3. G3: spec_versions is insert-only like idea_versions (every UPDATE, DELETE and TRUNCATE refused for every role, a DELETE allowed only inside the purge); the approval is the approvals row and the version's status is read from it; tests in REQ-123 c1 (pg), c8 (int) and c14 (pg). REQ-122 keeps 15 criteria, REQ-123 14. Only the two blocks changed (hashes below); the fixed fields and original_request of both blocks are byte-equal.",
+    "changes": [
+      "G1 (Medium) -> REQ-123 description «Size limits»: «All texts of one body together at most 10 000» -> «at most 40 000» with the reason (with 10 000 a body exactly at the bound exists only when some character renders to 3+ code points; a render that keeps a line break as one space would make the test of Addition 3 impossible, AP-016); «The canonical form at most 65 536 bytes» -> «at most 56 000 bytes», with the reason (the edit request with a 2 000-code-point reason and the worker's complete with 20 spend entries stay within BODY_LIMIT 65 536 of app/server/http/body.js; envelopes measured 8 035 and 8 008 bytes); «These limits are chosen so that the largest body the validator accepts renders to at most 40 000 characters (criterion 3 measures it) …» -> «The render bound holds by construction (decisions/0143 Addition 3 G1): the validator checks the canonical size first, then every other rule, and last renders the body with render.js in its language and refuses it when the render is longer than 40 000 code points … the field limits are a first, cheap check … The code design may lower a limit; the 40 000 bound and this order stay. REQ-124 relies on this bound». The validator's list of refusals gains «(its last rule) a body whose render is over 40 000 code points»; the render.js sentence now says «at most 40 000 code points for every body the validator accepts, by its last rule».",
+      "G1 -> REQ-123 c3: the old fixed-rule part («three such bodies whose every text character is `<`, `\\` and `*` … one more text character makes the validator refuse it») -> (a) the base body (max counts as literals, 4 refs per sourced item, priority/storage/blocking set to the value with the longest render, picked by rendering must, should, could, none, browser, true, false and asserted equal to the design's literals; every text the letter `a`) accepted and within 40 000; (b) after checking that one more `a` adds exactly one code point to the render in each text, a body rendering exactly 40 000 is accepted and the same body with one more `a` (every field, the total 40 000 and the canonical 56 000 bytes still within their limits) renders 40 001 and is refused by the render rule; (c) for each of LF, CR, tab, `<`, `\\`, `*` a body of `a` plus that character filled in section order until the total or the canonical size would break: accepted exactly when its render is at most 40 000, a refusal names the render rule, every accepted body renders at most 40 000; each part in ru and in en.",
+      "G1 -> REQ-123 c2: «a body of 65 537 canonical bytes» -> «56 001 canonical bytes (its texts of four-byte characters such as U+1F600, so that cut back to 56 000 bytes it renders far below the bound …)»; «texts total 10 001» -> «40 001 … with every text, count and the canonical size within its own limit (refused by the total rule, which runs before the render rule)»; the accepted twin of the total case is the body (b) of criterion 3 (a 40 000-letter body always renders over the bound). REQ-123 c1: the DB size check «a body whose canonical form is over 65 536 bytes is refused» -> «a row whose body takes more than 65 536 bytes in its stored text form (octet_length(body::text)) is refused (a guard behind the validator's 56 000-byte rule: jsonb's text form adds one space after each of at most 1 334 separators of the largest body)».",
+      "G2 (Medium) -> REQ-122 guard rows, was -> became: (1) NPM-5/NPM-7 with the literal counts 35 -> 38 (interview, data-boundary, specs), 10 -> 11, E2E_FILES 4 -> 5 with E2E_TESTS and the id pattern; (2) RT-6 scannedFiles plus routes/interview.js and services/interview.js (REQ-123: routes/specs.js, services/specs.js); (3) the rehearsal's «Every table of B has a row» and previous-schema db-verify named; (4) the switch of callAsEveryActor gains a case per new route with an id or a body; (7) STG-4: no `update projects` outside project-store.js; (8) corrected: rls.test.js and isolation.test.js removed from the «unchanged rules», the true rule walks named (db-calls, no-string-sql, import-boundaries with IB-1's worker file rule, MP-1, MP-2, MG-7, RLS-1, RT-5, CS-2, JOB-25, INV-8, INV-10, WA-1); (10) tools/test searched again (reads no app/ file); (12) MG-6 sequence line; (14) TX-11's ru rule and WLG-2's EVENT_LIST/OWN_CODE_LIST/CODE_LIST; (15) corrected: RT-7/TP-4 gain at least the start, the edit and the approval (an audited tenant write goes only through its plan: plan.js, TXH-6), «unchanged if none is» removed; (16) auth.js TABLES also feeds isolation's digests. New: (18) RT-1 literal `tenant` list (red); (19) rls.test.js RLS-2 fixture rows of the four tables, the `writes` map (each refusal 42501 before any trigger), the update-proof list plus interviews, RLS-4 count 6 unchanged, RLS-6 return deepEqual, RLS-5 GRANTS and the sequence list (red); (20) isolation.test.js IS-1/IS-2 CASES and their literal counts 2 and 2, canonical() for IS-4/IS-5, MASKED ids (red); (21) CS-1 CASES (red); (22) PRJ-10, PRJ-5, BRD-3 key lists (unchanged unless a field is added); (23) the audit actions: audit.js ACTIONS/DETAILS and the check constraint, admin-board DETAIL_KEYS, the journal map ACTIONS of app/public/js/admin/admin-audit.js; (24) RL-4 plus the answer limit, ENV-1, TC-2. REQ-122 Files gain app/server/services/audit.js and app/public/js/admin/admin-audit.js (changed). REQ-122 c14: «The guard rows named in the description are done and no other test changes» -> «The guard rows (1) to (24) …, and any row the code design adds to its table by its own grep, are done, and no other test changes (`git diff --name-only base/<RUN-ID> -- app/test` lists only the files of those rows and of the criteria)».",
+      "G2 -> REQ-123 guard rows: (1) plus WLS-3 for the spec_draft lease; (3) WPC-3: job() hands every kind the interview_turn payload and api-stub.js answers only interview_turn -> a payload per kind and a recorded spec_draft answer in ANSWERS (red); WSC-3: the first claim's kinds [\"interview_turn\"] -> interview_turn and spec_draft (red); (4) the applied REQ-122 rows now (1)-(24) with routes/specs.js, «(15) RT-7 and TP-4 for the edit and the approval»; (5) schema.js may import render.js and texts.js, all under public/shared; spec-draft.md and the recorded answers are flat files of IB-1. REQ-123 Files gain audit.js and admin-audit.js; REQ-123 c13 reworded like REQ-122 c14.",
+      "G3 (Low) -> REQ-123 description «Versions»: «every version is stored with status `proposed` … and is never changed afterwards» -> «every version is stored with its body and the sha256 … and its row is never changed and never deleted afterwards, a proposed one too (decisions/0143 Addition 3 G3: «Каждая версия должна сохраняться»); its status in every answer is `approved` when an approvals row names it and `proposed` otherwise, so the approval changes no version row»; «Approval»: «the version becomes `approved`, one row of approvals holds its sha256» -> «one row of approvals names the version and holds its sha256 (so the version reads `approved`; one approvals row per project)»; the triggers: «refuse any UPDATE or DELETE of an approved version, any UPDATE of the body and sha256 of any version, and any UPDATE or DELETE of an approvals row» -> «refuse every UPDATE, DELETE and TRUNCATE of spec_versions and of approvals, for every role, the owner included», the purge exception kept. c1: a second approvals row of one project refused by a unique index; an UPDATE (any column) and a TRUNCATE of both tables raise as the owner role and as sai_app, a proposed version too; a DELETE of any version or approvals row outside the purge raises. c4, c5: «status `proposed`» -> read as proposed (no approvals row). c7: one approvals row names the version, the read gives `approved`, every spec_versions row byte-equal (the approval changes no version row). c8: title «Every version is kept and the approved one is immutable»; after v1-v4 and the approval every version row is still there and byte-equal, and no ТЗ route deletes or changes one. c14: the pg case also refuses an UPDATE and a DELETE of A's proposed version outside the purge, and the purge removes the proposed versions too. docs/security-invariants.md row «for the immutable versions and approvals». REQ-122 row (12): no UPDATE grant on spec_versions either.",
+      "Found on the gate's re-read (beyond G1-G3, by the task's last sentence) -> REQ-122: the append-only trigger and c1 name TRUNCATE and «as the owner role and as sai_app» (the form of RLS-6 for idea_versions). REQ-123 c10: the ТЗ routes listed for isolation gain «the draft retry». REQ-122 c14 / REQ-123 c13: the code design's own guard rows are allowed (the old «no other test changes» contradicted «the code design completes the table»). Layout: three lines of my own edits rewrapped; no other line of the file changed by me."
+    ],
+    "before_copy": {
+      "file": "docs/requirements.yaml",
+      "tag": "base/M3SPEC-20261130-01",
+      "note": "The tag (56387b5) holds neither block (both were appended at step 01: `git show base/M3SPEC-20261130-01:docs/requirements.yaml | grep -c '^  - id: REQ-12[23]$'` -> 0). The «before» of this rework is the file at 2026-11-30T16:26Z, copied to <scratch>/before-01c.yaml (19988 lines, whole-file sha256 6cd69b302d95173fd2e0fb6a5eedbfa99b327da08d53c0e02ed837e6063c0b23, equal to the state REQ-VALIDATOR read at step 02b); my region in it, lines 19064-19672 (the two header comments and both blocks, 609 lines), sha256 f2e4adbeccf5d987ecac3a87d4e42ebee9af931d8af7bbed11ee11a4b778dec4 (= the validator's reading), kept as <scratch>/region-before.yaml. A second copy right before my first edit (16:40Z) is <scratch>/pre-edit.yaml: my region byte-equal to the first."
+    },
+    "hashes": {
+      "my_region_before": "609 lines, f2e4adbeccf5d987ecac3a87d4e42ebee9af931d8af7bbed11ee11a4b778dec4",
+      "my_region_after": "738 lines (from the lane A header comment of REQ-122 to the line before lane C's header comment), 8a5da4ba4819ca8757e6414b8bfc4e7c3a01eeeeacc74b1136c3fd7530d8b4f2 at 16:46Z",
+      "fixed_fields": "the id/title/owner/status/depends_on/original_request lines of both blocks: 17deb42c826989ad480fb0ea0959f1b4c07a65c00891492cd85c3dcc933c1bab before and after; the original_request texts: 93c59012c43038851fdc5616f5f369de0e3bfe289fad53a110414e4ecac21511 before and after",
+      "lane_c_tail": "from lane C's header comment of REQ-125 to the end: fe36231b6f7057416c112a62db7c145913ec73fc8d1f7ad35d9bf4ee31467dc3 right before my first edit and after my last (equal; it had changed from 64ec9b3f… between 16:26Z and 16:40Z by another lane, before any edit of mine)",
+      "above_my_region": "lines before my region: df474966… at 16:40Z, 6de93446… at 16:46Z; `diff` of the two shows only lines of REQ-124 (18778 depends_on, 18831-18832, 18849, 19012-19016 …), written by another lane during my step, none by me (I1)"
+    },
+    "self_check": [
+      {
+        "check": "facts of the task (read-only, 16:26-16:40Z)",
+        "output": "read the step-02b FAIL (G1, G2, G3), decisions/0143 Addition 3 (and 1, 2), my step-01b result, both blocks whole, REQ-124's lines that read REQ-123, the validator's model <scratch>/../m3spec-02ab/bound.mjs. HEAD = base/M3SPEC-20261130-01 = 56387b5. Code facts: server/http/body.js BODY_LIMIT 65536; routes/worker.js complete takes result, demo and up to 20 spend entries; plan.js and TXH-6 (the audit writer runs only under platform settings, a tenant route audits through its plan); text-rules.js FORBIDDEN allows U+0009-U+000D; KIND_NAMES already holds spec_draft; jobs.kind check of 0004 already allows spec_draft; Dockerfile.worker copies app/worker and app/public/shared whole."
+      },
+      {
+        "check": "the guard search (G2), every file of app/test (116 files) and tools/test",
+        "command": "grep -rn in app/test and tools/test for the table names (spend_ledger, idea_versions, \"projects\", \"user_consents\"), TABLES, KEPT, STATE_TABLES, GRANTS, _seq, the route keys (\"POST /api/projects\", /api/projects/:id), routeTable/realRoutes/realTable, CASES, canonical, MASKED, AUTH_CODES/WORKER_CODES/APP_CODES/ERROR_STATUS, 0004_jobs, schema_migrations, ACTIONS/DETAIL_KEYS/adm_act_/audit_log_action_check, LIMITS/WINDOWS/RATE_LIMITS, kinds [\"interview_turn\"], spec_draft/spec_revise, KINDS, Object.keys(...).sort() key lists, 64-hex literals, `update projects`, Object.freeze([ lists in fixtures; read the hits: rls.test.js 1-712, isolation.test.js 1-140, 500-560, 760-1246, auth-csrf.test.js 180-560, route-table.test.js 1-607, npmrc.test.js 1-570, migrate.test.js 45-400, jobs-pg.test.js 268-360, texts.test.js 1580-1720 and 1870-1890, permission-matrix.test.js 280-440, tenant-plan.test.js 355-405, worker-provider-contract.test.js 20-270, worker-start-checks.test.js 523-545, api-stub.js 1-80, import-boundaries.test.js 405-808, project-stages.test.js 189-212, rate-limit.test.js 238-356, worker-logging.test.js 306-360, admin-board.test.js 30-75 and 585-610, projects.test.js PRJ-5/PRJ-10, invites.test.js INV-8/INV-10, jobs.test.js JOB-25, worker-auth.test.js WA-1, ci-workflow.test.js and app.yml (the rehearsal), db-verify.js compare(); tools/test for app/ and requirements.yaml",
+        "output": "red without a change (now listed): RT-1 `tenant` list; RLS-2 fixture rows and `writes` (and its update-proof list), RLS-5 GRANTS (table list from the catalogue); IS-1/IS-2 CASES and the literal counts 2 and 2, canonical() of IS-4/IS-5 (default throws), MASKED (ids differ between clones); CS-1 CASES («no case for …»); RT-7/TP-4 (the audited start, edit and approval go through plans); MG-1 TABLES, MG-6 APP_GRANTS, JPG-5, TX-11, SEED-1 (rows 11-14, 3); WSC-3 kinds; WPC-3 payload and api-stub ANSWERS; JOB-7, JOB-17, WPC-5, WLS-15, AIS-1, AIS-3 (spec_draft as the unregistered example). Not red, named: NPM-5/NPM-7 lists, RT-6 scannedFiles, RATE_LIMITS, PM switch, auth.js TABLES/jobs.js KEPT/m23.js STATE_TABLES/CS-4 (state digests), DEL-7/DEL-8, RLS-4 count, RLS-6 return, PRJ-5/PRJ-10/BRD-3 keys, admin-board DETAIL_KEYS, RL-4, ENV-1, TC-2, WLG-2 lists, WLS-3. Rules that take the new items by themselves: RLS-1, MP-1, MP-2, MG-7, RT-5, CS-2, CS-4, JOB-25, INV-8, INV-10, WA-1, STG-4, DBC, SQL, IB-1 (worker file rule), M2P-4. Not affected: m23 NEW_TABLES (0003), GRANTS_0001, JPG-4 (< 0004), deletion.test.js KEPT (five 0002/0003 tables), db-verify CONTENT_TABLES (code), e2e journal lists, body.test.js literals. tools/test reads no file of app/ (only find-chrome; docs/requirements.yaml only for status lines and dated notes of other blocks)."
+      },
+      {
+        "check": "the limits recomputed (G1), from the validator's bound.mjs",
+        "command": "node <scratch>/bound2.mjs 40000 56000 (Node v22.23.4)",
+        "output": "texts 532; sum of per-text limits 118 720; canonical structure without text characters 9 425 bytes; filled to the total 40 000 with `a`, `<` or `*`: 49 425 bytes (so the total binds); LF, CR, tab, backslash or Cyrillic stop at 23 287 code points (55 999 bytes), four-byte characters at 11 643 (55 997 bytes); edit envelope 8 035 bytes -> 64 035 with a 56 000-byte body, complete envelope 8 008 -> 64 008 (limit 65 536); validator's render model (overhead 10 656): an all-`a` body at 40 000 renders 50 656, the at-bound body needs 29 344 letters (total <= 39 999, canonical 38 769 bytes); for any overhead h >= 1 the at-bound body has total 40 000 - h <= 39 999 and canonical <= 49 424 bytes, so its +1 twin is within every other limit; jsonb text form: 1 334 separators -> at most 57 334 bytes for a 56 000-byte canonical body."
+      },
+      {
+        "check": "structure of the two blocks (no YAML parser on this PC; my own awk over the region)",
+        "output": "REQ-122 15 criteria, REQ-123 14; indents only 0 (blank), 2, 4, 6, 8 plus the one 9-space line of step 01 in REQ-122 c6; no tab in the region; no CR in the file; no new line over 121 characters except where the old line already was (Cyrillic lines counted in bytes)."
+      },
+      {
+        "check": "nothing outside the two blocks changed by me",
+        "command": "head/sed/tail | sha256sum of the three parts at 16:40Z and 16:46Z; diff <scratch>/pre-edit.yaml docs/requirements.yaml outside my region; diff <scratch>/region-before.yaml <scratch>/region-after.yaml",
+        "output": "lane C's tail equal (fe36231b…); the part above my region differs only in REQ-124 lines written by another lane during my step (I1); my region 609 -> 738 lines (101 lines out, 230 in), fixed fields and original_request byte-equal (hashes above)."
+      },
+      {
+        "check": "the command of the criteria that can run now",
+        "command": "grep -rnI 'Claude Code' app/public app/server app/worker",
+        "output": "prints nothing, exit 1 (REQ-122 c8, a regression guard). Every other command checks code this work creates; by decisions/0110, 0127, 0129 no npm run check, node --test or e2e was run."
+      },
+      {
+        "check": "paths named in the new rows exist",
+        "command": "test -e for worker-start-checks.test.js, api-stub.js, plan.js, tx.test.js, admin-audit.js, audit.js, theme-contrast.test.js, tokens.css, app/.env.example, worker-auth.test.js, invites.test.js, body.js",
+        "output": "all exist"
+      },
+      {
+        "check": "traces and handoffs-check",
+        "command": "cd tools && npm run -s traces; npm run -s handoffs-check (Node v22.23.4)",
+        "output": "after the edits, before this result: traces 3366 files, 0 traces, exit 0; handoffs-check 1781 files, 0 violations, exit 0; run again after this result (reported to ORCH)"
+      }
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "text": "context.parallel_work_now says REQ-VALIDATOR lane-bc only reads the file, but REQ-124 (depends_on gained REQ-125; description lines near 18831, 18849, 19012) and lane C's tail changed while I worked. None of it is mine: I edited only inside my region, re-read before every edit, and my region was byte-equal to the validator's reading right before my first edit. ORCH should confirm who wrote REQ-124 and REQ-125 in this window."
+      },
+      {
+        "id": "I2",
+        "kind": "QUESTION",
+        "text": "G1 needed two number changes beyond the literal text of Addition 3: the total of the texts 10 000 -> 40 000 (otherwise the at-bound body exists only for a render form in which some character costs 3+ code points; a render that keeps a line break as a space or escapes `<` as `\\<` would leave the at-bound test impossible, AP-016) and the canonical limit 65 536 -> 56 000 bytes (otherwise an accepted body near 65 536 bytes could not be sent in an edit or a worker complete, BODY_LIMIT 65 536). Proposal: ORCH records both in decisions/0143 (a line under Addition 3). If ORCH prefers to keep 10 000, the alternative is a criterion that the render form costs at least 3 code points for one of the six characters (a design constraint)."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "G3 makes spec_versions insert-only like idea_versions; the approval state lives only in approvals (one row per project) and a version's status is read from it. ARCH §6.3/§6.5 speak of a version status; this is a sharpening, not a contradiction. REQ-124 (lane B) reads «the approved version» — through the approvals row; its text needs no change."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "Row (23) adds app/server/services/audit.js (already ORCH's answer I4 of Addition 2) and app/public/js/admin/admin-audit.js to the files of both blocks, so the owner's journal names the new actions instead of «adm_act_other». If ORCH prefers to leave the journal as it is in M3, that part of row (23) and the file are removed by a one-line micro-amendment."
+      },
+      {
+        "id": "I5",
+        "kind": "NOTE",
+        "text": "Red guards found in this pass beyond the four named by G2 (RLS-2, RLS-5, IS-1, IS-5): RT-1's literal `tenant` list, CS-1's CASES, the literal counts 2 of IS-1 and IS-2, canonical() of IS-4, WSC-3's claim kinds, WPC-3's single payload with api-stub.js, and RT-7/TP-4 (they certainly change, since a tenant route audits only through its plan)."
+      }
+    ],
+    "artifacts_out": [
+      "docs/requirements.yaml"
+    ]
+  }
+}

@@ -10,6 +10,7 @@
 import { has, isPlainObject } from "./common.js";
 import { RUN_CAP_SHARE } from "./config.js";
 import { TeamError, executorError } from "./errors.js";
+import { SOFTWARE_ROLE_INTERNAL, SPEC_DATA_RULE } from "./role-internal.js";
 import * as claudeCli from "./executors/claude-cli.js";
 import * as scripted from "./executors/scripted.js";
 
@@ -221,6 +222,34 @@ const RULES = [
   "- Ответ — по заданной схеме: summary (краткий итог), files (пути файлов результата относительно текущей папки), memory (что стоит запомнить проекту).",
 ].join("\n");
 
+// REQ-125 CORE-4 (design M3CORE, section 4.4.3): the rules of a task text under
+// SAI_TEAM_ROLE_PROFILE=software. The line of the report only for the work on a
+// task (purpose "work"; its id is a pattern-checked id of the core), never for a
+// review or a reassignment (decisions/0144 Addition 5, finding 2).
+function softwareRules(purpose, task) {
+  const lines = [
+    "- Работай только с файлами текущей папки.",
+    "- Файлы сайта пиши только в папку site/ текущей папки; ничего не запускай.",
+  ];
+  if (purpose === "work" && task !== null && task !== undefined) {
+    lines.push(
+      `- Результат задачи — отчёт REPORT-${task.id}.md в текущей папке; в ответе files называй только его.`,
+    );
+  }
+  lines.push(
+    `- ${SPEC_DATA_RULE}`,
+    "- Ничего не отправляй и не публикуй вовне.",
+    "- Ответ — по заданной схеме.",
+  );
+  return lines.join("\n");
+}
+
+// The one test of the role profile (REQ-125 CORE-4): profile is the value of
+// config.roleProfile ("business" or "software"; absent means "business").
+export function isSoftware(profile) {
+  return profile === "software";
+}
+
 // The first `max` UTF-16 units of s without splitting a surrogate pair.
 function cut(s, max) {
   if (s.length <= max) return s;
@@ -270,8 +299,10 @@ export function acceptedFilesText(deps) {
   return `${ACCEPTED_FILES_INTRO}\n\nСоответствие имён:\n${shown.join("\n")}`;
 }
 
-export function buildPrompt(request) {
-  const { role, task, context } = request;
+// config: the profile of the run (REQ-125); without it, or under "business",
+// the text is today's byte for byte.
+export function buildPrompt(request, config = null) {
+  const { role, task, context, purpose } = request;
   const head = [];
   head.push(`${HEADERS.role}\n${role.name}\n${role.description}`);
   head.push(`${HEADERS.goal}\n${context.goal}`);
@@ -291,7 +322,10 @@ export function buildPrompt(request) {
   if (context.note !== null && context.note !== undefined) {
     tail.push(`${HEADERS.note}\n${context.note}`);
   }
-  tail.push(`${HEADERS.rules}\n${RULES}`);
+  const rules = isSoftware(config?.roleProfile)
+    ? softwareRules(purpose, task)
+    : RULES;
+  tail.push(`${HEADERS.rules}\n${rules}`);
 
   const deps = Array.isArray(context.deps) ? context.deps : [];
   const fixed = [...head, ...tail].join("\n\n").length;
@@ -326,12 +360,27 @@ export function buildPrompt(request) {
 
 const WEB_TOOLS = Object.freeze(["WebSearch", "WebFetch"]);
 
+// The internal entry { prompt, tools } of a role for the profile of the run
+// (REQ-125 CORE-4): under "software" the entry of the four roles of the profile
+// (null for the six others, a refusal of claude-cli); otherwise role.internal.
+export function internalFor(role, config) {
+  if (isSoftware(config?.roleProfile)) {
+    const code = role?.code;
+    return typeof code === "string" &&
+      Object.hasOwn(SOFTWARE_ROLE_INTERNAL, code)
+      ? SOFTWARE_ROLE_INTERNAL[code]
+      : null;
+  }
+  return role?.internal ?? null;
+}
+
 // ISS-0119: a role that reads text from the web must not be able to send data
 // out in the address of a request. WebSearch only asks the search service;
 // WebFetch opens any address the model writes, so it is given only together
 // with an allow list of sites (config.webDomains) and is absent without one.
 export function toolsForRole(role, config) {
-  const tools = Array.isArray(role?.internal?.tools) ? role.internal.tools : [];
+  const internal = internalFor(role, config);
+  const tools = Array.isArray(internal?.tools) ? internal.tools : [];
   if (config.web === false) return tools.filter((t) => !WEB_TOOLS.includes(t));
   if (webDomainsOf(config).length === 0) {
     return tools.filter((t) => t !== "WebFetch");

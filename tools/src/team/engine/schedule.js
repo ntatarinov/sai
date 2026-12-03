@@ -187,7 +187,12 @@ export function nextActions(state, view, config) {
   const changes = new Map(
     pendingDecisions(state, facts).map((d) => [d.task, d]),
   );
-  const parallel = state.parallel ?? PARALLEL_DEFAULT;
+  // REQ-125 CORE-4 (design M3CORE, section 4.4.7): one run at a time under the
+  // software profile, whatever parallel the project was started with.
+  const parallel =
+    config?.roleProfile === "software"
+      ? 1
+      : (state.parallel ?? PARALLEL_DEFAULT);
   let free =
     parallel - inFlight.filter((a) => SLOT_KINDS.includes(a.kind)).length;
   let reserved = inFlight.reduce((sum, a) => sum + (a.reserve_usd ?? 0), 0);

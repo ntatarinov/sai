@@ -1,0 +1,138 @@
+{
+  "handoff_id": "step01d-M3CORE-20261130-01",
+  "run_id": "M3CORE-20261130-01",
+  "workflow_id": "WF-02",
+  "step": "01d",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGN-VALIDATOR",
+  "file": "handoffs/M3CORE-20261130-01/step-01d-code-design-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3CORE-20261130-01/step-01b-code-design-validator.json (your pass-1 FAIL: findings 1-9; your probes in <scratch>/../m3core-01b/t)",
+      "handoffs/M3CORE-20261130-01/step-01c-code-designer.json (the rework, facts F19-F26, О15, О16; the sketch in <scratch>/../m3core-01c)",
+      "decisions/0144 Addition 1 and the bullet after it",
+      "docs/design/M3CORE-team-core.md (the 'Changes of pass 2' table and every section it names; then the whole design for regressions)",
+      "docs/requirements.yaml REQ-125; tools/src/team/**, tools/test/** at HEAD"
+    ],
+    "base_tag": "base/M3CORE-20261130-01",
+    "rework_of": "handoffs/M3CORE-20261130-01/step-01b-code-design-validator.json",
+    "write_set": [
+      "handoffs/M3CORE-20261130-01/step-01d-code-design-validator.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 1b, CODE-DESIGN-VALIDATOR pass 2 of at most 3 of docs/design/M3CORE-team-core.md: on your own fresh clone with the designer's pass-2 sketch applied and your linux preload, re-run your probes for findings 1-9 (no RUN_STARTED after a throw or requestStop at TASK_STARTED, RUN_STARTED or inside isAuthorized; the oversize version output with the pin first on stdout and stderr, 4 096 accepted and 4 097 refused; the dash rule; lock pid+instance in the three places; not asked again after a no; writeSiteFiles checking its own list; command() inside onEvent refused); apply the new mutants M51-M63 and at least 8 more of your own; check the pass broke nothing that passed (all criteria mapped, the replacement table complete, the scope inside tools/src/team with single-run.js unchanged). Never start the real claude CLI. PASS or FAIL with numbered findings. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T19:44:22Z",
+  "started_at": "2026-11-30T19:44:24Z",
+  "completed_at": "2026-12-03T10:01:32Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "Pass 2 of docs/design/M3CORE-team-core.md (805 lines, sha256 7e5fcfa8e755f60e74928a0939579bc23141ff1f18c3c37eb3e8929f1ad9525f before 19:44:43Z and after the last probe, same; LF only) read whole against REQ-125, decisions/0144 with Addition 1 and the О15/О16 bullet, my pass-1 FAIL (findings 1-9) and the rework handoff 01c (F19-F26). Facts of the task checked: tag base/M3CORE-20261130-01 = a9eea59, HEAD 4f4ea15; the designer's pass-2 sketch diff sha256 e67b0f30… as 01c records. Setup: three fresh clones of the tag in <scratch> — base, v (the sketch: the 01c diff applied with git apply, plus its index.js and stream sample; diff sha e67b0f30…, equal), m (the same, for mutants); Node 22.23.4; my pass-1 preload pre.mjs (Linux, POSIX modes, a pid as its group). Findings 1-9 of pass 1 are all closed in the design and in the trials: (1) my own loop k.mjs puts a throw, requestStop(\"stop\"), requestStop(\"signal\") at EVERY passed event and an isAuthorized that calls requestStop / says no / throws at EVERY call, on four scenarios (three tasks parallel 1 and 3, a failing attempt 1, an always-failing review with reassignment): no RUN_STARTED, TASK_STARTED, PROJECT_WAITING or TASK_WAITING_USER after the mark in any of about 1 100 runs (apart from finding 1 below and the known sketch lack of gate (a), 01b I3), and with the fake claude (kf.mjs, 57 events × throw and signal) no fake start for any run at or after the mark; the old a.mjs and c.mjs/c2.mjs now give 0 RUN_STARTED after a throw at TASK_STARTED and 1 fake start; (2) checkVersion called directly: total 4 096 accepted and 4 097 refused on stdout, on stderr and split over both, pin + 5 000 refused on each stream, also with a hang after it (refused in about 50 ms); (3) checkSitePath refuses -x.html, a/-b.html, -, --x and accepts x-.html; (4) 7 config fields at the base, 12 on the sketch; (5) a writer whose lock gets this pid with no / other / upper-case / 31-hex instance: say E_LOCK_LOST, journal equal, lock kept; same pid + own instance with another since: written (unchanged); the designer's lock5 swap case: E_PROJECT_BUSY, lock is B; the old tests that plant a lock of this pid (TM-75 (а)-(ж), TM-71 C4, TM-56, closeBroken users) read again: each plants after the writer is broken or with another pid, so they stay green; (6) no call after the first no in every ano/athrow run (callsAfterNo 0); (7) writeSiteFiles called directly with null, a dash path, 51 files, a null entry: E_WORK_FILE, tree equal; a file where a folder is needed: E_WORK_DIR before any write; (8) exec-docs.test.js 52-130 read: EX-37 takes the first row whose first cell is a title, role codes in backticks never match, --bare must stay in the section; (9) command() inside onEvent at every one of 52 events: E_HOST, no CHAT, run done, the passed seq list equal to the journal; requestStop inside onEvent at every event from the 2nd: the passed list equal to the journal (k2.mjs). Regression check: all 15 criteria still map to a design element and a test (section 7); the replacement table needs no new row for the pass-2 changes (searched tools/test and app/test for lock bodies of this pid, .abort(, AbortSignal, requestStop( (9), command(, E_HOST, isAuthorized/onEvent: no guard broken); the scope stays inside tools/src/team (section 3 file list = 0144 О8; engine/single-run.js not in it, and between runSingle's start and its RUN_STARTED there is no await and no write); RUN_STARTED is written only by runner.js and engine/single-run.js, whose four engine callers all carry the check (AP-014). Mutants: the design's M20, M51-M63 (14) and 11 of my own (V1-V11), each applied alone on clone m with the file restored (git diff sha e67b0f30… before and after each series): all 14 design mutants killed by the case the design names; of mine V2, V3, V4, V6, V8, V9, V10, V11 killed by design-named cases; V1, V5, V7 survive every case the design plans and are killed only by my own probes (findings 3, 4, 6). FAIL on two new Medium findings found by the every-event loops: a requestStop from onEvent at the last event of the opening crashes the host process (finding 1), and a first no of isAuthorized inside a tick with parallel > 1 makes the engine fail with E_PROJECT_STATE instead of waiting held (finding 2). Findings 3-8 are Low.",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "section 4.8 (bullet «Calls of the host inside onEvent»: requestStop allowed; bullet «open()»), section 5 (row «onEvent or isAuthorized calls requestStop»), section 7 rows 11 (WA-2 (c), WA-6), section 10",
+        "text": "A requestStop called by onEvent at the last event that open() writes (PROJECT_STARTED of a start, PROJECT_RESUMED of a resume) runs maybeExit/exit in its microtask after `opened` is set but before run() has made its resolver, so exit() calls a null `finish`: an uncaught TypeError «finish is not a function», run() never settles, and a host with no uncaughtException listener (the worker) exits with code 1. Measured on the sketch: r.mjs start stop / signal → PROJECT_STOPPED / PROJECT_PAUSED written, run() not settled in 5 s, «exc finish is not a function»; without a listener the process prints the TypeError and exits 1; k.mjs k = 1 in all four scenarios (stop and signal) the same; resume after a killed engine: requestStop at PROJECT_RESUMED (k 5) the same, at LOCK_STALE_REMOVED … PROJECT_RECOVERED (k 1-4) the stop is taken but PROJECT_RESUMED is still written after it. A throw at those events is handled (open() checks the fatal error; run() rejects E_HOST). The design allows requestStop inside onEvent, its open() bullet covers only a throw, section 5 has no row for a stop during the opening, and no test stops at an opening event (WA-2 (c) and WA-6 stop at later events). Needed: the design says what a requestStop at an event of the opening does (for example: the stop set during the opening is honoured once the engine is open, with run()'s resolver in place before the first write, and whether PROJECT_STARTED / PROJECT_RESUMED is written after a stop at a recovery event), a section 5 row, a WA case with requestStop(\"stop\") and (\"signal\") at the first passed event of a start and at every opening event of a resume (run() settles, no uncaught exception, the journal reads back), and a mutant."
+      },
+      {
+        "id": "2",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "section 4.9 (bullets «authorize()» and «Asked»: «held → the tick begins nothing»), section 5 row «isAuthorized false or throws», section 7 row 10 (WA-1), section 10",
+        "text": "The hold is checked only at the start of a tick. When the first no comes from a gate inside an action of the tick (runTask's mayStart (b), or a runSingle caller's authorize()), the tick's loop, which checks only view.stopping, begins the next action of the same tick; with parallel > 1 that is a second work task whose TASK_STARTED is refused in status paused, so fail() runs: run() rejects with E_PROJECT_STATE and the runs in flight are aborted, against criterion 10 and 4.9 («one PROJECT_PAUSED; the engine waits; the host stops it», «the runs in flight finish normally»). Measured (z.mjs, sc.json, the function answers no first at its 5th call, the gate of the first work task): parallel 3 → run() rejects «E_PROJECT_STATE: Проект на паузе или завершён», journal … PLAN_RECEIVED, TASK_STARTED/t-0001, PROJECT_PAUSED, TASK_INTERRUPTED/t-0001; parallel 1 → held and waiting, then paused on requestStop(\"signal\"). The same with the tick loop also stopping on held (a trial edit on a copy, restored): parallel 3 waits held. In k.mjs (sc.json, parallel 3, a no at every call) k = 5 is the one such case. WA-1 turns the function false by a timer, which the tick's own gate always sees first, so the test plan cannot see it. Under software (parallel forced to 1) it is not reached; with the business profile, isAuthorized and parallel > 1 it is, for a host whose answer can change between two calls of one tick (for example a lease end checked against the clock). Needed: 4.9 says that once held the tick begins no further action (as for view.stopping); a section 5 row; a WA-1 case with parallel ≥ 2 and a host that says no first at an in-action gate (by call count), asserting one PROJECT_PAUSED, no E_PROJECT_STATE, the engine waiting; a mutant."
+      },
+      {
+        "id": "3",
+        "severity": "Low",
+        "blocks": false,
+        "place": "section 4.8 (О2: «it is never called again»), section 7 row 11 (WA-3), section 10",
+        "text": "The accepted rule О2 has no test and no mutant (the same kind as pass-1 finding 6). My mutant V5 (onEvent called again after it threw) passes every WA-3 assertion as written (no RUN_STARTED after the throw, rejects TeamError, reads back, no unhandled rejection) and is killed only by my own count of calls after the throw (k.mjs throw: 1-2 calls after it, k 3-6). Needed: WA-3 also counts the onEvent calls after the throw (0), and a mutant for it."
+      },
+      {
+        "id": "4",
+        "severity": "Low",
+        "blocks": false,
+        "place": "section 7 row 11 (WA-6 gate case: «on the three-task scenario and on a scenario whose review always fails»), section 10 (M52)",
+        "text": "The check (c) of runTask on an attempt after the first is guarded by no planned case: my mutant V7 (check (c) only when n = 1) survives WA-6 on both named scenarios and is killed only by my isAuthorized-calls-requestStop loop on a scenario whose attempt 1 fails (scf.json k 10 and 20: RUN_STARTED/work right after the call, the gate (b) before attempt 2). Needed: WA-6's gate loop also on a scenario with a transient failed attempt (as WA-1's), and a mutant."
+      },
+      {
+        "id": "5",
+        "severity": "Low",
+        "blocks": false,
+        "place": "section 4.8 (rule «no RUN_STARTED after a stop»: «The events the engine writes after the stop are only …»), 4.9.1 (a), F20",
+        "text": "A throw or requestStop at the RUN_FINISHED or BUDGET_SPENT of a failed transient attempt writes TASK_RETRY and then TASK_INTERRUPTED (k.mjs scf.json throw / stop / signal, k 9, 10, 23, 24), so the closed list of events after a stop is not true, and the journal announces a retry that never comes — what О4 adds gate (a) to avoid for isAuthorized. No RUN_STARTED follows, so the promise holds. Needed: either name TASK_RETRY among the events after a stop, or make (a) also refuse an aborted signal before TASK_RETRY, and say which in WA-6."
+      },
+      {
+        "id": "6",
+        "severity": "Low",
+        "blocks": false,
+        "place": "section 4.6 (`checkVersion`: «stdout + stderr pass VERSION_OUTPUT_MAX bytes (the group is stopped)»), section 7 row 4 (BA-3), section 10",
+        "text": "That the group is stopped at the bound is guarded by no case: my mutant V1 (the bound only marks the answer bad, the process is not stopped) passes every BA-3 case, because each oversize case exits by itself; only an oversize answer followed by a hang shows it (q.mjs vertime: refused after the 5 000 ms timeout instead of about 50 ms). Needed: a BA-3 case `{ stdout: \"<pin> (Claude Code)\\n\", bytes: 5000, hang: true }` (and the stderr one) refused well before VERSION_TIMEOUT_MS, and a mutant."
+      },
+      {
+        "id": "7",
+        "severity": "Low",
+        "blocks": false,
+        "place": "section 4.8 (`errors.js`: `ENGINE_MESSAGES.E_HOST` = «Работа проекта остановлена программой, которая его ведёт» [P, О1]), section 13 О15",
+        "text": "decisions/0144 (the bullet after Addition 1) answers О15: the one E_HOST message is reworded so it is true both for a stopped project and for a refused command(). 4.8 still gives the О1 text and the new text is named only as an example in О15 (b), so the developer would choose it. Needed: 4.8 names the one text taken (or ORCH records it in the decision)."
+      },
+      {
+        "id": "8",
+        "severity": "Low",
+        "blocks": false,
+        "place": "section 4.5 (`checkSiteList`: «no two paths equal ignoring case; no path a folder prefix of another»)",
+        "text": "The prefix rule does not say whether case is ignored: `A` with `a/b.html` is refused by the sketch (it compares the lower-cased paths) but allowed by a case-sensitive reading; on a case-insensitive file system the list fails half written (my probe: `A` written, then E_WORK_FILE/E_WORK_DIR). Needed: one word (ignoring case or not) and the SP-10 case."
+      }
+    ],
+    "self_check": [
+      "sha256 docs/design/M3CORE-team-core.md before (2026-11-30T19:44:43Z), after the last probe (20:08Z) and again at the resume of this step (2026-12-03T09:57:27Z): 7e5fcfa8e755f60e74928a0939579bc23141ff1f18c3c37eb3e8929f1ad9525f (same; equal to the 01c value), 805 lines, 0 CR; decisions/0144 1a85cf3b1634a0f2fda2e78177c3d3b1d8810a5f76e9b750e5dc1aedb0462817; HEAD still 4f4ea15",
+      "git rev-parse: HEAD 4f4ea15, base/M3CORE-20261130-01 a9eea59; git clone -c core.autocrlf=false -b base/M3CORE-20261130-01 <repository> into <scratch>/base, <scratch>/v, <scratch>/m (all a9eea59); the 01c sketch diff (sha256 e67b0f30...) applied to v and m with git apply, plus its index.js and stream sample; git diff sha256 e67b0f3027aff73d in both; at the resume (2026-12-03) git apply --check -R of the same patch passes on v and m (the sketch unchanged). Node v22.23.4 first on PATH; preload <scratch>/t/pre.mjs (my pass-1 preload)",
+      "k.mjs (mine): a throw / requestStop(stop) / requestStop(signal) at every passed event, and an isAuthorized that calls requestStop / says no / throws at every call; scenarios sc.json parallel 1 and 3, scf.json (attempt 1 fails), scr.json (review always fails, reassignment): 24 series, 19:48-20:08Z. wrong = 0 in 15 series; the rest are explained: k 1 of every stop/signal series (finding 1), scf.json TASK_RETRY after the mark (finding 5; in the ano/athrow series the sketch lacks gate (a), I2), scr.json k 68 (my own outside stop, I2). Examples: sc.json-1-throw rejected E_HOST 52/52; astop stopped 24, done 2; event types after a mark only RUN_FINISHED, BUDGET_SPENT, outcome events, TASK_INTERRUPTED, PROJECT_STOPPED/PAUSED (plus TASK_RETRY, finding 5); unhandled [] except the TypeError of finding 1",
+      "k2.mjs: requestStop(stop)/(signal) at every event k 2..52, sc.json parallel 3: the seq list passed to onEvent equals the journal above seq 1 in every run (wrong 0)",
+      "kf.mjs (mine, fake claude, 8 runs, 58 events): throw and requestStop(signal) at every event k 2..58: fake starts never more than the RUN_STARTED before the mark, 0 RUN_STARTED after it, every run settled, unhandled []; the one inequality, k 53 (stop at GOAL_CHECK_STARTED), has 7 starts for 8 RUN_STARTED because the goal run's process never started",
+      "r.mjs: start, requestStop(stop)/(signal) at PROJECT_STARTED: run() not settled in 5 s, uncaught «finish is not a function»; without a listener: the TypeError at engine.js exit() and exit code 1; a throw there: rejected E_HOST. Resume after a SIGKILLed engine child: stop/signal at k 1-4 (LOCK_STALE_REMOVED, RUN_FINISHED, TASK_INTERRUPTED, PROJECT_RECOVERED): stopped/paused with PROJECT_RESUMED written after the mark; k 5 (PROJECT_RESUMED): not settled, the same TypeError; k 6 (TASK_STARTED): stopped. Re-run at the resume (2026-12-03): the same start result",
+      "z.mjs: no at the 5th isAuthorized call (mayStart of the first work task): parallel 3: rejected «E_PROJECT_STATE: Проект на паузе или завершён», journal ... TASK_STARTED/t-0001, PROJECT_PAUSED, TASK_INTERRUPTED/t-0001; parallel 1: held, then paused; parallel 3 with `if (view.stopping || held) return` in the tick loop (a trial edit on clone m, restored): held, then paused. Re-run at the resume: the same parallel 3 result",
+      "q.mjs ver (checkVersion called directly, fake): total 4096 accepted and 4097 E_CONFIG on stdout, on stderr and split over both; pin + 5000 on stdout/stderr E_CONFIG, also with a hang after it (about 51 ms); pin only accepted; 9 x 5000 E_CONFIG. p2.mjs ver2 (the designer's probe, through the engine): the same six results, 0 starts and the journal equal on each refusal, 8 starts on the 4 096 cases",
+      "q.mjs site: checkSitePath -x.html, a/-b.html, -, --x false; x-.html, a-b/c-d.html, 7 parts true; checkSiteList 50 files true; 51, null, object, string, array entry, null entry, number content, number path, missing content false; exactly 1 MiB and 524 288 x «я» true, one more false; «A + a/b.html» false, «A/x + a/y» true; writeSiteFiles null / a dash path / 51 / a null entry: E_WORK_FILE, tree equal; an existing file `a` where a folder is needed: E_WORK_DIR, tree equal",
+      "q.mjs lock: own lock with another since: written, removed on close; this pid with no / upper-case / other 32-hex / 31-hex instance: say E_LOCK_LOST, journal same, planted lock kept (base: the no-instance case written and removed); open over this pid + other 32-hex instance: opened, 1 LOCK_STALE_REMOVED. p2.mjs lock5: E_LOCK_LOST; releaseLock leaves the lock; rename swap A to B: E_PROJECT_BUSY, lock is B, journal same; own lock written and removed",
+      "q.mjs host: command({kind: say}) inside onEvent at every one of 52 events: E_HOST 52/52, 0 CHAT, run done, seen == journal, state().last_seq == the event's seq; p2.mjs ask6: calls after the first no 0 (false and throw)",
+      "pass-1 probes re-run on v: a (3rd event / first TASK_STARTED / PLAN_RECEIVED / TASK_REVIEW: rejected E_HOST, 0 RUN_STARTED after, seen == journal), b (1 PROJECT_PAUSED USER {}, 0 RUN_STARTED after, idle adds 0), c ts (fake starts 1, 0 RUN_STARTED after), c2 (1 start, that run cancelled), d (clamp, USER 2000/2001, E_EVENT, И11, lock keys), e (refusals; business bytes argv ebc2741d..., env 82482888..., prompt 90826a60...; config keys 12), f (site writer incl. -x.html and a/-b.html E_SCENARIO, junctions E_WORK_DIR, outside same), h (unset: 3 in flight)",
+      "mut4.mjs (mine) on clone m, one mutant at a time, file restored; git diff sha256 e67b0f3027aff73d before and after every series. Design mutants: M20 KILLED (stdout 4097 and pin+5000 stdout accepted); M51 KILLED (stderr/both 4097, pin+5000 stderr accepted); M52 KILLED (throw/stop at TASK_STARTED k 8: 10:RUN_STARTED/work); M53 KILLED (astop k 2: RUN_STARTED/plan); M54 KILLED (k 8, 14, 20: RUN_STARTED/review); M55 KILLED (scr.json k 23: RUN_STARTED/reassign); M56 KILLED (k 23, 24: RUN_STARTED/goal_check); M57 KILLED (27-29 calls after the first no); M58 KILLED (CHAT taken); M59 KILLED (say written); M60 KILLED (p2 lock5: lock removed); M61 KILLED (opened over B); M62 KILLED (dash list and 51 files written); M63 KILLED (-x.html accepted). Mine: V2 per-stream bound KILLED (stderr/both 4097 accepted); V3 >= instead of > KILLED (4096 refused); V4 check (c) before gate (b) KILLED (astop at TASK_STARTED and TASK_RETRY gates); V6 callers' abort check before the gate KILLED (plan/review gates); V8 no file/folder clash KILLED; V9 case-sensitive duplicates KILLED (p2 site7 dup case written); V10 dash rule on the first part only KILLED (a/-b.html accepted); V11 a refused command() marks the host broken KILLED (seen differs from journal); V1 bound without stopping the group survives every design-shaped case, KILLED only by q.mjs vertime (refused only at the timeout); V5 onEvent called again after it threw: every WA-3 assertion still true, KILLED only by my call count (1-2 calls after the throw); V7 check (c) only on attempt 1: survives the sc.json/scr.json gate loops, KILLED only on scf.json (k 10, 20)",
+      "reading: tools/test/exec-docs.test.js 30-130; team-recovery.test.js 1258-1300, 1354-1363, 1662-1705, 2132-2152, 2308-2541; team-core-r13.test.js 335-395; team-writer.test.js 386-475; team-engine-units.test.js 690-735; team-helpers.js 845-875, 968-992; team-engine-helpers.js 168-190; greps of tools/test and app/test: `.abort(` 1 (team-engine-units 720), `requestStop(` 9, `AbortSignal` 0, lock bodies of this pid, E_HOST 0, isAuthorized/onEvent 0; tools/src/team: RUN_STARTED written only in runner.js and engine/single-run.js, runSingle called 4 times in engine.js, no await before RUN_STARTED in runSingle",
+      "no git commit/push/pull/checkout/stash/reset/tag in the repository or the clones; no npm run check, node --test or tools test scripts; the real claude CLI never started (only the fixture fake); no port bound; every probe bounded by a timeout (the longest series about 4 min); no node22 process left (ps)",
+      "search for the names of other projects and computer paths in this result: empty",
+      "cd tools && npm run -s traces and npm run -s handoffs-check (2026-12-03T09:58:18Z):",
+      "traces: файлов проверено 3378, следов 0, пропущено 95, exit 0",
+      "handoffs-check: файлов проверено 1791, нарушений 0, исключений использовано 110 из 110, exit 0"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "As in pass 1 the old tests and the planned tests were not run on this PC (decisions/0110, 0129); their assertions and the design's statements were re-run as my own scripts on clones in <scratch>, under the Linux/POSIX/process-group preload. Real modes, groups and platform remain for the GitHub run of criterion 15."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "Outside the design (not remarks): the sketch still lacks gate (a) before TASK_RETRY (my ano/athrow loops on scf.json show TASK_RETRY after the PROJECT_PAUSED, as 01b I3), counts a 31-hex or upper-case instance as another instance instead of absent (О13), and gives E_WORK_FILE without `reason: site`; BACKEND-DEV builds from the design. The harness artifact k 68 of scr.json (the PROJECT_PAUSED of my own outside stop) is not a finding."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "Findings 1 and 2 were not visible in pass 1 because my pass-1 probes stopped at chosen events; this pass puts the stop at every event and every gate call. Finding 2 is a pass-1 design gap, not a regression of the rework."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
