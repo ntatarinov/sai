@@ -1,0 +1,151 @@
+{
+  "handoff_id": "step01c-lane-b-M3SPEC-20261130-01",
+  "run_id": "M3SPEC-20261130-01",
+  "workflow_id": "WF-01",
+  "step": "01c",
+  "from_agent": "ORCH",
+  "to_agent": "REQ-ANALYST",
+  "file": "handoffs/M3SPEC-20261130-01/step-01c-req-analyst-lane-b.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3SPEC-20261130-01/step-02b-req-validator-lane-bc.json (pass 2: REQ-124 FAIL on finding 18, Low 19)",
+      "decisions/0143 Addition 5 (ORCH's exact answer)",
+      "docs/requirements.yaml REQ-124 (and REQ-125, which passed: do not touch it)",
+      "app/test/unit/worker-provider-contract.test.js (WPC-3), app/worker/loop.js, app/worker/start-checks.js, app/worker/providers/* at main 56387b5"
+    ],
+    "base_tag": "base/M3SPEC-20261130-01",
+    "rework_of": "handoffs/M3SPEC-20261130-01/step-01b-req-analyst-lane-b.json",
+    "write_set": [
+      "docs/requirements.yaml (ONLY the block REQ-124 and the comment line just above it)",
+      "handoffs/M3SPEC-20261130-01/step-01c-req-analyst-lane-b.json (result only)"
+    ],
+    "parallel_work_now": [
+      "REQ-VALIDATOR lane-a reads the file now (no writes)"
+    ]
+  },
+  "task": {
+    "description": "WF-01 rework of REQ-124 (its NEXT gate pass is the third and LAST: a FAIL stops the run and goes to the owner): fix finding 18 exactly as decisions/0143 Addition 5 says — build stays out of provider.kinds; the claim list is the provider's kinds plus the registered job handlers' kinds; the loop's refusal checks that combined list; WPC-3 unchanged; a new criterion case shows a build job going to the build handler and never to p.run; guard rows 2 and 8 and criterion 16 consistent — and Low 19 (the comment line). Then re-read the whole block as the gate would and search app/test once more for any guard these words turn red (start-checks, loop and claim tests). Keep everything that passed. Verify traces 0, handoffs-check 0, nothing outside your lines changed. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T16:50:26Z",
+  "started_at": "2026-11-30T16:50:27Z",
+  "completed_at": "2026-11-30T17:00:00Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Rework of REQ-124 for the FAIL of handoffs/M3SPEC-20261130-01/step-02b-req-validator-lane-bc.json, gate pass 3 of 3 next, exactly as decisions/0143 Addition 5 answers. Finding 18: `build` is not a provider kind — a build is run by the build handler, never through a provider's `run`; `build` stays out of every provider's kinds and `capabilities.build` stays false; the worker claims its provider's kinds plus the kinds of the job handlers it registers (the build handler adds `build`), in the first claim and in every loop claim, and the loop's `invalid_input` refusal checks that combined list. Rule (1), the Files paragraph, guard row 2 (worker-provider-contract.test.js now unchanged: WPC-1, WPC-2, WPC-3), guard row 8 (WSC-3 became provider kinds plus `build`; a new loop case in worker-loop-safety.test.js; WLS-15 and every other worker/loop test read and not turned red) and criterion 16 now say the same; criterion 1 gains the loop case (a `build` job goes to the build handler, never to p.run; red on the base commit). Finding 19 (Low): the comment line now points to decisions/0143 and the decided cancellation of REQ-091. Own search of app/test once more for every guard the new words turn red (start checks, loop, claim, provider, log tests). Everything that passed is kept; nothing outside the comment line and the block changed (hash of the rest equal before and after; the file is still a pure append over the tag).",
+    "changes": [
+      {
+        "finding": "18 (Medium; decisions/0143 Addition 5)",
+        "place": "description, rule (1), after «The exact shapes are the design's.»",
+        "was": "nothing said where a build runs; Files put «the kind `build` in the claim list of each mode» into providers/*",
+        "became": "«`build` is not a provider kind (decisions/0143 Addition 5): a build is run by the build handler app/worker/jobs/build.js, never through a provider's `run`, so `build` stays out of the `kinds` of every provider of app/worker/providers/ and their `capabilities.build` stays false; the worker claims the kinds of its mode's provider plus the kinds of the job handlers it registers (the build handler adds `build`), in its first claim (app/worker/start-checks.js) and in every claim of the loop (app/worker/loop.js), and the loop's refusal of a claimed job whose kind it cannot run (`invalid_input`, before any run) checks that combined list; a claimed `build` job goes to the build handler, a claimed kind of the provider to the provider's `run`.»"
+      },
+      {
+        "finding": "18",
+        "place": "description, Files",
+        "was": "«loop.js, config.js, start-checks.js and providers/* (changed: the build calls of ARCH §8.2, the kind `build` in the claim list of each mode, the CLI pin)»",
+        "became": "«loop.js, config.js, start-checks.js and main.js (changed: the build calls of ARCH §8.2; the claim list and the loop's kind refusal over the provider's kinds plus the kinds of the registered job handlers, rule (1); the CLI pin; main.js only if the design registers the handler there); app/worker/providers/* keep `build` out of their kinds (rule (1))»"
+      },
+      {
+        "finding": "18",
+        "place": "description, guard table, the search sentence",
+        "was": "«… the claim bodies, the provider capabilities, …»",
+        "became": "«… the claim bodies, the loop's kind check and every test that starts a worker or runs its loop, the provider capabilities and per-kind runs, …»"
+      },
+      {
+        "finding": "18",
+        "place": "description, guard row (2)",
+        "was": "WPC-1/WPC-2 became «the codes the design names for the build (REQ-119 foresaw `claude-cli` joining here)»; WPC-3 became `capabilities.build` true for each provider whose kinds hold `build`, contract.js's `build: false` type widened",
+        "became": "app/test/unit/worker-provider-contract.test.js unchanged by this block: WPC-1/WPC-2 keep exactly `api` and `scripted` (no provider code joins for the build; the core's claude-cli executor runs inside the engine, criterion 9) and `claude-cli` still throws E_PROVIDER; WPC-3 (lines 89-172, including its per-kind run of p.run with payloadOf(\"ru\") and the API stub) never meets `build`, `capabilities.build` stays false and contract.js's `build: false` type stays; lane A's REQ-123 changes WPC-3/WPC-5 for spec_draft, not this block. Plus: done REQ-119's description sentences «`claude-cli` … joins the registry with R3.3» and «claim with the kinds the mode's provider serves» are corrected to rule (1) by the same WF-01 micro-amendment of REQ-119 after both gates as its criterion 11"
+      },
+      {
+        "finding": "18",
+        "place": "description, guard row (8)",
+        "was": "WSC-3 became «the kinds of the mode's provider with `build` among them (and lane A's kinds)»; nothing on the loop tests",
+        "became": "WSC-3 (lines 523-580) became the provider's kinds (with lane A's spec_draft) plus `build`, the registered build handler's kind and no provider kind, in the order the design fixes, in modes fake and api (at most 4 kinds of KIND_NAMES, the claim rule of app/server/routes/worker.js, unchanged), plus the cases and the CHECKS list of any CLI-pin start check; app/test/unit/worker-loop-safety.test.js plus the loop case of criterion 1, with a runLoop option of app/test/fixtures/worker/kit.js that registers a recording job handler; WLS-15 stays green unchanged (its kind is in neither list); worker-loop.test.js (world.js), worker-logging.test.js (its closed lists are row 10) and worker-guard.test.js's start assert no claim body the worker sends, and the `claimed` log kind is checked against KIND_NAMES, which holds `build`"
+      },
+      {
+        "finding": "18 (the new criterion case Addition 5 asks for)",
+        "place": "criterion 1, appended after «On the base commit KINDS has no `build` (AP-071).»",
+        "was": "no loop case",
+        "became": "Test app/test/unit/worker-loop-safety.test.js (changed, guard row 8): a worker whose provider serves only interview_turn and records its runs, with a recording build handler registered — the kinds of every loop claim body are, as a set, exactly interview_turn and build, each once; a claimed build job of the owner organisation goes to the build handler exactly once and p.run records no call; a claimed interview_turn goes to p.run and the handler records no call; the `claimed` log line names `build`; a claimed spec_revise is failed invalid_input with no call; worker-provider-contract.test.js stays unchanged and green; on the base commit loop.js fails a claimed build job invalid_input with no run (loop.js line 739 at 56387b5), so the case is red before the work (AP-071)"
+      },
+      {
+        "finding": "18 (criterion 16 consistent)",
+        "place": "criterion 16, first sentence",
+        "was": "«The guard rows named in the description are done and no other test changes;»",
+        "became": "«The guard rows named in the description are done, the test files the criteria name are created or changed as they say, and no other test changes (among the unchanged: app/test/unit/worker-provider-contract.test.js, since `build` is no provider kind, guard row 2 and decisions/0143 Addition 5);»"
+      },
+      {
+        "finding": "18 (reference)",
+        "place": "description, Bar, Q12",
+        "was": "«decisions/0143 (lane B О1-О9 and Addition 4; О5 stays the owner's)»",
+        "became": "«decisions/0143 (lane B О1-О9 and Additions 4 and 5; О5 stays the owner's)»"
+      },
+      {
+        "finding": "19 (Low; decisions/0143 Addition 5)",
+        "place": "the comment line above `  - id: REQ-124`",
+        "was": "«… the open questions О1-О9 of this step (cited below as «lane-B question О<n>») are in handoffs/M3SPEC-20261130-01/step-01-req-analyst-lane-b.json, result.issues; the old block REQ-091 is proposed `cancelled` in result.rescoped of the same handoff»",
+        "became": "«… the open questions О1-О9 of this step are answered by decisions/0143 (lane B О1-О9, О5 staying the owner's, and Additions 1-5; cited below as «decisions/0143 lane B О<n>» and by Addition); the old block REQ-091 is cancelled by decisions/0143 («Old blocks»), set by DOC-UPDATER at step 03 after both gates; reworked at steps 01b and 01c of the same run by the findings of steps 02 and 02b as decisions/0143 Additions 4 and 5 assign them»"
+      }
+    ],
+    "before_copy": {
+      "tag": "base/M3SPEC-20261130-01 holds no REQ-124 (appended in this run; on the tag the file has 18772 lines and its last block is REQ-121), so every «before» line is from the comment line and the block as the file held them at the start of this step (block sha256 1dd17c3b029e0fa8f9c20f6404d9dba2b9690fd0d804ce416003208b2aaf0c37, 392 lines, equal to the hash REQ-VALIDATOR read at pass 2); a full copy is at <scratch>/tools01c/own-before.txt",
+      "edits": [
+        "comment line: «  # 2026-11-30T15:51:10Z, run M3SPEC-20261130-01, WF-01 step 1 lane B (REQ-ANALYST): R3.3 of PUBLIC-V1 (decisions/0091, 0133, 0134, 0136, 0142); English by the owner's answer G18; the open questions О1-О9 of this step (cited below as «lane-B question О<n>») are in handoffs/M3SPEC-20261130-01/step-01-req-analyst-lane-b.json, result.issues; the old block REQ-091 is proposed `cancelled` in result.rescoped of the same handoff»",
+        "rule (1): «      exact shapes are the design's. (2) Workspace (app/worker/build/workspace.js): the engine project lies under»",
+        "Files: «      loop.js, config.js, start-checks.js and providers/* (changed: the build calls of ARCH §8.2, the kind `build`» / «      in the claim list of each mode, the CLI pin); app/worker/fixtures/build/<name>.json, one level deep (an»",
+        "guard search sentence: «      lists and readdir walks, the claim bodies, the provider capabilities, the imports that leave app/, the closed»",
+        "guard row (2): «      app/test/unit/worker-provider-contract.test.js WPC-1 and WPC-2 (the codes are exactly `api` and `scripted`;» / «      `claude-cli` throws E_PROVIDER «before R3.3»): became the codes the design names for the build (REQ-119 foresaw» / «      `claude-cli` joining here), the conformance suite running over every code; WPC-3 (`capabilities.build` is false» / «      for every provider): became true for each provider whose kinds hold `build` and false for every other, with the» / «      `build: false` type of app/worker/providers/contract.js widened to match. (3)»",
+        "guard row (8): «      app/test/unit/worker-start-checks.test.js WSC-3 (the first claim body is exactly `{version: \"m2.4\", kinds:» / «      [\"interview_turn\"]}`): became the worker version text of the design and the kinds of the mode's provider with» / «      `build` among them (and lane A's kinds), in mode `fake` and in mode `api`; plus the cases of any start check the» / «      design adds for the CLI pin in mode `api`. (9) app/test/unit/vendored.test.js VD-2 (OUTSIDE: exactly three»",
+        "Bar: «      fetched); Q12 — decisions/0143 (lane B О1-О9 and Addition 4; О5 stays the owner's); R2 — criterion 5 (no office row without a source event; G22 still decides any display);»",
+        "criterion 1: «        organisation. On the base commit KINDS has no `build` (AP-071).»",
+        "criterion 16: «        Guard table, both checks and no real run. The guard rows named in the description are done and no other test» / «        changes; `cd app && npm ci && npm run check` → exit 0 with the counts rule of REQ-108 criterion 2; the jobs of»"
+      ]
+    },
+    "self_check": [
+      "facts of the task, read at main 56387b5 (app/ has no local change: git status --short app tools → empty): decisions/0143 Addition 5; step-02b findings 18 and 19; loop.js 324-331 (claimBody from provider.kinds), 717-721 (the `claimed` log kind from provider.kinds), 739-743 (refusal invalid_input from provider.kinds), 749-756 (provider.run); start-checks.js 297 (first claim body from provider.kinds); providers/api.js:219 and scripted.js:41 (kinds [interview_turn]), contract.js:78 (capabilities build: false); main.js (createWorker and runStartChecks wiring); routes/worker.js:171 (claim kinds: list of KIND_NAMES, min 1, max 4); log.js:120 (kind checked against KIND_NAMES)",
+      "own guard search of app/test (grep for `kinds`, `.kinds`, `capabilities`, `createWorker`, `runStartChecks`, `PROVIDERS`, `\"claimed\"`, `m2.4`, the claim bodies and their `sent` records): red by the words of rule (1) and named: WSC-3 (worker-start-checks.test.js 523-580, body deepEqual at 532-535), and the new loop case in worker-loop-safety.test.js (with a runLoop option in fixtures/worker/kit.js). Read and not red: WPC-1/2/3 and WPC-5 (worker-provider-contract.test.js; `build` in no provider's kinds, capabilities.build false at line 110), WLS-15 (worker-loop-safety.test.js 1025-1057; spec_draft → spec_revise is lane A's), worker-loop.test.js (claims[] checked for status and hint only; its claim body at 493-496 is the test's own), world.js:209-212 (the test's own first claim), worker-logging.test.js (requests recorded, no claim-body assertion; `claimed` kind against KIND_NAMES), worker-guard.test.js:771 (start refused before any claim), worker-client.test.js 87/136/179, jobs.test.js 205/276/281/425, claim-race.test.js:26, isolation.test.js 572/765, permission-matrix.test.js 337/348 (all their own literal bodies), fixtures/jobs.js CLAIM (server side); no test asserts provider.kinds outside WPC-3; nothing in .github/workflows/app.yml, ci-workflow.test.js or worker-image.test.js names claim kinds",
+      "AP-071 for the new case: on 56387b5 loop.js:739 `if (!provider.kinds.includes(job.kind))` fails a claimed build job invalid_input before any run, so a recording build handler records no call → red before the work",
+      "edits made with exact-string replacements, the region re-read right before each one (9 places: the comment line, rule (1), Files, the guard search sentence, row (2), row (8), the Bar Q12, criterion 1, criterion 16)",
+      "hash script <scratch>/tools01c/hash.mjs (the comment line through the line before lane A's comment line): before — own 96228141005aee2df6fd099e6df31d9dcc9b44fce827ddebb3c7a513420080c2, block 1dd17c3b029e0fa8f9c20f6404d9dba2b9690fd0d804ce416003208b2aaf0c37 (392 lines), rest of the file 2ad1a446b6b527f1354e4bfbce8c387016f21fb7dd8cd555484dc5726d5a7440, whole file 61585846277187bc86ec43ebaff7ccaf909eef2b2c53c4782ed5a8fa9220ac51 (= the validator's end hash), no CR; after — own 772d9f94c569ca79f42599debb015c199b39e5a873278d8df477b23e8320bce4, block fdfe6b12b4bd2fbd8f9541549f0620c412c6db2aa6739165f0c6fd9e30ca4518 (435 lines), rest of the file 2ad1a446b6b527f1354e4bfbce8c387016f21fb7dd8cd555484dc5726d5a7440 (unchanged), no CR",
+      "git diff --no-index -U0 of own-before and own-after (<scratch>/tools01c) → 9 hunks, exactly the 9 places above; original_request, depends_on, title, owner and criteria 2-15 and 17 unchanged",
+      "git diff --numstat base/M3SPEC-20261130-01 -- docs/requirements.yaml → `1553 0` (still a pure append)",
+      "YAML form: inside the block no description line is indented 8 spaces and no criterion line 6 spaces other than `      - >-` (awk check → nothing)",
+      "grep -c 'lane-B\\|question О' over the block → 0; the comment line no longer holds «lane-B question» or «result.rescoped»",
+      "cd tools && npm run -s traces → «файлов проверено 3368, следов 0, пропущено 95», exit 0; npm run -s handoffs-check → «файлов проверено 1783, нарушений 0, исключений использовано 110 из 110», exit 0 (before this result was written; both run again after it, see the final report)",
+      "my own assessment of fitness (not the gate): every criterion still names its test or command; the new case has a red base value; criteria 1, 16 and rows 2 and 8 agree with decisions/0143 Addition 5 and with REQ-123's rows (3) for spec_draft/spec_revise"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "The fix touches done REQ-119's description, not only its criterion 11: «claim with the kinds the mode's provider serves» and «`claude-cli` (builds through the core) joins the registry with R3.3, and runs the same conformance suite» no longer hold under decisions/0143 Addition 5. Guard row (2) now names both sentences for the same WF-01 micro-amendment of REQ-119 after both gates that already narrows its criterion 11. Proposed texts: «claim with the kinds the mode's provider serves plus the kinds of the job handlers the worker registers (REQ-124: `build`)» and «the build is not a provider: the build handler of REQ-124 hosts the core, whose claude-cli executor runs inside the engine; no provider code joins the registry for it». REQ-119 criterion 4's words «`claude-cli` before R3.3» stay true (it still throws)."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "Criterion 1's loop case also requires the `claimed` log line of a build job to name `build`; at 56387b5 loop.js:720 takes that kind from provider.kinds only, so the design reads the combined list there too (log.js already accepts `build`, it is in KIND_NAMES)."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "The claim body rule of app/server/routes/worker.js allows at most 4 kinds; with interview_turn, spec_draft (REQ-123) and build the worker sends 3. A fifth kind later needs that rule changed in its own requirement; nothing here needs it."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "Not run (decisions/0110, 0127, 0129): every test, npm run check, node --test and the docker job named in the criteria. Only reading, greps, my own hash and diff scripts under <scratch>, traces and handoffs-check."
+      }
+    ],
+    "artifacts_out": [
+      "docs/requirements.yaml"
+    ]
+  }
+}

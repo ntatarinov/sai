@@ -1,0 +1,213 @@
+{
+  "handoff_id": "step01-lane-c-M3SPEC-20261130-01",
+  "run_id": "M3SPEC-20261130-01",
+  "workflow_id": "WF-01",
+  "step": "01",
+  "from_agent": "ORCH",
+  "to_agent": "REQ-ANALYST",
+  "file": "handoffs/M3SPEC-20261130-01/step-01-req-analyst-lane-c.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3SPEC-20261130-01/step-01-req-analyst-lane-b.json (REQ-124 and its О1: the team core changes the build needs were never built and have no block)",
+      "docs/program/public-v1/ARCHITECTURE.md §10 (the table CORE-1 … CORE-9 with files and tests) and PLAN.md M1 R1.5 / task M1.6; PROGRESS.md «Plan amendments» (decisions/0136 О2: V1 worker modes are api and fake only, owner-local and CORE-9 runStructured are left out of V1)",
+      "docs/issues/ISS-0065* (CORE-1)",
+      "tools/src/team/** at main 56387b5 (the code is the fact: createEngine, executors/claude-cli.js, config.js, role-internal.js, engine/plan.js, lock.js, store.js, the scripted executor) and tools/test/team-*.test.js",
+      "app/worker/core-bridge.js (how the worker imports the core today)",
+      "docs/requirements.yaml header; REQ-009, REQ-010, REQ-013 (the team core and engine blocks these changes amend)",
+      "docs/workflows/WF-01-requirement.md; .claude/agents/req-analyst.md; docs/quality-bar.md"
+    ],
+    "base_tag": "base/M3SPEC-20261130-01",
+    "write_set": [
+      "docs/requirements.yaml (ONE new block REQ-125 appended at the end; nothing else)",
+      "handoffs/M3SPEC-20261130-01/step-01-req-analyst-lane-c.json (result only)"
+    ],
+    "parallel_work_now": [
+      "REQ-ANALYST lane-a may still be appending REQ-122 and REQ-123 at the end of the same file: re-read right before your edit, append with an exact edit, retry if the file changed; never rewrite the whole file"
+    ]
+  },
+  "task": {
+    "description": "WF-01 step 1, REQ-ANALYST lane C: write REQ-125, the team core changes the build of REQ-124 needs (PLAN R1.5, ARCH §10), limited to what the build needs: CORE-1 (event time never steps back, ISS-0065), CORE-2 (--bare and the auth modes; bare + subscription refused), CORE-3 (--model and the fixed child variables), CORE-4 (the software role profile), CORE-5 (lock instance id), CORE-6 (the CLI version pin), CORE-7 (createEngine with isAuthorized and onEvent), CORE-8 (the barrel), and the new item lane B found: the scripted executor writes its scenario files into site/ so a fake build produces a site. CORE-9 runStructured is out of V1 (decisions/0136 О2): say so. Each criterion checkable with its test or command; the existing business behaviour and tests stay unchanged (name them); the core still runs only on Linux and macOS (REQ-110 guard), so the proof is the GitHub check run. Say what it replaces or narrows (REQ-009/010/013 parts) and propose the status of any old block. Open questions О1… with recommendations. Verify traces 0, handoffs-check 0, your diff is only your block. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T15:55:32Z",
+  "started_at": "2026-11-30T15:55:47Z",
+  "completed_at": "2026-11-30T16:11:35Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "REQ-125 written and appended at the end of docs/requirements.yaml (after REQ-123; lanes A and B had finished their blocks before the append): the team core changes the build of REQ-124 needs, R1.5 of PLAN M1, task M1.6, lane FULL on tools/src/team. 15 acceptance criteria, each with its test file or command: CORE-1 the ENGINE event time = max(clock, last time), no E_TIME for a clock step back (ISS-0065; team-time-policy.test.js); CORE-2 `--bare` with SAI_TEAM_BARE=1 and SAI_TEAM_AUTH subscription (default) or api-key (SAI_TEAM_ANTHROPIC_API_KEY → child ANTHROPIC_API_KEY), bare + subscription and every other value refused E_CONFIG, oauth-token left out (О1); CORE-3 `--model` from SAI_TEAM_MODEL and four fixed child variables only with bare (О2); CORE-6 the CLI version pin checked once before any event, through the one spawn call (all three in exec-bare-auth.test.js); CORE-4 the software profile (four roles, ≤ 8 tasks, no critical task, one run at a time, product in work/site/ which the core never touches, reviewer and planner read-only, SPEC.md is customer data in every prompt) and the new item: scripted writes its scenario's site files into work/site/ under that profile (team-software-profile.test.js, О3, О4); CORE-5 lock bodies with instance and host (team-lock-instance.test.js); CORE-7 createEngine isAuthorized and onEvent and CORE-8 the barrel with no runStructured (team-worker-api.test.js); the default (business) behaviour unchanged with a named guard table; the README; both GitHub checks. Defaults keep today's arguments, environment, prompts, tools and planner byte for byte, so EX-11, EX-49, EX-35, EX-37, TR-4c and the REQ-010 criterion 4 greps stay unchanged; three guard rows change (TM-09, TM-71, EX-51/TM-04). Replaces no block; narrows REQ-009 criterion 3 (micro-amendment proposed, О7) and, by profile, REQ-010 criteria 4-5 and REQ-013 criteria 1-2; REQ-009, REQ-010, REQ-013, REQ-110, REQ-119 stay done; ISS-0065 closes at the release. Nothing of this block runs on this PC: the core is Linux/macOS only (REQ-110) and the proof is check.yml and app.yml on GitHub.",
+    "blocks": [
+      "REQ-125"
+    ],
+    "changes": [
+      "docs/requirements.yaml: one comment line and one new block REQ-125 appended after the last line of the file (lines 19549-19864 at the time of writing; the block itself 19550-19864); no other line added, changed or moved (git diff --numstat against base/M3SPEC-20261130-01: 1092 added, 0 removed = lane B 291 + lane A 485 + this 316).",
+      "REQ-125 fields: id, title, owner BACKEND-DEV (tools/src/team/** and tools/README.md; lane FULL; task M1.6; before M3.3), status pending, depends_on [REQ-009, REQ-010, REQ-013, REQ-102, REQ-110] (all done) with a comment, original_request (the owner's words verbatim, Russian: the launch line of 2026-10-27 on which decisions/0095 was taken, decisions/0133, 0134, 0140 and the G18 answer), description (what it gives; nine rules (1)-(9) for CORE-1 … CORE-8 and the scripted site files; CORE-9 out of V1; unchanged on purpose; platforms and what proves what; files; not covered; the guard table «was → became» rows 1-4; what it replaces and narrows with proposed statuses; bar items), acceptance_criteria 1-15."
+    ],
+    "before_copy": {
+      "file": "docs/requirements.yaml",
+      "tag": "base/M3SPEC-20261130-01 (56387b5, the same commit as HEAD; `git show base/M3SPEC-20261130-01:docs/requirements.yaml | sha256sum` = e257cae7…777 = `head -n 18772 docs/requirements.yaml | sha256sum` after this append)",
+      "edit": "append only: no line of the base file and no line of lanes A and B is changed; the block follows the file's last line 19548 (the end of lane A's REQ-123), which stays as it was: «        (G2, G6); the SECURITY-REVIEWER result of the run lists no open Critical or High finding.»; the tag's own last line 18772 is unchanged too. The append was made by a script that refused to write unless the file's sha256 was exactly the one read right before (7e1894e3…cc5)."
+    },
+    "hashes": {
+      "tag_file": "e257cae7bc4e97e8f1d0a5dac2af328d7e5408c93251eda66736c5344ebbd777 (the base tag's file; equal to `head -n 18772` of the working file before and after this append)",
+      "before_whole_file": "7e1894e30a36566f3be4bb327816882fa955ee1dedf537d7ca22bd97667d1cc5 (sha256 of docs/requirements.yaml right before the append: the tag plus lanes B and A, 19548 lines)",
+      "after_rest_of_file": "7e1894e30a36566f3be4bb327816882fa955ee1dedf537d7ca22bd97667d1cc5 (`head -n 19548 docs/requirements.yaml | sha256sum` after the append: everything except this comment line and block is unchanged)",
+      "after_whole_file": "3de2a8bff1fdca8fe753682d921198a55263a969235bef044559609d99efa408",
+      "own_lines": "64ec9b3ff316c62d4c96ef7bcc239e6e5c2ff262622c957d99c0f1a66e7edb67 (sha256 of lines 19549 to the end: the comment line and the block; byte-equal to the prepared copy <scratch>/block.yaml by cmp)",
+      "own_block": "3e7a1eebb009e1493bd49b793bee05ee376070775689b0e3951b11bfc7ded2d2 (sha256 of the lines from `  - id: REQ-125` to the end of the file)"
+    },
+    "rescoped": [
+      {
+        "old": "none replaced",
+        "taken_by": "REQ-125",
+        "proposal": "No old block is cancelled. PLAN §6 has no row that sends an old block to R1.5, and no pending block covers the team core changes (grep of docs/requirements.yaml for CORE-, R1.5 and ISS-0065 on 2026-11-30: only REQ-102's CORE-0 text, REQ-119's left-out line and REQ-124's pointers). Proposed statuses: REQ-009, REQ-010, REQ-013, REQ-110 and REQ-119 stay `done`. Narrowings by text: REQ-009 criterion 3 by a WF-01 micro-amendment (О7); REQ-010 criteria 4-5 and REQ-013 criteria 1-2 hold for the business profile (default) and need no edit; REQ-013 criterion 11 holds except right after a clock step back (I3); REQ-119 criterion 11 is a statement about the M2.4 release (О8). ISS-0065 is closed by DOC-UPDATER at the release of REQ-125."
+      }
+    ],
+    "self_check": [
+      {
+        "check": "facts of the task (read-only git, files and Node 22.23.4 on 2026-11-30T15:56Z-16:08Z)",
+        "output": [
+          "HEAD 56387b5 = base/M3SPEC-20261130-01; before the append `git diff --numstat` of docs/requirements.yaml against the tag was `776 0` (lanes B and A only); largest id REQ-124 (REQ-121, REQ-124, REQ-122, REQ-123 in file order) → this block REQ-125; `grep -c REQ-125 docs/requirements.yaml` was 0",
+          "read: ARCH §9 and §10 (CORE-0 … CORE-9, «Unchanged on purpose»); PLAN §5 M1 (R1.5, M1.6, AC1.10, AC1.11) and §6; PROGRESS «Plan amendments» (2026-11-23T17:13:39Z: V1 worker modes api and fake only, owner-local and CORE-9 runStructured left out, decisions/0136 О2); decisions/0095, 0134, 0136 (whole), 0143 (appeared during the work; answers lanes A and B, says lane C writes REQ-125); docs/issues/ISS-0065; REQ-009, REQ-010, REQ-013 criteria; REQ-110 criteria 12-19; REQ-119 criteria 9, 11; REQ-124 whole; lane B's handoff (О1)",
+          "code at 56387b5 (the code is the fact): config.js reads no SAI_TEAM_BARE, SAI_TEAM_AUTH, SAI_TEAM_MODEL, SAI_TEAM_CLAUDE_VERSION, SAI_TEAM_ROLE_PROFILE or SAI_TEAM_ANTHROPIC_API_KEY (grep prints nothing); CHILD_ENV_ALLOW is 10 names; buildArgs has no --bare and no --model; store.js gives an ENGINE event the clock time and reducer.js checkTime refuses an ENGINE event 1 ms earlier (И11); lock.js writes {pid, since[, holder]}; createEngine's options are {home, env, config, now, parallel, mode, spawn, sleep, poll}; PROJECT_PAUSED is source USER only, data none (schema.js line 223), written by the signal path of maybeExit; scripted.js writes nothing (EX-51) and its result files are kept in memory; checkResultName accepts `REPORT-t-0001.md` and refuses `site/index.html` (pattern); tools/src/team/index.js does not exist; schema.js has 37 event types (counted with Node)",
+          "app/worker/core-bridge.js loads store.js, engine/engine.js and pixel-office/mask.js by dynamic import of literal paths; app/Dockerfile.worker copies tools/src/team whole, mask.js, node-floor.js, platform-guard.js, pixel-office/public/schema.js; .github/workflows/app.yml runs on `tools/src/team/**`, so app.yml proves this block too",
+          "DISCREPANCY (see I1): PLAN AC1.10 lists runStructured and three credential modes; decisions/0136 О2 and the «Plan amendments» row leave runStructured and owner-local out, so the block has no runStructured and no oauth-token"
+        ]
+      },
+      {
+        "check": "guard tests found by grep of tools/test (AP-068, AP-112, AP-113)",
+        "output": [
+          "team-journal.test.js:305 TM-09 (ENGINE 1 ms earlier refused through the writer) → guard row 1",
+          "team-core-r13.test.js:327 TM-71 (Object.keys(lock) equal [pid, since, holder] and [pid, since]) → guard row 2",
+          "exec-scripted-source.test.js:148 EX-51 (scripted.js has no writing call) and :235 (exactly five write places: channel.js, files.js, lock.js, store.js ×2) → guard row 3; REQ-013 criterion 11 grep of write places names the same list",
+          "exec-executor.test.js:750 EX-11 (forbidden --bare, --model; environment names in the allowlist) and EX-49 (argv position by position); exec-secrets.test.js:29 EX-35; exec-docs.test.js:98 EX-37 (the README never-passed list holds `--bare`); traces-runtime.test.js:133 TR-4c; team-deps.test.js TM-49; team-recovery.test.js TM-75 (planted lock of this pid without instance is held, lockHolder deep-equal {pid, alive, holder}); platform-guard.test.js PLT-12 (E_PLATFORM first), PLT-13 → all unchanged because every default stays byte for byte and the version call uses the one spawn line (guard row 4)",
+          "app/test/unit/worker-image.test.js (COPY list = import walk at test time): unchanged as long as tools/src/team imports stay inside the copied set (criterion 13)"
+        ]
+      },
+      {
+        "check": "the block is in place and readable",
+        "command": "awk '/^  - id: REQ-125$/{f=1} f&&/^  - id: /&&!/REQ-125$/{exit} f' docs/requirements.yaml | wc -l",
+        "output": "315 lines (the block; the comment line above it makes 316)"
+      },
+      {
+        "check": "the whole file still parses as YAML and the block has the fields of the header",
+        "command": "a YAML parser (yaml 2.6.1, installed in <scratch> only) over docs/requirements.yaml with unique keys",
+        "output": "no errors; 125 blocks, no duplicate id; REQ-125: keys id,title,owner,status,depends_on,original_request,description,acceptance_criteria; status pending; depends_on [REQ-009, REQ-010, REQ-013, REQ-102, REQ-110]; 15 acceptance_criteria; no CR and no tab"
+      },
+      {
+        "check": "the rest of the file did not change",
+        "command": "sha256sum before; after: `head -n 19548 docs/requirements.yaml | sha256sum`, `head -n 18772 … | sha256sum` against `git show base/M3SPEC-20261130-01:docs/requirements.yaml | sha256sum`; `git diff --numstat base/M3SPEC-20261130-01 -- docs/requirements.yaml`; removed lines in that diff",
+        "output": "7e1894e3…cc5 before and after (rest); e257cae7…777 = the tag's file (tag part); numstat `1092 0`; 0 removed lines"
+      },
+      {
+        "check": "commands of the criteria that run on the current files (base state, AP-071)",
+        "output": [
+          "criterion 4: `grep -rn 'child_process' tools/src/team/` → one line, executors/claude-cli.js:9; `grep -rnE 'cp[.]spawn' tools/src/team/` → one line, executors/claude-cli.js:199; both must stay so",
+          "criterion 12: `grep -rn 'runStructured' tools/src` → nothing (exit 1); tools/src/team/index.js absent on the base",
+          "criterion 14: `grep -c 'SAI_TEAM_ROLE_PROFILE' tools/README.md` → 0 on the base (the criterion asks ≥ 1)",
+          "criterion 13 and 15: `git diff --name-only base/M3SPEC-20261130-01 -- docs/uat app tools` → nothing",
+          "the test files the criteria create are absent today, as written (AP-123): tools/test/team-time-policy.test.js, exec-bare-auth.test.js, team-software-profile.test.js, team-lock-instance.test.js, team-worker-api.test.js; the changed ones exist: team-journal.test.js, team-core-r13.test.js, exec-scripted-source.test.js, exec-docs.test.js; the fixtures folder tools/test/fixtures/team/ (fake-claude.js) and tools/test/fault-inject.js exist",
+          "counting criteria against the base: criterion 1 — the writer gives E_TIME for the clock 1 ms back (TM-09 asserts it); criterion 2 (б) — no `--bare` exists in buildArgs; criterion 9 — lock bodies have no instance; criterion 10 — createEngine reads no isAuthorized (grep prints nothing)",
+          "no test, no npm run check, no app script and no e2e was run on this computer (decisions/0110, 0129); every test criterion is answered on GitHub by the run of the work"
+        ]
+      },
+      {
+        "check": "quality-bar items",
+        "output": [
+          "Q1: each of the 15 criteria names its test file or command",
+          "Q7: criteria 2, 3, 4 (the key only in the child in api-key mode, compared by sha256; never in a file of the home, stdout, stderr or an error; the version call without a credential; refusals name the variable only)",
+          "Q8: criterion 8 (scripted site writes only in their own project's work/site/, a link out refused, nothing written outside) and criterion 9 (locks per project)",
+          "Q10: criteria 1, 4, 11 (clock step, missing/wrong/slow/garbled CLI, throwing onEvent: plain refusal or clean stop, no crash, no unhandled rejection, nothing half-written)",
+          "Q11: not applicable, said in the description (no address is visited; the software profile has no web tool)",
+          "Q12: open choices raised as О1-О9 below",
+          "R2: criteria 1 and 11; R3: not applicable (decision 0033); G2 and G6: no criterion needs a real run, criterion 15 checks docs/uat holds no real-run record",
+          "§1: no words of lowering the bar",
+          "no path of this computer, no reference-product name and no secret in the block (search of lines 19549-19864 for drive, home-folder and user paths and the reference name: nothing); `npm run -s traces` below"
+        ]
+      },
+      {
+        "check": "traces and handoffs-check (2026-11-30T16:08Z, Node 22.23.4, the block in place)",
+        "command": "cd tools && npm run -s traces; npm run -s handoffs-check",
+        "output": [
+          "traces: файлов проверено 3360, следов 0, пропущено 95 — exit 0",
+          "handoffs-check: файлов проверено 1775, нарушений 0, исключений использовано 110 из 110 — exit 0"
+        ]
+      }
+    ],
+    "issues": [
+      {
+        "id": "О1",
+        "kind": "OPEN_QUESTION",
+        "text": "CORE-2 without `oauth-token`. ARCH §10 lists three auth modes; the oauth-token mode exists only for the owner-local build path behind probe P1 (ARCH §9.1, §9.3; P1 is expected to fail), and decisions/0136 О2 leaves owner-local out of V1. Recommended (written so in the block): build `subscription` (default, today) and `api-key` only; `oauth-token` is refused like any other value; ORCH adds a «Plan amendments» row «ARCH §10 CORE-2: oauth-token left out with owner-local (decisions/0136 О2)». Alternative: build it now — unused code with a secret path and no test against a real CLI; not recommended."
+      },
+      {
+        "id": "О2",
+        "kind": "OPEN_QUESTION",
+        "text": "When the fixed child variables of CORE-3 are set. ARCH §10 says they are constants of the child environment; set always, they change every business run's environment, and EX-11 (every environment name inside the allowlist) needs a «was → became» row. Recommended (written so): only with SAI_TEAM_BARE=1, the build mode; the default run's environment stays byte for byte, EX-11 unchanged; a «Plan amendments» row. Alternative: always, with a guard row for EX-11."
+      },
+      {
+        "id": "О3",
+        "kind": "OPEN_QUESTION",
+        "text": "Beyond decisions/0095. 0095 decides «the changes CORE-0…CORE-9 of ARCH §10, nothing else in the core». The scripted executor writing its scenario's site files under the software profile (lane B's finding) is not in ARCH §10, and the barrel's export list here adds maskSecrets and findSecrets (О5) and drops runStructured. A requirement must not contradict a decision (gate item (б)), so ORCH records, before the REQ-VALIDATOR gate or with its rulings: an Addition to decisions/0095 (or to 0143) that admits the item «scripted writes the scenario's site files into work/site/ under the software profile; business unchanged» and the CORE-2/3/8 readings of О1, О2, О5, plus the matching «Plan amendments» rows for ARCH §10. Recommended: record it; without the item a fake build produces no site and REQ-124 criteria 4, 8, 14 cannot be met."
+      },
+      {
+        "id": "О4",
+        "kind": "OPEN_QUESTION",
+        "text": "REQ-124 criterion 3 says «in a scripted run whose step changes SPEC.md». This block lets a scripted step write only under work/site/ (a test executor that can change customer data would be a new write path). Recommended: REQ-124's test makes the change itself while the run waits (a delay step of the scenario; the test acts from its onEvent on RUN_STARTED), and REQ-124's criterion 3 gets the wording «a scripted run during whose waiting step the test changes SPEC.md» by the micro-amendment that also adds REQ-125 to its depends_on (decisions/0143 lane B О1). Alternative: a test-only scripted step that writes SPEC.md — not recommended."
+      },
+      {
+        "id": "О5",
+        "kind": "OPEN_QUESTION",
+        "text": "The barrel's export list (CORE-8). ARCH: createProject, createEngine, readEvents, readProject, ROLES, publicRole, PHRASES, FAIL_DETAIL, runStructured. Recommended (written so): the same without runStructured (decisions/0136 О2) plus maskSecrets and findSecrets re-exported from tools/src/pixel-office/mask.js (TM-49 already allows that one import), so the worker's bridge needs one literal import; REQ-124's design may move core-bridge.js onto it (its guard row 4 already expects a changed key list). Alternative: ARCH's list minus runStructured, the bridge keeps importing mask.js itself; then the barrel has no user in V1."
+      },
+      {
+        "id": "О6",
+        "kind": "OPEN_QUESTION",
+        "text": "The role profile is a setting of the engine's environment, not a field of the project: a software project resumed by an engine without SAI_TEAM_ROLE_PROFILE would plan with business rules. Recording it would need a new field in PROJECT_CREATED (a change of the 37-event catalogue, which ARCH §10 keeps unchanged). Recommended: accept for V1 — the worker home holds only software projects and the worker always passes `software`; the CLI and the team web never do; tools/README.md says so. Alternative: record the profile in the project with a catalogue change and a REQ-009 design revision; not recommended now."
+      },
+      {
+        "id": "О7",
+        "kind": "OPEN_QUESTION",
+        "text": "REQ-009 criterion 3 (Russian, done) says the writer refuses «событие ENGINE со временем раньше предыдущего события журнала хотя бы на 1 мс». With CORE-1 it becomes false for the writer. Recommended: a WF-01 micro-amendment in the run of task M1.6 after the code design (as REQ-102 amended REQ-009 criterion 15), only these words, not weaker for anything a journal reader sees — was: «событие ENGINE со временем раньше предыдущего события журнала хотя бы на 1 мс;» became: «строка журнала с событием ENGINE со временем раньше предыдущей строки хотя бы на 1 мс (при чтении журнала, правило И11); событие ENGINE, для которого часы показывают время раньше предыдущего события, записывается со временем предыдущего события, без E_TIME (REQ-125, CORE-1);». The REQ-VALIDATOR gate of that micro-amendment checks it."
+      },
+      {
+        "id": "О8",
+        "kind": "OPEN_QUESTION",
+        "text": "Pointers after the release. (a) REQ-119 criterion 11 (`git diff --stat <R> HEAD -- tools/src tools/test` empty «at the release of task M2.4») stops being true at HEAD once REQ-125 lands; recommended: DOC-UPDATER writes a dated note on REQ-119's status line at REQ-125's release saying the criterion speaks of the M2.4 release only (no meaning change), so a WF-05 re-check reads it at that commit. (b) REQ-124 criterion 16's `<C>` becomes REQ-125's release commit and REQ-124 gains REQ-125 in depends_on (decisions/0143, lane B О1) by the same micro-amendment as О4."
+      },
+      {
+        "id": "О9",
+        "kind": "OPEN_QUESTION",
+        "text": "Size and order. 15 criteria for one FULL run on tools/src/team (PLAN task M1.6), about the size of REQ-124. Recommended: one run, released to main before task M3.3 (REQ-124); it touches no app/ file, so it can run beside lane A's M3.1/M3.2 on app/ (each on its own ci/ snapshot; app.yml runs for both because of its path list). If the code design finds it too large, the natural split is (a) CORE-1, CORE-5, CORE-7, CORE-8 (engine host and robustness; criteria 1, 9-12) first and (b) CORE-2, CORE-3, CORE-6, CORE-4 with the scripted site files (executor and profile; criteria 2-8) second, criteria 13-15 in both."
+      },
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "text": "PLAN AC1.10 (and the task's «CORE-2 … the auth modes») name runStructured and «each credential reaches the fake child only in its mode» for three modes; PLAN M1.6 names «replacement tables for the argument-order tests of exec-executor». Measured: decisions/0136 О2 and the «Plan amendments» row of 2026-11-23T17:13:39Z leave runStructured and owner-local out of V1 (so criterion 12 asserts runStructured is absent and criterion 2 has two modes, О1); and because every default stays byte for byte, the argument-order tests EX-11 and EX-49 need no replacement table (guard row 4). The work goes by the measured state."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "The version check of CORE-6 is placed before any event of a start (criterion 4: journal hash equal on a mismatch). That matches REQ-124 criterion 13 («the core refusing to start the engine (an E_CONFIG of a planted wrong CLI version → version_mismatch)»). It must also sit after check()'s E_PLATFORM rule (PLT-12) and reuse the one spawn line (REQ-010 criterion 4, TR-4c)."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "REQ-013 criterion 11 (done) says every ENGINE event is «не позже часов в момент чтения». With CORE-1, right after a clock step back an ENGINE event carries the last event's time, ahead of the clock by at most that step. The criterion's own test uses the real clock without a step and stays green; the description of REQ-125 names the narrowing. No edit proposed unless REQ-VALIDATOR asks for one."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "Order and neighbours: lanes A and B had both closed their step-01 handoffs before this append (re-read at 2026-11-30T16:08Z; file order REQ-121, REQ-124, REQ-122, REQ-123, REQ-125). decisions/0143 appeared while this step worked; its Addition 1 F7 asks blocks to point to decisions/0143 instead of «open question Оn». This block cites «lane-C question О<n>» because no answer exists yet; when ORCH answers О1-О9, a rework (or the micro-amendment of О7/О8) can switch those pointers to the decision record."
+      }
+    ],
+    "artifacts_out": [
+      "docs/requirements.yaml"
+    ]
+  }
+}

@@ -1,0 +1,220 @@
+{
+  "handoff_id": "step01b-lane-b-M3SPEC-20261130-01",
+  "run_id": "M3SPEC-20261130-01",
+  "workflow_id": "WF-01",
+  "step": "01b",
+  "from_agent": "ORCH",
+  "to_agent": "REQ-ANALYST",
+  "file": "handoffs/M3SPEC-20261130-01/step-01b-req-analyst-lane-b.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3SPEC-20261130-01/step-02-req-validator-lane-bc.json (FAIL: findings 1-17 and I1-I3; fix every finding that belongs to REQ-124)",
+      "decisions/0143 Addition 4 (ORCH's answers, and WHICH block carries each shared fix — follow it exactly), Additions 1-3 (REQ-123's canonical.js, no-reference mode and 40 000 bound that REQ-124 reads)",
+      "handoffs/M3SPEC-20261130-01/step-01-req-analyst-lane-b.json (your first result)",
+      "docs/requirements.yaml blocks REQ-124 and REQ-125 (read both: they must agree), REQ-119, REQ-009, REQ-013",
+      "tools/src/team/**, tools/test/**, app/worker/**, app/test/** at main 56387b5"
+    ],
+    "base_tag": "base/M3SPEC-20261130-01",
+    "rework_of": "handoffs/M3SPEC-20261130-01/step-01-req-analyst-lane-b.json",
+    "write_set": [
+      "docs/requirements.yaml (ONLY the block REQ-124)",
+      "handoffs/M3SPEC-20261130-01/step-01b-req-analyst-lane-b.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other lanes rework REQ-122/REQ-123 and the other of REQ-124/REQ-125 in the same file now: re-read right before each edit, edit exactly, retry if the file changed; never rewrite the whole file"
+    ]
+  },
+  "task": {
+    "description": "WF-01 rework (pass 2 of at most 3) of REQ-124 after the REQ-VALIDATOR FAIL of lanes B and C: fix every finding that decisions/0143 Addition 4 gives to REQ-124, exactly as it says (and nothing it gives to the other block); search tools/test and app/test yourself for any other guard your block's changes turn red and list it with its 'was -> became'; replace every 'lane question Оn' by the decisions/0143 reference; keep everything that passed. In result: finding -> change. Verify traces 0, handoffs-check 0, nothing outside your block changed. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T16:26:18Z",
+  "started_at": "2026-11-30T16:26:32Z",
+  "completed_at": "2026-11-30T16:42:00Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Rework (gate pass 2 of 3) of REQ-124, the build handler of the worker, after the REQ-VALIDATOR FAIL of step 02 (lanes B and C). Every finding that decisions/0143 Addition 4 gives to REQ-124 is fixed in the block; nothing it gives to REQ-125 is touched. The onEvent comparison starts after PROJECT_CREATED. A fake or scripted build never sets --bare, with a criterion and a test. The one node:child_process module for C7 is named as a narrowing of done REQ-119 criterion 11, with a new criterion 17 for its limits and the guard row's became. The guard rows WSC-3, WPC-3 and VD-2 are added; my own grep of app/test added AIS-1's isKind/validatePayload lines, AIS-3, IB-1 fileFindings (fixtures/build) and WLG-2, and checked JOB-6, JOB-11, JOB-17, body.test.js, DF-1 and OP-1 as unchanged. c1 names schema.js in its mode without references, canonical.js and the 40 000 bound; c11 has the observable end of a budget stop (outcome budget, no upload, nothing retried); c15 uses the first-word rule; the owner's key is stated as the owner's open question at G6; REQ-125's variable names and the guard-allowed working folder of the version call are used; the «no Date» check goes by identifier boundaries; every «lane-B question Оn» is replaced by decisions/0143. The block now has 17 criteria (16 kept in place and order, one appended). Only the block REQ-124 changed (the hash of the rest of the file is equal just before and after the swap).",
+    "changes": [
+      {
+        "finding": "1 (Medium; Addition 4 «Findings 1/15»)",
+        "place": "description (3) «onEvent sees …»; criterion 4",
+        "was": "onEvent «sees every journal event once in seq order»; c4: the onEvent seq list «equals the seq list of readEvents of the project»",
+        "became": "onEvent sees every event the engine appends — every event after PROJECT_CREATED, which createProject writes before the engine starts (REQ-125 CORE-7); c4 compares with readEvents from the first event the engine appends. Description (3) also cites REQ-125's promise that onEvent sees RUN_STARTED before the process starts and that a throw or requestStop there starts no process (the REQ-125 side of findings 1/15 is not written here)"
+      },
+      {
+        "finding": "2 (Medium; Addition 4 «Findings 2/14»: REQ-124 carries it)",
+        "place": "description (3) engine environment; criteria 4 and 14",
+        "was": "the environment «sets the software role profile, `--bare`, no web tools …» in both modes; c4 read back `--bare` in a scripted run",
+        "became": "in mode fake the environment sets none of SAI_TEAM_BARE, SAI_TEAM_AUTH, SAI_TEAM_ANTHROPIC_API_KEY, SAI_TEAM_REAL_RUNS, ANTHROPIC_API_KEY (bare only for a real CLI run in the api-key mode); c4 reads back SAI_TEAM_ROLE_PROFILE, SAI_TEAM_WEB, SAI_TEAM_RUN_CAP_USD and no SAI_TEAM_BARE; c14 (build-handler.test.js, mode fake): the read-back environment holds none of those names, the worker's environment holds no API key, and the build runs to its end with no E_CONFIG"
+      },
+      {
+        "finding": "3 (Medium; Addition 4 «REQ-124 alone»)",
+        "place": "description (5) C7; guard row 3; new criterion 17; bar line Q10",
+        "was": "«C7 is a syntax check only (lane-B question О3 names how …)»; row 3 «the first changes only by the answer to lane-B question О3»; no criterion for the limits",
+        "became": "one named module (app/worker/build/syntax.js, renamable by the design) is the only file of app/worker that imports node:child_process: only process.execPath, fixed arguments, env {}, no shell, a 10 s timeout; .json parsed in-process; named as a narrowing of done REQ-119 criterion 11, recorded by a WF-01 micro-amendment of that criterion after both gates; row 3 became «no node:child_process in any file of app/worker but the one C7 module», with a red case; criterion 17: `grep -rlw 'child_process' app/worker` prints exactly one file (nothing on the base commit), import-boundaries red for any other worker file, checks.test.js with a recorder asserts the program process.execPath, the fixed argument list plus one path, env {}, shell absent or false, timeout 10000, no process for .json, and a timed-out call → C7 fails with a plain reason while the run goes on"
+      },
+      {
+        "finding": "4 (Medium; Addition 4: rows WSC-3, WPC-3, VD-2) and the task's «search tools/test and app/test yourself»",
+        "place": "guard table rows 1, 2, 3, 8 and new rows 9, 10, 11, 12; the Files paragraph (fixtures)",
+        "was": "rows (1)-(9): AIS-1 KINDS only; WPC-1/2 only; no IB-1 file rule; row 8 «plus the cases of any start check»; no VD-2 or WLG-2; tools/test as row 9",
+        "became": "(1) AIS-1 also isKind(\"build\") true and the outside-the-registry example a name outside KIND_NAMES; AIS-3 apiSchema(\"build\") RangeError → build leaves that list and the test pins the design's answer. (2) WPC-3 capabilities.build true for each provider whose kinds hold build, false for the others, the contract.js type widened. (3) IB-1 fileFindings plus the narrow row worker/fixtures/build/<name>.json one level deep (red cases for a deeper path and another extension); the Files paragraph now says the fixtures are JSON one level deep and the result trees are built by the tests. (8) WSC-3: the claim body became the design's version text and the provider's kinds with build (and lane A's), in fake and in api. (9) VD-2: OUTSIDE became the exact import texts of the changed bridge (for example the barrel of REQ-125), still only from worker/core-bridge.js. (10) WLG-2 plus each log event or code the design adds. (11) unchanged and green, read: jobs.test.js JOB-6, JOB-11, JOB-17 (a build enqueue stays a TypeError, now by the payload rule), body.test.js, docker-files DF-1 (no compose service), office-pure OP-1. (12) tools/test none (REQ-125's)"
+      },
+      {
+        "finding": "5 (Medium; Addition 4: c1 names canonical.js, the mode without references and the 40 000 bound)",
+        "place": "description (1) payload and (2) workspace; criteria 1 and 2",
+        "was": "«a body that REQ-123's validator refuses»; «the canonical sha256 of the payload's body (REQ-123's function)»; «REQ-123's renderer»",
+        "became": "c1: refused by app/public/shared/spec/schema.js in its mode without a project's reference context (decisions/0143 Addition 1 F4) — among them an unknown key and a render one code point over 40 000 (Addition 3 G1) — and a body whose turn: ref names no existing turn is accepted (the mode checks the form, not the existence); description (2) and c2: the sha256 by app/public/shared/spec/canonical.js, the render by app/public/shared/spec/render.js"
+      },
+      {
+        "finding": "6 (Medium; Addition 4: c11 outcome budget)",
+        "place": "description (1) result outcomes and (3) a waiting project; criteria 1 and 11",
+        "was": "outcomes built, paused, failed; c11 «with a ceiling of 1.00 USD the engine is created with budget 1.00 and stops for its budget»",
+        "became": "outcomes built, paused, budget, failed (c1: validateResult accepts all four); description (3): PROJECT_WAITING budget → stop, no further run, no upload, one complete with the outcome budget, nothing retried; any other PROJECT_WAITING reason or a TASK_WAITING_USER → the same stop and a complete with the outcome failed and the reason code (issue I1); c11: after PROJECT_WAITING budget no RUN_STARTED, no file or artifact request, one complete with the outcome budget, the row done and never claimed again; a give-up after a failed review ends with the outcome failed and that reason, no upload"
+      },
+      {
+        "finding": "7 (Medium; Addition 4: c15 the first-word rule)",
+        "place": "description (9); criterion 15",
+        "was": "«`claude --version` must equal the pin»; c15 «prints exactly the pinned version»",
+        "became": "the first word of `claude --version` equals the pin of app/worker/config.js (the rule of REQ-125 CORE-6; the CLI prints « (Claude Code)» after it); (9) also names decisions/0143 lane B О4 (an npm version at least 14 days old, its integrity, a decisions/0001 Addition)"
+      },
+      {
+        "finding": "8 (Medium; Addition 4: the owner's key stated as open)",
+        "place": "description «Where the owner's key is, said honestly»",
+        "was": "presented as settled («a build is … with the owner's API key in its environment … That is why only the owner organisation's builds are claimed»)",
+        "became": "«an open question of the owner, not decided by this block (decisions/0143 lane B О5, asked at G6 together with the key itself)»; ORCH's proposal quoted as a proposal; no criterion needs the answer; if the owner says no, the code stays and the first real api build waits for R7.1; the host-isolation line and R7.1 before the first client unchanged"
+      },
+      {
+        "finding": "9 (Low; not given to REQ-124 by Addition 4)",
+        "place": "the depends_on comment only",
+        "was": "«NOT listable here because it has no block yet: the core changes of R1.5 … — lane-B question О1»",
+        "became": "REQ-125 named as written in this run, released first, joining depends_on by the micro-amendment after both gates (decisions/0143 lane B О1, Addition 2 О4). depends_on itself and criterion 3 are left for that micro-amendment (issue I3)"
+      },
+      {
+        "finding": "10 (Low; Addition 4: references to decisions/0143)",
+        "place": "depends_on comment; description (5), (9), Files, guard row 3, Replaces, bar Q12; criterion 16",
+        "was": "«lane-B question О1/О2/О3/О4», «lane-B questions О1-О9», REQ-091 «in result.rescoped of the handoff», <C> «the release commit of R1.5 (lane-B question О1)»",
+        "became": "decisions/0143 and its items (lane B О1-О9, Additions 1-4); REQ-091 «cancelled by decisions/0143 («Old blocks»), set by DOC-UPDATER at step 03 after both gates»; <C> the release commit of REQ-125 (R1.5; decisions/0143 lane B О1). A grep for «lane-B» and «question О» over the block → nothing"
+      },
+      {
+        "finding": "11 (Low; Addition 4: REQ-125's names and the version call's folder)",
+        "place": "description (3); criterion 9",
+        "was": "«the software role profile, `--bare`, no web tools, the run cap … the model of SAI_MODEL, the pinned CLI version and SAI_TEAM_CLAUDE_BIN»",
+        "became": "REQ-125's names: SAI_TEAM_ROLE_PROFILE software, SAI_TEAM_WEB 0, SAI_TEAM_RUN_CAP_USD; in api also SAI_TEAM_BARE 1, SAI_TEAM_AUTH api-key with SAI_TEAM_ANTHROPIC_API_KEY, SAI_TEAM_MODEL, SAI_TEAM_CLAUDE_VERSION (the pin), SAI_TEAM_CLAUDE_BIN, SAI_TEAM_REAL_RUNS 1, executor claude-cli; the CORE-6 version call runs in a folder under orgs/<org_id>/ (the guard refuses others). c9 reads these back and asserts one --version call before the first task call with its cwd under orgs/<org_id>/, and --model in argv (issue I2)"
+      },
+      {
+        "finding": "12 (Low; Addition 4: «no Date» by identifier boundaries, AP-120)",
+        "place": "criterion 5",
+        "was": "«the module has no `Date`, `Math.random` or `node:` import (read from its source)»",
+        "became": "after blanking comments, strings and template text (blank() of app/test/fixtures/blank.js, as OP-2 does), no whole identifier Date or performance (toDate and DateLike are no finding), no Math.random, imports only modules of app/public/shared"
+      },
+      {
+        "finding": "I3 / finding 9 (ORCH's message 2026-11-30, decisions/0143 the bullet after Addition 4: the lane B О4 micro-amendment made now, before the gate)",
+        "place": "depends_on and its comment",
+        "was": "depends_on: [REQ-118, REQ-119, REQ-123]; comment «REQ-125 … joins depends_on by the micro-amendment after both gates»",
+        "became": "depends_on: [REQ-118, REQ-119, REQ-123, REQ-125]; the comment names what REQ-125 gives (CORE-2, CORE-3, CORE-4, CORE-6 with its call in the project's work/, CORE-7 with onEvent before a run's process starts, the scripted site files), released before this block"
+      },
+      {
+        "finding": "I3 / finding 9 (same message; lane C О4 = decisions/0143 Addition 2 О4)",
+        "place": "criterion 3",
+        "was": "«in a scripted run whose step changes SPEC.md (one byte appended after a chmod), and in three more cases (SPEC.md replaced by a symbolic link to an equal copy, removed, its mode changed to 0644), the handler stops …»",
+        "became": "«during a waiting step of a scripted run the test itself changes SPEC.md (one byte appended after a chmod), and in three more cases replaces it by a symbolic link to an equal copy, removes it, or changes its mode to 0644 (no scripted step writes SPEC.md, REQ-125; decisions/0143 Addition 2 О4); in each case the handler stops …» — no contradiction with REQ-125 criterion 8 left"
+      },
+      {
+        "finding": "I2 (same message: REQ-125 now gives the version call the project's work/)",
+        "place": "description (3); criterion 9",
+        "was": "(3) «the version call of CORE-6 runs in a working folder under `orgs/<org_id>/` of the home»; c9 «one `--version` call … whose recorded cwd lies under `orgs/<org_id>/` of the home»",
+        "became": "(3) «runs with the project's `work/` as its working folder (REQ-125), which lies under `orgs/<org_id>/`»; c9 «whose recorded cwd is the project's `work/` under `orgs/<org_id>/` of the home (the folder REQ-125 CORE-6 gives the version call; …)»"
+      },
+      {
+        "finding": "I1 (taken by ORCH, decisions/0143 the bullet after Addition 4)",
+        "place": "description (3) a waiting project",
+        "was": "«… naming the wait's reason code, no upload (M4.4 decides what a session does with a wait).»",
+        "became": "the same rule with the reference «(decisions/0143, the bullet after Addition 4; M4.4 decides what a session does with a wait)»"
+      }
+    ],
+    "before_copy": {
+      "tag": "base/M3SPEC-20261130-01 holds no REQ-124 (the block was appended in this run: `git show base/M3SPEC-20261130-01:docs/requirements.yaml | grep -c '^  - id: REQ-124$'` → 0), so every «before» line below is from the block of step 01 as the file held it at the start of this rework (sha256 of its 290 lines 8eb6f2f023976c548de193c987d5050f02db64944c0a063e2c4795aebdd1b596, equal to the validator's and to step 01's own_block); a full copy is at <scratch>/block-before.txt",
+      "edits": [
+        "depends_on comment: «… its Markdown render. NOT listable here because it has no block yet: the core changes of R1.5 (ARCH §10 CORE-2, CORE-3, CORE-4, CORE-6, CORE-7 and scripted work files) — lane-B question О1»",
+        "description (1)-(2): «the start mode `start`, the approved version number, its sha256 and its body, the ceiling and the run cap (≤ the cap of the kind), and its result the outcome `built`, `paused` or `failed`, … the handler checks that the canonical sha256 of the payload's body (REQ-123's function) equals the payload's sha256, renders the body with REQ-123's renderer, writes `work/SPEC.md` …»",
+        "description (3): «… an environment that sets the software role profile, `--bare`, no web tools, the run cap of the payload and, in mode `api`, the model of SAI_MODEL, the pinned CLI version and `SAI_TEAM_CLAUDE_BIN` = `<home>/bin/claude-guard`; in mode `fake` the executor is the core's `scripted` with a scenario of app/worker/fixtures/build/ and no `claude` is ever started. … `onEvent` sees every journal event once in `seq` order and drives: the guard re-check on every RUN_STARTED (REQ-119; `guard_tampered` stops the engine and the worker), the SPEC.md check on every RUN_FINISHED, a scan of `work/site/` on every TASK_DONE, one spend entry per BUDGET_SPENT, and the office projection. Pause and halt …»",
+        "description (5): «completes `built` and the owner sees the failed check. Nothing generated is ever executed (ARCH §9.5): C7 is a syntax check only (lane-B question О3 names how, since REQ-119 keeps `node:child_process` out of app/worker).»",
+        "description (9): «app/Dockerfile.worker at an exact version (decisions/0136 О12; lane-B question О4); `claude --version` must equal the pin before the first spawn (CORE-6), else the job fails `version_mismatch`.»",
+        "«Where the owner's key is, said honestly (decisions/0136 О3; ARCH §14.8). In mode `api` a build is a Claude Code CLI child of the worker in the container with the owner's API key in its environment (ARCH §9.1, `api-key` auth). … still, until the credential proxy of R7.1 a build process holds the real key. That is why only the owner organisation's builds are claimed (isolation `host`), and why R7.1 comes right after M4 and before the first client is invited: then no build process holds a key and only then may a client's build be claimed. This block does not lower that line and does not build the proxy.»",
+        "Files: «app/worker/build/{workspace,goal, events,scan,checks,upload}.js … app/worker/fixtures/build/* (an approved ТЗ body, scripted scenarios, result trees); … Not changed by this block: tools/ (the core changes are R1.5, lane-B question О1), app/server (the routes events, files and artifact and their tables are M4's, lane-B question О2)»",
+        "Guard table: «(grep of app/test and tools/test on 2026-11-30 for the kind list, the provider codes, `child_process`, the core bridge's export list, the Dockerfile rules, the test-file lists and readdir walks; …): (1) … AIS-1 (KINDS holds exactly interview_turn; …): became plus `build` with 180 000 ms, 1 attempt, cap 5. (2) … WPC-1 and WPC-2 …: became the codes the design names for the build …, the conformance suite running over every code. (3) … import-boundaries.test.js (…): the second rule is unchanged; the first changes only by the answer to lane-B question О3. (4) … (8) app/test/unit/worker-start-checks.test.js: plus the cases of any start check the design adds for the CLI pin in mode `api`. (9) tools/test: none by this work (the core's own guard rows belong to R1.5).»",
+        "Replaces and Bar: «… (PLAN §6 «RESCOPE → M3, M4»; decisions/0099), in result.rescoped of the handoff. Bar: … Q10 — criterion 13 (the core, the CLI, the disk or the app fails: a closed category, no crash, the next job runs); … Q12 — lane-B questions О1-О9; …»",
+        "criterion 1: «… and a body that REQ-123's validator refuses, and accepts the fixture of app/worker/fixtures/build/; validateResult accepts each of the outcomes `built`, `paused`, `failed` with the checks shape …»",
+        "criterion 2: «… its bytes equal the output of REQ-123's renderer for that body byte for byte; … a payload whose sha256 differs from the canonical sha256 of its body in one hex digit fails …»",
+        "criterion 4: «… the list of `seq` the handler's onEvent saw equals the `seq` list of readEvents of the project, once each and in order; the engine options carry parallel 1 and the budget of the payload's ceiling, and the engine environment the software profile, `--bare`, no web tools and the payload's run cap (each read back from what the handler passed); …»",
+        "criterion 5: «… ten AGENT_ACTIVITY events of one role within 4 s of event time give one row; the module has no `Date`, `Math.random` or `node:` import (read from its source). …»",
+        "criterion 9: «… and its cwd: the core starts `<home>/bin/claude-guard` only; the recorded cwd is the project's `work/` under `orgs/<org_id>/`; argv holds `--bare` and the model of SAI_MODEL and no Bash, WebSearch or WebFetch tool; …»",
+        "criterion 11: «… with a ceiling of 1.00 USD the engine is created with budget 1.00 and stops for its budget; when the app ends the job for its cap …»",
+        "criterion 14: «… the fixture approved ТЗ and the fixture scenario: the core's scripted executor writes the scenario's files into `work/site/`, the build completes `built` …»",
+        "criterion 15: «… asserts: `claude --version` inside sai-worker:ci prints exactly the pinned version; `claude --help` …»",
+        "criterion 16: «… where <C> is the release commit of R1.5 (lane-B question О1); …»",
+        "criterion 17: absent"
+      ]
+    },
+    "self_check": [
+      "facts of the task, read at main 56387b5: decisions/0143 Additions 1-4; step-02-req-validator-lane-bc.json findings 1-17 and I1-I4; REQ-123 (schema.js with two modes, canonical.js, render.js, the 40 000 bound), REQ-125 (CORE-2 refusal of bare without api-key, CORE-6 first-word rule, CORE-7 onEvent «for every event this engine appends»), REQ-119 criterion 11; tools/src/team/engine/engine.js ask() → PROJECT_WAITING with reason budget (schema.js PROJECT_WAITING reasons plan_failed, budget, task_failed, review_failed, approval, goal_check_failed) and maybeExit; app/worker/guard/claude-guard.js (a cwd only under orgs/ or oneshot/ of the home, else exit 126); app/server/services/jobs.js complete() checks the result by validateResult and ends the job `done`; app/public/shared/ai/limits.js NOT_RETRYABLE (refused, budget, mode_forbidden, invalid_input, version_mismatch, spec_tampered); app/worker/log.js CODES include NOT_RETRYABLE",
+      "own guard search of app/test (grep for the kind lists, `\"build\"`, the claim bodies, the capabilities, child_process, OUTSIDE, fileFindings, the closed log lists, readdir walks) → red by this block and now rows: ai-schemas AIS-1 (lines 35, 46-57: isKind(\"build\") false, validatePayload(\"build\", {}) rule kind) and AIS-3 (line 280: apiSchema(\"build\") RangeError); worker-provider-contract WPC-3 (line 110: capabilities.build false); worker-start-checks WSC-3 (lines 533-536); vendored VD-2 (OUTSIDE, lines 52-56); import-boundaries IB-1 fileFindings (lines 755-786: under worker/ only core-bridge.d.ts, prompts/*.md and fixtures/ai/*.json besides .js) and the worker child_process rule (BANNED_NODE, rule at line 478); worker-logging WLG-2 (lines 306-309, conditional). Read and unchanged: jobs.test.js JOB-6 (line 202), JOB-11, JOB-17 (line 794; enqueue throws TypeError on a payload the kind's schema refuses, services/jobs.js:168-170); body.test.js lines 68 and 103 (KIND_NAMES already holds build); docker-files DF-1; office-pure OP-1 (reads app/public/office); worker-client, claim-race, isolation and permission-matrix tests (they send their own claim bodies); runbooks.test.js line 20 (`build` is a Vercel command word there)",
+      "`grep -rn 'child_process' app/worker` → nothing, exit 1 (the base value of criterion 17's grep, AP-071)",
+      "the block swap: <scratch>/swap.mjs read the file, checked that the REQ-124 block equalled <scratch>/block-before.txt byte for byte and that a comment or `- id:` line follows it, replaced only those bytes and wrote once → «swapped 30893 -> 42151 bytes; total 2725854 -> 2737112» at 2026-11-30T16:35:03Z",
+      "hash of the file without the REQ-124 block (the awk selection drops the block up to lane A's comment line or the next id): just before the swap bbfb86c7502ea22e109e1197908edbb846dd5de80a143a26b984e05c7f40fead, just after it the same, and at the end the same. At the start of this rework it was b8f8ed14011dd166fd89267e76c046b6c1e6eb4b8979b80067daa4124feb0792: the diff of the two copies without my block lies only in lines 19383-19572 of the start copy (the end of REQ-123 and REQ-125), the other lanes' rework (context.parallel_work_now)",
+      "REQ-124 block sha256 before 8eb6f2f023976c548de193c987d5050f02db64944c0a063e2c4795aebdd1b596 (290 lines) → after 873f6ef1f184c92594d27f3109f1e16d284ab2a5a4a00871ae8659284d88633c (390 lines); `cmp` of the block read back from the file with <scratch>/block-after.txt → equal",
+      "`git diff --stat base/M3SPEC-20261130-01 -- docs/requirements.yaml` → 1 file changed, 1375 insertions(+); removed lines in the diff → 0 (still a pure append against the tag)",
+      "YAML: the whole docs/requirements.yaml and the block alone parsed by the npm package yaml 2.6.1 installed in <scratch>/yamlchk → no error; REQ-124 has 17 criteria, depends_on REQ-118, REQ-119, REQ-123, status pending",
+      "a grep for «lane-B» and «question О» over the block → nothing; every line indented by 2, 4, 6 or 8 spaces or blank; no CR",
+      "commands of the criteria that can run now: `grep -rnE \"from ['\\\"](\\.\\./)+tools/\" app/worker` → nothing (c4); `grep -rlw 'child_process' app/worker` → nothing (c17, the base value); the rest checks code and tests that do not exist yet (the build-handler, office-projection, build-scan and checks tests, the build kind, the syntax module) or runs only on GitHub (decisions/0110, 0129) — none was run here",
+      "cd tools && npm run -s traces → «файлов проверено 3365, следов 0, пропущено 95», exit 0; npm run -s handoffs-check → «файлов проверено 1780, нарушений 0», exit 0 (before this result was written; both run again after it)",
+      "second edit, on ORCH's message: re-read the block right before (cmp with <scratch>/block-after.txt → equal), swapped with <scratch>/swap.mjs → «swapped 42151 -> 42613 bytes; total 2737568 -> 2738030» at 2026-11-30T16:40:50Z; the hash of the file without the REQ-124 block 465dd5ffaa00c921010f8f19438458545aa844457764dd9bfbe3e722ea3e9408 just before and just after the swap (equal); the block read back equals <scratch>/block-after2.txt, sha256 1dd17c3b029e0fa8f9c20f6404d9dba2b9690fd0d804ce416003208b2aaf0c37; the whole file parses (yaml 2.6.1): REQ-124 17 criteria, depends_on REQ-118, REQ-119, REQ-123, REQ-125; the diff with base/M3SPEC-20261130-01 has 0 removed lines"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "QUESTION",
+        "text": "Finding 6 asks for the handler's rule for any waiting project in M3; decisions/0143 Addition 4 answers only the budget stop (the outcome budget). So that no build can hold its lease with heartbeats forever, the block also writes: any other PROJECT_WAITING reason or a TASK_WAITING_USER → the same stop and a complete with the outcome `failed` and the wait's reason code, no upload (M4.4 decides what a session does with a wait; ARCH §7.3 calls the budget case needs_owner). ORCH confirms this reading in decisions/0143 or names another."
+      },
+      {
+        "id": "I2",
+        "kind": "DISCREPANCY",
+        "text": "REQ-125 CORE-6 does not name the working folder of the `<SAI_TEAM_CLAUDE_BIN> --version` call, while the worker's claude-guard refuses any folder outside orgs/ and oneshot/ of the home (exit 126). REQ-124 c9 now requires that call's cwd under orgs/<org_id>/ (Addition 4 gives this to REQ-124). If REQ-125's design runs it in the process's own folder, c9 is red and every api build ends version_mismatch: REQ-125's design should run it in the project's work/, or ORCH adds that to REQ-125's micro-amendment."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "Finding 9 is not given to REQ-124 by Addition 4, so depends_on stays [REQ-118, REQ-119, REQ-123] and criterion 3 still lets a scripted step change SPEC.md (REQ-125 criterion 8 forbids that). Both are left to the micro-amendment after both gates (decisions/0143 lane B О1, Addition 2 О4); only the depends_on comment was corrected (REQ-125 now has a block)."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "Proposed text for the micro-amendment of done REQ-119 criterion 11 (WF-01, after both gates): «a file of app/worker other than the one syntax-check module of REQ-124 (decisions/0143 lane B О3) that … imports `node:child_process` … is red». The meaning of a done criterion changes, so it is a micro-amendment with the REQ-VALIDATOR gate, not a note of DOC-UPDATER."
+      },
+      {
+        "id": "I5",
+        "kind": "NOTE",
+        "text": "Rows whose became depends on the design and is pinned by it: AIS-3 (apiSchema of build answers a schema or refuses it), VD-2 (the exact import texts of the changed bridge), WLG-2 (only if the design adds log events or codes), WPC-1/2/3 (the provider codes for build). The block names each; the code design writes the exact values."
+      },
+      {
+        "id": "I6",
+        "kind": "NOTE",
+        "text": "Nothing was run beyond reading, greps, traces and handoffs-check (decisions/0110, 0127, 0129): no test, no npm run check, no docker. A temporary npm package (yaml, for a parse check) lives only in <scratch>/yamlchk."
+      },
+      {
+        "id": "I7",
+        "kind": "NOTE",
+        "text": "ORCH's message after the hand-in resolved I1 (taken), I2 (REQ-125 gives the version call the project's work/; c9 refers to it) and I3 (REQ-125 in depends_on and criterion 3 reworded now, before the gate). I4 and I5 stay as written."
+      }
+    ],
+    "artifacts_out": [
+      "docs/requirements.yaml"
+    ]
+  }
+}
