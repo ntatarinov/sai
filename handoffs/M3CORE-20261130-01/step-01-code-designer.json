@@ -1,0 +1,89 @@
+{
+  "handoff_id": "step01-M3CORE-20261130-01",
+  "run_id": "M3CORE-20261130-01",
+  "workflow_id": "WF-02",
+  "step": "01",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGNER",
+  "file": "handoffs/M3CORE-20261130-01/step-01-code-designer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/requirements.yaml block REQ-125 (READ IT WHOLE; it passed its gate at pass 2) and REQ-124 (the build handler that uses these changes next)",
+      "decisions/0143 Additions 2, 4, 5, 6 and the bullets (the scope widened beyond decisions/0095 by exactly the site writer and the barrel extras; onEvent and RUN_STARTED; the version call in work/), decisions/0095, 0136 О2, 0142",
+      "handoffs/M3SPEC-20261130-01/step-01b-req-analyst-lane-c.json and step-02b-req-validator-lane-bc.json",
+      "docs/program/public-v1/ARCHITECTURE.md §10 (CORE-1 … CORE-8: files and tests) and PROGRESS.md «Plan amendments»",
+      "tools/src/team/** and tools/test/** at HEAD (the code is the fact), app/worker/core-bridge.js (the current import of the core)",
+      "docs/workflows/WF-02-development.md step 1; .claude/agents/code-designer.md; docs/anti-patterns.md (AP-183 … AP-188)"
+    ],
+    "base_tag": "base/M3CORE-20261130-01",
+    "write_set": [
+      "docs/design/M3CORE-team-core.md (new)",
+      "handoffs/M3CORE-20261130-01/step-01-code-designer.json (result only)"
+    ],
+    "route": "ORCH 0 -> CODE-DESIGNER 01 -> ORCH 1a (answers) -> CODE-DESIGN-VALIDATOR 1b -> BACKEND-DEV 2 -> SECURITY-REVIEWER 3 + REVIEWER 4 -> TEST-DESIGNER 5 -> TEST-DESIGN-VALIDATOR 5b -> GitHub run 6 -> RELEASE-VALIDATOR 9 -> DOC-UPDATER 10 -> ORCH pushes main after green checks on the exact tree",
+    "parallel_work_now": [
+      "REQ-ANALYST micro-amends REQ-119, REQ-009, REQ-013 in docs/requirements.yaml (read REQ-009 c2/c3 and REQ-013 c11 as they will read: the sixth file-write place)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 1, CODE-DESIGNER, run M3CORE-20261130-01: write docs/design/M3CORE-team-core.md, the design of REQ-125 (the team core changes the build needs, tools/src/team only): CORE-1 event time never steps back (ISS-0065), CORE-2 --bare and the auth modes subscription/api-key with their refusals, CORE-3 --model and the fixed child variables only under bare, CORE-4 the software role profile, CORE-5 the lock instance and host, CORE-6 the CLI version pin checked once in the project's work/, CORE-7 createEngine with isAuthorized and onEvent (onEvent before the executor starts the process for every RUN_STARTED; a throw or requestStop there starts no process), CORE-8 the barrel (without runStructured, with maskSecrets and findSecrets), the scripted executor writing its scenario site files into work/site/ under the software profile. Include everything WF-02 step 1 lists: interfaces and data shapes, every failure path, protection in the same operation, the table criterion -> test for EVERY criterion, the bar section (Q1-Q14, R1-R3), the replacement table of earlier guard tests (search tools/test and app/test yourself; the business behaviour byte for byte unchanged when the new variables are unset), small build sub-steps with the tests each turns red, at least 25 mutants, checked facts (command, output, date), a trial sketch outside the project, what becomes outdated for DOC-UPDATER, open questions О1… with recommendations. The team core runs only on Linux/macOS (REQ-110 guard): your trials on this Windows PC use a platform preload as earlier runs did, and the GitHub check is the evidence. No implementation code. Verify traces 0, handoffs-check 0. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-11-30T18:24:46Z",
+  "started_at": "2026-11-30T18:24:48Z",
+  "completed_at": "2026-11-30T18:56:02Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Wrote docs/design/M3CORE-team-core.md, the code design of REQ-125 (CORE-1 … CORE-8 and the scripted site writer, tools/src/team only, no app/ file). Every part sits behind a setting or option that is absent today, so business runs keep their bytes. Key choices: the onEvent hook lives inside the writer (openWriter observe) so the recovery events of the opening are seen and PROJECT_CREATED never is; the RUN_STARTED-before-process promise rests on the synchronous abort of fail()/requestStop and the signal check of both executors before their process; isAuthorized is one fail-closed gate asked in every tick, before every runSingle and (via runOpts.mayStart) before every runTask attempt; the version call shares the one cp.spawn line (EX-13 unchanged) and runs before the lock in the engine and before openPlainWriter in run-task; the site writer is in files.js (6 write places, EX-51 made stricter). All 15 criteria are mapped to tests in five new files plus one exec-docs test; 50 mutants; replacement rows G1 (TM-09), G2 (TM-71), G3a/G3a′/G3b/G3c (EX-51, TM-04, EN-72); 14 open questions with recommendations. The statements were measured on a trial sketch in <scratch> with a Linux/POSIX/process-group emulation preload; the real platform, modes and groups are proved only on GitHub.",
+    "changes": [
+      {
+        "file": "docs/design/M3CORE-team-core.md",
+        "what": "new: sections 0 summary, 1 checked facts F1-F18, 2 choices C1-C7, 3 files and order, 4 interfaces (4.1 CORE-1, 4.2 settings, 4.3 argv/env, 4.4 software profile, 4.5 site writer, 4.6 version call, 4.7 lock, 4.8 onEvent, 4.9 isAuthorized, 4.10 barrel, 4.11 fixtures), 5 failure paths, 6 protection in the same operation, 7 criterion → test (15 rows), 8 replacement table (G1-G4), 9 build sub-steps B1-B10, 10 mutants M1-M50, 11 bar Q1-Q14 R1-R3, 12 residuals and outdated docs, 13 questions О1-О14, 14 trial sketch"
+      }
+    ],
+    "self_check": [
+      "base facts: gh run view 46344701593 --log → # tests 2278, # fail 0, # skipped 0, # todo 0; git diff --stat 56387b5 a9eea59 -- tools app → empty",
+      "base AP-071 values: p0 (ENGINE event clock −1 ms) → E_TIME; p2 engine with stepping clock → run rejected E_TIME; p3 planted lock this pid + other instance → E_PROJECT_BUSY; p5/p6 onEvent and isAuthorized ignored (0 calls, all 8 fake starts); p7 run-task: 0 version calls; p10: any site key → E_SCENARIO",
+      "sketch: p1 ts == T for −1/−100/−5000 ms, USER −2000 ok, −2001 E_TIME journal same, reduce ENGINE −1 ms E_TIME И11; p2 done 53 events unhandled []; p3 keys pid,since,holder,instance,host, other instance → one LOCK_STALE_REMOVED; p4 every refusal E_CONFIG naming the variable, key in no message; p5 seq lists equal (52/52, 55/55 incl. LOCK_STALE_REMOVED/RUN_FINISHED/PROJECT_RECOVERED, 15/15), throw → E_HOST TeamError, no RUN_STARTED after, fake starts 1/3/2/2 in the four RUN_STARTED cases, counter n−1 for 8 runs, unhandled []; p6 one PROJECT_PAUSED (USER {}), no RUN_STARTED after, 20 ticks add 0; p7 one version call in work/ before the first start, 6 refusal cases E_CONFIG with journal sha equal, hang 5022 ms; p8 --bare once, key sha equal, constants 1 over parent 0, no SAI_TEAM_* in child; p9 ten names, strict identity, child import creates nothing; p10 site tree byte-equal, 10 bad-path cases E_SCENARIO with equal listing, junction cases refused with the outside folder unchanged; g.mjs 6 places (files.js twice), cp.spawn 1, shell: 1",
+      "design has no implementation code (tables, signatures, rules only); search for computer paths and names of other projects in the design → empty",
+      "cd tools && npm run -s traces → «traces: файлов проверено 3374, следов 0, пропущено 95», exit 0; npm run -s handoffs-check → «handoffs-check: файлов проверено 1788, нарушений 0, исключений использовано 110 из 110», exit 0 (2026-11-30T18:55Z)"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "QUESTION",
+        "text": "О1-О14 of section 13 of the design need ORCH answers (a decisions/ record) before gate 1b; each has a recommendation."
+      },
+      {
+        "id": "I2",
+        "kind": "DISCREPANCY",
+        "text": "The block lists config.js, executor.js, executors/claude-cli.js, executors/scripted.js, role-internal.js, engine/plan.js, engine/engine.js, store.js, lock.js, files.js, index.js. The design also changes cli.js (run-task version call before the writer opens), runner.js (mayStart gate, the software result rule), errors.js (E_HOST), engine/review.js (software review/goal/reassign notes) and engine/schedule.js (one run at a time). All are inside tools/src/team/** (the owner line) and the block says the design may move code; question О8."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "Not verifiable on this PC: the real Linux behaviour of process groups, file modes 0600/0700 and the E_PLATFORM path were emulated by the preload; the existence and meaning of the CLI flags --bare and --model and the output form of `claude --version` were not checked (no real CLI may be started); the guard tests themselves were not run (decisions/0110, 0129) — only their counting logic was reproduced (g.mjs). The GitHub run of criterion 15 is the evidence."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "An early probe output file (a copy of the REQ-124 block, req124.txt) was written by this step one level above its own <scratch> folder, in the session scratch root; it is outside the project, holds only text from docs/requirements.yaml, and was left in place because this step may not delete files outside its own folder."
+      },
+      {
+        "id": "I5",
+        "kind": "NOTE",
+        "text": "Residuals named in section 12: R-1 a clock step back > 2 s still stops the engine at its next USER/AGENT write (the block keeps the ±2000 ms rule); R-2 the binary may change between the version call and a task process (REQ-124 guard); R-3 a concurrent parent-folder swap under work/site (no such process under scripted); R-4 the api-key mode puts the owner key in the CLI child (owner question at G6)."
+      }
+    ],
+    "prototype": "<scratch>/base and <scratch>/sk (fresh clones of base/M3CORE-20261130-01; sk holds trial edits of store.js, lock.js, config.js, executors/claude-cli.js, executors/scripted.js, files.js, runner.js, engine/engine.js, cli.js, a trial index.js and the fixture fake-claude.js) and <scratch>/probe (preload.mjs emulating Linux/POSIX modes/process groups, edit.mjs, probes p0-p10, g.mjs, scenario files); outputs quoted in design section 1",
+    "artifacts_out": [
+      "docs/design/M3CORE-team-core.md"
+    ]
+  }
+}

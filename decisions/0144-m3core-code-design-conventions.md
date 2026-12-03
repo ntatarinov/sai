@@ -1,0 +1,49 @@
+# 0144 — ORCH's answers to the open questions of the code design of the team core changes (REQ-125)
+
+Status: **accepted** (ORCH, 2026-11-30, under decisions/0134 and 0140 item 3).
+
+## Question
+
+The design `docs/design/M3CORE-team-core.md` (run `M3CORE-20261130-01`, step 01) ends with fourteen questions О1 … О14, each with a recommendation, and names four residuals R-1 … R-4.
+
+## Decision
+
+The recommendation is taken for every question, as written in the design:
+
+- **О1, О2:** a new engine error code `E_HOST` for a non-TeamError thrown by onEvent; after onEvent throws once it is not called again.
+- **О3, О4:** `isAuthorized` passes only `true` (fail closed); once it says no the engine stays held for its life and refuses `resume`; the gate is also asked before `TASK_RETRY`.
+- **О5, О6:** the «`REPORT-<task>.md` only» rule applies to claude-cli named files; zero or one named file, anything else fails the task with `result_file` and no retry; scripted outputs stay as today.
+- **О7:** version call bounds 5 000 ms and 4 096 bytes; `run-task` checks the claude-cli conditions before the call, so no binary starts without `SAI_TEAM_REAL_RUNS=1`.
+- **О8:** the files beyond the requirement's list (`cli.js`, `runner.js`, `errors.js`, `engine/review.js`, `engine/schedule.js`) are inside `tools/src/team/**`, the scope REQ-125 and decisions/0143 Addition 2 allow; taken, the design's file list is the run's write set.
+- **О9 … О11:** the site writer lives in `files.js`; site path limits 50 files, 7 parts, 1 MiB each, no case-insensitive duplicates; a link under `work/site/` is refused with `E_WORK_DIR`.
+- **О12 … О14:** software-profile prompts in Russian with the proposed `SPEC_DATA_RULE` and `SITE_RULE` sentences; a lock `instance` of any other shape counts as absent; the API key is 1 … 1 024 printable ASCII characters.
+- **Residuals R-1 … R-3** are named as the design states them. **R-4** (the owner's key in the CLI child in the api-key mode) stays the owner's question at G6 (decisions/0143, lane B О5).
+
+## Basis
+
+`docs/design/M3CORE-team-core.md` section of questions and `handoffs/M3CORE-20261130-01/step-01-code-designer.json`; decisions/0095, 0134, 0136, 0143.
+
+## Addition 1 — ORCH's answers after the CODE-DESIGN-VALIDATOR FAIL (step 01b, pass 1), 2026-12-01
+
+- **Finding 1 (Medium): no RUN_STARTED after a stop.** Once the run's signal is aborted (onEvent threw or `requestStop` was called at any event, TASK_STARTED included), the engine writes no RUN_STARTED: the check of the signal comes before the RUN_STARTED write, not only inside the executor. A test throws at TASK_STARTED and at RUN_STARTED and finds no RUN_STARTED after the throw and no process; a mutant that writes it anyway is red.
+- **Finding 2 (Medium): the version output.** The fake's contract and the design say the version output begins with the exact pin; the oversize cases put the pin first and add 5 000 bytes after it, on stdout and on stderr, and each is refused by the output limit, not by the word compare; M20 is caught.
+- **Findings 3-9 (Low), all fixed in the design:** a site path may not start with a dash and the named check refuses it; the config field count corrected; the lock owner is compared by pid AND instance in `assertLockHeld`, `releaseLock` and the rename check (not left as a residual); «never asked again after a no» gets its test and mutant; `writeSiteFiles` checks every path itself before its first write; the software-profile README table placed and worded so EX-37 stays green; a host write from inside onEvent (e.g. `command()`) is refused with `E_HOST`, with a test.
+- (pass-2 rework 01c) О15: the one E_HOST message is reworded once so it is true both for a stopped project and for a refused `command()`; О16: E_WORK_FILE for a bad site list, taken. The finding-1 check stays in the engine callers, `engine/single-run.js` unchanged (the О8 list holds). One base trial with the fake did not finish in 15 minutes and was stopped by the designer; no process of it is left (ORCH checked).
+
+## Addition 2 — ORCH's answers after the CODE-DESIGN-VALIDATOR FAIL of pass 2 (step 01d), 2026-12-03
+
+The next gate pass is the third and last (decisions/0079 item 4), so the answers are exact:
+
+- **Finding 1 (Medium): a stop during the opening.** A `requestStop` from onEvent at any event of the opening (a recovery event, PROJECT_STARTED, PROJECT_RESUMED) is recorded and the opening writes no further opening event after it; the stop is taken only once `run()` has set up its resolver, so it ends with the normal stop events, `run()` settles, and nothing is thrown outside the engine. A test stops at every opening event, on a start and on a resume with recovery, and finds: no uncaught error, `run()` settled, no PROJECT_RESUMED after a stop at a recovery event, no RUN_STARTED.
+- **Finding 2 (Medium): the first «no» inside a tick with parallel > 1.** Once the gate says no (from any place: the tick, `mayStart`, a `runSingle` caller), the tick's loop begins no further action; the engine pauses and waits as with parallel 1, the runs in flight are let finish or aborted as the design says, and `run()` never rejects for it. A test with the business profile, parallel 3 and a gate that says no inside an action (not by a timer) shows the engine waiting, one PROJECT_PAUSED, and no E_PROJECT_STATE.
+- **Finding 3:** a test and a mutant for О2 (onEvent not called again after it threw).
+- **Finding 4:** WA-6 gets a scenario with a failing transient attempt and its retry, so a signal check on attempt 1 only is red.
+- **Finding 5:** after a stop at RUN_FINISHED or BUDGET_SPENT of a failed transient attempt no TASK_RETRY is written, only TASK_INTERRUPTED, as the closed list of events after a stop says (О4).
+- **Finding 6:** the version process is stopped at once when its output crosses the bound; a test sends an oversize answer followed by a hang and finds the refusal well before the 5 s timeout.
+- **Finding 7:** section 4.8 names the one reworded E_HOST message (О15).
+- **Finding 8:** the rule «no path is a folder prefix of another» ignores letter case, like the duplicate rule.
+- (pass-3 rework 01e) I1: «no further opening event» means PROJECT_STARTED and PROJECT_RESUMED; the store's recovery batch, already one write on disk, is completed — taken. I2: only stops made from inside onEvent are marked; a stop from outside during `open()` behaves as today — taken.
+
+## Addition 3 — the design gate passed at pass 3 (step 01f), 2026-12-03
+
+Four Low findings go to the build and the tests, not to another design pass: (1) a `requestStop` from outside right after `run()` crashes on today's main («finish is not a function», `run()` never settles) — the moved resolver fixes it; the base value is recorded, WA-8 gets that case and a mutant, and DOC-UPDATER records it as a defect closed by this release; (2) WA-8 asserts no PROJECT_STARTED or PROJECT_RESUMED after a throw at a recovery event; (3) a resume while held is refused, with a test and a mutant; (4) the closed list of events after a stop includes the CHAT written together with a PROJECT_WAITING that is the mark.
