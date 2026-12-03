@@ -1,0 +1,273 @@
+{
+  "handoff_id": "step01c-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "01c",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGNER",
+  "file": "handoffs/M3IV-20261203-01/step-01c-code-designer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3IV-20261203-01/step-01b-code-design-validator.json (FAIL, pass 1 of 3: read every finding and its measurements)",
+      "docs/design/M3IV-interview-spec.md (yours), docs/design/M3IV-ui.md (the look, by GUI-DESIGN-ANALYST; keep the two consistent, edit M3IV-ui.md only where a fix forces it)",
+      "decisions/0146 with Addition 1, decisions/0143 with all Additions, 0142, 0145",
+      "app/worker/log.js, fixtures/worker/kit.js, app/test unit/worker-logging.test.js (finding 1); app/server routes and jobs code (findings 2-5)",
+      "docs/requirements.yaml REQ-122, REQ-123 (whole); docs/anti-patterns.md AP-077, AP-183 … AP-190; .claude/agents/code-designer.md"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "rework_of": "handoffs/M3IV-20261203-01/step-01b-code-design-validator.json",
+    "write_set": [
+      "docs/design/M3IV-interview-spec.md",
+      "docs/design/M3IV-ui.md (only where a fix forces it)",
+      "handoffs/M3IV-20261203-01/step-01c-code-designer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "DOC-UPDATER does the bookkeeping of the guest rule (STATE.md, PROGRESS.md); it does not touch the design files"
+    ],
+    "orch_check": {
+      "at": "2026-12-03T19:32:46Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: design names result_invalid, rule, lockJobProject and the 8 002-byte answer rule; no postgres process left on the PC; О21/О22 and I3-I5 answered in decisions/0146 Addition 2; the gate pass 2 follows"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 1 rework (pass 2 of 3 of the gate follows), CODE-DESIGNER, run M3IV-20261203-01. Fix every blocking finding of step 01b and say for each where and how: (1) the new worker log line: add log.js to the file table, widen its closed KEYS and EVENTS for result_invalid and rule, and add the WLG-1 key list in fixtures/worker/kit.js and the guard rows that change; (2) the lock order of «Хватит» against the worker's complete: one fixed order for both paths (or a design that cannot deadlock), a failure-table row, a test that runs both at once on real Postgres in CI, and a mutant; (3) the jobs payload limit of 262 144 bytes: a byte bound proven by construction for the interview_turn and spec_draft payloads in the worst case (U+000B and other six-byte escapes in the idea, answers and the AI's question texts), with your measured numbers, a failure row, and what the user sees; (4) build sub-steps that each load and keep the existing tests green on their own (B4/B5/B6/B7 order: register the kind before it is enqueued, create specs.js before job-effects imports it, or move the code); (5) the draft job that ends at its spend cap (failed, category budget): what the interview and the user see, what the apply step does, a test; (6) AP-190: every criterion part that only a document or record satisfies is marked «read by the gates» with the gate named (REQ-122 c9/c13/c12/c14, REQ-123 c8/c12/c13). Also take the non-blocking ones: 7 (empty section heading), 8 (TX-15 strips {n} placeholders first), 9 (the measured envelope 5 593 and the residual about the API's structured-output schema size), 10 (RLS-3 at B2), 11 (the replay race tried only on PGlite; the real parallel test runs in CI on Postgres). Re-run your trial sketch outside the project for every changed number (at least the payload bound and the lock order on PGlite, saying what PGlite cannot show). Update the mutant list (keep at least 40, add mutants for the new rules) and the table criterion -> test. Nothing else in the design changes; list the changed sections in your result. No implementation code. traces 0; handoffs-check 0. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T19:01:29Z",
+  "started_at": "2026-12-03T19:01:33Z",
+  "completed_at": "2026-12-03T19:32:46Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Rework of docs/design/M3IV-interview-spec.md by the findings 1-11 of step 01b (pass 2 of 3 of the gate follows). Blocking: (1) the worker log line result_invalid now fits the closed log: app/worker/log.js joins the file table (B4), EVENTS + result_invalid (19), KEYS + rule (10), rule only from a closed FINDING_RULES list (18 names, ai/limits.js), guard rows G28 (WLG-2) and new G31 (LOG_KEYS of fixtures/worker/kit.js); (2) one lock order project -> interview -> job for every path (new 4.8.1, C16): complete, fail and the spend post take the job's project FOR KEY SHARE first (S0 lockJobProject), complete of an interview_turn job then locks the interview, then the job; purgeOrg locks the organisation's projects first; measured on a real Postgres 17.10 outside the project: the step-01 order deadlocks (40P01) in the scripted case and in 30 of 30 rounds at once, the new order in none; test IVP-5 on Postgres in CI, mutants M85-M88; (3) the payload bound proven by construction (new 4.7.4, C17): a free-text answer's JSON text <= 8 002 bytes (422 bad_answer, rule bytes) keeps the largest interview_turn payload at 213 073 and spec_draft at 225 062 of 262 144 bytes (jsonb text, PGlite = Postgres 17; without the rule 268 648 / 284 607, refused 23514), failure rows, IV-16, IVW-2, mutants M91, M92; (4) sub-steps reordered so every module is imported only by the same or a later sub-step (B4 registry + worker before any enqueue, B5 stores + specs.js, B6 interview.js, B7 job effects and the lock order), red lists recomputed (RT-6 is not red: literal file list; RLS-3 red at B2); (5) the draft ended at its spend cap (C18): no after, applyDraft returns for a job that is not done, honest failed draft with «Повторить», SPC-11, mutants M89, M90; (6) every criterion part that only a document or record satisfies is marked «read by the gates (AP-190)» with the gate and the exact search (REQ-122 c9, c12, c13, c14; REQ-123 c8, c12, c13). Non-blocking 7-11 taken (empty section heading rule, TX-15 strips {n}, envelope 5 593 and the schema-size residual, RLS-3 at B2, the T3 race measured in parallel on Postgres 17 and named for CI as IVP-6). Mutants 84 -> 94. M3IV-ui.md: two forced lines (the byte rule in the input-error list, the budget end in the draft-failed row). No implementation code. traces 0; handoffs-check 0.",
+    "changes": [
+      {
+        "section": "header, 0 Summary",
+        "remark": "all",
+        "text": "rework note; the measured payload bound and lock order added to «Measured»"
+      },
+      {
+        "section": "1 Checked facts",
+        "remark": "9, 11, 2, 3, 1, 10",
+        "text": "F12 corrected to 5 593 (largest complete 61 593; step 01 used 16-digit token counts, SPEND_TOKENS_MAX is 1e9); F17 notes PGlite's queued replay; new F23 payload bound, F24 jsonb escape = JSON.stringify for 64 435 allowed signs, F25 lock order on Postgres 17, F26 the lock statements under sai_app and PGlite serial orders, F27 T3 race on Postgres 17, F28 closed worker log, F29 RLS-3 count"
+      },
+      {
+        "section": "2 Choices",
+        "remark": "2, 3, 5",
+        "text": "C16 lock order, C17 answer byte rule, C18 draft budget end"
+      },
+      {
+        "section": "3 Files, owners and order",
+        "remark": "1, 4",
+        "text": "app/worker/log.js (B4) and limits.js FINDING_RULES (B1) added; project-store purgeOrg moved to B2; every row's sub-step renumbered to the new order; the order paragraph"
+      },
+      {
+        "section": "4.5.4 render",
+        "remark": "7",
+        "text": "the line rule: a section with no item keeps its heading and its two empty lines; one final LF"
+      },
+      {
+        "section": "4.5.6 answer.js",
+        "remark": "3",
+        "text": "ANSWER_JSON_BYTES 8002 and the rule bytes"
+      },
+      {
+        "section": "4.5.7 registry",
+        "remark": "1",
+        "text": "FINDING_RULES (18) in limits.js"
+      },
+      {
+        "section": "4.6.1 / 4.6.2",
+        "remark": "3, 5",
+        "text": "draft failed also by budget; bad_answer includes the byte rule"
+      },
+      {
+        "section": "4.7.1 interview service",
+        "remark": "2",
+        "text": "runFinish and endInterview: the lock order"
+      },
+      {
+        "section": "4.7.3 stores",
+        "remark": "2",
+        "text": "lockInterviewForJob; S0 lockJobProject; purgeOrg's first project lock"
+      },
+      {
+        "section": "4.7.4 (new)",
+        "remark": "3",
+        "text": "the byte bound of the job payloads: construction, measured table, what the user sees"
+      },
+      {
+        "section": "4.8 job effects",
+        "remark": "2, 5",
+        "text": "JobEffect.lock before lockLease; complete order; after only for a done job; applyDraft returns for a job not done; the draft ended at its cap"
+      },
+      {
+        "section": "4.8.1 (new)",
+        "remark": "2",
+        "text": "the lock order table of every path and the Postgres 17 measurement"
+      },
+      {
+        "section": "4.9.1 loop and log.js",
+        "remark": "1",
+        "text": "the line {level warn, event result_invalid, job_id, kind, rule}; log.js EVENTS, KEYS, the rule of rule; G28, G31"
+      },
+      {
+        "section": "4.11 texts",
+        "remark": "8",
+        "text": "TX-15 removes {n} and «Sai» before the Latin check; the seven keys named"
+      },
+      {
+        "section": "5 Failure paths",
+        "remark": "2, 3, 5",
+        "text": "byte rule in the answer row; finish at the same moment as complete/fail/spend; purge while completing; payload over the bound; draft ended at its cap"
+      },
+      {
+        "section": "6 Protection",
+        "remark": "2",
+        "text": "Finish, Question stored, Purge rows name the lock order"
+      },
+      {
+        "section": "7 Criterion -> test",
+        "remark": "6, 1, 2, 3, 5, 11, 8",
+        "text": "REQ-122 c3 (IV-3/IV-4 byte cases, IVW-2), c4 (IV-16), c5 (IVP-5), c6 (WL-9 log line, WLG-2), c9/c12/c13/c14 «read by the gates (AP-190)» with the gate and the search, c13 TX-15; REQ-123 c4 (SPC-11, IVP-6, WL-10 line), c8/c12/c13 «read by the gates»; 7.3 IVP-1…6, IVW-1…2"
+      },
+      {
+        "section": "8 Quality bar",
+        "remark": "2, 3, 5",
+        "text": "Q10 and Q12 rows"
+      },
+      {
+        "section": "9 Replacement table",
+        "remark": "1, 10",
+        "text": "G19 notes RLS-3 (red at B2 without the fixture rows); G28 widened (EVENT_LIST, FINDING_RULE_LIST, bad/good rule entries; CODE_LIST unchanged); new G31 (kit.js LOG_KEYS + rule)"
+      },
+      {
+        "section": "10 Build sub-steps",
+        "remark": "4, 10",
+        "text": "new order B1-B9, recomputed red lists (RLS-3 at B2; RT-6 not red), the import rule sentence"
+      },
+      {
+        "section": "11 Mutants",
+        "remark": "1, 2, 3, 5",
+        "text": "84 -> 94: M85-M88 lock order, M89-M90 budget end, M91-M92 byte rule, M93-M94 log line"
+      },
+      {
+        "section": "13 Questions",
+        "remark": "9, 2, 3",
+        "text": "О20 gains the structured-output schema residual; new О21 (byte rule) and О22 (S0 in released worker routes, purge lock)"
+      },
+      {
+        "section": "14 Sketch, 15 Counts",
+        "remark": "all",
+        "text": "the 01c scripts; counts of events, keys, FINDING_RULES, mutants"
+      },
+      {
+        "section": "docs/design/M3IV-ui.md 4.5 «Input error» and the states table",
+        "remark": "3, 5",
+        "text": "only the two lines the fixes force: the byte rule in the refusal list; «the draft failed (also ended at its spend cap)»"
+      }
+    ],
+    "self_check": [
+      {
+        "command": "git clone -q -c core.autocrlf=false -b base/M3IV-20261203-01 <the project> <scratch>/m3iv-01c/clone; cd app && npm ci (Node 22.23.4 first on PATH)",
+        "output": "afa2fbb; added 110 packages"
+      },
+      {
+        "command": "read on the clone: worker/log.js 14-33, 69-79, 110-136; test/fixtures/worker/kit.js 363-375; test/unit/worker-logging.test.js 28-110, 269, 306-309; test/int/demo.test.js LOG_KEYS (server log)",
+        "output": "as F28: KEYS has no rule, EVENTS no result_invalid; WLG-1 checks LOG_KEYS of kit.js; demo.test.js LOG_KEYS is the server log"
+      },
+      {
+        "command": "read on the clone: server/services/jobs.js enqueue 160-189, complete 352-381, fail 397-432, bookSpend 451-471; server/db/job-store.js lockLease 85-91, readLastEpoch 176-182; project-store.js lockProject (for update); 0004_jobs.sql payload check and the foreign keys of jobs and spend_ledger",
+        "output": "complete and fail lock the job first and insert spend (key share on the project) after; the tenant project lock is for update; payload octet_length <= 262144"
+      },
+      {
+        "command": "npm install embedded-postgres@17.10.0-beta.17 pg in <scratch>/m3iv-01c/epg (trial tool only)",
+        "output": "added 17 packages; @embedded-postgres/windows-x64"
+      },
+      {
+        "command": "node <scratch>/m3iv-01c/sketch/lock-order.mjs pg17 (Postgres 17.10 on 127.0.0.1, a free high port; deadlock_timeout 1s)",
+        "output": "designCompleteThenFinish complete 200 finish 200 (job done, 1 turn, iv done user, 1 draft); oldCompleteThenFinish finish 40P01 (iv still active, no draft); designFinishThenFail finish 200 fail 409 (job cancelled, 0 spend); oldFinishThenFail fail 40P01; designCompleteThenPurge both 200, all rows gone; purge without its first lock 23503; atOnce design {200/200: 26, 409/200: 4}, old {40P01: 30 of 30}; stopped pid gone"
+      },
+      {
+        "command": "node <scratch>/m3iv-01c/sketch/lock-order.mjs pglite; node <scratch>/m3iv-01c/sketch/privs.mjs",
+        "output": "serial: complete->finish 200,200; finish->complete 200,409; fail->finish 200,200; finish->fail 200,409; under sai_app: worker {s0 1, iv 1, job 1}, tenant {project 1, iv 1, cancel 1}, platformPurgeLock 1, otherTenantSeesNothing 0"
+      },
+      {
+        "command": "node <scratch>/m3iv-01c/sketch/payload.mjs (PGlite and Postgres 17)",
+        "output": "escape checked 64435 differ 0, max 6 bytes per sign (U+000B only); turn q15 U rule 213073 ok (margin 49071), draft 15 U rule 225062 ok (margin 37082), W rule 212718 / 224682 ok, no rule 268648 / 284607 refused 23514 (both engines equal); answers 2000×U+1F600 8002, a+1333 VT 8001, a+1334 VT 8007; envelope 5593, completeLargest 61593; t3race design {noop 7, applied 1} versions 1, mutant {23505 7, applied 1} versions 1; stopped pg_ctl 0, pid gone"
+      },
+      {
+        "command": "Get-Process postgres after each run; tasklist /FI \"IMAGENAME eq postgres.exe\"",
+        "output": "none left (one orphan backend of the second run exited by itself before its stop by pid; pg17.mjs then waits up to 15 s for the postmaster pid)"
+      },
+      {
+        "command": "read on the clone: test/pg/rls.test.js fixture 160-230, RLS-3 446-486; tables with org_id in 0001-0004",
+        "output": "8 rows per organisation for 7 tenant tables besides audit_log; 11 tables after 0005 -> RLS-3 red at B2 (F29)"
+      },
+      {
+        "command": "read on the clone: test/unit/route-table.test.js scannedFiles 14-35 and RT-6 130-175",
+        "output": "a literal list; a new file outside it is not read, so RT-6 is not red when the files appear (G2 keeps the scan complete)"
+      },
+      {
+        "command": "grep -rn 'failAt|nthQuery|statements.length' app/test (clone)",
+        "output": "only auth-db-down ADD-4 (login, not a worker route): no test counts the statements of complete, fail or spend"
+      },
+      {
+        "command": "grep -niE '<home folder>|C:\\\\|AppData|<reference product names>' docs/design/M3IV-interview-spec.md docs/design/M3IV-ui.md",
+        "output": "nothing"
+      },
+      {
+        "command": "cd tools && npm run -s traces",
+        "output": "traces: файлов проверено 3429, следов 0, пропущено 95 (exit 0)"
+      },
+      {
+        "command": "cd tools && npm run -s handoffs-check (before filling this result)",
+        "output": "handoffs-check: файлов проверено 1823, нарушений 0, исключений использовано 110 из 110 (exit 0)"
+      },
+      {
+        "command": "not run on this PC by its rules (decisions/0110, 0127, 0129)",
+        "output": "npm run check, node --test, the app/tools test scripts, e2e; the Postgres 17 used here is a trial tool in <scratch>, not the CI pg job"
+      }
+    ],
+    "prototype": "<scratch>/m3iv-01c/ (outside the project): clone/ (fresh clone of the tag, npm ci in app/); epg/ (npm package embedded-postgres 17.10, a trial tool, not a Sai dependency); sketch/db/ (0001-0005 and grants of the step 01 sketch, copied); sketch/pg17.mjs (start hidden on 127.0.0.1 and a free high port, stop by pg_ctl, pid checked gone); sketch/world.mjs (clone migrate + world); sketch/lock-order.mjs -> lock-order-pg17.json (F25, F26); sketch/privs.mjs (F26); sketch/payload.mjs -> payload-out.json (F12, F23, F24, F27). Design sketch section 14.",
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "QUESTION",
+        "text": "О21 for an Addition of decisions/0146: a free-text answer's JSON text at most 8 002 bytes (rule bytes, 422 bad_answer), a refusal REQ-122 c3 does not name; it keeps every job payload under the released 262 144 bytes by construction (F23). Recommendation: take it."
+      },
+      {
+        "id": "I2",
+        "kind": "QUESTION",
+        "text": "О22 for an Addition of decisions/0146: the released worker routes complete, fail and spend (REQ-118) gain S0 (the job's project FOR KEY SHARE before the job lock) and purgeOrg (REQ-117) a first project lock; answers unchanged. Recommendation: take it (F25: the only order measured deadlock-free)."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "Proposal for docs/anti-patterns.md (ORCH): a design that names locks on two or more rows was checked only on PGlite, which serialises transactions, so an opposite lock order passed the designer's own trial; a lock order is tried on a real Postgres (CI pg job or a throw-away one outside the project) before the gate."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "Found beyond the list (not changed): REQ-123's description says the envelopes of the edit and the complete «measure at most 8 035 and 8 008 bytes»; measured here 8 042 (edit, reason of 2 000 × U+1F600, besides the body) and 5 593 (complete). Both requests still fit 65 536 with C9 (56 000 + 8 002 + 52; 61 593), so no criterion is at risk; a wording question for WF-01 if ORCH wants it exact."
+      },
+      {
+        "id": "I5",
+        "kind": "NOTE",
+        "text": "The Postgres 17 trials ran on the npm package embedded-postgres installed only in <scratch> (no Sai file, no dependency). Its first stop left one backend that exited by itself before the stop by pid; the helper now waits for the exact postmaster pid. Nothing is left running."
+      }
+    ],
+    "artifacts_out": [
+      "docs/design/M3IV-interview-spec.md",
+      "docs/design/M3IV-ui.md"
+    ]
+  }
+}

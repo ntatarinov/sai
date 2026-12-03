@@ -1,0 +1,162 @@
+{
+  "handoff_id": "step01d-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "01d",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGN-VALIDATOR",
+  "file": "handoffs/M3IV-20261203-01/step-01d-code-design-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3IV-20261203-01/step-01b-code-design-validator.json (your pass 1: FAIL, findings 1-11)",
+      "handoffs/M3IV-20261203-01/step-01c-code-designer.json (the rework: changes per section, facts F23-F29, choices C16-C18, issues I1-I5; trial scripts in <scratch>/../m3iv-01c/sketch, read only)",
+      "docs/design/M3IV-interview-spec.md (read it whole again), docs/design/M3IV-ui.md (two lines changed)",
+      "decisions/0146 with Additions 1 and 2 (О21 the answer byte rule, О22 the lock order taken), decisions/0143 with all Additions, 0142, 0145",
+      "docs/requirements.yaml REQ-122, REQ-123 (whole); app/ at HEAD; .claude/agents/code-design-validator.md; docs/workflows/WF-02-development.md step 1b; docs/anti-patterns.md AP-077, AP-183 … AP-190"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "rework_of": "handoffs/M3IV-20261203-01/step-01c-code-designer.json",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-01d-code-design-validator.json (result only)"
+    ],
+    "parallel_work_now": [
+      "none on the design files"
+    ],
+    "orch_check": {
+      "at": "2026-12-03T21:23:38Z",
+      "by": "ORCH",
+      "verdict": "FAIL",
+      "checked": "ORCH checked: design line 135 and the B7 row (line 1042) build readDoneJob and cancelJob only in B7 while lines 553 and 687 use them in B5/B6, confirming finding 1; IVP-5 row (line 929) expects 409 for the spend post, answered in decisions/0146 Addition 3; pass 2 of 3"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 1b, CODE-DESIGN-VALIDATOR, pass 2 of 3, run M3IV-20261203-01. Check on your own fresh clone of the base tag that every blocking finding of your pass 1 is closed for real and that the rework broke nothing that passed: (1) the log line with rule is writable under the closed KEYS/EVENTS and the rule list, and every guard row that changes is named; (2) the lock order project -> interview -> job has no deadlock: repeat it yourself on a real Postgres 17 outside the project (an embedded Postgres package installed only in your own <scratch> folder is allowed, decisions/0146 Addition 2 I5; bind 127.0.0.1 on a free high port, stop it by its exact process id, leave nothing running) for complete, fail and spend against «Хватит» and the purge, and show the old order deadlocks; (3) the payload bound by construction: your own worst case for interview_turn and spec_draft with the 8 002-byte answer rule stays under 262 144, and without it is refused; (4) every build sub-step B1… loads and its red list is true (no import of a later sub-step's module); (5) the draft that ends at its spend cap; (6) AP-190 marks for every docs-only criterion part. Re-check the non-blocking 7-11, your own mutants on the changed rules (at least M85-M94 and your own), the table criterion -> test for every criterion, and the numbers that moved (F12, F23). PASS or FAIL with findings (severity, blocking or not). traces 0; handoffs-check 0. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T19:32:47Z",
+  "started_at": "2026-12-03T19:32:49Z",
+  "completed_at": "2026-12-03T21:23:38Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "Pass 2 of 3 of the gate of docs/design/M3IV-interview-spec.md (rework 01c), checked on my own fresh clone of base/M3IV-20261203-01 (afa2fbb, npm ci in app/, Node 22.23.4) and on a real Postgres 17.10 that I installed only in <scratch> (npm package embedded-postgres; started hidden on 127.0.0.1 and a free high port, stopped by pg_ctl, its process id checked gone after every run; no postgres process left). Every probe was written by me from the design text: my own 0005 and grant blocks from 4.2-4.3, my own S0 / lockInterviewForJob / lockInterviewOfProject / cancelJob / purge statements from 4.7.3 and 4.8.1, the released statements of the clone's server/db/job-store.js for the job rows; the designer's scripts were not run or copied. Design sha256 cd59708b... (M3IV-ui.md 48aed928..., decisions/0146 985696a1...) the same at the start (21:06:27Z) and at the end (21:21:32Z). Blocking findings of pass 1: (1) CLOSED - a copy of the clone's worker/log.js patched exactly as 4.9.1 says (EVENTS + result_invalid = 19, KEYS + rule, rule only from the 18 FINDING_RULES, result_invalid without rule refused) writes {level warn, event result_invalid, job_id, kind spec_draft, rule source} with keys ts, level, event, job_id, kind, rule (all in LOG_KEYS + rule of G31) and refuses the three G28 bad entries with a TypeError and nothing written; FINDING_RULES covers every rule of the walker of schemas.js (type, sign, length, value, range, unknown_key, missing_key, count, distinct, kind) and of 4.5.3 (size, form, duplicate_id, language, source, ref, total, render); the only other readers of the log lists in app/test are WLG-1/WLG-2 (G28) and kit.js LOG_KEYS (G31); demo.test.js LOG_KEYS is the server log. (2) CLOSED for the order itself - on Postgres 17 under sai_app with forced RLS: complete vs «Хватит» with a third connection holding the interview row (both seen waiting on a Lock in pg_stat_activity): design both 200, turn stored, interview done/user, one draft job; step-01 order 40P01. fail vs «Хватит»: design finish-first finish 200 / fail 409 lease_lost (job cancelled, 0 spend rows), fail-first both 200 (job requeued then cancelled); step-01 order 40P01. spend post vs «Хватит»: design both orders without deadlock; step-01 order 40P01. purge vs a complete holding its locks: design purge waits at its first project lock, then 0 rows of the organisation in the 8 tables; without the first lock 23503. 30 rounds of complete and «Хватит» started together (stagger 0-5 ms, 30 ms after each first lock): design 15 stored_then_ended + 15 cancelled_first, no 40P01, no other state; step-01 order 26 of 30 deadlocked (40P01). But the IVP-5 expectation for the spend post is wrong (new finding 2). (3) CLOSED - my own worst case in jsonb on Postgres 17 equals F23 exactly: interview_turn q15 213 073 (upper bound, all U+000B) / 212 718 (worst valid), spec_draft 225 062 / 224 682, all inserted into jobs; without the byte rule (answers a + 1 999 U+000B) 268 648 / 284 607 and all-U+000B 269 073 / 285 062, all refused 23514; my own escape check: 64 435 allowed signs, jsonb text = JSON.stringify for all, max 6 bytes per sign, only U+000B. (4) NOT CLOSED - B5 services/specs.js applyDraft reads the job with readDoneJob and B6 services/interview.js endInterview calls cancelJob, but both are added to job-store.js only in B7; a module of the clone importing either name exits 1 with SyntaxError «does not provide an export named», so the server graph does not load at B5 and B6 (finding 1). (5) CLOSED - C18 on Postgres 17 with my own complete and applyDraft from 4.8: spend 1.2 over the 1 USD cap answers {ok: true, budget: true}, job failed/budget, no after, replay 409, direct applyDraft writes nothing, 0 versions, stage interview (mutant M89 is masked, finding 3). (6) CLOSED - REQ-122 c8, c9, c12, c13, c14 and REQ-123 c8, c12, c13 carry «read by the gates (AP-190)» with the gate and the exact search; I found no other document-only part in the 15 + 14 criteria. Non-blocking 7-11 of pass 1: all taken (4.5.4 line rule; TX-15 strips {n} and «Sai»; F12 5 593 / 61 593 reproduced by my own envelope; О20 schema residual; RLS-3 at B2 in F29/G19/B2; F17 PGlite note, F27/IVP-6). Criterion -> test: every criterion of REQ-122 (1-15) and REQ-123 (1-14) has a row with a design element and named tests. Mutants: 15 applied by me (M85-M94, M35 and own O1, O3, O4, O6): 12 killed, 3 survive (M89 masked, O4 boundary, O6 harmless). Old tests after the replacement table: not run (rules of this PC); read and searched on the clone (RT-6 checks codes used ⊆ AUTH_CODES, so B3 does not turn it red; WLS/WLG providers give schema-valid results, so the loop check of B4 changes no existing worker test). FAIL on findings 1 (A.3 / B.6, sub-steps that do not load) and 2 (B.6 / C.8, a test expectation that contradicts 4.8 and the released spend route).",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "section 10 (B5, B6, B7; the sentence «Every module a sub-step adds is imported only by modules of the same or a later sub-step»), section 3 (row app/server/db/job-store.js: B7), 4.7.1 endInterview, 4.8 DRAFT_EFFECT/applyDraft, 4.7.3 job-store.js",
+        "text": "Finding 4 of pass 1 is not closed. applyDraft of services/specs.js is written in B5 and reads the job with readDoneJob; endInterview of services/interview.js is written in B6 and cancels the job with cancelJob; both functions are added to app/server/db/job-store.js only in B7. An ES module that imports a name its source does not export fails at link time: on my clone a module importing { readDoneJob } or { cancelJob } from server/db/job-store.js exits 1 with «SyntaxError: The requested module '../server/db/job-store.js' does not provide an export named ...» (control import of lockLease, insertJob: exit 0). routes/index.js imports routes/specs.js -> services/specs.js at B5 and routes/interview.js -> services/interview.js at B6, so the server does not load at B5 and B6 and every int test is red there, against the red lists of B5 and B6. Needed: an order in which the job-store functions a sub-step imports exist in that or an earlier sub-step (readDoneJob with B5, cancelJob with B6 or earlier, or applyDraft / the cancel moved to B7), and the red lists and the import-rule sentence made true for changed modules too."
+      },
+      {
+        "id": "2",
+        "severity": "Low",
+        "blocks": true,
+        "place": "section 7.1 c5 (IVP-5: «the same with `fail` (one spend entry) and with a spend post: finish 200, the other 409, the job `cancelled`, nothing booked»)",
+        "text": "For the spend post the expectation contradicts the design's own 4.8 («fail() and bookSpend() ... their answers do not change») and section 5 (after a 409 the worker posts its spend by the spend route): the released bookSpend reads the job by id, worker and epoch whatever its status (readLastEpoch), so a spend post after «Хватит» cancelled the job is booked. Measured on Postgres 17 with S0 + the released statements: finish first (spend waiting at S0 on a Lock), then spend post -> 200, booked 1, job cancelled; also after fail answered 409 the spend post of the same entry -> 200, booked 1. A test written by this row fails on a correct build, or pushes the developer to change a released answer. Also, `fail` and the spend post take no interview lock, so the «third connection holds the interview row» interleaving of IVP-5 cannot order them; the row does not say how those two cases are ordered. Needed: the IVP-5 expectations per order (finish first: fail 409 and nothing booked by it, a spend post 200 and booked on the cancelled job; fail or spend first: both 200, the job then cancelled) and the interleaving each case uses."
+      },
+      {
+        "id": "3",
+        "severity": "Low",
+        "blocks": false,
+        "place": "section 11 M89 («caught by SPC-11»), 7.2 c4 SPC-11",
+        "text": "M89 (`after` also returned on the budget end) is masked by applyDraft's own guard (C18): measured on Postgres 17, the mutant's T3 runs and writes nothing, and the HTTP answer {ok: true, budget: true}, the job failed/budget, 0 versions, stage interview, the replay 409 and the direct applyDraft are identical to the design. SPC-11 as described observes only these, so it cannot fail on M89. Needed: SPC-11 also calls complete of services/jobs.js directly and asserts the answer has no `after`, or the mutant table marks M89 as not observable over HTTP. (M90 is killed: the direct applyDraft on the failed job throws 23502.)"
+      },
+      {
+        "id": "4",
+        "severity": "Low",
+        "blocks": false,
+        "place": "section 7.1 c3 (IV-4, IVW-2), section 11 M92",
+        "text": "The exact answer byte limit is not pinned: with my own answerFinding of 4.5.6, a limit of 8 006 (own mutant O4) passes every listed case (a + 1 333 U+000B 8 001 and 2 000 x U+1F600 8 002 accepted, a + 1 334 U+000B 8 007 refused). The text aaa + 1 333 U+000B is 8 003 bytes; refused under the design and accepted under O4. The payload bound is not at risk (margins 49 071 and 37 082), but ANSWER_JSON_BYTES 8002 is a contract value. Needed: the 8 003-byte case in IVW-2 (and IV-4) as refused `bytes`."
+      }
+    ],
+    "self_check": [
+      {
+        "command": "sha256sum docs/design/M3IV-interview-spec.md docs/design/M3IV-ui.md decisions/0146-m3iv-code-design-conventions.md (21:06:27Z and 21:21:32Z)",
+        "output": "cd59708bf8db894f03730b8d242543037e02af31670bb7ae07b375d114169b56, 48aed928aad3b151f776c27964e62ca4891b177cc5ed1056e0e8b94583e0e084, 985696a14c7a2e62139c59fc5f9e909f219144214f537ac4cb3763b9d76117a6 both times"
+      },
+      {
+        "command": "git clone -q -c core.autocrlf=false -b base/M3IV-20261203-01 <the project> <scratch>/m3iv-01d2/clone; git log --oneline -1; cd app && npm ci (Node 22.23.4 first on PATH); npm install embedded-postgres@17.10.0-beta.17 pg in <scratch>/m3iv-01d2/epg (trial tool only)",
+        "output": "afa2fbb The owner's answers of 2026-12-03 ...; npm ci done; embedded-postgres windows-x64 17.10 installed in <scratch> only"
+      },
+      {
+        "command": "node <scratch>/m3iv-01d2/epg/t/lock-order.mjs 30 (own 0005 + grants of 4.2-4.3 over the clone's 0001-0004 and grants.sql; Postgres 17.10 hidden on 127.0.0.1 and a free high port; transactions as tx.js: set local role sai_app + set_config)",
+        "output": "A design {cWaits true, fWaits true, complete 200, finish 200, job done, turns 1, iv done/user/1, drafts 1}; A old {complete 200, finish 500 40P01, iv active, drafts 0}; B design finishFirst {fail waits, finish 200, fail 409 lease_lost, job cancelled, spend rows 0; spend post after: 200 booked 1 on the cancelled job}; B design failFirst {finish waits, both 200, job cancelled, spend 1}; B old {finish 500 40P01}; C design finishFirst {spend waits, finish 200, spend 200 booked 1 jobStatus cancelled}; C design spendFirst {both 200}; C old {finish 500 40P01}; D design {purge waits, both 200, org rows 0 in interviews, interview_turns, spec_versions, approvals, jobs, projects, idea_versions, spend_ledger}; D old {purge 500 23503}; E rounds design {stored_then_ended 15, cancelled_first 15}; old {40P01 26, cancelled_first 4}; O1 (S0 locks the job instead of the project) {40P01 15}; O3 (finish locks the interview before the project) {40P01 28}; O6 (S0, then the job, then the interview) {stored_then_ended 16, cancelled_first 14}; stop {pg_ctl 0, gone true, forced false}"
+      },
+      {
+        "command": "node <scratch>/m3iv-01d2/epg/t/payload.mjs (own payloads from 4.7.4 in jsonb on Postgres 17, inserted into jobs)",
+        "output": "answers: 2000 x U+1F600 8002, a+1333 VT 8001, aaa+1333 VT 8003, a+1334 VT 8007, a+1999 VT 11997, 2000 x я 4002; turn_q15 U 213073 ok margin 49071; draft_15 U 225062 ok margin 37082; turn_q15 W 212718 ok; draft_15 W 224682 ok; no rule W 268648 / 284607 23514; no rule U 269073 / 285062 23514; validatePayload(turn W) null; escape {checked 64435, differ 0, maxBytesPerSign 6, sixByteSigns [U+000B]}; envelope besides result 5593, completeLargest 61593; stop gone true"
+      },
+      {
+        "command": "node <scratch>/m3iv-01d2/epg/t/draft-cap.mjs (own complete and applyDraft of 4.8 / C18 on Postgres 17; mutants M89, M90)",
+        "output": "design {complete 200 {ok, budget}, after false, replay 409, direct applyDraft wrote false, job failed/budget, versions 0, stage interview, spend 1.200000}; M89 {after true, T3 wrote false, everything else identical}; M90 {direct applyDraft error 23502}; stop gone true"
+      },
+      {
+        "command": "node <scratch>/m3iv-01d2/clone/app/probe01d2/{control,b5-specs-imports,b6-interview-imports}.mjs",
+        "output": "control (lockLease, insertJob) exit 0; readDoneJob exit 1 SyntaxError: ... does not provide an export named 'readDoneJob'; cancelJob exit 1 SyntaxError: ... does not provide an export named 'cancelJob'"
+      },
+      {
+        "command": "MUT01D2=<none|M93|M35|M94|M91|M92|O4> node <scratch>/m3iv-01d2/clone/app/probe01d2/rules.mjs (log.js copy patched by 4.9.1; the loop step of 4.9.1; own answerFinding of 4.5.6)",
+        "output": "none: events 19, G28 bad [TypeError x3], good written with keys ts, level, event, job_id, kind, rule (all in LOG_KEYS + rule), WL-9 holds, IVW-2 cases hold, 8003 bytes refused; M93 G28 bad written -> killed; M35 complete called -> killed; M94 no line -> killed; M91, M92 a+1334 VT accepted -> killed; O4 (limit 8006) every listed case holds -> survives"
+      },
+      {
+        "command": "read on the clone: server/db/job-store.js, server/services/jobs.js (complete, fail, bookSpend), db/migrations/0004_jobs.sql, server/db/project-store.js purgeOrg and lockProject, server/db/tx.js, worker/log.js, test/unit/worker-logging.test.js, test/fixtures/worker/kit.js, test/int/demo.test.js LOG_KEYS, test/unit/route-table.test.js RT-6, test/pg/rls.test.js RLS-3; grep of locking statements in server/",
+        "output": "readLastEpoch has no status filter (spend after cancel is booked); the only row locks in server/ are those of 4.8.1 plus auth tables; RT-6 checks used codes ⊆ AUTH_CODES; the worker tests' providers give schema-valid results"
+      },
+      {
+        "command": "tasklist /FI \"IMAGENAME eq postgres.exe\" after every run",
+        "output": "no process"
+      },
+      {
+        "command": "cd tools && npm run -s traces; npm run -s handoffs-check (before filling this result)",
+        "output": "traces: файлов проверено 3430, следов 0, пропущено 95 (exit 0); handoffs-check: файлов проверено 1824, нарушений 0, исключений использовано 110 из 110 (exit 0)"
+      },
+      {
+        "command": "not run on this PC by its rules (decisions/0110, 0127, 0129)",
+        "output": "npm run check, node --test, the app/tools test scripts, e2e; the T3 replay race (F27 / IVP-6) was not repeated in this pass"
+      }
+    ],
+    "mutants": {
+      "applied": 15,
+      "killed": [
+        "M85 (A old, E old: 40P01)",
+        "M86 (B old: 40P01)",
+        "M87 (C old: 40P01)",
+        "M88 (D old: 23503)",
+        "M90 (direct applyDraft 23502)",
+        "M91",
+        "M92",
+        "M93",
+        "M94",
+        "M35",
+        "O1 own: S0 locks the job row",
+        "O3 own: finish locks the interview before the project"
+      ],
+      "survived": [
+        "M89 (masked by the applyDraft guard, finding 3)",
+        "O4 own: answer byte limit 8006 (finding 4)",
+        "O6 own: S0, then lockLease, then the interview - no deadlock in 30 rounds; harmless, the interview-before-job step is not needed for deadlock freedom once S0 is first"
+      ]
+    },
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "FAIL: findings 1 and 2 go back to CODE-DESIGNER (pass 3 of 3 follows); 3 and 4 are non-blocking. Pass-1 findings 1, 2 (order), 3, 5, 6 and the non-blocking 7-11 are closed."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "The Postgres 17 trials ran on embedded-postgres installed only in <scratch> (decisions/0146 Addition 2 I5), started hidden on 127.0.0.1 and a free high port (never 4780-4782 or 4790), stopped by pg_ctl and checked gone by its exact process id after each of the four runs; no postgres process remains. The probe files I added live only in my own clone in <scratch>."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

@@ -29,3 +29,24 @@ The recommendation is taken for every question, as written in the design:
 - **I4:** the file name of the write set (`docs/design/M3IV-ui.md`) stands; the code design's mention is corrected by DOC-UPDATER.
 - **I5:** the waiting line is announced once, not every second; the edit form has no «Отмена» — taken.
 - **I6:** the known differences from the sample (no office scene, no «Назад», no progress pips, no digit keys, no pictures on cards, a reduced bar) are shown to the owner on the side-by-side page before the release (G21).
+
+## Addition 2 — ORCH's answers to the rework of the design (step 01c), 2026-12-03
+
+- **О21 — the answer byte rule:** taken. A free-text answer's JSON text is at most 8 002 bytes (else 422 `bad_answer`, rule `bytes`), so the largest `interview_turn` and `spec_draft` payloads stay under the jobs limit of 262 144 bytes by construction (measured 213 073 and 225 062 in the design's trial).
+- **О22 — the lock order:** taken. Every path takes the project, then the interview, then the job: the released worker routes `complete`, `fail` and the spend post first take the job's project FOR KEY SHARE (statement S0), and `purgeOrg` first locks the organisation's projects. Their answers do not change. The parallel test runs on Postgres in CI.
+- **I3 — a lesson for the error journal:** a lock order was first checked only on PGlite, which runs transactions one after another and so cannot show a deadlock. DOC-UPDATER records it as an anti-pattern at step 10: a lock order or a race is shown on a real Postgres, never only on PGlite.
+- **I4 — REQ-123's description:** its envelope figures (8 035 and 8 008 bytes) are measured as 8 042 and 5 593; both requests still fit 65 536 bytes and no criterion changes. The figures are corrected by a micro-amendment of the description with the next requirements step; the build is not held for it.
+- **I5 — the trial-only Postgres:** the designer installed an embedded Postgres 17 package only inside its own scratch folder to measure the lock order; it is not a Sai dependency and nothing of it was left running (ORCH checked the process list). A trial on a real Postgres outside the project is allowed in the same way for the next steps.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-01b-code-design-validator.json` (findings 1-11) and `step-01c-code-designer.json` (issues I1-I5); decisions/0110, 0142, 0143.
+
+## Addition 3 — ORCH's answer to the gate pass 2 (step 01d), 2026-12-03
+
+- **A spend post that races «Хватит»:** money a model call really spent is always booked, also on a job that «Хватит» has just cancelled — the books must tell the truth about what was spent. So the released answer of the spend post (200, the entry booked) stays, as design 4.8 already says; the test row of IVP-5 expects that, not «409, nothing booked». `fail` on a cancelled job keeps its released 409. The row says how each of these two cases is ordered (which lock each path takes and waits on), since `fail` and the spend post take no interview lock.
+- **The other findings of 01d** (the job-store functions used in B5/B6 but built in B7; M89 hidden by `applyDraft`'s guard; the 8 002-byte answer limit not pinned by a refused case) are fixed by the designer as the validator describes; nothing else in the design changes.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-01d-code-design-validator.json` (findings 1-4); decisions/0142 (the spend rules), this decision's Addition 2.
