@@ -1,0 +1,70 @@
+{
+  "handoff_id": "step06f-M3CORE-20261130-01",
+  "run_id": "M3CORE-20261130-01",
+  "workflow_id": "WF-02",
+  "step": "06f",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGN-VALIDATOR",
+  "file": "handoffs/M3CORE-20261130-01/step-06f-test-design-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3CORE-20261130-01/step-06d-test-design-validator.json (pass 2: F1, the flaky WA-1 parallel-3 tests; your diagnosis in <scratch>/../m3core-06d)",
+      "handoffs/M3CORE-20261130-01/step-06e-test-designer.json (the fix, its deviation I1, its proof runs in <scratch>/../m3core-06e)",
+      "decisions/0144, the bullets after Addition 8",
+      "git diff 477cbeb..5df3d22 -- tools/test",
+      "GitHub ci/m3core-4 (snapshot 6934c3344a1401c7e988a919d0a056c9d8302a53 of 5df3d22; read it with gh if finished)"
+    ],
+    "base_tag": "base/M3CORE-20261130-01",
+    "rework_of": "handoffs/M3CORE-20261130-01/step-06d-test-design-validator.json",
+    "write_set": [
+      "handoffs/M3CORE-20261130-01/step-06f-test-design-validator.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 5b, TEST-DESIGN-VALIDATOR pass 3 — the LAST (a FAIL stops the run and goes to the owner); narrow: on a fresh clone of 5df3d22 with your stand-in and linux preload, confirm the four WA-1 parallel-3 tests are no longer flaky (at least 40 runs of each alone and one series under CPU load, 0 red), that the deviation (waiting for the first PROJECT_PAUSED, signal only if still waiting) keeps what the tests assert (no assertion loosened; M64 and V-E8 and two mutants of your own in that code still red), and that nothing else changed. Start probes hidden, stop every trial by its Windows pid (not the MSYS pid), leave nothing running. PASS or FAIL. result.status COMPLETED. Be economical. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T16:06:56Z",
+  "started_at": "2026-12-03T16:06:57Z",
+  "completed_at": "2026-12-03T16:22:21Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Pass 3 (last, narrow) on a fresh clone of 5df3d22 (git clone -c core.autocrlf=false, no node_modules needed) with the stand-in (linux preload, node:test replaced), Node 22. (1) The four WA-1 parallel-3 «a no first at its k-th call» tests: 45 runs of EACH alone (each run its own process, the four series going at the same time on this PC): three-task false 0 red of 45 (test 3597-10563 ms), three-task throw 0 of 45 (3648-10511 ms), retry false 0 of 45 (3176-8463 ms), retry throw 0 of 45 (3210-8409 ms); 180 runs, 0 red (pass 2 saw 3-4 red in 100 on the old code). One full series of the file under three CPU burners (3 busy loops of 150 s started before the run): 37 of 37 pass, 64 s. (2) The deviation keeps what the tests assert: git diff 477cbeb..5df3d22 of tools/test is only team-worker-api.test.js (+13 -1), pure addition of the poll loop (settle(run, 50), bound 20 s, while the run waits and the journal has no PROJECT_PAUSED) and the changed condition of the signal (early instead of first); every assertion is untouched: test( 28 and assert. 165 in both revisions; r.first === waiting is still asserted in the held branch (pausesHeld === 1), so the «run() not settled after 1 500 ms» criterion stays; the not-held branch still asserts done and 0 pauses; callsAfter 0, no rejection, no RUN_STARTED or TASK_RETRY after the mark are unchanged. The loop can only end early on a settled run (done branch) or on a pause in the journal (held branch); a run that never settles and never pauses within 20 s is still signalled and then fails the done assertion, so a real hang is red, not hidden. (3) Mutants in a temporary copy of the clone (each alone, the whole file run, restored after; git diff and status hash before and after e3b0c44298fc1c14 = same): M64 (tick loop tests only view.stopping) KILLED 33/37, the four tests; V-E8 (PROJECT_PAUSED of the gate whatever the status) KILLED 35/37, the two retry tests; own O1 (held guard removed in authorize, the host is asked again) KILLED 28/37, 9 red incl. all four; own O2 (a throw of the host passes the gate) KILLED 32/37, 5 red incl. the two throw tests; own O3 (held never set) KILLED 28/37, 9 red incl. all four. 5 of 5 killed, no hang (each file finished in 49-63 s). (4) Nothing else changed: the whole diff 477cbeb..5df3d22 is that test file, decisions/0144 (two bullets) and the handoffs 06d, 06e; no code under tools/src or app; the number of tools tests stays 2369 (no test added or removed). (5) Not touched by this change: Q8, Q10, Q11, R3 (a timing fix inside four existing tests). Coverage table of the requirement and all earlier items stand as in passes 1 and 2 (06b, 06d); the only open finding of 06d (F1) is closed.",
+    "findings": [
+      {
+        "id": "N1",
+        "severity": "Info",
+        "place": "ci/m3core-4 (snapshot 6934c3344a1401c7e988a919d0a056c9d8302a53 of 5df3d22), job check",
+        "what": "At the time of this check the app job had finished green (success, 10 min 23 s) and the check job (the tools run) was still in progress (6 min 27 s), so its record could not be read.",
+        "fix": "ORCH reads the finished check job with gh run view before the release; the verdict here rests on my own runs, not on it."
+      }
+    ],
+    "self_check": [
+      "Rules of this PC kept: no npm run check, no node --test, no tools test scripts, no e2e, no git write in the repository; the stand-in runs only in <scratch>/m3core-06f (clone and mut are fresh clones of 5df3d22).",
+      "git -C clone log: 5df3d22; the test file of the clone equals git show 5df3d22:tools/test/team-worker-api.test.js (diff: same).",
+      "Smoke: one run of the three-task false test alone: ok (2541 ms).",
+      "Stress, 4 series at once: STRESS three-task false 45 runs 0 red; three-task throw 45 runs 0 red; retry false 45 runs 0 red; retry throw 45 runs 0 red.",
+      "Series under load: burn team-worker-api: # harness tests 37 pass 37 fail 0 ms 64404 (3 burners of 150 s).",
+      "Counts: git show 477cbeb vs 5df3d22 of the test file: test( 28 and 28, assert. 165 and 165.",
+      "Mutants: M64 KILLED 33/37, V-E8 KILLED 35/37, O1 KILLED 28/37, O2 KILLED 32/37, O3 KILLED 28/37; tree e3b0c44298fc1c14 before and after (same).",
+      "git diff 477cbeb..5df3d22 --name-only: decisions/0144-m3core-code-design-conventions.md, the handoffs 06d and 06e, tools/test/team-worker-api.test.js.",
+      "Processes: all stress runs, burners and fakes ended by themselves; the harness reap recorded 18 fakes and found none left; at the end no node process of mine is running (the node and claude processes listed on the PC started before this step, none mine).",
+      "Working tree of the repository: only this handoff file changed (git status short)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "ci/m3core-4 check job was in progress when this step ended (see N1); the app job is green. Read the check job before the release."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

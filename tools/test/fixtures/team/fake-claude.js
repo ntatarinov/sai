@@ -15,7 +15,23 @@
 // The log is $HOME/fake-claude/log.jsonl: {event:"start", n, pid, ppid, t, argv,
 // cwd, env_names}, {event:"child", n, pid}, {event:"end", n, t, code}; the whole
 // stdin of run n is $HOME/fake-claude/stdin-<n>.bin.
+//
+// REQ-125 (design M3CORE, section 4.11), two more keys of the plan:
+//   "record_env": [name, ...]  the "start" and "version" entries get env_sha256:
+//                              { name: sha256 of its value } for the names that are
+//                              set; a value itself is never written (Q7).
+//   "version": { stdout?, bytes?, stderr?, stderr_bytes?, exit?, hang? }
+//                              the answer to a call whose first argument is
+//                              --version. Such a call logs {event:"version", pid, t,
+//                              argv, cwd, env_names} (never "start": the numbering of
+//                              the runs stays), reads no stdin and writes, in this
+//                              fixed order: `stdout` as it is on stdout, then `bytes`
+//                              times "x" on stdout, then `stderr` as it is on stderr,
+//                              then `stderr_bytes` times "x" on stderr; then it hangs
+//                              (`hang`) or exits with `exit` (0 by default). Without
+//                              the key it prints nothing.
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -108,8 +124,59 @@ function readStdin() {
   });
 }
 
+// The sha256 of the values of the names the plan asks for (record_env), set ones only.
+function envHashes(plan) {
+  const names = Array.isArray(plan.record_env) ? plan.record_env : [];
+  const out = {};
+  for (const name of names) {
+    const value = process.env[name];
+    if (typeof value === "string") {
+      out[name] = crypto.createHash("sha256").update(value).digest("hex");
+    }
+  }
+  return out;
+}
+
+// The answer to --version (design M3CORE, section 4.11), in its fixed order.
+function answerVersion(plan) {
+  log({
+    event: "version",
+    pid: process.pid,
+    t: Date.now(),
+    argv: process.argv.slice(2),
+    cwd: process.cwd(),
+    env_names: Object.keys(process.env).sort(),
+    ...(Array.isArray(plan.record_env) ? { env_sha256: envHashes(plan) } : {}),
+  });
+  const v = plan.version ?? {};
+  if (typeof v.stdout === "string") process.stdout.write(v.stdout);
+  if (Number.isInteger(v.bytes)) process.stdout.write("x".repeat(v.bytes));
+  if (typeof v.stderr === "string") process.stderr.write(v.stderr);
+  if (Number.isInteger(v.stderr_bytes)) {
+    process.stderr.write("x".repeat(v.stderr_bytes));
+  }
+  if (v.hang === true) {
+    setInterval(() => {}, 1000);
+    return;
+  }
+  process.exitCode = Number.isInteger(v.exit) ? v.exit : 0;
+}
+
 async function main() {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // Read before the log line only for the two keys of REQ-125 (a plan that does
+  // not parse gives none of them here); the step of the run is taken from the
+  // plan read after stdin, as before.
+  let early;
+  try {
+    early = readJson(path.join(dir, "plan.json"), {}) ?? {};
+  } catch {
+    early = {};
+  }
+  if (process.argv[2] === "--version") {
+    answerVersion(early);
+    return;
+  }
   const n = runNumber();
   log({
     event: "start",
@@ -120,6 +187,9 @@ async function main() {
     argv: process.argv.slice(2),
     cwd: process.cwd(),
     env_names: Object.keys(process.env).sort(),
+    ...(Array.isArray(early.record_env)
+      ? { env_sha256: envHashes(early) }
+      : {}),
   });
   process.on("exit", (code) => {
     log({ event: "end", n, t: Date.now(), code });

@@ -186,6 +186,9 @@ export const ENGINE_MESSAGES = Object.freeze({
   E_CHANNEL_TIMEOUT_GONE: "Проект завершил работу. Повторите команду",
   E_CHANNEL_UNCONFIRMED:
     "Сообщение передано, но подтверждение не пришло вовремя; проверьте журнал проекта: npm run team -- events {id}",
+  // REQ-125 CORE-7 (design M3CORE, section 4.8): onEvent of the host threw (the
+  // engine stops), or the host called command() inside onEvent (refused).
+  E_HOST: "Программа, которая ведёт проект, нарушила порядок работы с ядром",
 });
 
 const ENGINE_PARAMS = Object.freeze({

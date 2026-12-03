@@ -174,6 +174,10 @@ export function defaultContext(writer, task) {
 // of the next run, asked at every point the ceiling is taken (by default
 // maxBudgetFor). The cause of TASK_INTERRUPTED on a cancel is the reason of the
 // abort of opts.signal ("stop" or "cancel"; any other reason is "cancel").
+// REQ-125 CORE-7 (design M3CORE, section 4.9.1): mayStart() — the gate of the
+// host, asked before each RUN_STARTED and before TASK_RETRY; an answer that is
+// not true interrupts the task. Whatever the caller, an aborted signal writes no
+// RUN_STARTED and no TASK_RETRY.
 export async function runTask(writer, taskId, opts = {}) {
   const config = opts.config;
   const signal = opts.signal ?? new AbortController().signal;
@@ -186,6 +190,8 @@ export async function runTask(writer, taskId, opts = {}) {
   // The cause of TASK_INTERRUPTED is the reason of the abort of the signal: the
   // engine aborts a stop with "stop" (section 12.3); any other abort is "cancel".
   const cancelCause = () => cancelCauseOf(signal);
+  const mayStart =
+    typeof opts.mayStart === "function" ? opts.mayStart : () => true;
   if (!Array.isArray(startFrom)) {
     throw new TeamError(
       "E_INTERNAL",
@@ -326,6 +332,16 @@ export async function runTask(writer, taskId, opts = {}) {
       request.attempt = n;
       request.project.spent_usd = writer.state.spent_usd;
       request.limits.max_budget_usd = maxBudget;
+      // (b) the gate, then (c) the stop: the last steps before RUN_STARTED.
+      if (mayStart() !== true || signal.aborted) {
+        interrupt();
+        return finish(
+          "interrupted",
+          null,
+          executorError("E_TASK_CANCELLED"),
+          null,
+        );
+      }
       runId = writer.nextRunId();
       request.run_id = runId;
       writer.append({
@@ -466,6 +482,17 @@ export async function runTask(writer, taskId, opts = {}) {
             "failed",
             result.outcome,
             executorError("E_TASK_FAILED", FAIL_DETAIL.budget),
+            run,
+          );
+        }
+        // (a) the gate, then (a') the stop: the last steps before TASK_RETRY, so
+        // the journal never announces a retry that does not come.
+        if (mayStart() !== true || signal.aborted) {
+          interrupt();
+          return finish(
+            "interrupted",
+            result.outcome,
+            executorError("E_TASK_CANCELLED"),
             run,
           );
         }
@@ -642,6 +669,21 @@ export async function runTask(writer, taskId, opts = {}) {
       err.details?.reason === "secret";
 
     const planned = [];
+    // REQ-125 CORE-4 (design M3CORE, section 4.4.5): under the software profile
+    // the product stays in work/site/; the only file a run may name is its
+    // report, checked before any read, scan or removal.
+    if (
+      result.executor === "claude-cli" &&
+      config?.roleProfile === "software" &&
+      !(
+        result.files.length === 0 ||
+        (result.files.length === 1 &&
+          result.files[0].path === `REPORT-${taskId}.md` &&
+          result.files[0].kind === "result")
+      )
+    ) {
+      return fileRefusal();
+    }
     if (result.executor === "claude-cli") {
       // Step 1: every path and every file is checked, and scanned for a secret,
       // before the first write. One full pass, no early return: every file with a

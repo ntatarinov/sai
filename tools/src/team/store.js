@@ -163,6 +163,7 @@ class Writer {
   #broken = false;
   #closed = false;
   #ticket;
+  #observe;
 
   constructor({
     id,
@@ -174,6 +175,7 @@ class Writer {
     notices,
     scenario,
     ticket,
+    observe,
   }) {
     this.id = id;
     this.state = state;
@@ -187,6 +189,7 @@ class Writer {
     this.#clock = clock;
     this.#bytes = bytes;
     this.#ticket = ticket;
+    this.#observe = typeof observe === "function" ? observe : null;
     INTERNAL_APPEND.set(this, (input) => this.#append(input, true));
     INTERNAL_BATCH.set(this, (inputs) => this.#appendBatch(inputs));
     INTERNAL_BREAK.set(this, () => {
@@ -236,6 +239,10 @@ class Writer {
     let ts = new Date(nowMs).toISOString();
     if (base.source === "ENGINE") {
       if (has(input, "ts")) throw eventError("ts");
+      // CORE-1 (REQ-125, ISS-0065): the time of an event of the engine never
+      // steps back — max(clock, time of the event it follows). И11 still refuses
+      // an earlier ENGINE line in a journal read back (reducer.js).
+      if (nowMs < Date.parse(state.last_ts)) ts = state.last_ts;
     } else if (input.ts !== undefined) {
       if (!isCanonicalTs(input.ts)) throw eventError("ts");
       if (Date.parse(input.ts) > nowMs) {
@@ -274,7 +281,20 @@ class Writer {
       throw err instanceof TeamError ? err : fromOsError(err, "write");
     }
     this.state = prepared.next;
+    this.#notify(prepared.event);
     return prepared.event;
+  }
+
+  // REQ-125 CORE-7 (design M3CORE, section 4.8): the observer of the writer sees
+  // each committed line once, after it is on disk and the state is updated, in
+  // seq order. It owns its failures: a throw is ignored here.
+  #notify(event) {
+    if (this.#observe === null) return;
+    try {
+      this.#observe(event);
+    } catch {
+      // The observer handles its own failures (the engine stops itself).
+    }
   }
 
   #append(input, internal) {
@@ -307,6 +327,7 @@ class Writer {
       throw err instanceof TeamError ? err : fromOsError(err, "write");
     }
     this.state = state;
+    for (const p of prepared) this.#notify(p.event);
     return prepared.map((p) => p.event);
   }
 
@@ -710,6 +731,7 @@ export function openWriter(id, opts = {}) {
       notices,
       scenario: scenario && journal.state.scenario_file !== null,
       ticket,
+      observe: opts.observe,
     });
     recover(writer, journal, eventsFile, stalePid, notices);
     return writer;
