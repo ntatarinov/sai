@@ -1,0 +1,251 @@
+{
+  "handoff_id": "step01e-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "01e",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGNER",
+  "file": "handoffs/M3IV-20261203-01/step-01e-code-designer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3IV-20261203-01/step-01d-code-design-validator.json (FAIL, pass 2 of 3: findings 1-4 with the measurements; probes in <scratch>/../m3iv-01d2, read only)",
+      "docs/design/M3IV-interview-spec.md (yours: sections 3, 7.1, 10 and the mutant list are touched)",
+      "decisions/0146 with Additions 1-3 (Addition 3: the spend post racing «Хватит» is booked, 200; fail keeps 409)",
+      "app/server/db/job-store.js, app/server/services/jobs.js (bookSpend, fail, complete) at the base tag"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "rework_of": "handoffs/M3IV-20261203-01/step-01d-code-design-validator.json",
+    "write_set": [
+      "docs/design/M3IV-interview-spec.md",
+      "handoffs/M3IV-20261203-01/step-01e-code-designer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "none"
+    ],
+    "orch_check": {
+      "at": "2026-12-03T21:41:18Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: design sha256 83803a91, 1309 lines; job-store additions now in B5 (lines 152, 1063, 1109) before callers; table 10.1 present; no postgres process left on the PC; the last gate pass 3 follows"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 1 narrow rework, CODE-DESIGNER, run M3IV-20261203-01. The next gate pass is the LAST (3 of 3): fix exactly these and nothing else. (1) Sub-step order: readDoneJob and cancelJob (and any other job-store or other function a B-step calls) must exist in the same or an earlier sub-step than their first caller; move them (e.g. job-store additions that B5/B6 need into B5 or earlier) and re-derive EVERY sub-step's import list mechanically: for each B-step list every import of every file it creates or changes and the sub-step that creates that export; recompute the red lists. Prove it on your sketch: for each B-step, a stub tree of the design's exports loads (node --check is not enough: actually import the modules with the named imports, as the validator did). (2) The IVP-5 row: the spend post racing «Хватит» answers 200 and its entry is booked on the cancelled job (decisions/0146 Addition 3); fail answers 409; say exactly which lock each of fail and the spend post takes and waits on, and how the test orders each case without an interview lock; measure it on your real Postgres 17 outside the project. (3) M89: name a test that can kill it (a direct call of complete in services/jobs.js asserting no after on the budget end), or replace the mutant. (4) Pin the 8 002-byte answer limit: add the refused case aaa + 1 333 × U+000B (8 003 bytes) and the accepted 8 002-byte case to IV-4/IVW-2, so a limit of 8 006 is caught; add that mutant. List every changed line range in your result. No implementation code. traces 0; handoffs-check 0. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T21:23:39Z",
+  "started_at": "2026-12-03T21:23:40Z",
+  "completed_at": "2026-12-03T21:41:18Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Narrow rework 01e of docs/design/M3IV-interview-spec.md by the four findings of step 01d and decisions/0146 Addition 3, nothing else changed. (1) Sub-step order: the four job-store.js additions (S0 lockJobProject, cancelJob, readDoneJob, the lockLease fields) move to B5, before their first callers (readDoneJob B5, cancelJob B6, S0 B7); the one builder of the spec_draft payload, draftPayload, is named in services/specs.js (B5), so endInterview of B6 imports it and nothing imports forward; the new table 10.1 lists, for every file each sub-step creates or changes, every import it gains with the sub-step of that export (135 named imports, 0 from a later sub-step), generated from the same data that the sketch proves; the red lists recomputed (B5 gains job-store.js, which no test names; B7 loses it; no other list moves). Proof F30: a stub tree of table 10.1 on a copy of the clone's app/ loads after every sub-step B1-B9 by real import (pages by vm link), and the 01c order fails at B5 and B6 with the validator's SyntaxError. (2) IVP-5: fail and the spend post take S0 (project for key share) then wait on the job row; «Хватит» takes project for update, interview, then waits on the job row at cancelJob; each case is ordered by a third connection holding the JOB row and the start order; finish first: fail 409 nothing booked (its entry posted after that: 200 booked 1), spend post 200 booked 1 on the cancelled job; fail/spend first: both 200, then cancelled. Measured on Postgres 17.10 with the released fail/bookSpend after S0, 10 of 10 rounds each; M86/M87 deadlock 10 of 10 in the same order (F31). (3) SPC-11 gains a direct call of complete asserting the answer deep-equals {ok: true, budget: true}; M89 killed by it (F32). (4) IV-4 and IVW-2 gain aaa + 1 333 U+000B (8 003 bytes, refused bytes) and aa + 1 333 U+000B (8 002 bytes, accepted); mutant M95 (limit 8 006) added; mutants 95 (F33).",
+    "changes": [
+      {
+        "fix": "1",
+        "section": "header",
+        "lines": "14-19",
+        "text": "rework 01e note"
+      },
+      {
+        "fix": "1-4",
+        "section": "1 Checked facts",
+        "lines": "100-110",
+        "text": "the 01e measurement paragraph and facts F30 (sub-steps load), F31 (fail and spend post against «Хватит» on Postgres 17), F32 (M89 by the direct call), F33 (answer bytes at the edge)"
+      },
+      {
+        "fix": "1",
+        "section": "3 Files",
+        "lines": "152",
+        "text": "job-store.js row: sub-step B7 -> B5, with its first callers"
+      },
+      {
+        "fix": "1",
+        "section": "3 Files",
+        "lines": "157",
+        "text": "services/specs.js row names draftPayload"
+      },
+      {
+        "fix": "1",
+        "section": "3 order paragraph",
+        "lines": "173-175",
+        "text": "B5 includes the job-store additions; points to table 10.1"
+      },
+      {
+        "fix": "1",
+        "section": "4.7.1 endInterview",
+        "lines": "572-573",
+        "text": "the draft payload comes from draftPayload of services/specs.js (B5)"
+      },
+      {
+        "fix": "1",
+        "section": "4.7.2 signatures",
+        "lines": "590",
+        "text": "draftPayload(q, {orgId, projectId, interviewId}): Promise<SpecDraftPayload>"
+      },
+      {
+        "fix": "1",
+        "section": "4.7.2 runDraftRetry, draftPayload",
+        "lines": "608-613",
+        "text": "runDraftRetry enqueues with draftPayload; new bullet draftPayload (the one builder, 4.5.7)"
+      },
+      {
+        "fix": "1",
+        "section": "4.7.3 job-store.js",
+        "lines": "631",
+        "text": "(changed, all in B5)"
+      },
+      {
+        "fix": "2",
+        "section": "5 Failure paths, finish at the same moment",
+        "lines": "913",
+        "text": "a spend post always answers 200 and books, also on the cancelled job (Addition 3, F31) - one clause, so the row agrees with IVP-5 (AP-035)"
+      },
+      {
+        "fix": "4",
+        "section": "7.1 c3",
+        "lines": "950",
+        "text": "IV-4: aaa + 1 333 U+000B (8 003) refused bytes, then its twin aa + 1 333 U+000B (8 002) accepted; IVW-2: aa + 1 333 (8 002) accepted, aaa + 1 333 (8 003) refused, byte counts literal"
+      },
+      {
+        "fix": "2",
+        "section": "7.1 c5 IVP-5",
+        "lines": "952",
+        "text": "fail and spend post: the lock each takes and waits on, the job-row holder and the start order for each case, finish-first and fail/spend-first expectations (spend post 200 booked on the cancelled job; fail 409, its entry posted after it 200 booked 1)"
+      },
+      {
+        "fix": "3",
+        "section": "7.2 c4 SPC-11",
+        "lines": "971",
+        "text": "direct call of complete of services/jobs.js inside withWorker with JOB_EFFECTS on the retry job over the cap: answer deep-equals {ok: true, budget: true}, no after"
+      },
+      {
+        "fix": "1",
+        "section": "10 B5, B6, B7 rows",
+        "lines": "1063-1065",
+        "text": "job-store.js in B5 with its first callers and its empty red contribution; B6 names cancelJob and draftPayload of B5; B7 without job-store.js"
+      },
+      {
+        "fix": "1",
+        "section": "10 import rule",
+        "lines": "1069-1075",
+        "text": "the rule holds for new and changed modules; finding 1 of 01d named; the proof F30"
+      },
+      {
+        "fix": "1",
+        "section": "10.1 (new) and 11 header",
+        "lines": "1080-1133",
+        "text": "table 10.1: every file of every sub-step, its new imports with the sub-step of each export, its new exports; header 94 -> 95"
+      },
+      {
+        "fix": "3",
+        "section": "11 M89",
+        "lines": "1225",
+        "text": "caught by SPC-11's direct call of complete (masked over HTTP, C18)"
+      },
+      {
+        "fix": "4",
+        "section": "11 M95 (new)",
+        "lines": "1231",
+        "text": "answer byte limit 8 006 -> IV-4, IVW-2 (aaa + 1 333 U+000B accepted)"
+      },
+      {
+        "fix": "1-4",
+        "section": "14 sketch",
+        "lines": "1294-1301",
+        "text": "the 01e scripts"
+      },
+      {
+        "fix": "4",
+        "section": "15 counts",
+        "lines": "1308",
+        "text": "mutants 95"
+      }
+    ],
+    "self_check": [
+      {
+        "command": "sha256sum docs/design/M3IV-interview-spec.md (2026-12-03T21:35:37Z, before the first edit)",
+        "output": "cd59708bf8db894f03730b8d242543037e02af31670bb7ae07b375d114169b56 (the hash step 01d recorded)"
+      },
+      {
+        "command": "python -I <scratch>/m3iv-01e/rev/reverse.py docs/design/M3IV-interview-spec.md <scratch>/m3iv-01e/rev/before.md (undoes every 01e edit); diff before.md docs/design/M3IV-interview-spec.md | grep '^[0-9]'",
+        "output": "rebuilt sha256 cd59708bf8db894f03730b8d242543037e02af31670bb7ae07b375d114169b56 = the 01d hash, so the diff is exact: 13a14,19; 93a100,110; 135c152; 140c157; 156,157c173,175; 554,555c572,573; 571a590; 589,590c608,613; 608c631; 890c913; 927c950; 929c952; 948c971; 1040,1042c1063,1065; 1046,1048c1069,1075; 1053c1080,1133; 1145c1225; 1150a1231; 1212a1294,1301; 1219c1308"
+      },
+      {
+        "command": "git clone -q -c core.autocrlf=false -b base/M3IV-20261203-01 <the project> <scratch>/m3iv-01e/clone; git log --oneline -1; cd app && npm ci (Node 22.23.4 first on PATH)",
+        "output": "afa2fbb The owner's answers of 2026-12-03 ...; added 110 packages; git status of the clone clean"
+      },
+      {
+        "command": "node <scratch>/m3iv-01e/subloads.mjs design (stub tree of table 10.1 on a copy of the clone's app/, node_modules by a junction; after each sub-step a fresh process imports every created or changed file and server/app.js, server/routes/index.js, worker/loop.js, worker/log.js, worker/providers/registry.js; public/js pages by vm.SourceTextModule link)",
+        "output": "B1 exit 0 loaded 14 failed []; B2 15 []; B3 19 []; B4 22 []; B5 28 []; B6 30 []; B7 34 []; B8 34 []; B9 40 []; imports per step B1 9, B4 8, B5 44, B6 35, B7 12, B9 27 (135); imports naming a later sub-step: 0; the copy removed, the clone's node_modules kept"
+      },
+      {
+        "command": "node <scratch>/m3iv-01e/subloads.mjs 01c (control: readDoneJob and cancelJob added to job-store.js in B7, as rework 01c had it)",
+        "output": "B1-B4 0 failed; B5 failed: services/specs.js, routes/specs.js, routes/index.js, server/app.js «SyntaxError: The requested module '../db/job-store.js' does not provide an export named 'readDoneJob'»; B6 the same plus services/interview.js, routes/interview.js; B7-B9 0 failed"
+      },
+      {
+        "command": "node --experimental-vm-modules loader.mjs on a two-page control tree (good.js imports A, bad.js imports B of a module that exports only A)",
+        "output": "good.js linked; bad.js «SyntaxError: The requested module '../../shared/a.js' does not provide an export named 'B'» (the page link check catches a missing name)"
+      },
+      {
+        "command": "node <scratch>/m3iv-01e/redgrep.mjs (for every file of every sub-step, the files of app/test and tools/test of the clone that name it)",
+        "output": "B5 server/db/job-store.js: - (no test names it); grep -rn 'lockLease|readLastEpoch|cancelJob|readDoneJob|lockJobProject' test server worker: only server/services/jobs.js lines 18, 20, 301, 453; every other file keeps the hits behind the existing red lists (routes/index.js -> RT/TP/IS/CS/PM lists; schemas.js, log.js, loop.js, providers -> the B4 list; texts.js; project-store.js; errors.js)"
+      },
+      {
+        "command": "node <scratch>/m3iv-01e/ivp5.mjs 10 (Postgres 17.10, binaries of the 01c trial tool read-only, own data folder, 127.0.0.1 port 20657, the app over createPgAdapter max 10; released fail/bookSpend of services/jobs.js after the design's S0 in withWorker; «Хватит» of 4.7.1 in withTenant; a third connection holds the job row for update; pg_locks + pg_blocking_pids)",
+        "output": "finish first, then fail: waits [cancelJob WAITS ON the holder; S0 WAITS ON the cancelJob transaction]; x10 finish 200 {cancelled 1, draft}, fail 409 lease_lost, the spend post of e:fail after it 200 {booked 1}, end job cancelled, iv done/user, drafts 1, spend [e:fail]. finish first, then the spend post: same waits; x10 finish 200, spend 200 {booked 1}, job cancelled, spend [e:spend]. fail first: waits [lockLease WAITS ON the holder; lockProject WAITS ON the fail transaction]; x10 fail 200 {requeued true, budget false}, finish 200, job cancelled (error_category network), iv done/user, drafts 1, spend [e:fail]. spend post first: waits [readLastEpoch WAITS ON the holder; lockProject WAITS ON the spend transaction]; x10 spend 200 {booked 1}, finish 200, job cancelled, spend [e:spend]. M86 (fail without S0) first: 6 x finish 500 40P01 + 4 x fail 500 40P01. M87 (spend without S0) first: 7 x spend 500 40P01 + 3 x finish 500 40P01. stopped {pid 51268, pgCtl 0, aliveAfterPgCtl false}"
+      },
+      {
+        "command": "node <scratch>/m3iv-01e/m89.mjs (PGlite, the clone's 0001-0004; released complete of a spec_draft job of cap 1 USD, spend 1.2 USD, worker mode api; design = after only for a done job, M89 = after also on the budget end; SPC-11's assert.deepEqual(answer, {ok: true, budget: true}))",
+        "output": "design: keys ok, budget; job failed/budget; spend 1.200000; SPC-11 pass. M89: keys ok, budget, after; job failed/budget; spend 1.200000; SPC-11 FAIL (killed)"
+      },
+      {
+        "command": "node <scratch>/m3iv-01e/bytes.mjs (JSON bytes and the 4.5.6 finding order with the clone's forbiddenSign, limits 8002 / 8006 (M95) / 12002 (M92))",
+        "output": "a+1333 VT 1334 cp 8001 accepted/accepted/accepted; aa+1333 VT 1335 cp 8002 accepted/accepted/accepted; aaa+1333 VT 1336 cp 8003 bytes/accepted/accepted; a+1334 VT 1335 cp 8007 bytes/bytes/accepted; 2000 x U+1F600 2000 cp 8002 accepted/accepted/accepted"
+      },
+      {
+        "command": "tasklist /FI \"IMAGENAME eq postgres.exe\" (after each Postgres run and at the end)",
+        "output": "no process"
+      },
+      {
+        "command": "grep -c $'\\r' docs/design/M3IV-interview-spec.md; grep -n 'Users|greve|AppData|C:/|D:/' docs/design/M3IV-interview-spec.md",
+        "output": "0; no line"
+      },
+      {
+        "command": "cd tools && npm run -s traces; npm run -s handoffs-check (before filling this result)",
+        "output": "traces: файлов проверено 3431, следов 0, пропущено 95 (exit 0); handoffs-check: файлов проверено 1825, нарушений 0, исключений использовано 110 из 110 (exit 0)"
+      },
+      {
+        "command": "not run on this PC by its rules (decisions/0110, 0127, 0129)",
+        "output": "npm run check, node --test, the app/tools test scripts, e2e"
+      }
+    ],
+    "prototype": "<scratch>/m3iv-01e/ (outside the project): clone/ (fresh clone of the tag, npm ci in app/); pg17.mjs (the 01c starter with an own data folder pgdata/; the binaries of the 01c trial tool used read-only); db/ (0001-0005 and grants of the 01c sketch, copied); plan.mjs (table 10.1 as data) and print-table.mjs (prints it into the design); subloads.mjs + loader.mjs -> subloads-design.json, subloads-01c.json (F30); ivp5.mjs -> ivp5-out.json (F31); m89.mjs (F32); bytes.mjs (F33); redgrep.mjs (red lists); rev/reverse.py (the exact before-version for the line ranges). No Sai file outside the write set was written.",
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Fix 1 also names draftPayload in services/specs.js (B5): runDraftRetry (B5) and endInterview (B6) both build the spec_draft payload, and the design did not say where the builder lives; left open, a builder in services/interview.js would make specs.js (B5) import a later sub-step. This is the «any other function a B-step calls» part of the task, not a new design choice."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "Fix 2 touched one clause of the section 5 row «Finish at the same moment …» so it agrees with the new IVP-5 expectations (AP-035); its other words and 4.8.1 already matched decisions/0146 Addition 3. F25 (step 01c) stays true: it measured fail, not the spend post."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "The Postgres 17 trial bound 127.0.0.1 on a free high port (never 4780-4782 or 4790), started hidden, stopped by pg_ctl with its exact process id checked gone; no postgres process remains. The stub trees were built on copies inside <scratch> and removed after each run; the clone's node_modules was checked kept. The sketch cannot run the real routes or tests (no implementation code); IVP-5, SPC-11, IV-4 and IVW-2 are written at step 5 and run on CI."
+      }
+    ],
+    "artifacts_out": [
+      "docs/design/M3IV-interview-spec.md"
+    ]
+  }
+}
