@@ -1,11 +1,13 @@
 // Result files of a project (design REQ-009, sections 6.6 and 6.7): publishing a
 // file in files/ (a temporary .partial-<name> and linkSync, which never replaces an
 // existing name) and reading a text file from the work folder of the executor
-// without following links.
+// without following links. REQ-125 item 5: the site files of the test executor
+// under work/site/ (design M3CORE, section 4.5).
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { TeamError, eventError, fromOsError } from "./errors.js";
+import { isPlainObject } from "./common.js";
+import { TeamError, eventError, executorError, fromOsError } from "./errors.js";
 import { LIMITS, checkResultName, checkWorkPath } from "./schema.js";
 
 const PARTIAL_PREFIX = ".partial-";
@@ -213,5 +215,131 @@ export function readWorkFile(workDir, relPath) {
     return decoder.decode(buf);
   } catch {
     throw workFileError("not text");
+  }
+}
+
+// ---- the site of a build (REQ-125 item 5, design M3CORE, section 4.5) -------------
+
+const SITE_DIR = "site";
+const SITE_FILES_MAX = 50;
+const SITE_CONTENT_BYTES_MAX = 1024 * 1024;
+const SITE_TEMP_PREFIX = ".sai-site-";
+const SITE_DIR_MODE = 0o700;
+const SITE_FILE_MODE = 0o600;
+
+// A path inside site/: the rules of a path in work/ for "site/<path>" (at most 7
+// parts inside site/, each of PATTERNS.name), and no part starts with "-".
+export function checkSitePath(sitePath) {
+  return (
+    typeof sitePath === "string" &&
+    checkWorkPath(`${SITE_DIR}/${sitePath}`).ok &&
+    sitePath.split("/").every((part) => !part.startsWith("-"))
+  );
+}
+
+// The one place of the rules of a list of site files: 1-50 entries, each exactly
+// { path, content } with a good path and at most 1 MiB of UTF-8; no two paths
+// equal, and no path a folder of another, both ignoring letter case.
+export function checkSiteList(files) {
+  if (!Array.isArray(files)) return false;
+  if (files.length < 1 || files.length > SITE_FILES_MAX) return false;
+  const lower = [];
+  for (const file of files) {
+    if (!isPlainObject(file)) return false;
+    const keys = Object.keys(file);
+    if (keys.length !== 2 || !keys.includes("path")) return false;
+    if (!keys.includes("content")) return false;
+    if (!checkSitePath(file.path)) return false;
+    if (
+      typeof file.content !== "string" ||
+      Buffer.byteLength(file.content, "utf8") > SITE_CONTENT_BYTES_MAX
+    ) {
+      return false;
+    }
+    lower.push(file.path.toLowerCase());
+  }
+  if (new Set(lower).size !== lower.length) return false;
+  for (const a of lower) {
+    if (lower.some((b) => b.startsWith(`${a}/`))) return false;
+  }
+  return true;
+}
+
+function siteDirError() {
+  return executorError("E_WORK_DIR");
+}
+
+// The entry at p: null when missing; a link or an unreadable entry is refused.
+function siteEntry(p) {
+  try {
+    const st = lstatOrNull(p);
+    if (st !== null && st.isSymbolicLink()) throw siteDirError();
+    return st;
+  } catch (err) {
+    if (err instanceof TeamError) throw err;
+    throw siteDirError();
+  }
+}
+
+function keepMode(p, st, mode) {
+  if ((st.mode & 0o777) !== mode) fs.chmodSync(p, mode);
+}
+
+// Writes the site files of a run into work/site/ (0700 folders, 0600 files). It
+// relies on no check of its caller: 0. the list itself, before any access;
+// 1. every link or entry of a wrong kind on the way is refused before the first
+// write (E_WORK_DIR); 2. each file through a new temporary name in its folder
+// ("wx" refuses an existing name or link) and a rename, which replaces the name
+// itself. Each file is all or nothing; the set is not (a failure fails the run).
+export function writeSiteFiles(workDir, files) {
+  if (!checkSiteList(files)) throw workFileError("site");
+  const work = siteEntry(workDir);
+  if (work === null || !work.isDirectory()) throw siteDirError();
+  const siteDir = path.join(workDir, SITE_DIR);
+  for (const file of files) {
+    const parts = file.path.split("/");
+    let current = siteDir;
+    for (let i = -1; i < parts.length; i += 1) {
+      if (i >= 0) current = path.join(current, parts[i]);
+      const st = siteEntry(current);
+      if (st === null) break;
+      const last = i === parts.length - 1;
+      if (last ? !st.isFile() : !st.isDirectory()) throw siteDirError();
+    }
+  }
+  for (const file of files) {
+    const parts = file.path.split("/");
+    let folder = siteDir;
+    for (let i = -1; i < parts.length - 1; i += 1) {
+      if (i >= 0) folder = path.join(folder, parts[i]);
+      const st = siteEntry(folder);
+      if (st !== null && !st.isDirectory()) throw siteDirError();
+      if (st !== null) continue;
+      try {
+        fs.mkdirSync(folder, { mode: SITE_DIR_MODE });
+        keepMode(folder, fs.lstatSync(folder), SITE_DIR_MODE);
+      } catch (err) {
+        throw fromOsError(err, "write");
+      }
+    }
+    const temp = path.join(
+      folder,
+      `${SITE_TEMP_PREFIX}${crypto.randomBytes(8).toString("hex")}`,
+    );
+    let created = false;
+    try {
+      fs.writeFileSync(temp, Buffer.from(file.content, "utf8"), {
+        flag: "wx",
+        mode: SITE_FILE_MODE,
+        flush: true,
+      });
+      created = true;
+      keepMode(temp, fs.lstatSync(temp), SITE_FILE_MODE);
+      fs.renameSync(temp, path.join(folder, parts[parts.length - 1]));
+      created = false;
+    } catch (err) {
+      if (created) unlinkQuietly(temp);
+      throw fromOsError(err, "write");
+    }
   }
 }

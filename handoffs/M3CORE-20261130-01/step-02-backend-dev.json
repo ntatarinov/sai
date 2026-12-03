@@ -1,0 +1,317 @@
+{
+  "handoff_id": "step02-M3CORE-20261130-01",
+  "run_id": "M3CORE-20261130-01",
+  "workflow_id": "WF-02",
+  "step": "02",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3CORE-20261130-01/step-02-backend-dev.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3CORE-team-core.md (commit 5cdcf14; THE design, passed at pass 3: build exactly it — its file list, interfaces, failure paths, sub-steps B1-B10)",
+      "decisions/0144 with Additions 1-3 (Addition 3: four Low points for the build: the outside stop right after run(), the throw at a recovery event, a resume while held refused, the CHAT in the closed list)",
+      "docs/requirements.yaml REQ-125 (and REQ-009, REQ-010, REQ-013 as micro-amended)",
+      "the sketches in <scratch>/../m3core-01e/sk and <scratch>/../m3core-01f (read them as trials, not as the code to copy blindly)",
+      "tools/src/team/** and tools/test/** at HEAD; docs/workflows/WF-02-development.md step 2; .claude/agents/backend-dev.md"
+    ],
+    "base_tag": "base/M3CORE-20261130-01",
+    "write_set": [
+      "every file under tools/src/team/** the design's file list names, and tools/README.md (the software tools table, placed as sub-step B9 says)",
+      "handoffs/M3CORE-20261130-01/step-02-backend-dev.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "WF-02 step 2, BACKEND-DEV, run M3CORE-20261130-01: build the team core changes of REQ-125 exactly as docs/design/M3CORE-team-core.md says, in the order of its sub-steps B1-B10, including the four Low points of decisions/0144 Addition 3. With the new variables unset the business behaviour stays byte for byte as today. No test file (TEST-DESIGNER writes them next): name per sub-step the existing tests you expect red and why (a red test not in the design's table is a stop: report it). Prove what you can on a fresh clone in <scratch> with a linux platform preload: re-run the design's probes and the validators' probes (every-event stop loops, the opening, parallel 3 with a no, the version bound and hang, the lock instance, the site writer, the software profile) against your real code, and the business byte-for-byte comparison. Never run npm run check or the tools test scripts in the repository; never start the real claude CLI; stop any trial longer than 5 minutes by its exact process id. prettier and eslint over tools/ from the clone. traces 0, handoffs-check 0, LF. In result: files, per sub-step what was done and proved, expected red tests, must_be_proved_on_github, divergences. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T11:31:35Z",
+  "started_at": "2026-12-03T11:31:36Z",
+  "completed_at": "2026-12-03T12:22:37Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "REQ-125 built exactly as docs/design/M3CORE-team-core.md (pass 3) says, sub-steps B1-B9 in order, plus the four Low points of decisions/0144 Addition 3 (the run() resolver made before open(), so an outside requestStop right after run() settles; no PROJECT_STARTED/RESUMED after a throw at a recovery event; a resume while held refused with E_ENGINE_STOPPING; nothing inserted between a PROJECT_WAITING and its CHAT). 16 files changed and one new file, all in the write set (tools/src/team/** of the design's file list and tools/README.md). B10 (fixtures under tools/test/) is outside the write set and was NOT written (issue I1). No test file touched. Proved on fresh clones in <scratch> with the Linux/POSIX/process-group preload of the validator: every probe of the design and of the validator re-run against the real code (36 kk stop-loop series, about 1 900 runs: wrong 0 except the known harness artifact scr.json k 68; the opening probes r/o/w/x; parallel 3 with a no z/z2; the version bound and hang; the lock instance; the site writer; the software profile), 24 of my own mutants all killed, and a business byte-for-byte comparison base vs build (pure outputs, engine runs with the fake and with scripted, run-task): 0 differences. prettier and eslint clean; traces 0; handoffs-check 0; LF.",
+    "changes": [
+      {
+        "sub_step": "B1",
+        "file": "tools/src/team/config.js",
+        "what": "readConfig gains roleProfile, bare, auth, model, claudeVersion after the seven old fields (12 keys); SAI_TEAM_ANTHROPIC_API_KEY only checked (1-1 024 of [\\x21-\\x7e]), never stored; bare + subscription refused naming SAI_TEAM_AUTH; order of checks as 4.2",
+        "design": "4.2"
+      },
+      {
+        "sub_step": "B1",
+        "file": "tools/src/team/executors/claude-cli.js",
+        "what": "buildArgs: --bare / --model right after -p; BARE_ENV; buildChildEnv(env, config = null, { credential = true }) adds BARE_ENV under bare and ANTHROPIC_API_KEY from SAI_TEAM_ANTHROPIC_API_KEY under api-key (read at the spawn, E_CONFIG if missing); private startProcess is the one cp.spawn / shell: false",
+        "design": "4.3"
+      },
+      {
+        "sub_step": "B2",
+        "file": "tools/src/team/executors/claude-cli.js",
+        "what": "checkConditions (today's check without checkBudget; under software a role without an entry of the profile is E_CONFIG SAI_TEAM_ROLE_PROFILE); check = checkConditions + checkBudget; VERSION_TIMEOUT_MS 5 000, VERSION_OUTPUT_MAX 4 096; checkVersion: conditions first, one --version in work/ without credential, group stopped at once when stdout+stderr cross the bound, strict UTF-8 first word equal to the pin, every failure E_CONFIG SAI_TEAM_CLAUDE_VERSION",
+        "design": "4.6, 4.4.3"
+      },
+      {
+        "sub_step": "B2",
+        "file": "tools/src/team/engine/engine.js",
+        "what": "open(): after the first preflight and before openRetrying, executor.checkVersion(probeOf(state), { env, config, spawn }) when the pin is set",
+        "design": "4.6"
+      },
+      {
+        "sub_step": "B2",
+        "file": "tools/src/team/cli.js",
+        "what": "run-task: checkPinnedVersion after readConfig and before openPlainWriter (readProject, getExecutor, checkVersion with { project: { executor, budget_usd }, limits: { work_dir } })",
+        "design": "4.6"
+      },
+      {
+        "sub_step": "B3",
+        "file": "tools/src/team/store.js",
+        "what": "Writer#prepare: an ENGINE event gets state.last_ts when the clock is earlier (CORE-1); USER/AGENT and И11 unchanged",
+        "design": "4.1"
+      },
+      {
+        "sub_step": "B4",
+        "file": "tools/src/team/lock.js",
+        "what": "instanceId() (16 random bytes hex, lazy, memory only); lock body { pid, since, [holder,] instance, host }; holdsLive(pid, dir, instance): this pid + another 32-lowercase-hex instance = stale, any other shape = absent; readLockOwner replaces readLockPid; the owner = pid AND instance in assertLockHeld, releaseLock and the rename check",
+        "design": "4.7"
+      },
+      {
+        "sub_step": "B5",
+        "file": "tools/src/team/store.js",
+        "what": "openWriter option observe: called once per committed line (#commit and each event of #appendBatch, recovery included), after disk and state; its throw is ignored by the writer",
+        "design": "4.8"
+      },
+      {
+        "sub_step": "B5",
+        "file": "tools/src/team/errors.js",
+        "what": "ENGINE_MESSAGES.E_HOST «Программа, которая ведёт проект, нарушила порядок работы с ядром»",
+        "design": "4.8 (О15)"
+      },
+      {
+        "sub_step": "B5",
+        "file": "tools/src/team/engine/engine.js",
+        "what": "options validated (E_INTERNAL engine options); observer with structuredClone, host broken once (TeamError passes, else E_HOST), rejected thenable handled; authorize() (only true; held; one PROJECT_PAUSED while live; never asked again; a thenable answer gets a rejection handler); tick asks it before nextActions and the loop tests view.stopping || held; runOpts.mayStart; the four runSingle callers check authorize() and the abort right before the call; requestStop marks stop.opening only inside onEvent before opened; open() skips PROJECT_STARTED/resume after such a stop and throws a fatal set at a recovery event or after its own writes; command() inside onEvent rejected E_HOST; resume while held refused E_ENGINE_STOPPING; run() makes its resolver before open()",
+        "design": "4.8, 4.9; 0144 Addition 3 points 1-4"
+      },
+      {
+        "sub_step": "B5",
+        "file": "tools/src/team/runner.js",
+        "what": "runTask: mayStart (default () => true); before each RUN_STARTED (b) then (c) signal.aborted; before TASK_RETRY (a) then (a′) signal.aborted; each → interrupt() and finish(interrupted)",
+        "design": "4.9.1, 4.8"
+      },
+      {
+        "sub_step": "B6",
+        "file": "tools/src/team/role-internal.js",
+        "what": "SOFTWARE_ROLE_CODES, SPEC_DATA_RULE (the design's sentence), SOFTWARE_ROLE_INTERNAL (pm and reviewer Read,Glob,Grep; designer and developer Read,Write,Edit,Glob,Grep; Russian prompts ending with SPEC_DATA_RULE); ROLE_INTERNAL untouched",
+        "design": "4.4.1, 4.4.2"
+      },
+      {
+        "sub_step": "B6",
+        "file": "tools/src/team/executor.js",
+        "what": "internalFor(role, config); toolsForRole/allowedToolsForRole take the tools from it; buildPrompt(request, config = null) with the software rules (REPORT-<id>.md line only with a task, SPEC_DATA_RULE); business bytes unchanged",
+        "design": "4.4.3"
+      },
+      {
+        "sub_step": "B6",
+        "file": "tools/src/team/executors/claude-cli.js + executors/scripted.js",
+        "what": "--append-system-prompt from internalFor(...).prompt; buildPrompt(request, config) in run() and in record_input",
+        "design": "4.4.3"
+      },
+      {
+        "sub_step": "B6",
+        "file": "tools/src/team/engine/plan.js",
+        "what": "SOFTWARE_PLAN_TASKS_MAX 8; validatePlan(answer, state, profile): critical → schema tasks.<i>.critical, > 8 → too_many_plan(8), roles of the four; too_many_plan(max = LIMITS.PLAN_TASKS_MAX); catalogText(codes = ROLE_CODES); planNote(..., profile) with «Не больше 8 задач.», «critical всегда false.», the four roles",
+        "design": "4.4.4"
+      },
+      {
+        "sub_step": "B6",
+        "file": "tools/src/team/engine/review.js",
+        "what": "SITE_RULE (the design's sentence); reviewContext/goalContext/reassignNote take profile; profileRoles(profile)",
+        "design": "4.4.6"
+      },
+      {
+        "sub_step": "B6",
+        "file": "tools/src/team/engine/schedule.js",
+        "what": "nextActions uses parallel 1 under software",
+        "design": "4.4.7"
+      },
+      {
+        "sub_step": "B6",
+        "file": "tools/src/team/engine/engine.js",
+        "what": "profile() passed to validatePlan, planNote, reviewContext, goalContext, reassignNote; reassignRun accepts only roles of the profile",
+        "design": "4.4.4, 4.4.6"
+      },
+      {
+        "sub_step": "B6",
+        "file": "tools/src/team/runner.js",
+        "what": "acceptResult (claude-cli, software): zero files, or exactly one REPORT-<task>.md of kind result, checked before any read, scan or removal; anything else fileRefusal (TASK_FAILED result_file, no retry)",
+        "design": "4.4.5"
+      },
+      {
+        "sub_step": "B7",
+        "file": "tools/src/team/files.js",
+        "what": "checkSitePath (work-path rules for site/<path>, no part starting with -), checkSiteList (1-50 plain { path, content }, ≤ 1 MiB UTF-8, no duplicates and no folder prefix ignoring case), writeSiteFiles (phase 0 list → E_WORK_FILE reason site; phase 1 every link/kind before any write → E_WORK_DIR; phase 2 mkdir 0700, .sai-site-<16 hex> wx 0600 flush + rename, modes read back and fixed, OS error → E_DISK, temp removed)",
+        "design": "4.5"
+      },
+      {
+        "sub_step": "B7",
+        "file": "tools/src/team/executors/scripted.js",
+        "what": "result key site checked by checkSiteList in parseScenario; check() refuses any site unless roleProfile software; run() calls writeSiteFiles once after an ok, schema-valid, unique-names answer and an unaborted signal; the only import of ../files.js is { checkSiteList, writeSiteFiles }",
+        "design": "4.5"
+      },
+      {
+        "sub_step": "B8",
+        "file": "tools/src/team/index.js (new)",
+        "what": "re-exports only: createProject, readEvents, readProject, createEngine, ROLES, publicRole, FAIL_DETAIL, PHRASES, findSecrets, maskSecrets",
+        "design": "4.10"
+      },
+      {
+        "sub_step": "B9",
+        "file": "tools/README.md",
+        "what": "core: the lock instance/host paragraph and «### The time of events»; executors: the six build settings, --bare/--model moved out of the never-passed list into «only with SAI_TEAM_BARE=1 / SAI_TEAM_MODEL», the child environment line, the scripted site files, «### Tools of the roles under SAI_TEAM_ROLE_PROFILE=software» after «No role has Bash» with role codes in the first column; engine: one run at a time under software, «### A host process» (barrel, onEvent, isAuthorized)",
+        "design": "B9, criterion 14"
+      }
+    ],
+    "self_check": [
+      "Fresh clones in <scratch> (git clone -c core.autocrlf=false): c (HEAD 5cdcf14 + this work, npm ci), base (tag base/M3CORE-20261130-01), m (HEAD + this work, for mutants); the files of tools/src/team and tools/README.md in c are equal to the repository (diff -r: SAME). Node 22.23.4; preload = the validator's pre.mjs (Linux for the guard, pid as group, POSIX modes); the fake = the validator's sketch fake-claude.js (with --version, record_env) copied into the clones only.",
+      "cd <scratch>/c/tools && npx prettier --check src/team README.md → All matched files use Prettier code style!; npx eslint --max-warnings 0 src/team → exit 0. grep -c CR → no CR (LF).",
+      "Business byte-for-byte (bb.mjs, mine): pure outputs (buildArgs, buildPrompt with and without config, tools/allowedTools, buildChildEnv with 1 and 2 args, for 10 roles × 4 configs; catalogText, planNote, validatePlan of 5 answers, PLAN_DETAIL, SAVED_AS_RULE), engine + fake parallel 1 and 3 (journal without ts/project, argv, env names, stdin sha256 of every start), engine + scripted sc/scf/scr/sc6, run-task + fake: base vs build → differences 0; base vs base and build vs build → 0 (deterministic).",
+      "B1: p4 (config) — 12 keys; every refusal E_CONFIG naming the variable, key never in a message; model 100 taken, 101 refused. p8 (argv/env with the fake) — unset: argv -p --output-format…, no --bare; bare+api-key: --bare once at 1, key sha256 equal, four constants 1 with the parent at 0, no SAI_TEAM_*; subscription with a parent key: no key; model: -p --model claude-sonnet-5-5 (Windows adds SYSTEMROOT etc., OS names).",
+      "B2: p7 engine — match: 1 version call, order v s s s, cwd = work = first task cwd, no key in its env; 2.1.4/empty/exit 1/too big/missing bin → E_CONFIG, 0 task calls, journal equal; hang → E_CONFIG at 5 016 ms. p7 run-task — match exit 0, 2.1.4 exit 2 one line E_CONFIG, journal equal, pin unset 0 version calls. p2 ver2 — pin+5 000 stdout/stderr refused, 4 096 runs, 4 097 refused on both streams. q ver — the same bounds, also over both streams, oversize-then-hang 52 ms. q vertime (request with project) — both streams «stopped at the bound (< 2 s)». v — 54/49 ms, version process gone 300 ms after; plain hang 5 008 ms, gone. t/g — stale lock + mismatch: E_CONFIG, journal equal, lock still planted.",
+      "B3: p1 — back 1/100/5000 ms: ts == T, seq 3,4,5; clock past T: clock; USER −2000 accepted, −2001 E_TIME journal equal; ENGINE own ts E_EVENT; reduce ENGINE −1 ms E_TIME И11. p2 (engine, clock back every fifth reading): done, 53 events, 10 steps back, unhandled [].",
+      "B4: p3 — keys pid,since,holder,instance,host / pid,since,instance,host, host = os.hostname(); this pid + other instance → opened with 1 LOCK_STALE_REMOVED; own instance / no instance / other live pid → E_PROJECT_BUSY; lockHolder keys pid,alive,holder; a child has another instance. p2 lock5 — assertLockHeld E_LOCK_LOST journal equal; releaseLock leaves the other lock; rename swap A→B → E_PROJECT_BUSY, lock is B's, journal equal; own lock written and removed. q lock — 31-hex, upper-case, number instance count as absent (E_PROJECT_BUSY), other 32-hex → opened (О13).",
+      "B5: p5 — (a) 52/52 events passed = journal, no seq 1; (b) resume 55/55, recovery events first; (c) stop 15/15; (d) throw → E_HOST, 0 RUN_STARTED after; with the fake: throw at the 1st work RUN_STARTED → 1 start; signal at the 2nd → 3 starts for 4 RUN_STARTED; n−1 counter holds. p6 — false/throw: one PROJECT_PAUSED (USER, {}), 0 RUN_STARTED after, tail …PROJECT_PAUSED, RUN_FINISHED, BUDGET_SPENT, TASK_INTERRUPTED (no TASK_RETRY), 20 ticks add 0. p2 stop1 — stop/signal at TASK_STARTED → only TASK_INTERRUPTED + PROJECT_STOPPED/PAUSED; gate stop at calls 1-9 → 0 RUN_STARTED after. p2 ask6 — 0 calls after the first no, 1 pause. p2 host9 / q host — command() inside onEvent E_HOST at 52/52 events, 0 CHAT; from a timer → CHAT. k2 stop/signal sc.json 3: wrong 0. r start/resume stop/signal/throw, o, w A-D: wrong 0 (no PROJECT_STARTED/RESUMED/RUN_STARTED after the mark, lock gone, settled < 60 ms). x — outside stop/signal right after run(): settles (paused/stopped), unhandled [] (base: NOT SETTLED ×4, «finish is not a function» ×4). y — held, resume through command() → E_ENGINE_STOPPING, nothing written. z 3 5 / z 1 5 — waiting held → paused, no E_PROJECT_STATE; z2 sc.json 3 (24 calls), scf.json 3 false and throw (25), sc6.json 3 (42): wrong 0.",
+      "B5 stop loops (kk.mjs, the validator's strictest probe, each series ≤ 290 s): sc.json p1, sc.json p3, scf.json p1, scf.json p3, scr.json p1, sc6.json p3 × throw/stop/signal/astop/ano/athrow = 36 series, all exit 0, wrong 0, except scr.json p1 stop and signal k 68 = the harness's own outside PROJECT_PAUSED of a waiting project (the artifact the validator named in F32).",
+      "B6: sp.mjs (mine) — tools under software: pm/reviewer Read,Glob,Grep, designer/developer Read,Write,Edit,Glob,Grep, six others null; business tools = role.internal; plan: 8 of the four ok, 9 → too_many «В плане больше 8 задач», critical → schema tasks.1.critical, each of the six roles → unknown_role (business: all ok); planNote 4 catalogue lines + the two sentences; buildPrompt software holds SPEC_DATA_RULE, REPORT-t-0003.md, site/; plan prompt without a REPORT line; business prompt = base; check lawyer under software → E_CONFIG SAI_TEAM_ROLE_PROFILE. Engine + fake under software: (1) parallel 3 → done, 8 starts, max 1 run in flight, no --disallowedTools with SAI_TEAM_WEB_DOMAINS set, SPEC_DATA_RULE in every --append-system-prompt and every stdin, files/ = the three reports, site/ kept and never shrinks; (2) naming site/index.html → TASK_FAILED result_file, files/ empty, site intact; (3) another task's report → result_file; (4) business-role plan → PLAN_REJECTED unknown_role ×2, no task; (5) three independent tasks, parallel 3 → max 1 in flight.",
+      "B7: p10 — business with site → E_SCENARIO, 1 event, listing equal; software → done, site css/site.css, index.html, js/app.js bytes equal; ../x, /x, a/../b, ., empty, NUL, backslash, 8 parts, 300 chars, 51 files → E_SCENARIO, listing equal; work/site and work/site/css junctions → refused, outside folder unchanged. p2 site7 — 15 bad lists → E_WORK_FILE, tree equal, good list written. q site — dash rule, 50/51, 1 MiB, entry shapes, A + a/b.html false, A/x + a/y true. Counting (design g.mjs): base 5 places, build 6 (files.js twice), every hit fs.writeFileSync(; scripted forbidden lines 0; cp.spawn 1, shell: 1, child_process only in claude-cli.js; engine writers only channel.js.",
+      "B8: p9 — names exactly the ten; each strictly equal to its module's export; a child with a missing SAI_TEAM_HOME imports it: exit 0, folder still missing. grep -rn runStructured tools/src → nothing.",
+      "Mutants (mutb.mjs, mine, one at a time on clone m, tree hash 08633a705ada311d before and after = restored): M64 (tick test held off), M70 (resolver after open), M71 (opening event after an onEvent stop), N1 (opening mark without inObserve), N3 (no fatal check after openRetrying), M65 (onEvent called after its throw), M52 (no check (c)), M67 (no (a′)), M39 (no gate (a)), M57 (asked again after a no), M58 (command inside onEvent), HELD (resume while held taken), M59/M60/M61 (pid only in assertLockHeld/releaseLock/rename check), M36 (instance ignored), M62 (phase 0 off), M63 (dash allowed), M69 (case-sensitive prefix), M68 (bound only marks, no stop), M1 (CORE-1 clamp off), M24 (parallel not forced), M33 (site under business) — 23 KILLED by the probes named; M29 (software result rule off) was reported SURVIVED by a too narrow pattern of my runner, but its output shows it killed: files/ t-0001-1-index.html and index.html removed from site/ (clean: files/ empty, site intact, TASK_FAILED result_file).",
+      "Secrets (Q7): grep of the diff and of index.js for the known key prefixes, PEM headers and password/token/secret/api-key names → only variable names, no value.",
+      "cd tools && npm run -s traces → «traces: файлов проверено 3383, следов 0, пропущено 95», exit 0; npm run -s handoffs-check → «файлов проверено 1794, нарушений 0», exit 0 (run before filling this result; re-run after it, see the final report)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "text": "Design section 3 and B10 put tools/test/fixtures/team/ (fake-claude.js: --version, record_env, the fixed order stdout→bytes→stderr_bytes→hang; scenario-site*.json; the fixtures README rows) in this build, but the handoff's write_set is tools/src/team/** and tools/README.md only, and the task says «No test file». B10 was NOT written. The probes used the validator's sketch fake (with --version and record_env) and a plan stream with independent tasks, both only inside the <scratch> clones. ORCH: give B10 to TEST-DESIGNER (the design already says «TEST-DESIGNER may extend») or widen this write set; without it BA-1/BA-3 and SP-9 cannot run."
+      },
+      {
+        "id": "I2",
+        "kind": "EXPECTED_RED",
+        "text": "B3 — tools/test/team-journal.test.js TM-09 (305-352, «an event of the engine one millisecond earlier than the previous one is refused»): CORE-1 now writes it with the last event's time (design 4.1, row G1). New expected: no E_TIME, ts = last ts; an ENGINE event with its own ts still E_EVENT; И11 tested on reduce(). TM-10 (USER/AGENT, team-journal 356-418) stays green (no other E_TIME assertion in tools/test: grep -ln E_TIME → team-journal.test.js only)."
+      },
+      {
+        "id": "I3",
+        "kind": "EXPECTED_RED",
+        "text": "B4 — tools/test/team-core-r13.test.js TM-71 first test (327-355; asserts at 335 and 348: keys exactly pid,since,holder / pid,since): the lock body now has instance and host (design 4.7, row G2). New expected: pid, since, holder, instance, host / pid, since, instance, host."
+      },
+      {
+        "id": "I4",
+        "kind": "EXPECTED_RED",
+        "text": "B7 — the site writer is a sixth write place (files.js twice; design 4.5, rows G3a-G3c): tools/test/exec-scripted-source.test.js EX-51 «the places of the code that write files are exactly the four of the core and the channel» (235-254: 5 → 6, files.js twice); tools/test/team-state.test.js TM-04 (151-184: same list + files.js once more, each hit still fs.writeFileSync( — measured true); tools/test/team-engine-truth.test.js EN-72 (173-199: core places files.js, files.js, lock.js, store.js, store.js; the engine part unchanged — measured: engine writers only channel.js). EX-51 «scripted.js has no call that writes» stays green (forbidden lines 0, measured); G3a′ holds (one import { checkSiteList, writeSiteFiles }, one writeSiteFiles( call)."
+      },
+      {
+        "id": "I5",
+        "kind": "NOTE",
+        "text": "No other red test is expected: B1, B2, B5, B6, B8, B9 change nothing with the variables and options unset (business byte-for-byte comparison: 0 differences; pin unset → no readProject/version call at all in run-task and no await in the engine). EX-37 kept: «--bare» still in the executors section, «--output-format stream-json» still a substring, the business tool rows found first (the software table has role codes in backticks), no prompt quoted; EX-06 (no demo word, no scenario-named file), EX-13 (1 cp.spawn, 1 shell:), EN-53/EN-39/EX-34 (no network module; engine writers only channel.js), TM-49/TM-44 (only node: and relative imports; barrel uses export … from) checked by reading and by the counting probe. Not run here: the whole check (decisions/0110, 0129) — RELEASE needs the GitHub run."
+      },
+      {
+        "id": "I6",
+        "kind": "DIVERGENCE",
+        "text": "Small choices inside the design, named so the reviewers can judge: (a) checkConditions refuses a role without an entry only under roleProfile software and only when the request has a role (run-task's version request has none) — the design states it for software; gating it keeps check() byte for byte under business even for a request whose role has no internal entry; (b) the engine calls checkVersion only when config.claudeVersion is a string and run-task returns before readProject when the pin is unset — so «unset» adds no await and no read (the design says checkVersion returns at once when unset; same outcome, no extra step); (c) checkVersion builds the child env from io.env ?? process.env, like run() (design text: io.env; both callers pass env); (d) the written site file's mode is read back with lstat of the temporary name before the rename (design: «fstat of the written file»; writeFileSync gives no fd); a folder's mode is fixed only right after its own mkdir (existing folders are not chmod-ed); (e) hostOption accepts only undefined as «absent» (null is refused with E_INTERNAL); (f) an isAuthorized or onEvent that returns a promise gets a rejection handler (no unhandled rejection; a rejected onEvent promise breaks the host as a throw does); (g) review.js exports a small profileRoles(profile) used by the engine's reassignment check; (h) the README also rewrites the child-environment line (the parent's ANTHROPIC_API_KEY never passes; api-key passes SAI_TEAM_ANTHROPIC_API_KEY) which section 12 listed as outdated, because it would be false after this build."
+      },
+      {
+        "id": "I7",
+        "kind": "NOTE",
+        "text": "Base value (AP-071) of decisions/0144 Addition 3 point 1, measured now on the base clone with x.mjs: outside requestStop(signal|stop) right after run(), start and resume, no options → NOT SETTLED ×4 and uncaughtException «finish is not a function» ×4; on this build: paused/stopped, unhandled []. A defect of main that this release closes (DOC-UPDATER records it, per Addition 3)."
+      },
+      {
+        "id": "I8",
+        "kind": "NOTE",
+        "text": "The validator's q.mjs vertime called checkVersion without request.project; with this build's checkConditions-first rule that threw a TypeError before any process (st undefined). Re-run with { project: { executor: 'claude-cli', budget_usd: 5 } }: both streams refused at the bound (< 2 s); the same bound is also proved through the engine (p2 ver2, v.mjs 54/49 ms). TEST-DESIGNER's BA-3 must pass a project in a direct checkVersion call."
+      }
+    ],
+    "expected_red_tests": [
+      {
+        "sub_step": "B1",
+        "tests": []
+      },
+      {
+        "sub_step": "B2",
+        "tests": []
+      },
+      {
+        "sub_step": "B3",
+        "tests": [
+          "tools/test/team-journal.test.js TM-09 (G1)"
+        ]
+      },
+      {
+        "sub_step": "B4",
+        "tests": [
+          "tools/test/team-core-r13.test.js TM-71 first test (G2)"
+        ]
+      },
+      {
+        "sub_step": "B5",
+        "tests": []
+      },
+      {
+        "sub_step": "B6",
+        "tests": []
+      },
+      {
+        "sub_step": "B7",
+        "tests": [
+          "tools/test/exec-scripted-source.test.js EX-51 places (G3a)",
+          "tools/test/team-state.test.js TM-04 (G3b)",
+          "tools/test/team-engine-truth.test.js EN-72 (G3c)"
+        ]
+      },
+      {
+        "sub_step": "B8",
+        "tests": []
+      },
+      {
+        "sub_step": "B9",
+        "tests": []
+      },
+      {
+        "sub_step": "B10",
+        "tests": [],
+        "note": "not built (I1)"
+      }
+    ],
+    "must_be_proved_on_github": [
+      "the whole cd tools && npm run check on Ubuntu (check.yml) with exactly the five expected reds of I2-I4 until TEST-DESIGNER's rows G1-G3c, then 0 failures; app.yml green (tools/src/team/** is in its path list; worker-image import walk: index.js imports only store, engine, roles, language and pixel-office/mask.js)",
+      "real POSIX modes: work/site folders 0700 and files 0600, the lock file 0600 (here only emulated by the preload)",
+      "real process groups: the version process group stopped at the bound and at the timeout (stopGroup with -pid; here a pid stood for its group)",
+      "the real platform guard on Linux (E_PLATFORM first through checkConditions, PLT-12/13); symlinks under work/site/ (here junctions on Windows)",
+      "the new tests of TEST-DESIGNER (TP, BA, SP, LI, WA, EXD-1) and rows G1-G3c, after the fixtures of B10 exist"
+    ],
+    "prototype": "<scratch>/m3core-02: clones c (the build, probed), base (the tag), m (mutants); t/ = the validator's probes and scenarios copied unchanged (q.mjs vertime patched to pass a project, I8) plus mine bb.mjs (business byte-for-byte), sp.mjs (software profile), kkall.sh, mutb.mjs; p/ = the designer's p0-p10 and g.mjs; out-kk/ the 36 series; bb-base.json / bb-new.json; mut.txt, mut2.txt.",
+    "artifacts_out": [
+      "tools/src/team/config.js",
+      "tools/src/team/executors/claude-cli.js",
+      "tools/src/team/cli.js",
+      "tools/src/team/store.js",
+      "tools/src/team/lock.js",
+      "tools/src/team/errors.js",
+      "tools/src/team/engine/engine.js",
+      "tools/src/team/runner.js",
+      "tools/src/team/role-internal.js",
+      "tools/src/team/executor.js",
+      "tools/src/team/engine/plan.js",
+      "tools/src/team/engine/review.js",
+      "tools/src/team/engine/schedule.js",
+      "tools/src/team/files.js",
+      "tools/src/team/executors/scripted.js",
+      "tools/src/team/index.js",
+      "tools/README.md"
+    ]
+  }
+}

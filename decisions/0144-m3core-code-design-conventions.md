@@ -47,3 +47,8 @@ The next gate pass is the third and last (decisions/0079 item 4), so the answers
 ## Addition 3 — the design gate passed at pass 3 (step 01f), 2026-12-03
 
 Four Low findings go to the build and the tests, not to another design pass: (1) a `requestStop` from outside right after `run()` crashes on today's main («finish is not a function», `run()` never settles) — the moved resolver fixes it; the base value is recorded, WA-8 gets that case and a mutant, and DOC-UPDATER records it as a defect closed by this release; (2) WA-8 asserts no PROJECT_STARTED or PROJECT_RESUMED after a throw at a recovery event; (3) a resume while held is refused, with a test and a mutant; (4) the closed list of events after a stop includes the CHAT written together with a PROJECT_WAITING that is the mark.
+
+## Addition 4 — ORCH's answers to the build (step 02), 2026-12-03
+
+- **B10 (the test fixtures)** goes to TEST-DESIGNER at step 05, as the design allows: `fake-claude.js` `--version` and `record_env`, the scenario-site files, the fixtures README rows. A direct `checkVersion` call in BA-3 passes a project.
+- **The developer's small choices** (the role check only under the software profile and with a role; nothing runs when the version pin is unset; `checkVersion` builds the child environment from `io.env ?? process.env`; the site file's mode read back by `lstat` of the temporary name; only `undefined` is an absent option, `null` refused; a rejection handler on a host function's promise; `profileRoles` exported by `review.js`; the README child-environment line corrected) go to both reviewers as the design's reading; none changes a criterion.

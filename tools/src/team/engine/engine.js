@@ -18,7 +18,7 @@ import {
 } from "../home.js";
 import { FAIL_DETAIL } from "../language.js";
 import { ENGINE_HOLDER, lockHolder } from "../lock.js";
-import { roleByCode, ROLE_CODES } from "../roles.js";
+import { roleByCode } from "../roles.js";
 import { defaultContext, failDetailFor, runTask } from "../runner.js";
 import { PROJECT_STATUS_TEXT } from "../schema.js";
 import { openWriter, readProject } from "../store.js";
@@ -36,6 +36,7 @@ import {
   REASSIGN_ANSWER_SCHEMA,
   REVIEW_ANSWER_SCHEMA,
   goalContext,
+  profileRoles,
   reassignNote,
   reviewContext,
 } from "./review.js";
@@ -101,10 +102,23 @@ function trackedWriter(writer, onEvent) {
   });
 }
 
+// A host function of the options: absent or a function (REQ-125 CORE-7).
+function hostOption(value) {
+  if (value === undefined) return null;
+  if (typeof value !== "function") throw internal("engine options");
+  return value;
+}
+
 // EngineOpts = { home?, env, config?, now?, parallel?, mode, spawn?, sleep?,
-//                poll?: { setTimer, clearTimer } }
+//                poll?: { setTimer, clearTimer }, isAuthorized?, onEvent? }
 // Engine = { run(), state(), requestStop(reason), command(message, ids?) }
+// REQ-125 CORE-7 (design M3CORE, sections 4.8, 4.9): onEvent(event) sees every
+// event this engine appends, once, in seq order, after it is written;
+// isAuthorized() is asked before every start of work, and its first answer that
+// is not true holds the engine (one PROJECT_PAUSED, no further run) for its life.
 export function createEngine(id, opts) {
+  const onEvent = hostOption(opts.onEvent);
+  const isAuthorized = hostOption(opts.isAuthorized);
   const env = opts.env ?? process.env;
   const mode = opts.mode;
   const setTimer = opts.poll?.setTimer ?? setTimeout;
@@ -126,9 +140,77 @@ export function createEngine(id, opts) {
   let again = false;
   let finish = null;
   let inbox = null;
+  // CORE-7: the host broke (onEvent threw: never called again); the gate said
+  // no (never asked again); the engine is inside onEvent now.
+  let hostBroken = false;
+  let held = false;
+  let inObserve = false;
 
   const state = () => writer.state;
   const note = (event) => noteEvent(view.facts, event);
+  // The role profile of the runs (REQ-125 CORE-4): "business" or "software".
+  const profile = () => config?.roleProfile ?? "business";
+
+  // ---- the host (REQ-125 CORE-7, design M3CORE, sections 4.8, 4.9) ----------------
+
+  function breakHost(err) {
+    if (hostBroken) return;
+    hostBroken = true;
+    fail(err instanceof TeamError ? err : engineError("E_HOST"));
+  }
+
+  // The observer of the writer: called inside the write of each event, after the
+  // line is on disk. A throw (or a rejected promise) of the host stops the engine;
+  // the abort it causes is synchronous, so no process starts for a RUN_STARTED it
+  // threw at.
+  function observe(event) {
+    if (hostBroken) return;
+    let returned;
+    inObserve = true;
+    try {
+      returned = onEvent(structuredClone(event));
+    } catch (err) {
+      inObserve = false;
+      breakHost(err);
+      return;
+    } finally {
+      inObserve = false;
+    }
+    if (returned !== null && typeof returned?.then === "function") {
+      returned.then(undefined, (err) => {
+        breakHost(err);
+        queueMicrotask(wake);
+      });
+    }
+  }
+
+  // The gate of the host: only `true` passes; false, any other value or a throw
+  // holds the engine — one PROJECT_PAUSED while the project is live, and the host
+  // is never asked again (fail closed; the host ends the engine with requestStop).
+  function authorize() {
+    if (isAuthorized === null) return true;
+    if (held) return false;
+    let answer;
+    try {
+      answer = isAuthorized();
+    } catch {
+      answer = false;
+    }
+    if (answer === true) return true;
+    if (answer !== null && typeof answer?.then === "function") {
+      answer.then(undefined, () => {});
+    }
+    held = true;
+    if (LIVE.includes(state().status)) {
+      tw.append({
+        source: "USER",
+        type: "PROJECT_PAUSED",
+        task: null,
+        data: {},
+      });
+    }
+    return false;
+  }
 
   // ---- opening (section 4.2) -------------------------------------------------------
 
@@ -192,7 +274,12 @@ export function createEngine(id, opts) {
   async function openRetrying() {
     for (let i = 0; ; i += 1) {
       try {
-        return openWriter(id, { home, now: opts.now, holder: ENGINE_HOLDER });
+        return openWriter(id, {
+          home,
+          now: opts.now,
+          holder: ENGINE_HOLDER,
+          observe: onEvent === null ? undefined : observe,
+        });
       } catch (err) {
         if (!(err instanceof TeamError) || err.code !== "E_PROJECT_BUSY") {
           throw err;
@@ -225,8 +312,23 @@ export function createEngine(id, opts) {
     }
     checkMode(read.state, scanFacts(read.events), lockAlive);
     preflight(read.state);
+    // REQ-125 (design M3CORE, section 4.6): the pin of the CLI, once per run(),
+    // before the lock and before any event of this start.
+    const executor = getExecutor(read.state.executor);
+    if (
+      typeof config.claudeVersion === "string" &&
+      typeof executor.checkVersion === "function"
+    ) {
+      await executor.checkVersion(probeOf(read.state), {
+        env,
+        config,
+        spawn: opts.spawn,
+      });
+    }
     writer = await openRetrying();
     try {
+      // onEvent threw at an event of the recovery: no opening event after it.
+      if (fatal !== null) throw fatal;
       notices.push(...writer.notices);
       const events = readProject(id, { home }).events;
       view.facts = scanFacts(events);
@@ -235,7 +337,11 @@ export function createEngine(id, opts) {
       tw = trackedWriter(writer, note);
       inbox = openInbox(projectDir, tw, id);
       notices.push(...inbox.notices);
-      if (mode === "start") {
+      if (stop !== null && stop.opening) {
+        // A stop made by onEvent during the opening (design M3CORE, section
+        // 4.8): no PROJECT_STARTED and no PROJECT_RESUMED; the stop is taken by
+        // the first wake of run(), with the usual stop events.
+      } else if (mode === "start") {
         tw.append({
           source: "USER",
           type: "PROJECT_STARTED",
@@ -251,6 +357,7 @@ export function createEngine(id, opts) {
       } else {
         notices.push("Работа проекта продолжается после остановки процесса");
       }
+      if (fatal !== null) throw fatal;
     } catch (err) {
       writer.close();
       throw err;
@@ -296,9 +403,12 @@ export function createEngine(id, opts) {
     serveInbox();
     if (view.stopping) return;
     applyDecisions();
+    if (!authorize()) return;
     const actions = nextActions(state(), view, config);
     for (const action of actions) {
-      if (view.stopping) return;
+      // Once the gate said no (from any place, also inside an action begun in
+      // this tick), the tick begins nothing more, as for a stop.
+      if (view.stopping || held) return;
       const before = state().last_seq;
       begin(action);
       if (state().last_seq !== before) again = true;
@@ -421,6 +531,7 @@ export function createEngine(id, opts) {
         signal: abort.signal,
         spawn: opts.spawn,
         sleep: opts.sleep,
+        mayStart: isAuthorized === null ? undefined : authorize,
       },
     };
     entry.budget = (s) => {
@@ -485,13 +596,15 @@ export function createEngine(id, opts) {
       const reserve = entry.budget(state());
       if (reserve !== null && reserve < MIN_RUN_USD) return;
       const task = state().tasks.find((t) => t.id === taskId);
+      // The gate and the stop, right before the run (no RUN_STARTED after them).
+      if (!authorize() || entry.abort.signal.aborted) return;
       const r = await runSingle(
         tw,
         {
           purpose: "review",
           role: "reviewer",
           task: taskId,
-          context: reviewContext(tw, task),
+          context: reviewContext(tw, task, profile()),
           answer_schema: REVIEW_ANSWER_SCHEMA,
           maxBudget: reserve,
         },
@@ -581,6 +694,7 @@ export function createEngine(id, opts) {
     const reserve = entry.budget(state());
     if (reserve !== null && reserve < MIN_RUN_USD) return;
     const task = state().tasks.find((t) => t.id === taskId);
+    if (!authorize() || entry.abort.signal.aborted) return;
     const r = await runSingle(
       tw,
       {
@@ -589,7 +703,7 @@ export function createEngine(id, opts) {
         task: taskId,
         context: {
           ...defaultContext(tw, { depends_on: [] }),
-          note: reassignNote(state(), task, view.facts),
+          note: reassignNote(state(), task, view.facts, profile()),
         },
         answer_schema: REASSIGN_ANSWER_SCHEMA,
         maxBudget: reserve,
@@ -604,7 +718,7 @@ export function createEngine(id, opts) {
     const answer = r.result?.outcome === "ok" ? r.result.answer : null;
     if (
       answer !== null &&
-      ROLE_CODES.includes(answer.role) &&
+      profileRoles(profile()).includes(answer.role) &&
       answer.role !== now.role &&
       answer.reason.trim() !== ""
     ) {
@@ -657,6 +771,7 @@ export function createEngine(id, opts) {
       }
       entry.reserve_usd = reserve ?? 0;
       const rejection = plan.attempt === 2 ? (rejected?.detail ?? null) : null;
+      if (!authorize() || entry.abort.signal.aborted) return;
       const r = await runSingle(
         tw,
         {
@@ -665,7 +780,7 @@ export function createEngine(id, opts) {
           task: null,
           context: {
             ...defaultContext(tw, { depends_on: [] }),
-            note: planNote(state(), view.facts, rejection),
+            note: planNote(state(), view.facts, rejection, profile()),
           },
           answer_schema: PLAN_ANSWER_SCHEMA,
           maxBudget: reserve,
@@ -682,7 +797,7 @@ export function createEngine(id, opts) {
       if (r.result?.outcome === "cancelled") return;
       let verdict;
       if (r.result?.outcome === "ok") {
-        verdict = validatePlan(r.result.answer, state());
+        verdict = validatePlan(r.result.answer, state(), profile());
       } else if (r.result?.outcome === "invalid_output") {
         verdict = {
           ok: false,
@@ -733,13 +848,14 @@ export function createEngine(id, opts) {
       }
       entry.reserve_usd = reserve ?? 0;
       const round = state().plan.round;
+      if (!authorize() || entry.abort.signal.aborted) return;
       const r = await runSingle(
         tw,
         {
           purpose: "goal_check",
           role: "reviewer",
           task: null,
-          context: goalContext(tw),
+          context: goalContext(tw, profile()),
           answer_schema: GOAL_ANSWER_SCHEMA,
           maxBudget: reserve,
           afterStart: (runId) => {
@@ -902,7 +1018,9 @@ export function createEngine(id, opts) {
   function requestStop(reason, ids = {}) {
     if (stop !== null || exiting) return;
     if (reason !== "stop" && reason !== "signal") throw internal("stop");
-    stop = { reason, ids };
+    // Marked only when made by onEvent before the engine is open (design M3CORE,
+    // section 4.8): the opening then writes no opening event.
+    stop = { reason, ids, opening: inObserve && !opened };
     view.stopping = true;
     abortAll(reason === "stop" ? "stop" : "cancel");
     queueMicrotask(() => {
@@ -933,6 +1051,10 @@ export function createEngine(id, opts) {
     if (!opened) throw internal("engine not open");
     if (exiting && !draining) throw engineError("E_CHANNEL_TIMEOUT_GONE");
     if (fatal !== null) throw engineError("E_ENGINE_STOPPING");
+    // Held by the gate of the host: a resume is refused (only the host ends it).
+    if (held && message.kind === "resume") {
+      throw engineError("E_ENGINE_STOPPING");
+    }
     const s = state();
     // (r5.3, R-1) From a stop or a signal of the process until the exit, every
     // message is refused, a stop too: the actions are being stopped first.
@@ -1007,6 +1129,9 @@ export function createEngine(id, opts) {
   // A command of the user while the engine works, in its own process (the tests
   // call it): the same receive as the channel; a stop settles after PROJECT_STOPPED.
   function command(message, ids = {}) {
+    // Inside onEvent the host may read state() and call requestStop(), but not
+    // write: the event it is told about is still being written.
+    if (inObserve) return Promise.reject(engineError("E_HOST"));
     try {
       const r = receive(message, ids);
       if (r.pending) {
@@ -1023,10 +1148,12 @@ export function createEngine(id, opts) {
   }
 
   async function run() {
-    await open();
+    // The resolver first: every path that ends the engine finds it, also a stop
+    // taken right after the last write of the opening.
     const done = new Promise((resolve) => {
       finish = resolve;
     });
+    await open();
     arm();
     wake();
     await done;
