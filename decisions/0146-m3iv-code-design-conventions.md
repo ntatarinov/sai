@@ -103,3 +103,7 @@ The recommendation is taken for every question, as written in the design:
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-05a-code-fixer.json` (issues I1-I5).
+
+## Addition 9 — the re-reviews (steps 03b, 04b), 2026-12-04
+
+Both PASS. A short fix (step 05b) takes the small points before the tests: the edit's own ref `edit:v<n>` is computed in one place (reviewer L1); a title that holds a line break keeps it when the person edits it — the title control is a textarea of one row that keeps LF, CR and tab, like the stored title allows (decisions/0143 H2; reviewer I3); `applyDraft` checks the key with `draftOfKey` like its neighbours (security F1 Info). The exports no other module imports (reviewer L2) stay when TEST-DESIGNER pins them, else they lose the export keyword. The money fence per interview (about 1.5 USD of questions plus 3 × 1 USD of drafts) stands; the project and day caps come with ARCHITECTURE §15 (security I1).
