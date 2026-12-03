@@ -17398,6 +17398,7 @@ requirements:
         severity Critical or High (this handoff stands for the record docs/uat/<RUN-ID>-security.md that the audit,
         chapter 10 stage 2, names).
   # 2026-11-23T16:34:49Z, run M2ACCT-20261123-01, WF-01 step 1 lane A (REQ-ANALYST): R2.2 of PUBLIC-V1 (decisions/0091, 0100, 0133, 0134); English by the owner's answer G18
+  # 2026-12-03T18:35:03Z, run G7ACQ-20261203-01, WF-01 micro-amendment at step 01b (REQ-ANALYST) under decisions/0145 item 3 and Addition 1 О1 (decisions/0079 item 5 form), to match REQ-126: description — was «every invitation is for one of the owner's own identities and nobody else can get an account» → became «every invitation is for one of the owner's own identities or is a trial-guest invite of REQ-126, and nobody else can get an account»; its G7 rule — was «an invite that is not for an owner identity is refused at creation and at acceptance» → became «an invite that is neither for an owner identity nor a trial-guest invite of REQ-126 is refused at creation and at acceptance»; criterion 1 — was «an invite that is not for an owner identity → refused with the code `personal_data_gate`» → became «an invite that is neither for an owner identity nor a trial-guest invite of REQ-126 → refused with the code `personal_data_gate`»; criterion 2 — was «an invite row not for an owner identity planted directly in the database» → became «an invite row neither for an owner identity nor a trial-guest invite of REQ-126 planted directly in the database»; the post-deploy record — was «an invite not for an owner identity is refused while G7 is «а»» → became «an invite neither for an owner identity nor a trial-guest invite of REQ-126 is refused while G7 is «а»»; not weaker: every refusal, case and test of REQ-116 stays as it was (its tests use invites without the trial-guest mark), the one exception is the one REQ-126 names, limits (rule (a), cap 3) and tests; the status done is not changed; the «before» copy — result.before_copy in handoffs/G7ACQ-20261203-01/step-01b-req-analyst.json and git show base/G7ACQ-20261203-01:docs/requirements.yaml
   - id: REQ-116
     title: Organisations and invitations — owner identities, admin-issued invites, accepting an invite with the consent sentence that names every element of PLAN R2.2, the registration modes, the personal-data rule of gate G7 and the deletion request with the admin's deletion (PUBLIC-V1, R2.2)
     owner: BACKEND-DEV   # server/auth/invites.js, the org and invite services and routes; the invite, account and admin invite pages by FRONTEND-DEV in the same run; lane FULL
@@ -17420,7 +17421,8 @@ requirements:
       invitation and a password, ticks the consent sentence, and is signed in as a member of his organisation: for the
       first real client this is a new customer organisation with him as org_owner. Until the owner answers G7 with
       «б» (PROGRESS.md, «Owner gates»: default «only owner identities»), every invitation is for one of the owner's
-      own identities and nobody else can get an account (decisions/0100 item 2); the switch to «б» is a release that
+      own identities or is a trial-guest invite of REQ-126, and nobody else can get an account (decisions/0100 item
+      2); the switch to «б» is a release that
       changes one constant (open question О4). A signed-in user can ask for the deletion of his account; the admin
       deletes it (decisions/0100 item 5, within 15 working days). Program PUBLIC-V1, milestone M2, requirement R2.2,
       task M2.3 (WF-02 FULL together with REQ-117). Design pointers: ARCHITECTURE.md §4 (users.is_owner_identity,
@@ -17433,7 +17435,8 @@ requirements:
       role, the e-mail of the person and whether it is for an owner identity; marking an owner identity needs a re-auth
       token of the purpose `owner_identity` and is audited with that token's id; an invite into the owner organisation
       is always for an owner identity. The G7 rule (open questions О3 and О4): while the constant of the code design
-      says «а», an invite that is not for an owner identity is refused at creation and at acceptance. Accepting:
+      says «а», an invite that is neither for an owner identity nor a trial-guest invite of REQ-126 is refused at
+      creation and at acceptance. Accepting:
       name, the e-mail of the invite (compared after the normalisation of ARCH §4), a password by the rules of
       REQ-114 and the consent; it creates the user (is_owner_identity from the invite), the membership with the
       invite's role in the invite's organisation, or a new organisation of kind customer with ai_allowed false and the
@@ -17495,7 +17498,8 @@ requirements:
       Q11 — not applicable; personal data — decisions/0100: only the listed fields are stored (criterion 5); R3 — not
       applicable. Post-deploy record (not criteria): after the release the owner invites his second identity (the
       UAT identity of REQ-114 criterion 11) into the owner organisation and accepts it; RELEASE-VALIDATOR checks on
-      production that an invite not for an owner identity is refused while G7 is «а».
+      production that an invite neither for an owner identity nor a trial-guest invite of REQ-126 is refused while G7
+      is «а».
     acceptance_criteria:
       - >-
         Creating an invite. Test app/test/int/invites.test.js (created by this work): POST /api/admin/invites by the
@@ -17503,8 +17507,8 @@ requirements:
         code and its hex and base64url forms finds nothing), expires_at is 7 days after the injected clock, and one audit
         row is written; an invite for an owner identity without a re-auth token of the purpose `owner_identity` → 403
         and with it → 2xx and the audit row holds that token's id; an invite into the owner organisation that is not
-        for an owner identity → refused; while the G7 constant is «а», an invite that is not for an owner identity →
-        refused with the code `personal_data_gate`; an ordinary user and an anonymous caller → 404 byte-equal to an
+        for an owner identity → refused; while the G7 constant is «а», an invite that is neither for an owner identity
+        nor a trial-guest invite of REQ-126 → refused with the code `personal_data_gate`; an ordinary user and an anonymous caller → 404 byte-equal to an
         unknown /api address; after every refusal the row counts of invites and audit_log are unchanged.
       - >-
         Accepting an invite. Test app/test/int/invites.test.js: GET /api/invites/:code for a valid code answers the
@@ -17517,8 +17521,8 @@ requirements:
         cookie. Each of these is refused and leaves the row counts of users, orgs, org_members and audit_log and the
         invites row unchanged: no consent, consent false, the sha256 of another text, another e-mail, a password of 9
         characters, a used code, a code after 7 days + 1 s, registration_mode `closed`, an e-mail that already has an
-        account, and, while the G7 constant is «а», an invite row not for an owner identity planted directly in the
-        database; two parallel accepts of one code give exactly one success; the eleventh accept within one hour from
+        account, and, while the G7 constant is «а», an invite row neither for an owner identity nor a trial-guest
+        invite of REQ-126 planted directly in the database; two parallel accepts of one code give exactly one success; the eleventh accept within one hour from
         one IP → 429.
       - >-
         Owner identities and one membership. Test app/test/pg/owner-org.test.js (created by this work): a direct INSERT
@@ -19225,7 +19229,7 @@ requirements:
   - id: REQ-122
     title: The AI interview — «Начать опрос» on a project, the AI disclosure before the first question, one question at a time with 2–4 one-tap answers plus «Не знаю» and «Свой ответ», an honest waiting line «Аналитик думает… N с», «Хватит — составьте ТЗ» at any time, at most 15 questions, invalid AI output retried at most twice and then an honest error, answers checked by the server, the job kind interview_turn on the queue of REQ-118, the fake provider labelled «Тестовый ИИ» (PUBLIC-V1, R3.1)
     owner: BACKEND-DEV   # migration 0005 (the interview part), the interview service and routes, the worker job of interview_turn; the interview page by FRONTEND-DEV in the same run; lane FULL (PLAN §4.1); task M3.2 together with REQ-123
-    status: pending
+    status: in_progress   # since 2026-12-03T18:07:03Z (run M3IV-20261203-01, the AI interview and the ТЗ, WF-02 step 0, ORCH; decisions/0145 item 4)
     depends_on: [REQ-117, REQ-118, REQ-119]   # all done: the project with its idea versions, quick facts, stages and moveStage (REQ-117); the queue, enqueue, the kind registry, claim, complete, fail and spend (REQ-118); the worker container with the providers scripted and api (REQ-119)
     original_request: >
       Слова владельца дословно. 2026-11-23, чат сессии на компьютере владельца с Windows (decisions/0133, раздел
@@ -19621,7 +19625,7 @@ requirements:
   - id: REQ-123
     title: The ТЗ — a structured v1 from the interview with goals, roles, features with their sources, screens, data, limits, «Не входит», «Открытые вопросы» and assumptions, every item with a source or an assumption; «Редактировать» with «Почему изменено» makes v2; «Сравнить» by item ids; «Утвердить» with a sha256, the approved version immutable; the stage moves of the request board (PUBLIC-V1, R3.2)
     owner: BACKEND-DEV   # the ТЗ part of migration 0005, the shared modules schema, render and diff, the specs service and routes, the worker job of spec_draft; the ТЗ, edit and compare pages by FRONTEND-DEV in the same run; lane FULL; task M3.2 together with REQ-122
-    status: pending
+    status: in_progress   # since 2026-12-03T18:07:03Z (run M3IV-20261203-01, the AI interview and the ТЗ, WF-02 step 0, ORCH; decisions/0145 item 4)
     depends_on: [REQ-122, REQ-117, REQ-118, REQ-119]   # REQ-122 pending: the interview whose end starts the draft and whose answer turns are the sources; built in the same run (task M3.2); REQ-117, REQ-118, REQ-119 done: the project, its idea versions, stages and moveStage; the queue and the kind registry; the worker and its providers
     original_request: >
       Слова владельца дословно. 2026-11-23, чат сессии на компьютере владельца с Windows (decisions/0133, раздел
@@ -20338,3 +20342,440 @@ requirements:
         --name-only base/<RUN-ID> -- docs/uat` names no record of a real model run (G2, G6); the SECURITY-REVIEWER
         result of the run lists no open Critical or High finding. No test of this block is run on the owner's PC
         (decisions/0110, 0129).
+  # 2026-12-03T18:15:15Z, run G7ACQ-20261203-01, WF-01 step 1 (REQ-ANALYST): the narrow closed trial with acquaintances of decisions/0145 item 3 and stage 1 of its item 2; a new block, not a micro-amendment of REQ-116 (result.issues, open question О1); English by the owner's answer G18; reworked 2026-12-03 at step 01b by the findings F1-F7 of the gate (handoffs/G7ACQ-20261203-01/step-02-req-validator.json) and decisions/0145 Addition 1; reworked 2026-12-03 at step 01c by F8 and F9 of the gate's pass 2 (step-02b-req-validator.json) and the last bullet of decisions/0145 Addition 1 (one means: the column grant plus a restrictive UPDATE policy)
+  - id: REQ-126
+    title: Closed-trial guests — the platform admin marks an invitation as a closed-trial guest with the re-auth of the invite and an audit row, the guest accepts the consent of REQ-116 plus one closed-trial sentence before anything is stored, the guest organisation gets ai_allowed only by the owner's switch, never gets a build (a database lock plus the claim filter and the host-only workers), at most 3 guest organisations, the owner switches the AI off and deletes a guest with the existing purge; a wider invitation waits for the lawyer (decisions/0145 items 2 and 3)
+    owner: BACKEND-DEV   # the migration (the trial-guest mark, the build lock), services orgs and the admin and invite routes; the invite page and the admin guest section by FRONTEND-DEV in the same run; lane FULL (PLAN §4.1)
+    status: pending
+    depends_on: [REQ-116, REQ-118, REQ-122, REQ-123]   # REQ-116 (done): invites, the G7 constant, the consent record, the deletion and its purge; REQ-118 (done): the claim filter of ARCH §8.3 and workers.isolation 'host' only; REQ-122 and REQ-123 (in_progress, run M3IV-20261203-01): the AI interview and the ТЗ that a guest gets in stage 1, the refusal ai_not_enabled, and the purge of their rows that the deletion of a guest relies on; this block is built after them (the migration number and the guard lists come from their tree)
+    original_request: >
+      Слова владельца дословно. 2026-12-03, чат сессии на компьютере владельца с Windows (decisions/0145, раздел
+      «Owner's words»; знак « / » здесь стоит на месте переноса строки): «Про ключ к ИИ: / 1 = Б / 2 = F / 3 = а».
+      Вопросы, на которые это ответы, записаны в decisions/0145, раздел «Question» (это слова ORCH, не владельца):
+      вопрос 2 — «whether to go in two stages (а) guests get only the AI interview and the ТЗ first, builds for guests
+      after the credential proxy, (б) builds for guests at once» («F» прочитано как «а» — допущение ORCH, владелец
+      может его поправить, decisions/0145 item 2); вопрос 3 — «whom to invite first (а) acquaintances with their
+      consent, before the lawyer's answer, (б) wait for the lawyer». 2026-12-03, там же, запрос владельца
+      (docs/owner-requests/2026-12-03-meeting-to-spec-concept.md): «Реальный ИИ через API — только для показа живым
+      людям, не для отладки. Общий потолок — 5 долларов из баланса API. Отладка — на тестовом ИИ.» 2026-11-23, там же
+      (decisions/0133, раздел «Owner's words»): «Для этого предварительно необходимо разобраться с юридическими
+      вопросами, в частности с требованиями законодательства Республики Казахстан в области персональных данных, при
+      участии юриста.» «На начальном этапе доступ будет предоставляться по приглашению, без открытой регистрации.»
+      Ответ о языке новых требований (G18, 2026-10-28, сессия 1, вопрос в чате): «Да, новые по-английски
+      (Рекомендую)».
+    description: >
+      What the owner and a guest get. The owner may invite a few acquaintances to the closed trial before the lawyer
+      answers (decisions/0145 item 3). In the admin invite form he marks the invitation «Гость закрытой пробы», with
+      the same re-auth as every invite. The acquaintance opens the link, reads the five consent sentences of REQ-116
+      and one more sentence about the closed trial, ticks the box himself, and gets his own new organisation; nothing
+      of his is stored before that tick. When the owner wants the guest to go through the AI interview and the ТЗ
+      (stage 1 of decisions/0145 item 2), he switches the AI on for that organisation by hand; he can switch it off
+      again. A guest never gets a build: stage 2 waits for the credential proxy of R7.1 (decisions/0136 О3, 0143 lane
+      B О5). At most 3 guest organisations exist at a time. The owner deletes a guest with the existing deletion of
+      REQ-116, which purges the organisation's projects, interviews and ТЗ. Whom he invites — acquaintances only,
+      each asked in person, each agreeing — is the owner's own responsibility: no code can check that a person is an
+      acquaintance.
+
+      The lawyer. Nothing about the legal questions is decided here: the questions of
+      docs/owner-requests/2026-11-29-lawyer-brief.md stay open, and this block is only the narrow trial that
+      decisions/0145 item 3 permits. Any wider invitation — more guests than the cap, people who are not
+      acquaintances, a non-owner person invited into an existing organisation, G7 «б», open registration (G10, M8) —
+      waits for the lawyer's answers and a new decision of the owner. The plain rewrite of consent sentences 2 and 5
+      also waits for the lawyer (decisions/0139 item 4).
+
+      Rules fixed by this block. (a) The gate. The G7 constant PERSONAL_DATA_GATE of app/server/services/orgs.js
+      (REQ-116, decisions/0135 О4) keeps its value `owner_only`; besides an invite for an owner identity it now lets
+      exactly one more kind through, a trial-guest invite. A trial-guest invite is for a new customer organisation
+      (no `organisation`, an organisation name), role org_owner, owner identity false; a trial-guest mark together
+      with owner identity true, with an existing organisation or with another role is refused `bad_body`; every
+      other invite not for an owner identity is refused `personal_data_gate` as before, at creation and at acceptance
+      (also a row planted in the database). The mark is stored on the invite and, at the acceptance, on the new
+      organisation (the column names are the code design's); is_owner_identity of a guest is false. Creating a
+      trial-guest invite consumes the single-use re-auth token of the invite route (REQ-114; the purpose
+      `owner_identity` by decisions/0138 О2 and decisions/0145 Addition 1 О2) and writes the audit row
+      `invite.create` with the token's id and the mark; the audit row `invite.accept` of its acceptance holds the mark too.
+
+      (b) The consent. GET /api/invites/:code of a trial-guest invite says that it is a trial-guest invite (the field
+      is the code design's). The invite page shows the five consent sentences of REQ-116 unchanged and then the
+      closed-trial sentence, with the box not ticked: ru «Это закрытая проба: я пишу только тестовые идеи без личных
+      данных, тексты уходят в ИИ-сервис в США.» (17 words); en «Closed trial: I write only test ideas without
+      personal data; texts go to a US AI service.» (17 words); kk a draft of the coding role (FOR_NATIVE_SPEAKER,
+      ISS-0127 practice). Like the five, it stays a draft until the owner approves it (decisions/0100 item 6; by
+      decisions/0145 Addition 1 О8 it is shown to the owner before the build and goes to the lawyer next to question
+      8 of the brief), and kk consent is refused on production (decisions/0138 О5, G9). The sentence has its own
+      key in app/public/shared/i18n/texts.js, outside the five consent keys, so the one lint exception of REQ-111 criterion
+      3 (CONSENT_KEYS and DELETION_TERM of app/scripts/word-lists.js) is not widened and every list applies to it.
+      The acceptance of a trial-guest invite needs the consent and the sha256 of the six sentences as shown (the five,
+      then the trial sentence; the exact joining is the code design's and stands in app/public/shared/consent.js);
+      the consent record stores that sha256, its language and the time. The five-sentence digest is refused for a
+      trial-guest invite and the six-sentence digest for any other invite (`consent_stale`), with nothing stored.
+
+      (c) The AI on and off. A trial-guest organisation is created with ai_allowed false, as every customer
+      organisation (REQ-116). The platform admin switches ai_allowed on or off for it through the admin route
+      `allow-ai` of ARCH §13 (its exact path is the code design's) with a single-use re-auth token of the purpose
+      `ai_allow` (already in the closed purpose table of REQ-114); each switch writes one audit row (a new audit
+      action, its name the code design's) with the token's id and the new value. The route refuses every
+      organisation that is not a trial-guest organisation, the owner organisation included, with 409
+      `not_trial_guest` (a new code in AUTH_CODES, the text of rule (g)) and nothing written; the switch for a real
+      first client after G7 «б» stays out (REQ-122 «Not covered», decisions/0143 О8). No tenant or worker
+      transaction may ever change orgs.ai_allowed or the trial-guest mark (decisions/0145 Addition 1, the bullets of
+      rework 01b and of gate pass 2): ai_allowed changes only in a transaction of the platform role (app.role
+      `platform`), through this switch route and the deletion step of rule (f); the mark is written only when the
+      organisation is created at the acceptance (rule (a)) and is never cleared (lock 1). The means is the one that
+      decisions/0145 fixes (the last bullet of Addition 1), the only one of this block: app/db/grants.sql gives
+      sai_app, in the block of orgs, the column grant UPDATE (ai_allowed) as a statement of its own after the line
+      `grant select, insert on public.orgs to sai_app;`, which stays byte for byte, and no other privilege on orgs
+      (no table-level UPDATE, no UPDATE of another column, no DELETE); the migration of this block adds a restrictive
+      row policy of orgs for UPDATE to sai_app whose USING and WITH CHECK admit only app.role `platform` (a column
+      grant alone would let a tenant update his own row, which the permissive policy orgs_tenant shows him, and a
+      second permissive policy would be OR-ed with orgs_tenant). So, for sai_app: an UPDATE of any orgs column but
+      ai_allowed (id, name, kind, created_by, created_at, the trial-guest mark and any column added later) is refused
+      by privilege (42501) under every setting, platform included; an UPDATE of ai_allowed under tenant settings
+      (app.role `tenant`, the guest's own organisation included) or worker settings changes 0 rows; under platform
+      settings it changes the row. PostgreSQL applies UPDATE policies to a locking read too, so a SELECT … FOR UPDATE
+      or FOR SHARE of orgs sees no row outside platform settings; the claim statement of lock 2 reads orgs only in
+      its FROM and a join and locks jobs alone (`for update of j2`), so it is not touched, and no statement of
+      app/server at afa2fbb locks a row of orgs (`grep -rniE "for (update|share)" app/server`). Criterion 11 tests the
+      means; the guards it touches are row (13). This narrows ARCHITECTURE §8.3
+      «Test mode (D18)» (ai_allowed only for an organisation whose members are all owner identities) and PLAN §4.8
+      item 14 («invite other people before G7») by decisions/0145 items 2 and 3; the dated row of «Plan amendments»
+      in docs/program/public-v1/PROGRESS.md is ORCH's (decisions/0145 Addition 1 О5). With ai_allowed on, the guest's
+      interview_turn and spec_draft jobs are claimed only by an `api` worker (the `fake` branch serves a customer
+      organisation only with ALLOW_FAKE=1, which production never sets, REQ-118), so a guest meets real AI only when
+      the worker of decisions/0145 item 1 runs with the owner's key (G2, G6; decisions/0145 Addition 1 О7: the AI
+      is switched on for a guest only once that worker runs); with it off, a start answers `ai_not_enabled`
+      (REQ-122) and no queued job of the organisation is claimed (the filter of REQ-118).
+
+      (d) No build for a guest — stage 2 stays closed by three independent locks, each with its own test. Lock 1 (new):
+      the database refuses a jobs row of kind `build` whose organisation is a trial-guest organisation, on INSERT and
+      on an UPDATE of kind or org_id, for every role (a trigger or a constraint of the migration of this block); and
+      the trial-guest mark of an organisation cannot be cleared once it is set (such an UPDATE raises, also as the
+      owner role of the tables; for sai_app it is refused by privilege already, rule (c)). Lock 2
+      (existing, kept as it is): the claim filter of REQ-118 (claimOne of app/server/db/job-store.js) gives a `build`
+      row of a non-owner organisation to an `api` worker only of isolation `container`, and to a `fake` worker only
+      while ALLOW_FAKE is on, which production refuses (app/server/config.js refuses ALLOW_FAKE with
+      NODE_ENV=production; REQ-118). Lock 3 (existing, kept as it is):
+      workers.isolation admits only `host` (the check constraint of app/db/migrations/0004_jobs.sql). Stage 2 opens
+      only by a new requirement after the credential proxy of R7.1, on the owner's word, that removes lock 1 by a new
+      migration; until then no route, worker or admin action makes or runs a build for a guest. The M4 route «В
+      разработку» must answer a plain refusal for a guest project rather than a database error; that is the duty of
+      the M4 requirement, named here so that it is not lost.
+
+      (e) The cap. At most 3 trial-guest organisations (TRIAL_GUEST_CAP, a constant in source changed only by a
+      release; decisions/0145 Addition 1 О3). A live trial-guest organisation is one with at least one member.
+      Creating a trial-guest invite is refused `trial_guest_cap` (409) when the live trial-guest organisations plus the open
+      trial-guest invites (not used, not expired) are already 3; accepting one is refused `trial_guest_cap` when 3
+      live trial-guest organisations exist; parallel acceptances never pass the cap; invites for an owner identity
+      are neither counted nor refused by it. A deleted guest frees his place, and so does an expired invite.
+
+      (f) The guest list, the switch-off and the deletion. The admin pages show the trial guests (a section «Гости
+      закрытой пробы» on the invite page or a page of its own, the code design's): for each live trial-guest
+      organisation its name, the guest's name and e-mail, the time of the acceptance in the KZ format of REQ-117
+      criterion 7, and whether the AI is on, with the actions «Включить ИИ» or «Выключить ИИ» and «Удалить гостя».
+      The deletion is the existing POST /api/admin/users/:id/delete of REQ-116 with its re-auth (`user_delete`): the
+      account is anonymised, its sessions and membership go, and the organisation left with no member is purged
+      (projects and idea versions by REQ-117, interviews and ТЗ rows by REQ-122 and REQ-123, jobs and spend rows by
+      cascade); this block adds that the same transaction sets ai_allowed false on a trial-guest organisation left
+      with no member. Audit rows stay and hold no e-mail or name (REQ-116).
+
+      (g) Texts. ru for the admin (the design may shorten them, not lengthen): the mark «Гость закрытой пробы
+      (знакомый, согласен)»; `trial_guest_cap` «Все места гостей заняты. Место освободится, когда гость будет удалён
+      или его приглашение истечёт.»; `not_trial_guest`, the refusal of the switch for an organisation that is not a
+      guest's, «ИИ включается только для гостя закрытой пробы.»; en by the same keys; kk drafts of the coding role
+      (FOR_NATIVE_SPEAKER). Every new error code has a key with ru, kk and en values.
+
+      Files (from the root of Sai; new unless said): one migration app/db/migrations/<NNNN>_trial_guests.sql (the
+      next free number when the build starts, after 0005 of REQ-122 and REQ-123; the name may change in the design)
+      with its rehearsal seed under app/test/fixtures/rehearsal/ (SEED-1 of REQ-120); app/server/services/orgs.js,
+      app/server/db/org-store.js, app/server/routes/admin.js, app/server/routes/invites.js (changed; the switch and
+      the guest list stand in the route file the design names), app/server/routes/index.js (changed only if a route
+      file is added); app/server/http/errors.js and app/public/js/api.js (changed: the new codes `trial_guest_cap`
+      and `not_trial_guest` in both AUTH_CODES lists; TX-11, guard row (10)); app/db/grants.sql (changed: the
+      orgs block gains the one statement `grant update (ai_allowed) on public.orgs to sai_app;` of rule (c), for the
+      AI switch and the deletion step of rule (f), and keeps its line of select and insert; the grant stands here,
+      not in the migration, because MG-7 refuses a grant in any migration but 0001; the restrictive UPDATE policy of
+      rule (c) stands in the migration of this block; guard row (13)); app/server/services/audit.js and
+      app/public/js/admin/admin-audit.js (changed: the new audit action); app/public/shared/consent.js and
+      app/public/shared/i18n/texts.js (changed); the invite page and the admin invite page with their scripts under
+      app/public (changed; a new admin page only if the design makes one); app/test/fixtures/permission-matrix.golden.json
+      (changed); docs/security-invariants.md (changed: a row «a trial-guest organisation never gets a build job»
+      naming its test); the tests named in the criteria and the guard tests of the table below. Not changed: tools/
+      (no file of tools/src or tools/test),
+      app/worker/**, app/Dockerfile*, the six public pages of M1 and gate.html, app/public/office/, the five consent
+      sentences and their keys, app/scripts/word-lists.js, the claim statement of app/server/db/job-store.js (lock 2)
+      and the workers table of 0004_jobs.sql (lock 3), the migrations 0001 to 0004 (the policy orgs_tenant of
+      0002_identity.sql stays as it is).
+
+      Not covered: the lawyer's answers and the legal pages (M7); G7 «б» and the AI switch for a real first client
+      (decisions/0143 О8); open registration (G10, M8); builds for guests (stage 2); a limit of projects or
+      interviews per guest (decisions/0145 Addition 1 О4; the money is bounded by the per-job caps of ARCH §15 and
+      the 5-dollar limit of the owner's API account); e-mail delivery of invites (G16); a non-owner person invited
+      into an existing organisation; withdrawing an unused invite before its 7 days (decisions/0145 Addition 1 О6);
+      the M4 build route.
+
+      Guard tests of earlier requirements, "was → became" (grep of app/test and tools/test on 2026-12-03 at
+      afa2fbb for readdir walks, file and code lists, purposes, consent keys and page elements; the code design
+      completes the table by its own grep on the tree it builds on, after REQ-122 and REQ-123, AP-068, AP-112,
+      AP-113): (1) app/test/unit/npmrc.test.js NPM-5: was INT_FILES and PG_FILES of that tree → became the same plus
+      trial-guests and trial-guests-pg, with the two counts in its test name (NPM-7, the e2e files and their named
+      tests, changes only if the design adds an e2e test). (2)
+      app/test/unit/route-table.test.js RT-6: was AUTH_CODES of app/server/http/errors.js without the codes of this
+      block → became plus `trial_guest_cap` and `not_trial_guest`, and scannedFiles plus any new route
+      or service file; its PURPOSES list unchanged (`owner_identity` and `ai_allow` are in it), and so is the list
+      of app/test/int/auth-reauth.test.js. (3) app/test/int/invites.test.js INV-2 asserts PERSONAL_DATA_GATE equals
+      "owner_only": unchanged, the constant keeps its value; the cases of REQ-116 with an invite not for an owner
+      identity use invites without the mark and stay. (4) app/test/unit/consent.test.js: its ten sentences
+      unchanged, the cases of the trial sentence added. (5) app/test/unit/rehearsal-seeds.test.js SEED-1: was the
+      seeds of the migrations of that tree → became plus the seed of the new migration. (6) the audit action check
+      constraint (repeated by the new migration), ACTIONS and DETAILS of app/server/services/audit.js and the names
+      of app/public/js/admin/admin-audit.js: plus the new action, and DETAILS plus the detail keys of the mark and of
+      the switch's new value (AC-3 of app/test/pg/audit-chain.test.js refuses a key outside DETAILS). (7)
+      app/test/unit/m2-pages.test.js M2P-3: was
+      #consent unticked and the five elements #consent-1 … #consent-5 empty in invite.html → became the same plus the
+      element of the trial sentence, empty in the HTML, if the page gets one (the design names it). (8)
+      app/test/fixtures/permission-matrix.golden.json: plus the rows of the new routes (REQ-115 criterion 9). (9)
+      the list that REQ-116 criterion 3 quotes for `grep -rnwl is_owner_identity app/server`: unchanged unless the
+      design touches that column. The rows (10) to (19) were added by the rework of step 01b (REQ-VALIDATOR F1) after
+      a search of every file of app/test for literal lists of codes, routes, purposes, migrations, grants, tables,
+      answer keys, audit detail keys, pages and per-route cases; (10) to (13) and (15) turn red without their change,
+      (14), (16) and (17) on the condition each names, (18) and (19) are named so that no such list is left unread.
+      (10) app/test/unit/texts.test.js TX-11: was AUTH_CODES_OF_THE_DESIGN, a literal list with the literal count 31
+      (or the list and count the tree of REQ-122 and REQ-123 leaves, their guard row (14)), compared by deepEqual
+      with AUTH_CODES of app/server/http/errors.js and of app/public/js/api.js → became plus `trial_guest_cap` and
+      `not_trial_guest` in the three lists and the count plus 2, each with an auth_err_<code> key in ru, kk and en
+      whose ru text has no digit and no duration word (the two texts of rule (g) have none); TX-12 unchanged. (11)
+      app/test/unit/route-table.test.js RT-1: was the literal map `admin` (route → re-auth purpose, compared both
+      ways: meta.admin equals «key in admin», meta.reauth equals its value) of the 15 admin routes and those of
+      REQ-122 and REQ-123 → became plus the switch route with `ai_allow` and the guest list route with null (their
+      paths are the design's); its `tenant` and `worker` lists unchanged. (12) app/test/pg/jobs-pg.test.js JPG-5:
+      was the literal migration names in schema_migrations (0001_init.sql … 0004_jobs.sql, and 0005 of REQ-122 and
+      REQ-123) → became plus the migration of this block. (13) The grant of orgs and its oracles (the one means of
+      rule (c), decisions/0145 Addition 1, the last bullet): app/db/grants.sql was the orgs block with the one line
+      `grant select, insert on public.orgs to sai_app;` (app/test/fixtures/jobs.js says «the app role cannot update
+      orgs») → became that line byte for byte plus the statement `grant update (ai_allowed) on public.orgs to
+      sai_app;` in the same block; the restrictive UPDATE policy stands in the migration of this block. What each
+      guard sees then. app/test/int/migrate.test.js MG-6 reads the table access lists only (grantsOf: aclexplode of
+      pg_class.relacl), where a column grant does not show: APP_GRANTS keeps `orgs INSERT, SELECT`, unchanged (a
+      table-level UPDATE of orgs would add `orgs UPDATE` and turn it red). app/test/pg/rls.test.js RLS-5 reads
+      information_schema.role_table_grants, table privileges only: GRANTS `orgs: ["INSERT", "SELECT"]` unchanged
+      (red for a table-level UPDATE too). The new oracle of the column privileges (created by this work: a new test
+      of app/test/int/migrate.test.js next to MG-6, its id the code design's): after a migrate run, (1) every column
+      privilege of sai_app and of sai_preview on the relations of the public schema, read from the column access
+      lists (aclexplode of pg_attribute.attacl, not from the code), equals exactly `orgs ai_allowed UPDATE` for
+      sai_app and nothing for sai_preview; (2) the orgs columns on which information_schema.column_privileges gives
+      sai_app UPDATE (the view also spreads a table-level privilege over every column) are exactly ["ai_allowed"];
+      revoked, the column grant comes back by one more migrate run; and in its own database the test shows the
+      oracle red for a wider grant: after `grant update (ai_allowed, name) on public.orgs to sai_app` read (1) and
+      read (2) each differ from the oracle, and after `grant update on public.orgs to sai_app` read (2) names every
+      orgs column. On the base commit read (1) is empty, so the test fails there. MG-7 (the file rules of
+      grants.sql, grantsFindings): was a statement of a block admitted only by the pattern `^grant [a-z]+(?:,
+      [a-z]+)* on (sequence )?public\.<table> to sai_app$`, which refuses a column list → became the same plus
+      exactly one more admitted statement, the literal `grant update (ai_allowed) on public.orgs to sai_app`, and
+      only in the block of orgs (any other column list, privilege or table stays a finding); its cases gain two:
+      that statement widened to `grant update (ai_allowed, name) on public.orgs to sai_app;` gives the finding
+      `block orgs: grant update (ai_allowed, name) on public.orgs to sai_app`, and the literal statement put into
+      the block of users gives `block users: grant update (ai_allowed) on public.orgs to sai_app`. Its two swap
+      cases that quote the literal line `grant select, insert on public.orgs to sai_app;` — «block orgs: grant
+      select, insert on public.users to sai_app» (lines 586-590 at afa2fbb) and «grants.sql holds execute» (lines
+      606-611) — stay unchanged: the line stays byte for byte, and each case asserts only that its label is among
+      the findings. RLS-2: the `writes` entries of orgs stay refused 42501 with every count unchanged — the INSERT
+      with B's id by the policy orgs_tenant, the UPDATE that sets B's id by privilege (no UPDATE of the column id) —
+      and the literal list of tables whose refused UPDATE is shown to be row security, ["invites", "projects",
+      "jobs"] (and the tables of REQ-122 and REQ-123), is unchanged (orgs is not in it). RLS-1 of
+      app/test/pg/rls.test.js and MP-1 of app/test/pg/migrate-pg.test.js count the policies of a table for sai_app
+      as «more than 0», so the second, restrictive policy of orgs keeps them; no test of app/test names a policy of
+      orgs. The comment of app/test/fixtures/jobs.js is corrected (the app role updates only ai_allowed of orgs,
+      and only under platform settings); its update stays one of the owner role. (14) Answer keys and
+      audit detail keys, on a condition: app/test/int/invites.test.js INV-3 asserts the exact key set
+      ["consent_langs", "org", "role"] of GET /api/invites/:code («and nothing else»), INV-1 the exact detail keys
+      ["owner_identity", "reauth_id", "role"] of `invite.create`, INV-4 the details {role, owner_identity} of
+      `invite.accept`, and ADT-1 of app/test/int/admin-board.test.js the literal DETAIL_KEYS: if the trial field
+      stands in every answer, or the mark key in every audit row of these actions, each becomes plus it; if it
+      stands only in the answer and the rows of a trial-guest invite, each is unchanged (the design says which). (15)
+      The per-route cases of the walks over the real route table: CS-1 of app/test/int/auth-csrf.test.js (the map
+      CASES, «no case for …»), IS-4 of app/test/int/isolation.test.js (canonical(): every non-GET route answers 2xx
+      without the added org_id key) and callAsEveryActor of app/test/int/permission-matrix.test.js (its literal map
+      route → purpose and its switch): was the routes of that tree → became plus the switch route (a trial-guest
+      organisation id, a token of `ai_allow`) and every other new non-GET route, so PM-1 meets the golden rows of row
+      (8). (16) Pages, on a condition: if the design makes a new admin page instead of a section of
+      admin-invites.html, app/test/unit/public-pages.test.js PP-1 (exactly the twenty .html files) and its two page
+      lists, app/test/unit/m2-pages.test.js M2P-1 (the closed fourteen with their scripts), ACCOUNT_PAGES and the
+      page list of app/test/unit/public-build.test.js and the page list of app/test/unit/vercel-build.test.js each
+      become plus that page; otherwise unchanged. The steps 3 and 4 of app/test/e2e/accounts.test.js (the ids
+      #email, #org-mode, #org-name, #owner-identity, #password, #submit of the admin invite form and #consent,
+      #consent-1 … #consent-5 of the invite page) stay; the pages keep those ids. (17) Tables and columns, on a
+      condition: the mark is a column of invites and of orgs; if the design adds a table, TABLES of
+      app/test/int/migrate.test.js (MG-1), TABLES of app/test/fixtures/auth.js, STATE_TABLES of
+      app/test/fixtures/m23.js, KEPT of app/test/fixtures/jobs.js, the table list of CS-4 and the table check of
+      RLS-5 each become plus it; if the consent record gets a column, INV-11's column list of user_consents becomes
+      plus it. The inserts of orgs and invites with a column list that
+      `grep -rlE "insert into (public\.)?(orgs|invites)\b" app/test` finds (13 files at afa2fbb, the rehearsal seed
+      of 0002 and app/test/fixtures/ci/worker-job.sql among them) name no mark column; they stay unchanged when the
+      mark columns have a default «not marked» (or are nullable as «not marked»), which the code design keeps. (18)
+      app/test/unit/consent.test.js CON-5 (the two lists of the five keys) and CON-6 (consentText joins the five
+      values by one space, its sha256 equal to the test's oracle): unchanged, the six-sentence digest comes from a
+      new function or argument of app/public/shared/consent.js; if the design changes consentText, CON-6
+      becomes its new oracle. (19) Rules that walk the real tree, unchanged because the new code keeps them: INV-10
+      (no route creates a user but setup and accept; `insert into users` only in server/db/auth-store.js and
+      server/db/org-store.js), DEL-8 (`purge_org` only in server/db/project-store.js), DBC-1 to DBC-3, SQL-1, IB-1,
+      RT-5, RT-7 (the new routes are admin routes, no new planned tenant row), RLS-1, M2P-5, NPM-6, and the `build`
+      cases of app/test/int/jobs.test.js (their rows belong to the owner organisation or a customer organisation
+      without the mark, which lock 1 does not touch). No guard in tools/test reads the files of this block.
+
+      Replaces: none. It narrows two statements of the done REQ-116: «every invitation is for one of the owner's own
+      identities and nobody else can get an account» in its description, and the refusal `personal_data_gate` of
+      «an invite that is not for an owner identity» in its criteria 1 and 2; after this block a trial-guest invite
+      is the one named exception. The tests of REQ-116 stay green; its wording is aligned by the micro-amendment of
+      REQ-116 made at step 01b of this run (decisions/0145 Addition 1 О1). Bar: Q8 — criteria 2, 7, 8 and 11 (a
+      guest organisation is a customer organisation whose id comes
+      from the invite row, never from the request; two guests and the owner organisation never see each other; the
+      uniform 404); Q7 — criterion 9 (no code, e-mail or name in a log) and criterion 1 (the code kept only as
+      HMAC, as REQ-116); Q10 — criterion 10 (a failing database answers 503 and writes nothing); Q11 — not
+      applicable (no address set by a user is visited); R3 — not applicable (decision 0033); personal data —
+      decisions/0100 item 1: a guest stores exactly the fields of any invited user (criterion 2 reads the columns
+      from information_schema), and the trial sentence asks him to write test ideas without personal data;
+      decisions/0100 item 2 is narrowed by the owner's later written permission of decisions/0145 item 3.
+    acceptance_criteria:
+      - >-
+        Creating a trial-guest invite. Test app/test/int/trial-guests.test.js (created by this work): POST
+        /api/admin/invites by the platform admin with the trial-guest mark, a new organisation name, the role
+        org_owner and owner identity false, with the re-auth token of the invite route, answers 201 with the link
+        once; the invites row holds the mark and only HMAC(SECRET_PEPPER, code) (a dump search for the code finds
+        nothing); one audit row `invite.create` holds the token's id and the mark; PERSONAL_DATA_GATE equals
+        "owner_only". Each of these is refused and leaves the row counts of invites and audit_log unchanged: no re-auth
+        token (403 `reauth_required`); the mark with owner identity true, with an existing `organisation`, and with a
+        role other than org_owner (400 `bad_body`); an invite without the mark and not for an owner identity (403
+        `personal_data_gate`, as before); an ordinary user, a guest and an anonymous caller (404 byte-equal to an
+        unknown /api address). On the base commit no invite that is not for an owner identity can be created, so the
+        201 case fails there.
+      - >-
+        Accepting and the consent. Test app/test/unit/consent.test.js (existing; cases added by this work): the ru
+        and en values of the trial-sentence key in app/public/shared/i18n/texts.js equal the two sentences of the
+        description character for character; each has at most 18 words by app/public/shared/text-rules.js and no form
+        of the lists of app/scripts/word-lists.js, the key is not in CONSENT_KEYS; the ru value holds «закрытая
+        проба», «тестовые идеи», «без личных данных» and «ИИ-сервис в США», the en value «Closed trial», «test
+        ideas», «without personal data» and «US AI service»; the kk value is one sentence, a draft of the coding role
+        (FOR_NATIVE_SPEAKER). Test app/test/int/trial-guests.test.js: GET /api/invites/:code says trial for a
+        trial-guest invite and not for an invite for an owner identity; POST /api/invites/:code/accept of a
+        trial-guest invite with the consent and the sha256 of the six sentences of its language creates exactly one
+        user with is_owner_identity false, one organisation of kind customer with ai_allowed false, the trial-guest
+        mark and the user as org_owner, one membership, one consent record with that sha256, its language and the
+        time, and one audit row `invite.accept` with the mark; the column lists of users, orgs and the consent table
+        read from information_schema equal the list of the code design. Each of these is refused and leaves the row
+        counts of users, orgs, org_members, the consent table and audit_log and the invites row unchanged: no
+        consent; the sha256 of the five sentences alone (`consent_stale`); for an invite for an owner identity, the
+        sha256 of the six sentences (`consent_stale`). An invites row with the mark and an existing organisation, or
+        with the mark and owner identity true, either cannot be inserted (a constraint of the table) or its acceptance
+        answers 403 `personal_data_gate` with the same unchanged counts; the test asserts the form the code design
+        names.
+      - >-
+        The AI switch. Test app/test/int/trial-guests.test.js (created by this work): the switch route with a re-auth
+        token of the purpose `ai_allow` sets ai_allowed of a trial-guest organisation to true and back to false, each
+        switch with one audit row holding the token's id and the new value; while it is on, a member of the guest
+        organisation starts an interview on his project (201, REQ-122 criterion 2) and an `api` test worker claims its
+        interview_turn job; while it is off, a start answers 403 `ai_not_enabled` with no interview and no job row,
+        and an `api` worker claims no queued job of that organisation. Each of these is refused with the sha256 of
+        the orgs row and the row count of audit_log unchanged: no token and a token of another purpose (403
+        `reauth_required`); the owner organisation and a customer organisation without the mark (409
+        `not_trial_guest`, rule (c)); an unknown and a malformed id (404); an ordinary user, a guest and an anonymous caller (404
+        byte-equal to an unknown /api address). On the base commit the route does not exist.
+      - >-
+        No build for a guest (stage 2 closed). Test app/test/pg/trial-guests-pg.test.js (created by this work; job pg
+        of app.yml, Postgres 17): an INSERT of a jobs row of kind `build` for a trial-guest organisation raises, as
+        the owner role of the tables and as sai_app; an UPDATE that sets kind `build` on a job of a trial-guest
+        organisation raises; an UPDATE as the owner role of the tables that moves a `build` job of the owner
+        organisation into a trial-guest organisation (its org_id and its project_id set to a project of that
+        organisation) raises, with the job row unchanged; the same INSERT for the owner organisation succeeds; an
+        UPDATE as the owner role of the tables that clears the trial-guest mark of an organisation raises, with the
+        orgs row unchanged (for sai_app the privilege refusal of criterion 11 comes first); an INSERT into workers
+        with isolation `container` raises; and, with lock 1 bypassed inside the test transaction as the table owner (the way the code design names), a
+        `build` row of a trial-guest organisation with ai_allowed true is claimed neither by an `api` worker nor by a
+        `fake` worker without ALLOW_FAKE, while the same `api` worker claims that organisation's interview_turn job.
+        On the base commit the INSERT succeeds, so the test fails there. docs/security-invariants.md has the row of
+        the description naming this file and its test, and app/test/unit/security-invariants.test.js passes.
+      - >-
+        The cap of 3. Test app/test/int/trial-guests.test.js (injected clock; the literal 3 stands in the test, not
+        read from the code): with 3 live trial-guest organisations, and with 2 and one open trial-guest invite, a new
+        trial-guest invite answers 409 `trial_guest_cap` with the row counts of invites and audit_log unchanged; an
+        invite for an owner identity is still created; after the open invite is 7 days + 1 s old, and after one guest
+        is deleted (criterion 6), a new trial-guest invite is created; with 3 live trial-guest organisations, the
+        acceptance of an open trial-guest invite (planted in the database) answers 409 `trial_guest_cap` with the row
+        counts of users, orgs, org_members and audit_log and the invites row unchanged. Test
+        app/test/pg/trial-guests-pg.test.js: with 2 live trial-guest organisations and two open trial-guest invites,
+        the invites planted in the database (the creation route refuses the second by rule (e), 2 live and 1 open
+        being 3), two parallel acceptances give exactly one success and one `trial_guest_cap`, and 3 live trial-guest
+        organisations afterwards.
+      - >-
+        The guest list and the deletion. Test app/test/int/trial-guests.test.js: the guest list route of the platform
+        admin lists exactly the live trial-guest organisations, each with its name, the guest's name and e-mail, the
+        time of the acceptance and whether the AI is on, and neither the owner organisation nor a customer
+        organisation without the mark; an ordinary user, a guest and an anonymous caller get 404 byte-equal to an
+        unknown /api address. The guest's AI is switched on by the route of criterion 3 before the deletion, and his
+        organisation's ai_allowed is read back as true; after POST /api/admin/users/:id/delete of that guest with its
+        re-auth token, his organisation has ai_allowed false (so the case fails without the step of rule (f)) and 0
+        rows of org_members, projects, idea_versions, interviews,
+        interview_turns, spec_versions, approvals (the tables of REQ-122 and REQ-123, by the names their code design
+        gives), jobs and spend_ledger; the
+        guest list no longer shows it; a login with the old e-mail and password answers as for an unknown e-mail; no
+        audit row holds the old e-mail or name; the rows of another guest's organisation and of the owner organisation
+        are as they were (row counts and the sha256 of the rows).
+      - >-
+        Isolation of guests (Q8). Test app/test/int/trial-guests.test.js: with two guests G1 and G2 and the owner
+        organisation, no answer body of the routes of this block and of the project and interview routes (REQ-117,
+        REQ-122) that G1 calls in the test run holds G2's or the owner organisation's ids or names (a search of every
+        answer body), and the same for G2; G1's request for G2's project id answers 404 byte-equal to the answer for
+        an unknown project id; the organisation of a guest comes from the invite row, and a body or query field
+        `org_id` or `organisation` on the accept route changes nothing (the stored organisation is the invite's).
+      - >-
+        Permission matrix rows and isolation cases. File app/test/fixtures/permission-matrix.golden.json (REQ-115
+        criterion 9) has rows for every new route of this block and app/test/int/permission-matrix.test.js passes;
+        every new route with `tenant: true` has its case in app/test/int/isolation.test.js and passes (REQ-115
+        criterion 7).
+      - >-
+        Logs (Q7). Test app/test/int/logging.test.js (existing; cases added by this work, LG-1 unchanged): after the
+        creation, view and acceptance of a trial-guest invite, a refused acceptance, both AI switches and the
+        deletion of a guest, each with planted values, the captured stdout and stderr hold none of the planted invite
+        code, e-mail, name, password and client address.
+      - >-
+        Pages, words, failure and both checks. A test of this work reads every new error code from the code design's
+        table and finds a key with ru, kk and en values; app/test/unit/texts.test.js and
+        app/test/unit/forbidden-words.test.js pass with no exception beyond the one of REQ-111 criterion 3; with a
+        failing database adapter the acceptance of a trial-guest invite, the switch route and the guest list each
+        answer 503 `db_unavailable` within 5 s and write nothing (test app/test/int/trial-guests.test.js); the rows of
+        the guard table above are done. The acceptance record docs/uat/<RUN-ID>.md (UAT-RUNNER, a real Chrome, the
+        windows 1470 × 784, 390 × 844 and 320 × 568, the light and the dark theme, ru and en) holds a snapshot of the
+        invite page of a trial-guest invite with the six sentences and the box not ticked when the page opens, and
+        of the admin guest section with its actions, each with no horizontal scroll (document scrollWidth not above
+        clientWidth). On GitHub (decisions/0110), with the commit of the work on a temporary ci/* branch: `gh run
+        list --workflow app.yml --branch <that branch> --limit 1 --json conclusion,headSha` → success on that sha
+        (the jobs check, pg, docker and e2e), and check.yml green on the same sha; the job log holds, for each test
+        step of app (unit, int, pg, e2e), «# tests N», «# fail 0», «# skipped 0» and «# todo 0», with N not below the
+        count of that folder in the log of the last green app.yml run before this work plus the tests this work adds,
+        as its step handoffs name them (REQ-108 criterion 2, AP-143, AP-170); on this computer no app check, no test
+        and no e2e is run (decisions/0110, 0129), and `cd tools && npm run traces` → exit 0 and `cd tools && npm run
+        -s handoffs-check` → exit 0; the SECURITY-REVIEWER result of the run lists no open Critical or High finding.
+      - >-
+        No tenant or worker changes ai_allowed, and nobody through sai_app changes any other orgs column (rule (c)).
+        Test app/test/pg/trial-guests-pg.test.js, each case as sai_app in a transaction of its own on the row of a
+        trial-guest organisation: (1) every column of orgs but ai_allowed — the list read from
+        information_schema.columns of orgs when the test runs, so a column added later is covered, and the test
+        asserts that it holds at least id, name, kind, created_by, created_at and the trial-guest mark — set to its
+        own value by an UPDATE under tenant settings (app.org_id the organisation's own id, app.role `tenant`), under
+        worker settings and under platform settings: each is refused with SQLSTATE 42501 (privilege); (2) an UPDATE
+        that sets the organisation's own ai_allowed to true, and one that sets it to false after it was set true
+        under platform settings, each under the tenant settings of that organisation and under worker settings:
+        each completes with 0 rows changed (the restrictive policy) and the value read back unchanged; after every
+        case of (1) and (2) the sha256 of all orgs rows equals the one before it; (3) under platform settings the
+        UPDATE of ai_allowed of that organisation changes exactly 1 row, and the value reads back true, then false
+        after a second UPDATE; (4) the 0 of (2) comes from the restrictive policy: in a transaction rolled back
+        afterwards, with that policy dropped by the owner role of the tables, the same tenant UPDATE as sai_app
+        changes 1 row. On the base commit sai_app has no UPDATE on orgs, so (3) fails there and (2) answers 42501
+        instead of 0 rows. A wider means turns this test or the column-privilege oracle of guard row (13) red: a
+        table-level UPDATE or an UPDATE grant of another column fails (1) for that column, and the policy missing,
+        or made permissive, fails (2). Test app/test/int/trial-guests.test.js: the
+        guest signed in to his own organisation (org_owner) and a member of another customer organisation each call
+        the switch route (404 byte-equal to an unknown /api address) and every non-GET route of the real table that
+        their session may call with its body plus `ai_allowed: true` and the mark field, each answer a refusal or
+        an answer without that effect, and afterwards the sha256 of the orgs rows and the row count of audit_log
+        for actions of the switch are unchanged; the switch route of criterion 3 then still sets ai_allowed of that
+        guest organisation to true and back to false.

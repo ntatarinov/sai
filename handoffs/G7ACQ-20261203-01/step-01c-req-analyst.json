@@ -1,0 +1,182 @@
+{
+  "handoff_id": "step01c-G7ACQ-20261203-01",
+  "run_id": "G7ACQ-20261203-01",
+  "workflow_id": "WF-01",
+  "step": "01c",
+  "from_agent": "ORCH",
+  "to_agent": "REQ-ANALYST",
+  "file": "handoffs/G7ACQ-20261203-01/step-01c-req-analyst.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-126"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/G7ACQ-20261203-01/step-02b-req-validator.json (FAIL pass 2: F8, Low F9)",
+      "decisions/0145, the last bullet (ORCH chose option (i) and says exactly what row (13) and criterion 11 must say)",
+      "docs/requirements.yaml REQ-126",
+      "app/test/integration or unit migrate.test.js (MG-6, MG-7 and its two swap cases at lines 586-590 and 606-611), app/test/pg/rls.test.js (RLS-5), app/db/grants.sql"
+    ],
+    "base_tag": "base/G7ACQ-20261203-01",
+    "rework_of": "handoffs/G7ACQ-20261203-01/step-01b-req-analyst.json",
+    "write_set": [
+      "docs/requirements.yaml (ONLY the block REQ-126)",
+      "handoffs/G7ACQ-20261203-01/step-01c-req-analyst.json (result only)"
+    ],
+    "orch_check": {
+      "at": "2026-12-03T18:55:57Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "result read: option (i) only, grants.sql column grant plus a restrictive policy in the migration, row 13 rewritten with a column-privilege oracle, criterion 11 in four parts with a policy-drop control; extra fixes I1 taken; handoffs-check: файлов проверено 1820, нарушений 0, исключений использовано 110 из 110"
+    }
+  },
+  "task": {
+    "description": "WF-01 rework of REQ-126 — the gate's NEXT pass is the third and LAST: apply exactly the last bullet of decisions/0145: keep only option (i) (column grant UPDATE (ai_allowed) on orgs to sai_app, no table-level UPDATE, a restrictive UPDATE policy admitting only the platform role); drop option (ii) everywhere; rewrite rule (c), criterion 11 and guard row (13) as that bullet says (MG-6 and RLS-5 unchanged; a new oracle on the column privileges pinning exactly UPDATE (ai_allowed), red for a wider grant; MG-7 admits exactly that line, both swap cases named — F9); criterion 11: any other orgs column refused by privilege, ai_allowed under tenant or worker settings changes 0 rows, under platform it succeeds. Then re-read the whole block as the gate would and fix anything else. Keep everything that passed. Re-read before each edit, edit exactly. Verify traces 0, handoffs-check 0, only REQ-126 changed. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T18:46:12Z",
+  "started_at": "2026-12-03T18:46:13Z",
+  "completed_at": "2026-12-03T18:55:57Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "REQ-126 (closed-trial guests) reworked by F8 and F9 of the gate's pass 2 and the last bullet of decisions/0145 Addition 1, only in its own block. One means is left everywhere: option (i) — grants.sql gives sai_app the column grant UPDATE (ai_allowed) on orgs as a statement of its own next to the unchanged `grant select, insert on public.orgs to sai_app;`, no table-level UPDATE and no UPDATE of another column, and the migration adds a restrictive UPDATE policy of orgs for sai_app admitting only app.role platform; option (ii) (table grant plus trigger) is gone from rule (c), Files and row (13). Rule (c) now states the consequences: every other orgs column (the mark included) refused by privilege 42501 under every setting, ai_allowed under tenant or worker settings 0 rows, under platform settings the row changes. Row (13) states what each guard really sees: MG-6 (table ACL, grantsOf over pg_class.relacl) and RLS-5 (information_schema.role_table_grants) unchanged; a new column-privilege oracle in app/test/int/migrate.test.js (pg_attribute.attacl plus information_schema.column_privileges) pins exactly `orgs ai_allowed UPDATE`, shown red for a wider column grant and a table grant, red on the base; MG-7 admits exactly that one literal statement in the orgs block, with two new cases, and both swap cases (lines 586-590 and 606-611) named and unchanged (F9); RLS-2 unchanged with the reason. Criterion 11 now tests: (1) every other orgs column, read from information_schema.columns, refused 42501 under tenant, worker and platform settings; (2) ai_allowed under tenant and worker settings 0 rows; (3) under platform 1 row; (4) the 0 comes from the restrictive policy (dropped in a rolled-back transaction → 1 row); base-commit failure and which wider means turns it red are stated. Re-read as the gate: criterion 4 now says the mark-clearing UPDATE is as the owner role (for sai_app privilege comes first); lock 1 says the same; the open-question references О2-О8 point at decisions/0145 Addition 1 (ORCH's answers); row (17) names the 13 app/test files with column-listed inserts of orgs and invites that stay unchanged with a default «not marked»; rule (c) names that PostgreSQL applies UPDATE policies to a locking read and that the claim statement of lock 2 is not touched. Everything that passed is kept.",
+    "changes": [
+      "F8 (rule (c)): the sentence «The design picks the means and names it: … or a trigger …» replaced by the one means of decisions/0145 (last bullet of Addition 1): the column grant UPDATE (ai_allowed) in the orgs block of app/db/grants.sql as a statement of its own after the unchanged select-insert line, no other privilege on orgs (no table-level UPDATE, no UPDATE of another column, no DELETE), and a restrictive UPDATE policy of orgs to sai_app admitting only app.role platform in USING and WITH CHECK (why a column grant alone and a permissive policy do not suffice kept). Added the consequences that criterion 11 tests: every other orgs column (id, name, kind, created_by, created_at, the mark, any later column) refused by privilege 42501 under every setting, platform included; ai_allowed under tenant or worker settings 0 rows; under platform the row changes. «No tenant transaction» → «No tenant or worker transaction», with the reference to both bullets of decisions/0145 Addition 1.",
+      "F8 (rule (c), the locking-read point found on re-reading): PostgreSQL applies UPDATE policies to SELECT … FOR UPDATE/SHARE, so such a read of orgs sees no row outside platform settings; the claim statement of lock 2 reads orgs only in FROM and a join and locks jobs alone (`for update of j2`), and no statement of app/server at afa2fbb locks a row of orgs (grep named), so lock 2 and criteria 3 and 4 are not touched.",
+      "F8 (Files): app/db/grants.sql «the app role sai_app now updates orgs» → the orgs block gains exactly `grant update (ai_allowed) on public.orgs to sai_app;` and keeps its select-insert line; the grant stands in grants.sql, not in the migration, because MG-7 refuses a grant in any migration but 0001; the restrictive policy stands in the migration of this block. «Not changed» gains the migrations 0001-0004 (orgs_tenant of 0002 stays).",
+      "F8 + F9 (guard row (13)), rewritten for option (i) only: grants.sql was → became (the line byte for byte plus the column-grant statement); MG-6 reads table ACLs only (grantsOf: aclexplode of pg_class.relacl) → APP_GRANTS unchanged, red for a table-level UPDATE; RLS-5 reads information_schema.role_table_grants → GRANTS unchanged, red for a table-level UPDATE; the new oracle (a new test of app/test/int/migrate.test.js next to MG-6, created by this work): read (1) column ACLs (aclexplode of pg_attribute.attacl) of sai_app and sai_preview over the public schema = exactly `orgs ai_allowed UPDATE` / nothing, read (2) the orgs columns with UPDATE for sai_app in information_schema.column_privileges = exactly [\"ai_allowed\"], comes back after a revoke by one migrate run, shown red in its own database after `grant update (ai_allowed, name)` and after a table-level `grant update`; read (1) is empty on the base; MG-7: was the pattern that refuses a column list → became plus exactly the literal `grant update (ai_allowed) on public.orgs to sai_app` and only in the orgs block, with two new cases (widened column list; the literal in the users block); its two swap cases that quote the select-insert line — «block orgs: grant select, insert on public.users to sai_app» (lines 586-590) and «grants.sql holds execute» (lines 606-611) — named and unchanged, because the line stays and each case asserts only that its label is among the findings (F9); RLS-2: the orgs writes stay 42501 (INSERT by orgs_tenant, UPDATE of id by privilege) and the list [\"invites\", \"projects\", \"jobs\"] unchanged; RLS-1 and MP-1 count policies > 0, no test names an orgs policy; the jobs.js comment corrected.",
+      "F8 (criterion 11, pg part) rewritten: (1) every orgs column but ai_allowed, read from information_schema.columns when the test runs and asserted to hold at least id, name, kind, created_by, created_at and the mark, set to its own value under tenant, worker and platform settings → each 42501; (2) ai_allowed to true and to false (after it was set true under platform) under tenant and worker settings → 0 rows, value unchanged; orgs sha256 unchanged after every case of (1) and (2); (3) under platform → exactly 1 row, reads back true then false; (4) control: with the restrictive policy dropped in a rolled-back transaction by the owner role, the same tenant UPDATE changes 1 row. On the base (3) fails and (2) answers 42501. Which wider means turns it or the row (13) oracle red is stated. «guard that the new grant opens nothing more» and «an error, or … 0 rows; the test asserts the form the design names» removed. The int part (routes with ai_allowed and the mark in the body) kept as it passed.",
+      "Re-read as the gate (task: fix anything else): rule (d) lock 1 and criterion 4 — the mark-clearing UPDATE that raises is as the owner role of the tables (for sai_app the privilege refusal of criterion 11 comes first), so the lock-1 trigger cannot be «tested» by the privilege refusal alone.",
+      "Re-read as the gate: «open question О2/О3/О4/О5/О6/О7» → «decisions/0145 Addition 1 Оn» (ORCH's answers recorded there, step 01b I4); rule (b) gains decisions/0145 Addition 1 О8 (the trial sentence shown to the owner before the build and sent to the lawyer with question 8); rule (c) О7 states its answer (the AI switched on for a guest only once the api worker runs). Same meaning, now consistent with the decision.",
+      "Re-read as the gate: guard row (17) gains the explicit-column inserts of orgs and invites (`grep -rlE \"insert into (public\\.)?(orgs|invites)\\b\" app/test` → 13 files at afa2fbb, the rehearsal seed of 0002 and fixtures/ci/worker-job.sql among them): they name no mark column and stay unchanged with a default «not marked» (or nullable), which the design keeps.",
+      "The dated comment line above the block gains the step 01c rework. Line wraps of edited paragraphs only; no other field (title, owner, status, depends_on, original_request) changed."
+    ],
+    "before_copy": {
+      "20345": "  # 2026-12-03T18:15:15Z, run G7ACQ-20261203-01, WF-01 step 1 (REQ-ANALYST): the narrow closed trial with acquaintances of decisions/0145 item 3 and stage 1 of its item 2; a new block, not a micro-amendment of REQ-116 (result.issues, open question О1); English by the owner's answer G18; reworked 2026-12-03 at step 01b by the findings F1-F7 of the gate (handoffs/G7ACQ-20261203-01/step-02-req-validator.json) and decisions/0145 Addition 1",
+      "20433": "      in docs/program/public-v1/PROGRESS.md is ORCH's (open question О5). With ai_allowed on, the guest's",
+      "20442": "      the trial-guest mark of an organisation cannot be cleared once it is set (such an UPDATE raises). Lock 2",
+      "20493": "      and the workers table of 0004_jobs.sql (lock 3).",
+      "from": "the working file before this step (sha256 0f0bea6174eee123bb669f4ca08080b579ebc15d375224eecab1ddc1438bb0f0, the step 01b version that the gate's pass 2 read; REQ-126 is not in base/G7ACQ-20261203-01, so its «before» is that version, copied to <scratch>); every replaced line, by its number in that version",
+      "20395-20396": [
+        "      `owner_identity` by decisions/0138 О2, open question О2) and writes the audit row `invite.create` with the",
+        "      token's id and the mark; the audit row `invite.accept` of its acceptance holds the mark too."
+      ],
+      "20403-20405": [
+        "      ISS-0127 practice). Like the five, it stays a draft until the owner approves it (decisions/0100 item 6), and kk",
+        "      consent is refused on production (decisions/0138 О5, G9). The sentence has its own key in",
+        "      app/public/shared/i18n/texts.js, outside the five consent keys, so the one lint exception of REQ-111 criterion"
+      ],
+      "20419-20430": [
+        "      first client after G7 «б» stays out (REQ-122 «Not covered», decisions/0143 О8). No tenant transaction may ever",
+        "      change orgs.ai_allowed or the trial-guest mark (decisions/0145, the bullet of rework 01b): ai_allowed changes",
+        "      only in a transaction of the platform role (app.role `platform`), through this switch route and the deletion",
+        "      step of rule (f); the mark is written only when the organisation is created at the acceptance (rule (a)) and is",
+        "      never cleared (lock 1). Under tenant settings (app.role `tenant`, the guest's own organisation included) and",
+        "      worker settings, an UPDATE of either column is refused with the row unchanged. The design picks the means and",
+        "      names it: a column-limited grant (sai_app gets UPDATE of ai_allowed alone, no other orgs column) together with",
+        "      a restrictive row policy of orgs for UPDATE that admits only the platform role (a column grant alone would",
+        "      still let a tenant update his own row, which the policy orgs_tenant shows him, and a permissive policy is",
+        "      OR-ed with orgs_tenant), or a trigger of the migration of this block",
+        "      that raises on a change of ai_allowed unless app.role is `platform` and on any change of the mark; criterion 11",
+        "      tests it. This narrows ARCHITECTURE §8.3"
+      ],
+      "20436-20437": [
+        "      the worker of decisions/0145 item 1 runs with the owner's key (G2, G6; open question О7); with it off, a start",
+        "      answers `ai_not_enabled` (REQ-122) and no queued job of the organisation is claimed (the filter of REQ-118)."
+      ],
+      "20454-20455": [
+        "      release; open question О3). A live trial-guest organisation is one with at least one member. Creating a",
+        "      trial-guest invite is refused `trial_guest_cap` (409) when the live trial-guest organisations plus the open"
+      ],
+      "20482-20484": [
+        "      and `not_trial_guest` in both AUTH_CODES lists; TX-11, guard row (10)); app/db/grants.sql (changed: the app",
+        "      role sai_app now updates orgs, for the AI switch of rule (c) and the deletion step of rule (f); guard row (13));",
+        "      app/server/services/audit.js and"
+      ],
+      "20497-20499": [
+        "      interviews per guest (open question О4; the money is bounded by the per-job caps of ARCH §15 and the 5-dollar",
+        "      limit of the owner's API account); e-mail delivery of invites (G16); a non-owner person invited into an existing",
+        "      organisation; withdrawing an unused invite before its 7 days (open question О6); the M4 build route."
+      ],
+      "20537-20552": [
+        "      REQ-123) → became plus the migration of this block. (13) The grant of orgs: app/db/grants.sql was `grant",
+        "      select, insert on public.orgs to sai_app;` (app/test/fixtures/jobs.js says «the app role cannot update",
+        "      orgs») → became the means of rule (c) that the design picks: (i) a column grant UPDATE (ai_allowed) plus a",
+        "      restrictive UPDATE policy of orgs for the platform role in the migration (the rules of MG-7 then admit a",
+        "      column grant in the orgs block, or MG-7's rules become plus that form), or (ii) a table grant UPDATE plus the",
+        "      trigger of rule (c); then app/test/int/migrate.test.js MG-6: was APP_GRANTS with",
+        "      `orgs INSERT, SELECT` → became plus the update privilege as grants.sql gives it (a column grant is read from",
+        "      the column privileges too, so the oracle shows it); app/test/pg/rls.test.js RLS-5: was GRANTS `orgs: [\"INSERT\",",
+        "      \"SELECT\"]` → became the same plus that privilege; MG-7: was its swap case that asserts the literal line",
+        "      `grant select, insert on public.orgs to sai_app;` in grants.sql → became the new line of the orgs block;",
+        "      RLS-2: the `writes` entry of orgs (an UPDATE under A's settings that sets B's id) stays refused 42501 with",
+        "      every count unchanged, and the literal list of tables whose refused UPDATE is shown to be row security,",
+        "      [\"invites\", \"projects\", \"jobs\"] (and the tables of REQ-122 and REQ-123), → became plus orgs with (ii) (then the",
+        "      policy orgs_tenant refuses it), unchanged with (i) (then the missing grant on the column id refuses it); RLS-1",
+        "      and MP-1 of app/test/pg/migrate-pg.test.js count policies «more than 0», so a second policy of orgs keeps",
+        "      them; the comment of app/test/fixtures/jobs.js is corrected. (14) Answer keys and"
+      ],
+      "20575-20577": [
+        "      plus it. (18) app/test/unit/consent.test.js CON-5 (the two lists of the five keys) and CON-6 (consentText joins",
+        "      the five values by one space, its sha256 equal to the test's oracle): unchanged, the six-sentence digest comes",
+        "      from a new function or argument of app/public/shared/consent.js; if the design changes consentText, CON-6"
+      ],
+      "20648-20650": [
+        "        organisation) raises, with the job row unchanged; the same INSERT for the owner organisation succeeds; an UPDATE that clears the",
+        "        trial-guest mark of an organisation raises; an INSERT into workers with isolation `container` raises; and,",
+        "        with lock 1 bypassed inside the test transaction as the table owner (the way the code design names), a"
+      ],
+      "20717-20725": [
+        "        No tenant changes ai_allowed or the mark (rule (c)). Test app/test/pg/trial-guests-pg.test.js: as sai_app in",
+        "        a transaction with the tenant settings of a trial-guest organisation (app.org_id its own id, app.role",
+        "        `tenant`), an UPDATE that sets its own ai_allowed to true, one that sets it to false after it was switched on,",
+        "        and one that sets or clears its trial-guest mark are each refused (an error, or under the restrictive policy",
+        "        of rule (c) 0 rows changed; the test asserts the form the design names), and the sha256 of the orgs rows is",
+        "        unchanged after each; the same three as sai_app with worker settings are refused the same way; as sai_app",
+        "        with platform settings the UPDATE of ai_allowed of that organisation succeeds, and the UPDATE of its mark is",
+        "        refused. On the base commit sai_app has no UPDATE on orgs, so the platform case fails there; the refusals",
+        "        hold there too and guard that the new grant opens nothing more. Test app/test/int/trial-guests.test.js: the"
+      ]
+    },
+    "self_check": [
+      "Facts of the task checked before editing: decisions/0145 Addition 1, last bullet, read (option (i), MG-6 and RLS-5 unchanged, new column-privilege oracle, MG-7 one line and both swap cases, criterion 11 wording); step-02b F8 and F9 read; git log -1 → afa2fbb = git rev-parse --short base/G7ACQ-20261203-01; app/ unchanged at HEAD.",
+      "Code read at afa2fbb: app/db/grants.sql orgs block `grant select, insert on public.orgs to sai_app;`; app/test/int/migrate.test.js :300-327 APP_GRANTS (`orgs INSERT, SELECT`), :345 grantsOf over aclexplode(c.relacl) (table ACL only), :377 MG-6 (revoke and rerun compare table ACLs only), :478-545 grantsFindings (block statements by `^grant [a-z]+(?:, [a-z]+)* on (sequence )?public\\.<t> to sai_app$`; any migration but 0001 holding `grant` is a finding), :556 MG-7, swap cases at :586-590 (label «block orgs: grant select, insert on public.users to sai_app») and :606-611 («grants.sql holds execute»), each checked by `found.includes(label)` (:640-641); app/test/pg/rls.test.js :575-611 RLS-5 over information_schema.role_table_grants, :326-334 RLS-2 orgs writes, :417-421 the row-security list; :71 RLS-1 and migrate-pg.test.js:109 MP-1 policy count > 0; jobs-pg.test.js:272 names jobs, spend_ledger, workers only.",
+      "grep -rln \"role_table_grants|aclexplode|has_table_privilege|has_column_privilege|relacl\" app/test tools/test → app/test/int/migrate.test.js, app/test/pg/rls.test.js only (no other grant oracle); grep -rn \"pg_policies|polname|policyname|polpermissive\" app/test → the three policy counts only (no orgs policy named).",
+      "grep -rn \"orgs set|update public.orgs|ai_allowed\" app/test → orgs updated only by fixtures/jobs.js (as the owner role, comment «the app role cannot update orgs») and rls.test.js:333; grep -rniE \"for (update|share)\" app/server → users, login_failures, login_delays, jobs (claimOne locks `of j2`), projects; none on orgs; app/server/db/job-store.js:49 claimOne reads orgs in FROM and a join.",
+      "grep -rlE \"insert into (public\\.)?(orgs|invites)\\b\" app/test → 13 files; every match has a column list (grep -o of the match plus the next characters: all `(`).",
+      "app/server/services/orgs.js:357-358 deleteAccount «in the caller's one platform transaction» (rule (f) step reachable under the platform UPDATE policy); app/db/migrations/0002_identity.sql:191-193 orgs_tenant FOR ALL to sai_app, admits the own id or app.role platform/worker.",
+      "docs/program/public-v1/PROGRESS.md:276 holds the «Plan amendments» row of decisions/0145 items 2-3 and Addition 1 (О5 is recorded).",
+      "Hash before: sha256sum docs/requirements.yaml → 0f0bea6174eee123bb669f4ca08080b579ebc15d375224eecab1ddc1438bb0f0 (equal to the gate's), 20731 lines, 0 CR; copy in <scratch>.",
+      "Hash after: 801ea1b9ca1bfd4e11b7a17db3297bb8d0ba1de095cff537e26ca1a2ee7ef450, 20781 lines, 0 CR (LF only), ends with a newline.",
+      "Rest of the file unchanged: head -n 20344 docs/requirements.yaml | sha256sum → ccf95754425d95fece622d681827823ce74d8a1581f5882fec264b8ed4f83b2c before and after (REQ-126 with its comment line is the last block, lines 20345 to the end).",
+      "diff of the before copy with the file after: hunks 20345c, 20395-20396c, 20403-20405c, 20419-20430c, 20433c, 20436-20437c, 20442c, 20454-20455c, 20482-20484c, 20493c, 20497-20499c, 20537-20552c, 20575-20577c, 20648-20650c, 20717-20725c — all inside REQ-126.",
+      "git diff --numstat base/G7ACQ-20261203-01 -- docs/requirements.yaml → 450 9; hunks @@ -17400,0 +17401 @@, -17423, -17436, -17498, -17506,2, -17520,2 (REQ-116, step 01b, unchanged by this step), @@ -19228 and @@ -19624 (ORCH's status lines, earlier), @@ -20340,0 +20345,437 @@ (the comment line and REQ-126).",
+      "Block readable: awk '/^  - id: REQ-126$/{f=1} f&&/^  - id: /&&!/REQ-126$/{exit} f' docs/requirements.yaml | wc -l → 436; a grep of the block for «(ii)|option|trigger of rule (c)|design picks|form the design|open question|either means|both means|opens nothing more|a table grant» → only the quoted fixture comment «the app role cannot update orgs» (the was-side of row (13)).",
+      "Commands of the criteria: they check code and tests that do not exist yet (trial-guests.test.js, trial-guests-pg.test.js, the new oracle, the migration); by decisions/0110 and 0129 no app test, npm run check, node --test or e2e was run on this PC. The SQL facts the block relies on (column ACLs in pg_attribute.attacl not in pg_class.relacl or role_table_grants; information_schema.column_privileges listing table-level privileges per column; restrictive policies AND-ed with permissive ones; UPDATE policies applied to SELECT … FOR UPDATE/SHARE and not to FROM relations of an UPDATE; privilege check 42501 before row security; a refused UPDATE policy row silently skipped) are PostgreSQL documented behaviour, not run here.",
+      "Bar: Q1 every criterion names its test; Q8 criteria 2, 7, 8, 11; Q7 criteria 1, 9; Q10 criterion 10; Q11 and R3 not applicable; Q12 the means is the recorded choice of decisions/0145; no words of lowering the bar; no path of this computer, no name of another product, no secret (grep -niE of the block for a drive letter, a users folder, a temporary folder and the home folder name → only the API route /api/admin/users/:id/delete, twice).",
+      "cd tools && npm run -s traces → «traces: файлов проверено 3425, следов 0, пропущено 95», exit 0 (run after the block edit); handoffs-check: run after this result was written, output in the final message to ORCH."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Beyond F8 and F9, by the task's «re-read the whole block as the gate would and fix anything else»: criterion 4 and lock 1 now say the mark-clearing UPDATE that raises is as the owner role (under option (i) sai_app is refused by privilege first, so a test as sai_app would not show the lock-1 trigger); the О2-О8 references point at decisions/0145 Addition 1 (step 01b I4); row (17) names the column-listed inserts of orgs and invites; rule (c) names the locking-read effect of the restrictive policy. Each is a precision, no criterion is weaker."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "The new column-privilege oracle is placed in app/test/int/migrate.test.js next to MG-6 (PGlite, where grantsOf and the migrate runner already live); its test id is the code design's. If the design prefers app/test/pg/rls.test.js next to RLS-5 (Postgres 17), that is a file move through a micro-amendment, the reads and the red cases unchanged."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "Criterion 11 (4) drops the restrictive policy inside a rolled-back transaction as the owner role to show that the 0 rows of (2) come from that policy and not from the tenant settings hiding the row (quality-bar §6 item 1). The policy name is the code design's."
+      }
+    ],
+    "artifacts_out": [
+      "docs/requirements.yaml"
+    ]
+  }
+}

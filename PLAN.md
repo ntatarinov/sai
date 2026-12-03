@@ -37,3 +37,4 @@ The requirements of the program that are checked and not yet done, and REQ-102 (
 | REQ-123 | R3.2 | M3SPEC-20261130-01 |
 | REQ-124 | R3.3 | M3SPEC-20261130-01 |
 | REQ-125 | R1.5 (the team core changes the build needs; built first) | M3SPEC-20261130-01 |
+| REQ-126 | — (closed-trial guests, decisions/0145 items 2-3; built after the interview and ТЗ, REQ-122/123; the gate's Low remarks F10 and F11 go to its code design) | G7ACQ-20261203-01 |
