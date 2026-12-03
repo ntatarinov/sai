@@ -1,0 +1,71 @@
+{
+  "handoff_id": "step06e-M3CORE-20261130-01",
+  "run_id": "M3CORE-20261130-01",
+  "workflow_id": "WF-02",
+  "step": "06e",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGNER",
+  "file": "handoffs/M3CORE-20261130-01/step-06e-test-designer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-125"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3CORE-20261130-01/step-06d-test-design-validator.json (FAIL: F1, the flaky WA-1 parallel-3 tests; the validator's diagnosis and harness in <scratch>/../m3core-06d)",
+      "decisions/0144, the bullet after Addition 8",
+      "tools/test/team-worker-api.test.js at HEAD 477cbeb"
+    ],
+    "base_tag": "base/M3CORE-20261130-01",
+    "rework_of": "handoffs/M3CORE-20261130-01/step-06c-test-designer.json",
+    "write_set": [
+      "tools/test/team-worker-api.test.js (only the four generated WA-1 «parallel 3, a no first at its k-th call» tests)",
+      "handoffs/M3CORE-20261130-01/step-06e-test-designer.json (result only)"
+    ]
+  },
+  "task": {
+    "description": "Fix the timing flake exactly as the validator wrote: in the four generated WA-1 parallel-3 tests, when the gate has not said no (mark === null) and no PROJECT_PAUSED is in the journal, wait for the run to settle with settle(run, 20000) instead of sending the signal, then take the done branch; keep every other assertion (the count of assert. not lower). Prove with the stand-in and a linux preload on a fresh copy: 60 runs of each of the four tests alone, and one full series of the file under three CPU burners, all with 0 red; the mutants these tests kill before (M64, V-E8) still red. Start probes hidden, stop any trial longer than 5 minutes by its exact pid, leave nothing running. prettier, eslint. traces 0, handoffs-check 0. result.status COMPLETED. Be short. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T15:38:05Z",
+  "started_at": "2026-12-03T15:38:06Z",
+  "completed_at": "2026-12-03T16:06:49Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "TEST-DESIGNER, WF-02 step 5 rework (test gate pass 3 prep) for F1 of step 06d: the four generated WA-1 «parallel 3, <scenario>: a host that answers no (<false|throw>) first at its k-th call» tests no longer decide by the clock. After the first settle(run, 1500), while the run is waiting and no PROJECT_PAUSED is in the journal, the test polls settle(run, 50) for up to 20 s until the run settles or a PROJECT_PAUSED appears; pausesHeld is counted after that, and requestStop(\"signal\") is sent only if the run is still waiting. A run that is merely slower than 1 500 ms ends done by itself and takes the done branch; a no that comes late is awaited until its pause is in the journal, then the signal follows. Every other assertion is unchanged (165 assert. before and after). Result on the stand-in: 60 runs of each of the four tests, 0 red; one full series of the file under three CPU burners, 37 of 37; M64 and V-E8 still killed.",
+    "changes": [
+      {
+        "remark": "F1",
+        "file": "tools/test/team-worker-api.test.js",
+        "place": "the eachK callback of the four generated WA-1 parallel-3 «a no first at its k-th call» tests",
+        "was": "const pausesHeld = ...; if (first === \"waiting\") engine.requestStop(\"signal\");",
+        "became": "let early = first; a loop of settle(run, 50) (bound 20 s) while early is waiting and the journal has no PROJECT_PAUSED; then pausesHeld; if (early === \"waiting\") engine.requestStop(\"signal\");"
+      }
+    ],
+    "self_check": [
+      "Not run on this PC by rule (decisions/0110, 0127, 0129): npm run check, node --test, the tools test scripts, e2e. Instead the validator's stand-in (linux preload, node:test replaced) in <scratch>/m3core-06e on a fresh clone of HEAD 477cbeb (git clone -c core.autocrlf=false) with my test file copied in, Node 22.",
+      "prettier --check and eslint on tools/test/team-worker-api.test.js: clean.",
+      "First attempt, as the validator wrote it (do not signal when mark === null, wait settle(run, 20000)): RED in 4 of 4 trials with four tests running at once, «k 9: waiting -> waiting»: the gate's 9th call (the no) came after 1 500 ms, with pausesHeld 0 at the bound, and the held run never settles without the signal. So the clock-free rule needs the wait for the first PROJECT_PAUSED, not only mark === null (see I1).",
+      "Final rule, 60 runs of each of the four tests alone (each run its own process, the four series going at the same time on this PC): three-task false 0 red of 60 (test 2763-10202 ms); three-task throw 0 red of 60 (2797-10262 ms); retry false 0 red of 60 (3210-8563 ms); retry throw 0 red of 60 (3212-8626 ms). Before: the validator saw 3-4 red in 100 runs.",
+      "One full series of the file under three CPU burners (3 x 200 s busy loops started before the run): # harness tests 37 pass 37 fail 0, 60.8 s.",
+      "Mutants in a temporary copy (git diff and status hash before and after the same, 9645231ca8170051): M64 (the tick's loop tests only view.stopping, not held; engine/engine.js) KILLED, 33 of 37 pass, the 4 failing are exactly the four tests; V-E8 (PROJECT_PAUSED of the gate written whatever the status) KILLED, 35 of 37 pass, the 2 failing are the two retry-scenario tests."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "text": "The fix text of F1 (wait with settle(run, 20000) when mark === null and no PROJECT_PAUSED; signal only when mark !== null) goes red under load: the gate's no can come after 1 500 ms, so mark is still null at the bound, the run is then held and never settles without the signal (4 of 4 trials red, «k 9: waiting -> waiting»). The test waits for the first of two events instead (the run settles, or a PROJECT_PAUSED is in the journal) and signals only in the second case; the criterion «run() not settled after 1 500 ms» in the held branch is still asserted by r.first === waiting."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "The count of tools tests stays 2369 (no test added or removed). No code was touched. Q8, Q10, Q11, R3: not touched by this change (a timing fix inside four existing tests)."
+      }
+    ],
+    "artifacts_out": [
+      "tools/test/team-worker-api.test.js"
+    ]
+  }
+}

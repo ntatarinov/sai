@@ -1234,8 +1234,20 @@ for (const [name, runs] of [
             });
             const run = engine.run();
             const first = await settle(run, 1500);
+            // The run may be only slower than the bound (it ends by itself), or
+            // the gate's no may come later and the pause follows it: wait for
+            // the first of the two, never decide by the clock alone.
+            let early = first;
+            const end = Date.now() + 20_000;
+            while (
+              early === "waiting" &&
+              ofType(journal(p), "PROJECT_PAUSED").length === 0 &&
+              Date.now() < end
+            ) {
+              early = await settle(run, 50);
+            }
             const pausesHeld = ofType(journal(p), "PROJECT_PAUSED").length;
-            if (first === "waiting") engine.requestStop("signal");
+            if (early === "waiting") engine.requestStop("signal");
             const st = await settle(run, 20_000);
             return {
               k,
