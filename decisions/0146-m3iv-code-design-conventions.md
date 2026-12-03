@@ -71,3 +71,13 @@ The recommendation is taken for every question, as written in the design:
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-02c-frontend-dev-b9.json`; this decision's Additions 1-4.
+
+## Addition 6 — ORCH's answers to the build of B5-B7 (step 02b), 2026-12-03
+
+- **Taken as built** (result.issues of `handoffs/M3IV-20261203-01/step-02b-backend-dev-b5-b8.json`): the import differences from table 10.1 (all from the tag or an earlier sub-step; `newestVersion` answers finding 1 of 01f); `draftState` and `DRAFT_REPAIR_MS` exported from specs.js so the 60-second rule lives in one place; a done draft without its version reads `leased` before 60 s; the newest job of an interview breaks a `created_at` tie by the key's numbers; `blocking_confirmed` is true only when a blocking question existed and was confirmed; the stage-move audit actor is `admin` for the platform admin's session, otherwise `user`; with ai_allowed switched off after the start, answer and retry refuse 403 `ai_not_enabled` and roll back; `applyDraft` also checks the job's kind and that its key names the project's interview; `after` travels as a field of the worker route's answer and is removed before the answer is written. TEST-DESIGNER pins each.
+- **The red lists:** IS-2 stays green and PM-1 turns red with PM-2 (one golden file); RL-4, JOB-17, WPC-5 and WLS-15 stay green. The CI snapshot of the whole build is read against these lists.
+- **Finding 2 of 01f** stays a design-text point: the build keeps the released spend rules (an over-cap spend post on a job no longer leased is 422 `invalid_spend`).
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-02b-backend-dev-b5-b8.json`; this decision's Additions 1-5.

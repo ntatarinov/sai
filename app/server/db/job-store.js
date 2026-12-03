@@ -77,16 +77,65 @@ export async function renewLease(q, f) {
 }
 
 /**
+ * S0 (the code design M3IV, 4.7.3 and 4.8.1): the project of the job a worker names by its id and the worker and
+ * epoch of its lease, locked `for key share` (the project row only; the job row is not locked), before any other
+ * lock of complete, fail and the spend post, so every path takes the project, then the interview, then the job.
+ * The job's kind, key, organisation and project, or null when the fence holds no row.
+ * @param {Q} q
+ * @param {{ id: string, workerId: string, epoch: number }} e
+ * @returns {Promise<{ kind: string, idempotency_key: string, org_id: string, project_id: string } | null>}
+ */
+export async function lockJobProject(q, e) {
+  const r = await q.query(
+    "select j.kind, j.idempotency_key, j.org_id, j.project_id from jobs j join projects p on p.org_id = j.org_id and p.id = j.project_id where j.id = $1 and j.lease_worker_id = $2 and j.lease_epoch = $3 for key share of p",
+    [e.id, e.workerId, e.epoch],
+  );
+  return r.rows[0] ?? null;
+}
+
+/**
  * S4: the job of a lease under a row lock (`for update`), by id, worker, epoch and token, whatever its status:
  * what complete and fail decide on before their fenced UPDATE of the same transaction.
  * @param {Q} q
  * @param {Fence} f
- * @returns {Promise<{ status: string, kind: string, cap_usd: unknown, lease_expires_at: unknown, attempts: number, max_attempts: number, org_id: string, project_id: string } | null>}
+ * @returns {Promise<{ id: string, idempotency_key: string, status: string, kind: string, cap_usd: unknown, lease_expires_at: unknown, attempts: number, max_attempts: number, org_id: string, project_id: string } | null>}
  */
 export async function lockLease(q, f) {
   const r = await q.query(
-    "select status, kind, cap_usd, lease_expires_at, attempts, max_attempts, org_id, project_id from jobs where id = $1 and lease_worker_id = $2 and lease_epoch = $3 and lease_token_hash = $4 for update",
+    "select id, idempotency_key, status, kind, cap_usd, lease_expires_at, attempts, max_attempts, org_id, project_id from jobs where id = $1 and lease_worker_id = $2 and lease_epoch = $3 and lease_token_hash = $4 for update",
     [f.id, f.workerId, f.epoch, f.tokenHash],
+  );
+  return r.rows[0] ?? null;
+}
+
+/**
+ * A queued or leased job of an organisation is cancelled (the code design M3IV, 4.7.3: «Хватит» ends the interview
+ * while its question is still asked): finished now, the lease token and expiry cleared, so a late complete or
+ * fail of its lease answers 409 lease_lost; the worker and the epoch are kept (its spend can still be posted).
+ * Whether one row changed.
+ * @param {Q} q
+ * @param {{ id: string, orgId: string, now: number }} c
+ * @returns {Promise<boolean>}
+ */
+export async function cancelJob(q, c) {
+  const r = await q.query(
+    "update jobs set status = 'cancelled', finished_at = $3::timestamptz, lease_token_hash = null, lease_expires_at = null where id = $1 and org_id = $2 and status in ('queued', 'leased') returning id",
+    [c.id, c.orgId, iso(c.now)],
+  );
+  return r.rows.length === 1;
+}
+
+/**
+ * A job by id for the platform transaction that applies a done ТЗ draft (the code design M3IV, 4.8, T3): its kind,
+ * status, organisation, project, key, result, demo flag and finish time, or null.
+ * @param {Q} q
+ * @param {string} id
+ * @returns {Promise<{ kind: string, status: string, org_id: string, project_id: string, key: string, result: unknown, demo: boolean, finished_at: unknown } | null>}
+ */
+export async function readDoneJob(q, id) {
+  const r = await q.query(
+    "select kind, status, org_id, project_id, idempotency_key as key, result, demo, finished_at from jobs where id = $1",
+    [id],
   );
   return r.rows[0] ?? null;
 }
