@@ -60,3 +60,14 @@ The recommendation is taken for every question, as written in the design:
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-02a-backend-dev-b1-b4.json`; this decision's Additions 1-3.
+
+## Addition 5 — ORCH's answers to the build of B9 (step 02c), 2026-12-03
+
+- **The page script name:** the released convention the page guards enforce (a page `x.html` has its own script `js/pages/x.js`) wins over the design's name: the comparison page's script is `js/pages/spec-diff.js`, not `js/pages/diff.js`.
+- **The eleven divergences D1-D11 of 02c** (released imports beyond table 10.1, separate title keys, a separate «not found» block, the change-card heading for title/summary and list sections, the approval stamp shown to every reader, helper selectors, a new item with no tap value until picked, every job state except failed read as waiting, an unreadable time read as 0 s, the announce-once method, the trimmed comparison of list lines) are taken; DESIGN-QA and UAT see them on the running pages, and the differences from the sample go to the owner's side-by-side page.
+- **The 26 texts the builder wrote itself** go to the fresh reader; the 60 kk drafts go to the native-speaker list.
+- **I6 (a process slip):** the builder ran a formatter once from the project folder with the system Node before its clone was ready; the files were formatted again with the pinned version and are byte-equal. Nothing else outside its folder changed. The launch rules already forbid it; it is noted for the error journal at the end of the run.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-02c-frontend-dev-b9.json`; this decision's Additions 1-4.
