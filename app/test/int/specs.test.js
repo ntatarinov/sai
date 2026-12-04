@@ -1238,6 +1238,9 @@ test("SPC-14 the repair window of a done draft without its version (C15, DRAFT_R
   const c = await w.claim(fake, ["spec_draft"]);
   assert.ok(c);
   const out = await w.scripted(c);
+  // The draft is written for 30 s (inside its 60 s lease), so the job's finish is not its creation: the window
+  // counts from finished_at (4.6.1, C15), the wait start stays created_at (4.6.1 waiting_since).
+  w.h.tick(30000);
   // T3 fails once: the job is done, version 1 is not stored.
   f.next((s) => s.startsWith("insert into spec_versions"));
   const failed = await w.complete(fake, c, out.result, out.demo, out.spend);
@@ -1245,6 +1248,15 @@ test("SPC-14 the repair window of a done draft without its version (C15, DRAFT_R
   const [job] = await w.jobsOf(p, "spec_draft");
   assert.equal(job.status, "done");
   assert.equal(await w.count("spec_versions where project_id = $1", [p]), 0);
+  const [{ finished_at: finishedAt }] = await w.h.sql(
+    "select finished_at from jobs where id = $1",
+    [job.id],
+  );
+  assert.equal(new Date(finishedAt).getTime(), w.h.now());
+  assert.equal(
+    new Date(finishedAt).getTime() - new Date(job.created_at).getTime(),
+    30000,
+  );
   const since = new Date(job.created_at).toISOString();
   /** The draft state of the interview read and of the ТЗ list. */
   const states = async () => [
@@ -1266,6 +1278,7 @@ test("SPC-14 the repair window of a done draft without its version (C15, DRAFT_R
   assert.deepEqual(await states(), [leased, leased]);
   await refusedRetry();
   w.h.tick(1);
+  // Failed 60 000 ms after the finish; its wait start is still the job's creation, 30 s before the finish.
   const gone = { state: "failed", waiting_since: since };
   assert.deepEqual(await states(), [gone, gone]);
   const r = await w.draftRetry(p, w.a.member);

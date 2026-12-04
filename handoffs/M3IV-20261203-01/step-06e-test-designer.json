@@ -1,0 +1,79 @@
+{
+  "handoff_id": "step06e-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "06e",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGNER",
+  "file": "handoffs/M3IV-20261203-01/step-06e-test-designer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3IV-20261203-01/step-06d-test-design-validator.json (FAIL, finding 1: SPC-14 survivors N03 and N05; finding 2 info, no change) and its mutants in <scratch>/../m3iv-06d/muts-06d.mjs (read only)",
+      "app/test/int/specs.test.js SPC-14 and docs/design/M3IV-interview-spec.md 4.6.1 and C15 (the 60 s window counts from the job's finish)",
+      "CI run 47269990208 on ci/m3iv-tests-2: all jobs green (unit 263, int 261, pg 45, e2e 22)"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "rework_of": "handoffs/M3IV-20261203-01/step-06c-test-designer.json",
+    "write_set": [
+      "app/test/int/specs.test.js (SPC-14 only)",
+      "handoffs/M3IV-20261203-01/step-06e-test-designer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "none"
+    ],
+    "orch_check": {
+      "at": "2026-12-04T05:48:38Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: only SPC-14 in app/test/int/specs.test.js changed (+13 lines, no removal), the 30 s tick separates creation and finish, finished_at asserted; N03 and N05 reported red; CI and gate pass 3 decide"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 5 rework 2, TEST-DESIGNER at 2aac8d3: in SPC-14 make the draft job's finish time differ from its creation time (the gate's proof: w.h.tick(30000) after the scripted draft run, before it completes, or wherever the clock really separates creation and finish), keep every existing expectation measured from the finish (0 ms and 59 999 ms leased with the retry 409, 60 000 ms failed, the retry makes exactly one job), and add an assertion that the failed draft reports its wait start as the creation time if the design says so (read 4.6.1 and C15 and say which time each field means). Show the real code passes and N03 and N05 each turn SPC-14 red (apply them from m3iv-06d in your scratch copy, restore, check sha256); run the specs file and the whole int suite with your stand-in harness. Change nothing else. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-04T05:28:38Z",
+  "started_at": "2026-12-04T05:28:39Z",
+  "completed_at": "2026-12-04T05:48:38Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "WF-02 step 5 rework 2 (06e) at 2aac8d3, finding 1 of gate pass 2 (06d) only: SPC-14 in app/test/int/specs.test.js; no product code and no other test changed. The draft job of SPC-14 is now written for 30 s inside its 60 s lease: `w.h.tick(30000)` after `const out = await w.scripted(c);` and before the complete whose T3 fails once, so the job's finish is not its creation. Two new assertions make the gap visible: the job's finished_at (read with `w.h.sql` by its id, since jobsOf does not select it) equals the clock at the complete, and finished_at - created_at = 30 000 ms. Every earlier expectation stays and now counts from the finish: leased at finish + 0 and finish + 59 999 ms, each with the draft retry 409 nothing_to_retry and the state unchanged; failed at finish + 60 000 ms; the retry then 200 with exactly one new job draft:<p>:<iv>:2, still no version, stage interview. The failed (and the leased) draft keeps waiting_since = the job's created_at (`since`), which is now 30 s before the finish, so that existing deepEqual is the assertion that the failed draft reports its wait start as the creation time (a comment says so at `gone`). Which time each field means by the design: the 60 s repair window counts from the spec_draft job's finished_at (4.6.1 text: 'done with no version for 60 s after its finished_at (C15)'; C15: 'version missing 60 s after its finished_at'); waiting_since is the job's created_at (4.6.1 InterviewRead: 'waiting_since = its created_at', the same WaitState shape for draft and in SpecList; the code's draftState returns isoOf(job.created_at) for queued, leased and failed, and the interview's finished_at only when there is no draft job). Mutants (the gate's own muts-06d.mjs and mutrun.mjs, copied unchanged into <scratch>/m3iv-06e; one exact replacement, file restored and sha256 checked after each): N03 and N05 on SPC-14 alone both red (before this edit, in the same clone, both survived: 1 pass 0 fail each); on the whole specs file V43r, V43br, N01, N02, N03, N04, N05, N06 = 8 of 8 killed (each by SPC-14; N04 also by SPC-1). Real code: SPC-14 green; specs file 14/14; whole int suite with the stand-in harness 261 tests, 257 pass, 4 red only by Windows (NM-1, SG-3, UL-2, UL-3: the same list as gate passes 1 and 2, green on CI run 47269990208).",
+    "criterion_to_test": [
+      "REQ-123 c4 / C15 (the repair window of a done draft without its version counts from the job's finish; the draft's waiting_since is the job's creation): SPC-14, now with creation and finish 30 000 ms apart (kills N03, N05; still kills V43, V43b, N01, N02, N04, N06)"
+    ],
+    "mutants": [
+      "Before the edit (same clone, SPC-14 alone): N03 survived (# harness tests 1 pass 1 fail 0), N05 survived (1 pass 1 fail 0) = the gate's finding reproduced",
+      "After the edit, SPC-14 alone: N03 (window from created_at) -> SPC-14 red (1 of 1); N05 (failed draft waiting_since = finished_at) -> SPC-14 red (1 of 1); re-run on the final file: the same, 2 of 2 killed",
+      "After the edit, whole specs file (14 tests): V43r (<= instead of <) -> SPC-14; V43br (window never ends) -> SPC-14; N01 (DRAFT_REPAIR_MS 30 000) -> SPC-14; N02 (120 000) -> SPC-14; N03 -> SPC-14; N04 (leased -> queued) -> SPC-1, SPC-14; N05 -> SPC-14; N06 (retry accepted while leased) -> SPC-14 = 8 of 8 killed (# harness tests 14 pass 13 fail 1 each, N04 pass 12 fail 2)"
+    ],
+    "expected_counts": {
+      "int": "unchanged: 259 `test(` lines / 261 node --test; specs.test.js 14 tests, assert. lines 232 -> 234 (two added, none removed)"
+    },
+    "only_github_proves": [
+      "the int job under node --test on Linux (this PC runs the stand-in harness only); the e2e result of run 47269990208 stands, its file is unchanged"
+    ],
+    "changes": [
+      "app/test/int/specs.test.js SPC-14 only (finding 1 of 06d): `w.h.tick(30000)` after the scripted draft run, with a comment that the window counts from finished_at and the wait start stays created_at; the job's finished_at read by id with w.h.sql, asserted equal to the clock at the complete and 30 000 ms after created_at; a comment at the failed state that its waiting_since is still the creation. Test title unchanged. +13 lines, 0 removed"
+    ],
+    "self_check": [
+      "Clone: <scratch>/m3iv-06e/clone (git clone -c core.longpaths=true -c core.autocrlf=false -b m0-records from the local repository) at 2aac8d3; npm ci in app; Node v22.23.4 first on PATH; harness copied from <scratch>/../m3iv-06c/harness, muts-06d.mjs, muts-own.mjs and mutrun.mjs from <scratch>/../m3iv-06d unchanged",
+      "The edited file copied into the clone: sha256 dd94bdfa1d3eea694951139e3cbe7d7f235574cbee14d9ea28213420f5f6fe87 in the project and in the clone; prettier 3.9.9 --check: All matched files use Prettier code style; eslint --max-warnings 0: clean; tsc --noEmit -p jsconfig.json: clean; LF only (0 CR)",
+      "SPC-14 alone: # harness tests 1 pass 1 fail 0",
+      "specs.test.js whole: # harness tests 14 pass 14 fail 0",
+      "int suite whole (test/int/*.test.js): # harness tests 261 pass 257 fail 4 (NM-1, SG-3, UL-2, UL-3: Windows only, the same as gate passes 1 and 2, green on CI)",
+      "Mutants: # mutants 2 killed 2 (N03, N05 on SPC-14, before and after the comment edit); # mutants 8 killed 8 (V43r, V43br, N01..N06 on specs.test.js); every file restored with its sha256 checked by mutrun; clone git status --porcelain after all runs: ` M app/test/int/specs.test.js` only; git diff --stat -- app/server app/public app/worker app/db empty",
+      "Project: git diff --stat -> app/test/int/specs.test.js | 13 +++ only; `git ls-files -s app | git hash-object --stdin` 8aea46201dc342974956d9679252b31d68cf9caa (index unchanged); no Postgres, no server, no browser; nothing left running",
+      "Not run, by the rules of this PC: npm run check, cd app && npm run ..., node --test, the tools test scripts, the e2e tests; no git write"
+    ],
+    "issues": [],
+    "artifacts_out": [
+      "app/test/int/specs.test.js"
+    ]
+  }
+}
