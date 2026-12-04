@@ -535,8 +535,9 @@ function start(doc, win) {
   const filledOf = new WeakMap();
 
   /**
-   * One labelled field: an input for a short text, a text area for a long text or a list (with its hint), or a
-   * tap group for a closed set.
+   * One labelled field: a text area of one row for a short text (a title or a name may hold a line feed, a carriage
+   * return or a tab, which an input would drop), a text area for a long text or a list (with its hint), or a tap
+   * group for a closed set.
    * @param {string} labelKey
    * @param {FieldKind} kind
    * @param {unknown} value
@@ -601,12 +602,13 @@ function start(doc, win) {
       });
       box.append(hint);
     }
-    const input =
-      kind === "short"
-        ? el("input", { cls: "fld", id: fid, attrs: { type: "text" } })
-        : el("textarea", { cls: "fld", id: fid, attrs: { rows: "3" } });
+    const input = el("textarea", {
+      cls: "fld",
+      id: fid,
+      attrs: { rows: kind === "short" ? "1" : "3" },
+    });
     if (kind === "lines") input.setAttribute("aria-describedby", `${fid}-h`);
-    const control = /** @type {HTMLInputElement} */ (input);
+    const control = /** @type {HTMLTextAreaElement} */ (input);
     control.value = controlText(kind, value);
     filledOf.set(input, { kind, filled: control.value, stored: value });
     input.addEventListener("input", () =>
@@ -710,7 +712,7 @@ function start(doc, win) {
       ].map((set) => String(set.getAttribute("data-id"))),
     );
 
-  /** The source of this edit: the newest version's number + 1. */
+  /** The source of this edit: the newest version's number + 1; the one computation of the source lines and the body. */
   const editRefOf = () => {
     const versions = /** @type {any[]} */ (shown?.list.versions ?? []);
     return `edit:v${Number(versions[versions.length - 1]?.version ?? 0) + 1}`;
@@ -898,11 +900,10 @@ function start(doc, win) {
    * assumption removed in the form, gets the source of this edit and loses that ref). Every field gets the path the
    * validator names, so a finding marks it.
    * @param {any} body the version edited
-   * @param {number} making the number of the version this body will become
    * @returns {any}
    */
-  const readForm = (body, making) => {
-    const editRef = `edit:v${making}`;
+  const readForm = (body) => {
+    const editRef = editRefOf();
     const assumptions = formAssumptions();
     /** @type {any} */
     const out = { ...body };
@@ -1008,7 +1009,7 @@ function start(doc, win) {
       node.removeAttribute("aria-invalid");
     const versions = /** @type {any[]} */ (shown.list.versions);
     const newest = versions[versions.length - 1].version;
-    const body = readForm(shown.body, newest + 1);
+    const body = readForm(shown.body);
     const finding = validateSpec(body, null);
     if (finding !== null) {
       markField(finding.path, "auth_err_spec_invalid");

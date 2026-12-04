@@ -613,9 +613,12 @@ export async function applyDraft(q, ctx, { jobId, workerId, now }) {
   if (!project || project.stage !== "interview") return;
   if ((await newestVersion(q, project.id, orgId)) !== null) return;
   const interview = await readInterviewOfProject(q, project.id, orgId);
+  const named = draftOfKey(job.key);
   if (
     interview === null ||
-    !job.key.startsWith(draftPrefix(project.id, interview.id))
+    named === null ||
+    named.projectId !== project.id ||
+    named.interviewId !== interview.id
   )
     return;
   const body = /** @type {Record<string, unknown>} */ (job.result);

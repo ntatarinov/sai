@@ -1,0 +1,127 @@
+{
+  "handoff_id": "step05b-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "05b",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-FIXER",
+  "file": "handoffs/M3IV-20261203-01/step-05b-code-fixer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "decisions/0146 Addition 9 (the three small points)",
+      "handoffs/M3IV-20261203-01/step-04b-reviewer.json (L1: spec.js 714-717, 1009-1011 with 905; I3: a title with a line break joined in the edit input) and step-03b-security-reviewer.json (F1 Info: specs.js:618 applyDraft prefix test)",
+      "handoffs/M3IV-20261203-01/step-05a-code-fixer.json (your earlier round; probes in <scratch>/../m3iv-05a)",
+      "decisions/0143 H2 (titles accept LF/CR/tab)"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "app/public/js/pages/spec.js, app/public/css/site.css (only if the title textarea needs a rule), app/server/services/specs.js",
+      "handoffs/M3IV-20261203-01/step-05b-code-fixer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "none"
+    ],
+    "orch_check": {
+      "at": "2026-12-04T00:04:26Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: only spec.js, site.css and specs.js changed (git status); the wider short-field scope taken in decisions/0146 Addition 9; a narrow security and code re-read of this fix (03c, 04c) follows before the tests"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 5 again, CODE-FIXER, run M3IV-20261203-01, three small fixes on top of 00407bb and nothing else: (1) L1 — readForm takes the edit's own ref from editRefOf(), one computation; (2) I3 — the title control keeps a stored line break: a one-row textarea that holds LF, CR and tab byte for byte, saved unchanged when untouched and with its line breaks when edited; its look stays that of the other title field (a site.css rule only if needed); (3) security F1 Info — applyDraft checks the key with draftOfKey (k === null or another project or interview → return, nothing written). Prove on a fresh clone of the local repository at HEAD with your files copied in: the page-form probe and a new probe for a title with LF, CR and tab (untouched → byte-equal; edited → line breaks kept); a key draft:<p>:<iv>:0 writes nothing; full.mjs 134/134 on PGlite; real imports; prettier, eslint, tsc, check-public. No browser, no test files. LF. traces 0, handoffs-check 0. In result: changes file:line, proofs, tests TEST-DESIGNER must add. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T23:56:14Z",
+  "started_at": "2026-12-03T23:56:15Z",
+  "completed_at": "2026-12-04T00:04:26Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "WF-02 step 5 again, CODE-FIXER, three small fixes on top of 00407bb (decisions/0146 Addition 9), nothing else; 3 files, 26 lines in, 13 out. (1) L1: readForm takes the edit's own ref from editRefOf(), the one computation that the source lines after «Убрать» also use; the submit no longer computes newest + 1 for it (it still reads newest for base_version). (2) I3: the control of a short text is a <textarea rows=\"1\"> in place of <input type=text>, so a stored LF, CR, CRLF or tab survives: untouched it is saved byte for byte (as before), edited it keeps its line breaks (CR and CRLF read as LF, as every textarea reads them) and its tab. By the kind-of-error rule (role file, step 3; AP-014) this is done in the one place that makes every short control (fieldBlock), so it covers the ТЗ title and the other short texts the validator also lets hold a line break (role name, feature title, screen title, data entity; decisions/0143 H2: every ТЗ text, titles included). One site.css rule keeps the look of the one-line .fld: min-height 48px, no resize handle, no wrap, overflow hidden. (3) Security F1 Info: applyDraft checks the job key with draftOfKey (null, another project or another interview -> return, nothing written) in place of the prefix test. Proven on a fresh clone of the local repository at HEAD 0b9855b (app code = 00407bb) with the three files copied in; no browser, no test file.",
+    "changes": [
+      {
+        "item": "1 — REVIEWER L1 (step 04b): one computation of edit:v<n>",
+        "where": [
+          "app/public/js/pages/spec.js:715-719 editRefOf (comment: the one computation of the source lines and the body; code unchanged)",
+          "app/public/js/pages/spec.js:902-906 readForm(body): the parameter `making` is gone, `const editRef = editRefOf();`",
+          "app/public/js/pages/spec.js:1012 the submit calls readForm(shown.body); 1010-1011 still read newest for base_version (1033)"
+        ],
+        "what": "The ref shown after «Убрать» and the ref saved come from one function; they cannot drift apart."
+      },
+      {
+        "item": "2 — REVIEWER I3 (step 04b), decisions/0146 Addition 9, decisions/0143 H2: a title keeps a stored line break",
+        "where": [
+          "app/public/js/pages/spec.js:538-540 the comment of fieldBlock (a short text is a text area of one row, and why)",
+          "app/public/js/pages/spec.js:605-611 fieldBlock: every text control is el(\"textarea\", { cls: \"fld\", id, attrs: { rows: kind === \"short\" ? \"1\" : \"3\" } }); the cast is HTMLTextAreaElement; the prefill record (filledOf, read back from the control) is unchanged",
+          "app/public/css/site.css:2624-2631 `.spec-fld textarea.fld[rows=\"1\"] { min-height: 48px; overflow: hidden; resize: none; white-space: pre; }` with a comment: it overrides `.spec-fld textarea.fld` (96px) and `textarea.fld` (140px, resize vertical) so the one-row control has the height of the one-line .fld, no resize handle and no wrap (the overflow scrolls with the caret, as in an input)"
+        ],
+        "what": "The title (and, the same kind, every short text of an item: users_roles.name, features.title, screens.title, data.entity) is a one-row textarea that holds LF, CR and tab. Untouched -> the stored value byte for byte (controlValue of shared/spec/edit.js, unchanged); edited -> the text of the control, with its line breaks. The selectors of the page (`input, textarea`, `.spec-fld input, .spec-fld textarea`) already match a textarea; nothing else changed."
+      },
+      {
+        "item": "3 — SECURITY-REVIEWER F1 Info (step 03b): applyDraft checks the key by draftOfKey",
+        "where": [
+          "app/server/services/specs.js:616-623 applyDraft: `const named = draftOfKey(job.key); if (interview === null || named === null || named.projectId !== project.id || named.interviewId !== interview.id) return;` in place of `!job.key.startsWith(draftPrefix(project.id, interview.id))`"
+        ],
+        "what": "A key of another form (draft:<p>:<iv>:0, :01, junk after the ids, :2x, upper case) or one naming another project or interview writes nothing; the form of the key is read in one place (draftOfKey), like job-effects.js isOwnDraft. draftPrefix stays (used at specs.js:160 and 564)."
+      }
+    ],
+    "self_check": [
+      "date -u at the start -> 2026-12-03T23:58:11Z (the clone); date -u before writing this result -> see the last line",
+      "Read: CLAUDE.md, docs/quality-bar.md, .claude/agents/code-fixer.md, this handoff, decisions/0146 Addition 9, decisions/0143 (H2: every ТЗ text, titles included, accepts LF, CR, tab), step-04b-reviewer.json (L1, I3), step-03b-security-reviewer.json (F1), step-05a-code-fixer.json; app/public/shared/spec/schema.js: title 120 and the item short texts are plain `text` shapes, so they accept LF/CR/tab (measured by the probe: validateSpec(base) null with LF, CR, CRLF and tab in title, name, feature/screen title and entity)",
+      "Reproduced before the edit, on 00407bb (git archive HEAD app -> <scratch>/m3iv-05b/before): L1 by reading (spec.js:905 `edit:v${making}` and 714-717 editRefOf, two computations); I3 by the new probe (E below: the edited title is saved joined); F1 by the new key probe (below: draft:<p>:<iv>:0 writes version 1)",
+      "git clone -c core.autocrlf=false -c core.longpaths=true <the local repository> <scratch>/m3iv-05b/clone -> HEAD 0b9855b; git diff --stat 00407bb HEAD -- app -> empty (app code = 00407bb); the three changed files copied in (cmp: byte-equal to the project files; 0 CR bytes in each, counted with node); Node v22.23.4 first on PATH; cd app && npm ci -> added 110 packages",
+      "In the clone: npx prettier --check . -> All matched files use Prettier code style! (exit 0); npx eslint . --max-warnings 0 -> exit 0; npx tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> check-public: app/public is clean (exit 0)",
+      "New probe <scratch>/m3iv-05b/probe/title-breaks.mjs: the REAL js/pages/spec.js on the DOM model minidom.mjs of 05a (an <input> strips CR and LF from a set value; a <textarea> reads CRLF and CR as LF), api.js stubbed; a version whose title is \"Сайт\\nдля\\rпекарни\\r\\nи\\tкафе\" and whose role name, feature title, screen title and entity hold LF, CR, CRLF and tab. AFTER: K controls -> title, roleName, featureTitle, screenTitle, entity = textarea rows 1 class fld, summary textarea rows 3; U (one goal edited, the short texts untouched) -> posted, validateSpec null, titleByteEqual, roleNameByteEqual, featureTitleByteEqual, screenTitleByteEqual, entityByteEqual all true, F1 refs [idea:v1] (no edit ref); E (title and feature title edited by a word at the end) -> posted, valid, title saved \"Сайт\\nдля\\nпекарни\\nи\\tкафе и бар\" (titleKeepsBreaks true), feature title \"Меню\\nи\\nцены\\tнедели!\" (true), F1 refs [idea:v1, edit:v2], role name byte-equal; L1 (newest version 3, «Убрать» on A1 cited by G1) -> base_version 3, G1 shown [idea:v1, edit:v2, edit:v4] = saved, shownEqualsSaved true. BEFORE (00407bb): K -> all five short controls input type text; U -> all byte-equal (as reviewed); E -> title saved \"Сайтдляпекарнии\\tкафе и бар\" and feature title \"Менюицены\\tнедели!\" (line breaks lost, words joined; titleKeepsBreaks false, featureTitleKeepsBreaks false); L1 -> the same refs (the two computations agreed, as the reviewer measured). Exit 0 both",
+      "05a's page-form.mjs (the REAL spec.js, copied with minidom.mjs to <scratch>/m3iv-05b/probe) on the fixed clone -> exit 0, stderr empty: baseValid null; F1 posted, valid null, title and summary byte-equal, every untouched section equal (users_roles, features, screens, data, out_of_scope, assumptions, open_questions, acceptance_criteria), diff [goals/G2/modified/source_refs+text]; F2 posted, valid null, G1 [idea:v1, edit:v2], F1 [edit:v2], G2 [idea:v1], linesEqualSaved true, diff [goals/G1/modified/source_refs, features/F1/modified/source_refs, assumptions/A1/removed/]; F2m no post, focus #err; F2f no post, focus and aria-invalid on G2's textarea (inItem goals:G2) — the same as 05a round 2",
+      "New probe <scratch>/m3iv-05b/probes-02b/draft-key.mjs (02b's harness.mjs over PGlite, the real app, in process, no port): interview started, one question completed, «Хватит» -> draft queued with key draft:<p>:<iv>; the draft claimed, its key rewritten by the database owner, completed over HTTP (200, the pipeline applies nothing: isOwnDraft false), then the REAL applyDraft run in withPlatform (as worker-mw.js runs T3) for each crafted key. AFTER -> exit 0, {pass 13, fail 0}, stderr empty: draft:<p>:<iv>:0, :01, <iv>junk, :2x, draft:<p>:<another uuid>, draft:<another uuid>:<iv>, the whole key upper case -> no throw, versions 0, audit and stage/updated_at unchanged; control: the real key -> version 1, stage spec, 2 audit rows; again -> still 1 version (idempotent). BEFORE (00407bb) -> exit 1, {pass 11, fail 2}: draft:<p>:<iv>:0 wrote version 1 and moved the stage to spec (the prefix test passed), so the control found nothing left to write",
+      "02b's full.mjs on the fixed clone over PGlite (node --import ./pre.mjs full.mjs <clone>/app pglite) -> exit 0, {pass 134, fail 0}, counts interviews 9, turns 49, versions 11, approvals 1, jobs 43, spend 44, audit 48 (equal to 05a and 04b), stderr empty; draft-limit.mjs -> exit 0, {pass 12, fail 0}, stderr empty",
+      "Real imports: loadall.mjs -> {files 94, ok 94, failed []}; pagelink.mjs -> {files 15, imports 149, failed []}",
+      "git diff --stat (project) -> app/public/css/site.css +9, app/public/js/pages/spec.js +13 -12, app/server/services/specs.js +4 -1: 3 files, 26 insertions, 13 deletions; no test file, nothing outside the write set besides this result",
+      "A probe slip, recorded: the first run of draft-key.mjs passed deadlineAt on the wall clock (Date.now) while db/index.js takes performance.now(); the deadline timer fired at once and one call ended in E_DB_DOWN. Fixed in the probe (performance.now() + 30000) and both runs repeated; the outputs above are of the repeated runs",
+      "cd tools && npm run -s traces (project, before this result) -> traces: файлов проверено 3469, следов 0, пропущено 95, exit 0; after this result: traces and handoffs-check, see the hand-over message",
+      "Not run, by the rules of this PC: npm run check, cd app && npm run …, node --test, the tools tests, e2e, a browser. Every process of mine ran in the foreground and ended; no server bound a port; no git write in the project",
+      "date -u before writing this result -> 2026-12-04T00:03:32Z"
+    ],
+    "tests_to_add": [
+      "I3 (page, the real spec.js on a DOM): the title and every short item text (users_roles.name, features.title, screens.title, data.entity) render as a textarea with rows=\"1\" and class fld; a stored value with LF, CR, CRLF and tab saved byte-equal when untouched (and the item gets no edit:v<n>); edited (a word added), the saved text keeps its line breaks (CR and CRLF as LF) and the tab, and the item gets edit:v<n>",
+      "I3 (look, by DESIGN-QA-VALIDATOR or UAT in a real Chrome; not a unit test): the one-row field has the height of the one-line .fld (48px), no resize handle, no wrap, in both themes and three widths; a title with a line break shows its first line and the caret reaches the rest",
+      "L1 (page): with the newest version N (for example 3), after «Убрать» on a cited assumption the shown source line equals the saved source_refs and both carry edit:v<N+1>; base_version is N",
+      "F1 (server, unit over PGlite): a done spec_draft job of the right organisation and project whose key is draft:<p>:<iv>:0 (also :01, <iv>junk, :2x, another interview's or project's uuid, upper case) -> applyDraft writes nothing (no version, no audit row, stage and updated_at unchanged); the real key draft:<p>:<iv> -> version 1, the audit row, stage spec; a second run writes nothing more"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "SCOPE",
+        "text": "The task names «the title control»; the same defect (an <input> drops a stored LF/CR) is in every short control of the form: users_roles.name, features.title, screens.title, data.entity, which the validator also lets hold a line break (decisions/0143 H2). All are made in one place (fieldBlock, kind short), so the fix covers them by the kind-of-error rule of the role file (step 3) and AP-014; no other code was touched for it. If ORCH wants only the ТЗ title changed, the condition becomes `field === \"title\"` at spec.js:608 and the site.css rule stays."
+      },
+      {
+        "id": "I2",
+        "kind": "BEHAVIOUR_NOTE",
+        "text": "In a textarea the Enter key makes a line break; in the former <input> it submitted the form (implicit submission). The form is sent only by «Сохранить новую версию» now, from every field. This follows from keeping line breaks (Addition 9); for UAT to see in a real Chrome."
+      },
+      {
+        "id": "I3",
+        "kind": "NOT_VERIFIED_HERE",
+        "text": "The look of the one-row textarea (height equal to the one-line .fld, no wrap, no handle) is not seen in a browser on this PC (no browser by the task); it is a CSS rule read against `.fld`, `textarea.fld` and `.spec-fld textarea.fld`. DESIGN-QA-VALIDATOR or UAT-RUNNER checks it."
+      },
+      {
+        "id": "I4",
+        "kind": "INFO",
+        "text": "Reviewer L2 (exports no other module imports) is not in this task: draftPrefix of services/specs.js is still exported and used inside specs.js (lines 160, 564); the decision on the export keyword waits for TEST-DESIGNER (Addition 9)."
+      }
+    ],
+    "artifacts_out": [
+      "app/public/js/pages/spec.js",
+      "app/public/css/site.css",
+      "app/server/services/specs.js",
+      "handoffs/M3IV-20261203-01/step-05b-code-fixer.json (result only)"
+    ]
+  }
+}
