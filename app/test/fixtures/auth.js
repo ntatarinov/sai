@@ -19,14 +19,18 @@ export const HTTPS_ORIGIN = "https://sai.example";
 export const PREVIEW = "http://localhost:1";
 
 /**
- * Every table of 0001 to 0004, in name order (guard row G21 of the code design M2PROJ; guard row G14 of the code
- * design M2WORK: jobs, spend_ledger and workers of 0004).
+ * Every table of 0001 to 0005, in name order (guard row G21 of the code design M2PROJ; guard row G14 of the code
+ * design M2WORK: jobs, spend_ledger and workers of 0004; guard row G16 of the code design M3IV: approvals,
+ * interview_turns, interviews and spec_versions of 0005).
  */
 export const TABLES = Object.freeze([
+  "approvals",
   "audit_log",
   "auth_sessions",
   "deletion_requests",
   "idea_versions",
+  "interview_turns",
+  "interviews",
   "invites",
   "jobs",
   "login_delays",
@@ -39,6 +43,7 @@ export const TABLES = Object.freeze([
   "rate_limits",
   "reauth_tokens",
   "schema_migrations",
+  "spec_versions",
   "spend_ledger",
   "user_consents",
   "users",

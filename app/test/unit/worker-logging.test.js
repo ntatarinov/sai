@@ -4,6 +4,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import { createClient } from "../../worker/client.js";
+import { FINDING_RULES } from "../../public/shared/ai/limits.js";
 import { CODES, createLog, EVENTS, OWN_CODES } from "../../worker/log.js";
 import { createWorker } from "../../worker/loop.js";
 import { apiProvider } from "../../worker/providers/api.js";
@@ -44,6 +45,29 @@ const EVENT_LIST = [
   "spend_posted",
   "refused",
   "unbooked_kept",
+  "result_invalid",
+];
+
+/** The rules a finding may name (the code design M3IV, 4.5.7; guard row G28), the test's own list of 18. */
+const FINDING_RULE_LIST = [
+  "type",
+  "unknown_key",
+  "missing_key",
+  "sign",
+  "length",
+  "value",
+  "range",
+  "count",
+  "distinct",
+  "form",
+  "kind",
+  "size",
+  "duplicate_id",
+  "language",
+  "source",
+  "ref",
+  "total",
+  "render",
 ];
 
 /** The worker's own codes of 4.10.9 with the additions of step 05a (key_refused) and the categories network and
@@ -303,8 +327,11 @@ test("WLG-1 a run of the loop with a planted token, API key, e-mail and idea tex
     assert.ok(!everything.includes(v), `${name} found`);
 });
 
-test("WLG-2 the log refuses any other key or a value outside its form with a TypeError and writes nothing; its events and codes are closed lists (network, timeout, key_refused and budget among the codes)", () => {
+test("WLG-2 the log refuses any other key or a value outside its form with a TypeError and writes nothing; its events and codes are closed lists (network, timeout, key_refused and budget among the codes); the event result_invalid carries only a rule of FINDING_RULES", () => {
   assert.deepEqual([...EVENTS], EVENT_LIST);
+  assert.equal(EVENT_LIST.length, 19);
+  assert.deepEqual([...FINDING_RULES], FINDING_RULE_LIST);
+  assert.ok(Object.isFrozen(FINDING_RULES));
   assert.deepEqual([...OWN_CODES], OWN_CODE_LIST);
   assert.deepEqual([...CODES].sort(), CODE_LIST);
   for (const c of [
@@ -350,6 +377,11 @@ test("WLG-2 the log refuses any other key or a value outside its form with a Typ
     { event: "sdk_log", code: "booked" },
     { event: "sdk_log" },
     { level: "debug", event: "start" },
+    { event: "result_invalid", level: "warn", rule: "free text" },
+    { event: "result_invalid", level: "warn", rule: PLANTED.email },
+    { event: "result_invalid", level: "warn", rule: "$.goals[0]" },
+    { event: "result_invalid", level: "warn", job_id: JOB_ID },
+    { event: "failed", rule: "toString" },
     null,
     "start",
   ];
@@ -375,6 +407,13 @@ test("WLG-2 the log refuses any other key or a value outside its form with a Typ
   });
   log.line({ event: "backoff", code: "network", status: 0, ms: 2000 });
   log.line({ event: "sdk_log", code: "debug" });
+  log.line({
+    rule: "source",
+    kind: "spec_draft",
+    job_id: JOB_ID,
+    level: "warn",
+    event: "result_invalid",
+  });
   assert.deepEqual(
     out.map((l) => JSON.parse(l)),
     [
@@ -407,8 +446,25 @@ test("WLG-2 the log refuses any other key or a value outside its form with a Typ
         event: "sdk_log",
         code: "debug",
       },
+      {
+        ts: "2026-11-30T09:00:00.000Z",
+        level: "warn",
+        event: "result_invalid",
+        job_id: JOB_ID,
+        kind: "spec_draft",
+        rule: "source",
+      },
     ],
   );
+  // The written keys keep the order of the log's keys, `rule` last.
+  assert.deepEqual(Object.keys(JSON.parse(out[out.length - 1])), [
+    "ts",
+    "level",
+    "event",
+    "job_id",
+    "kind",
+    "rule",
+  ]);
   assert.ok(
     out.every((l) => l.endsWith("}\n") && !l.slice(0, -1).includes("\n")),
   );
