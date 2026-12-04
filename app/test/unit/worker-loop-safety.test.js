@@ -160,7 +160,7 @@ test("WLS-2 when the heartbeats have failed for 150 s the running job's signal i
   assert.equal(r.unbooked.length, 0);
 });
 
-test("WLS-3 CONTACT_PAUSE_MS and CONTACT_ABORT_MS read from the module are 60 000 and 150 000, both below the 180 s lease of a build, and a heartbeat comes well within the 60 s lease of interview_turn", () => {
+test("WLS-3 CONTACT_PAUSE_MS and CONTACT_ABORT_MS read from the module are 60 000 and 150 000, both below the 180 s lease of a build, and a heartbeat comes well within the 60 s lease of interview_turn and of spec_draft", () => {
   // The 180 s lease of a build is ARCH §8.4 and the code design M2WORK, C12 (the kind joins the registry with R3.3).
   const BUILD_LEASE_MS = 180000;
   assert.equal(CONTACT_PAUSE_MS, 60000);
@@ -169,6 +169,9 @@ test("WLS-3 CONTACT_PAUSE_MS and CONTACT_ABORT_MS read from the module are 60 00
   assert.ok(CONTACT_ABORT_MS < BUILD_LEASE_MS);
   assert.equal(KINDS.interview_turn.leaseMs, 60000);
   assert.ok(HEARTBEAT_MS * 2 < KINDS.interview_turn.leaseMs);
+  // The ТЗ draft of the code design M3IV (4.5.7, question О19): the same 60 s lease and the 20 s heartbeat.
+  assert.equal(KINDS.spec_draft.leaseMs, 60000);
+  assert.ok(HEARTBEAT_MS * 2 < KINDS.spec_draft.leaseMs);
 });
 
 test("WLS-4 with $SAI_WORKER_HOME/STOP present no request is sent for 10 minutes (no contact_lost), and removing it resumes the claims", async () => {
@@ -1047,7 +1050,7 @@ test("WLS-15 the worker's half of the demo rule and the kind check run before th
   assert.equal(api.runs.length, 1, "the rule is of mode fake only");
   const kind = await runLoop({
     idle: 1,
-    first: claim200({ kind: "spec_draft" }),
+    first: claim200({ kind: "spec_revise" }),
   });
   assert.equal(kind.runs.length, 0);
   assert.equal(

@@ -152,7 +152,8 @@ const hex = (/** @type {string} */ ch) => ch.repeat(64);
  * Three organisations with rows in every tenant table (written as the owner, past row security): per
  * organisation a user with a membership, an invite, two audit rows, a project with two idea versions (the
  * second with its reason), a job of the project with one spend row (M2.4, guard row G12 of the code design
- * M2WORK); and one user without a membership.
+ * M2WORK), an ended interview of the project with one question turn of that job, version 1 of its ТЗ and the
+ * approval of it (M3, guard row G19 of the code design M3IV); and one user without a membership.
  * @param {import("pg").Client} c
  */
 async function fixture(c) {
@@ -162,6 +163,8 @@ async function fixture(c) {
   const projects = {};
   /** @type {Record<string, string>} */
   const jobs = {};
+  /** @type {Record<string, string>} */
+  const interviews = {};
   let n = 0;
   for (const org of ORGS) {
     n += 1;
@@ -215,6 +218,25 @@ async function fixture(c) {
       "insert into spend_ledger (org_id, project_id, job_id, epoch, ref, mode, model, usd, accounted, tokens, created_at) values ($1, $2, $3, 1, 'seed:1', 'fake', 'scripted', 0, 'reported', '{}'::jsonb, now())",
       [org, p.id, j.id],
     );
+    const [iv] = (
+      await c.query(
+        "insert into interviews (org_id, project_id, status, question_count, end_reason, created_by, created_at, finished_at) values ($1, $2, 'done', 1, 'user', $3, now(), now()) returning id",
+        [org, p.id, u.id],
+      )
+    ).rows;
+    interviews[org] = iv.id;
+    await c.query(
+      'insert into interview_turns (org_id, interview_id, seq, kind, body, job_id, demo, created_at) values ($1, $2, 1, \'question\', \'{"text": "q", "options": ["a", "b"]}\'::jsonb, $3, true, now())',
+      [org, iv.id, j.id],
+    );
+    await c.query(
+      "insert into spec_versions (org_id, project_id, version, author_kind, body, sha256, demo, interview_id, job_id, created_at) values ($1, $2, 1, 'ai', '{}'::jsonb, $3, true, $4, $5, now())",
+      [org, p.id, hex(String(n)), iv.id, j.id],
+    );
+    await c.query(
+      "insert into approvals (org_id, project_id, spec_version, spec_sha256, blocking_confirmed, approved_by, approved_at) values ($1, $2, 1, $3, false, $4, now())",
+      [org, p.id, hex(String(n)), u.id],
+    );
   }
   const [free] = (
     await c.query(
@@ -222,7 +244,13 @@ async function fixture(c) {
       [HASH],
     )
   ).rows;
-  return { users, projects, jobs, free: /** @type {string} */ (free.id) };
+  return {
+    users,
+    projects,
+    jobs,
+    interviews,
+    free: /** @type {string} */ (free.id),
+  };
 }
 
 /** The column that names a row's organisation. @param {string} table */
@@ -269,7 +297,7 @@ test("RLS-2 three organisations: under withTenant(A) every tenant table shows on
   const m = await migrated(t);
   const c = await client(m.db);
   t.after(() => c.end());
-  const { users, projects, jobs, free } = await fixture(c);
+  const { users, projects, jobs, interviews, free } = await fixture(c);
   const tables = await tenantTables(c);
   // Every listed table has rows of each organisation (a table without its fixture rows fails here).
   for (const table of tables)
@@ -396,6 +424,48 @@ test("RLS-2 three organisations: under withTenant(A) every tenant table shows on
         [B, A],
       ],
     ],
+    // M3 (guard row G19 of the code design M3IV): the four tenant tables of 0005. interviews has the UPDATE grant;
+    // the three insert-only tables have none.
+    interviews: [
+      [
+        "insert",
+        "insert into interviews (org_id, project_id, created_by, created_at) values ($1, $2, $3, now())",
+        [B, projects[B], users[A]],
+      ],
+      ["update", "update interviews set org_id = $1 where org_id = $2", [B, A]],
+    ],
+    interview_turns: [
+      [
+        "insert",
+        "insert into interview_turns (org_id, interview_id, seq, kind, body, created_by, created_at) values ($1, $2, 2, 'answer', '{\"kind\": \"dont_know\"}'::jsonb, $3, now())",
+        [B, interviews[B], users[A]],
+      ],
+      [
+        "update",
+        "update interview_turns set org_id = $1 where org_id = $2",
+        [B, A],
+      ],
+    ],
+    spec_versions: [
+      [
+        "insert",
+        "insert into spec_versions (org_id, project_id, version, parent_version, author_kind, body, sha256, reason, created_by, created_at) values ($1, $2, 2, 1, 'user', '{}'::jsonb, $3, 'Planted', $4, now())",
+        [B, projects[B], hex("f"), users[A]],
+      ],
+      [
+        "update",
+        "update spec_versions set org_id = $1 where org_id = $2",
+        [B, A],
+      ],
+    ],
+    approvals: [
+      [
+        "insert",
+        "insert into approvals (org_id, project_id, spec_version, spec_sha256, blocking_confirmed, approved_by, approved_at) values ($1, $2, 1, $3, false, $4, now())",
+        [B, projects[B], hex("2"), users[A]],
+      ],
+      ["update", "update approvals set org_id = $1 where org_id = $2", [B, A]],
+    ],
   };
   for (const table of tables.filter((x) => x !== "audit_log"))
     assert.ok(writes[table], `no refused writes for the tenant table ${table}`);
@@ -405,7 +475,11 @@ test("RLS-2 three organisations: under withTenant(A) every tenant table shows on
       const state = await sqlstateOf(
         withTenant(db, A, (q) => q.query(text, params)),
       );
-      assert.equal(state, "42501", `${table} ${kind}`);
+      // The guard trigger of interviews (0005) refuses a change of org_id before row security is asked (P0001); every
+      // other write meets row security or the missing grant (42501).
+      const want =
+        table === "interviews" && kind === "update" ? "P0001" : "42501";
+      assert.equal(state, want, `${table} ${kind}`);
       assert.deepEqual(await counts(c, tables), before, `${table} ${kind}`);
     }
   // The refusals are those of row security, not of a missing grant: the same statements in a session of
@@ -570,6 +644,12 @@ const GRANTS = {
   jobs: ["INSERT", "SELECT", "UPDATE"],
   spend_ledger: ["INSERT", "SELECT"],
   workers: ["INSERT", "SELECT", "UPDATE"],
+  // M3 (4.3 of the code design M3IV, guard row G19): no UPDATE on the three insert-only tables; DELETE only for
+  // the purge (their triggers refuse it otherwise).
+  interviews: ["DELETE", "INSERT", "SELECT", "UPDATE"],
+  interview_turns: ["DELETE", "INSERT", "SELECT"],
+  spec_versions: ["DELETE", "INSERT", "SELECT"],
+  approvals: ["DELETE", "INSERT", "SELECT"],
 };
 
 test("RLS-5 the grants of the app roles equal the table of the design: sai_app exactly those privileges and usage of audit_log_id_seq; sai_preview nothing on any table", async (t) => {
