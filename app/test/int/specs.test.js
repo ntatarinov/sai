@@ -1229,7 +1229,7 @@ test("SPC-13 the draft key is read in one place: draftKey, draftOfKey, draftPref
   assert.equal(await withPlatform(db, (q) => readDoneJob(q, failedId)), null);
 });
 
-test("SPC-14 the repair window of a done draft without its version (C15, DRAFT_REPAIR_MS literal 60 000 ms from the job's finish): it reads leased up to 59 999 ms, where the draft retry is 409 nothing_to_retry and writes nothing, and failed from 60 000 ms; the draft retry then answers 200 with exactly one new job draft:<p>:<iv>:2, still no version", async (t) => {
+test("SPC-14 the repair window of a done draft without its version (C15, DRAFT_REPAIR_MS literal 60 000 ms from the job's finish): it reads leased up to 59 999 ms, where the draft retry is 409 nothing_to_retry and writes nothing, and failed from 60 000 ms; the draft retry then answers 200 with exactly one new job draft:<p>:<iv>:2, still no version, and that retried draft waits since its own creation (the clock at the retry), queued and then failed", async (t) => {
   const f = failOnce();
   const w = await ivWorld(t, { wrap: f.wrap });
   const fake = await w.addWorker("fake");
@@ -1296,4 +1296,20 @@ test("SPC-14 the repair window of a done draft without its version (C15, DRAFT_R
   );
   assert.equal(await w.count("spec_versions where project_id = $1", [p]), 0);
   assert.equal(await w.stageOf(p), "interview");
+  // The retried draft waits since its own creation (the clock at the retry, 90 s after the interview's end), not
+  // since the interview's end or the first draft (4.6.1 waiting_since = the newest spec_draft job's created_at).
+  const second = { state: "queued", waiting_since: w.iso(w.h.now()) };
+  assert.deepEqual(r.json.draft, second);
+  assert.deepEqual(await states(), [second, second]);
+  w.h.tick(5000);
+  const c2 = await w.claim(fake, ["spec_draft"]);
+  assert.ok(c2);
+  assert.equal(
+    (await w.fail(fake, c2, "refused", [spendEntry(`f:${c2.id}`, 0, "fake")]))
+      .status,
+    200,
+  );
+  // Failed 5 s later: the wait start is still the retry's time.
+  const failed2 = { state: "failed", waiting_since: second.waiting_since };
+  assert.deepEqual(await states(), [failed2, failed2]);
 });
