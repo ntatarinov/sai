@@ -146,3 +146,13 @@ The check job of `.github/workflows/app.yml` gets `timeout-minutes: 25` (was 15)
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-07b-test-fixer.json` (the per-attempt timing analysis), `step-04e-reviewer.json` (the CI issue); decisions/0106.
+
+## Addition 13 — the gate of the words-round tests (step 06j), 2026-12-04
+
+PASS (CI run 47448683209 all green: unit 274, int 261, pg 45, e2e 22; the check job 12 min 46 s of its 25). Its three Low notes:
+- **I1 — a text that starts with a space before the test AI's label:** the ТЗ page's test mark keeps the rule as built: it shows when a text starts with the label exactly; a text the person changed to start with a space is the person's text. One SP-7 row pinning this goes to the next test round (with the step-09 notes).
+- **2 — minutes rounded down inside IVW-6 alone** (a row «1 мин 59 с» at 119 s) and **3 — `__miniLang` cleared when a later page world has no language:** optional test hygiene for the same next round; the suite already kills the mutant of 2 by IVW-4.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-06j-test-design-validator-words.json`.
