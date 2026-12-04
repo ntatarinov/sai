@@ -323,12 +323,12 @@ test("SP-2 the edit form keeps what was not touched: the title and every short t
     return controls;
   });
   assert.deepEqual(r.seen, {
-    title: "textarea:1:fld",
+    title: "textarea:4:fld short",
     summary: "textarea:3:fld",
-    name: "textarea:1:fld",
-    featureTitle: "textarea:1:fld",
-    screenTitle: "textarea:1:fld",
-    entity: "textarea:1:fld",
+    name: "textarea:2:fld short",
+    featureTitle: "textarea:3:fld short",
+    screenTitle: "textarea:2:fld short",
+    entity: "textarea:2:fld short",
   });
   assert.ok(r.sent, "posted");
   assert.equal(r.sent.base_version, 1);
@@ -387,7 +387,7 @@ test("SP-3 «Убрать» on an assumption that items cite: the citing items l
   assert.deepEqual(r.seen.F1, JSON.stringify(["edit:v4"]));
   assert.deepEqual(r.seen.G2, JSON.stringify(["idea:v1"]));
   assert.ok(r.seen.G1text.includes("из вашей правки, версия 4"), r.seen.G1text);
-  assert.ok(!r.seen.G1text.includes("допущение"), r.seen.G1text);
+  assert.ok(!r.seen.G1text.includes("предположение"), r.seen.G1text);
   assert.ok(r.sent, "posted");
   assert.equal(r.sent.base_version, 3);
   assert.deepEqual(r.sent.body.assumptions, []);

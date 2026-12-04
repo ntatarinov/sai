@@ -284,7 +284,7 @@ test("IVW-4 the interview page waits honestly: it reads every 2 s for the first 
   await w.fire((x) => x.kind === "interval" && x.ms === 1000);
   const wait = w.doc.getElementById("iv-wait");
   assert.equal(wait.hidden, false);
-  assert.equal(wait.textContent, "Аналитик думает… 400 с");
+  assert.equal(wait.textContent, "Аналитик думает… 6 мин 40 с");
   assert.equal(w.doc.getElementById("iv-late").hidden, false);
 });
 
@@ -370,7 +370,7 @@ test("IVW-5 the page waits honestly for the ТЗ draft too (decisions/0146 Addit
   await w.fire((x) => x.kind === "interval" && x.ms === 1000);
   assert.equal(
     w.doc.getElementById("iv-draft-wait").textContent,
-    "Аналитик пишет ТЗ… 200 с",
+    "Аналитик пишет ТЗ… 3 мин 20 с",
   );
   assert.equal(w.doc.getElementById("iv-late").hidden, false);
 });

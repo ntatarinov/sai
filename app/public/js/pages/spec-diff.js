@@ -3,7 +3,8 @@
 // (section, then id) and the reason of version <to>; the two versions are read too (GET …/specs/<n>), so a card of
 // an added or removed item shows its main text. The page shows «Версия {from} → Версия {to}», «Почему изменено» with
 // the reason, then one card per change: the id and the section heading, the mark «Добавлено», «Удалено» or
-// «Изменено», and for a change every changed field with «было» and «стало»; «Отличий нет» when nothing changed.
+// «Изменено», and for a change every changed field with «было» and «стало», the sources (which an edit changes by
+// itself) after the fields the person changed; «Отличий нет» when nothing changed.
 // The id comes from ?id=; anything but a uuid, or a version that is not a number, shows the text of not_found.
 
 import { TEXTS } from "../../shared/i18n/texts.js";
@@ -128,6 +129,17 @@ function start(doc, win) {
   };
 
   /**
+   * The changed fields of an item in the order a person reads them: the fields he changed first (in the server's
+   * order), then the sources, which an edit changes by itself.
+   * @param {any[]} fields
+   * @returns {any[]}
+   */
+  const ownFirst = (fields) => [
+    ...fields.filter((f) => f.name !== "source_refs"),
+    ...fields.filter((f) => f.name === "source_refs"),
+  ];
+
+  /**
    * One change card in the shape of the board card: the code line and the mark, then the item's text or the
    * changed fields with «было» and «стало».
    * @param {any} change
@@ -171,7 +183,9 @@ function start(doc, win) {
         }),
       );
     else
-      for (const f of Array.isArray(change.fields) ? change.fields : []) {
+      for (const f of ownFirst(
+        Array.isArray(change.fields) ? change.fields : [],
+      )) {
         const name = String(f.name);
         li.append(
           el("div", { cls: "dba" }, [

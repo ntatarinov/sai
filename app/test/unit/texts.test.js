@@ -1932,7 +1932,7 @@ test("TX-14 every wrk_ key and the two adm_act_worker_ keys have ru, kk and en v
 });
 
 /**
- * The 97 keys of REQ-122 and REQ-123 (the code design M3IV, 4.11; decisions/0146 Additions 1, 4, 5 and 7): the
+ * The 119 keys of REQ-122 and REQ-123 (the code design M3IV, 4.11; decisions/0146 Additions 1, 4, 5, 7 and 10): the
  * error texts, the render labels, the pages' texts and the admin names of the two audit actions.
  */
 const M3IV_KEYS = [
@@ -1981,13 +1981,19 @@ const M3IV_KEYS = [
   "iv_own",
   "iv_own_send",
   "iv_wait",
+  "iv_sec",
+  "iv_min",
   "iv_late",
+  "iv_late_first",
   "iv_failed",
   "iv_retry",
   "iv_finish",
   "iv_test_ai",
+  "spec_test_ai",
   "iv_draft_wait",
   "iv_draft_failed",
+  "iv_now_asking",
+  "iv_now_writing",
   "iv_answers",
   "fld_limit",
   "spec_title",
@@ -1995,8 +2001,24 @@ const M3IV_KEYS = [
   "spec_edit",
   "spec_reason",
   "spec_save",
-  "spec_add",
-  "spec_remove",
+  "spec_add_goals",
+  "spec_add_users_roles",
+  "spec_add_features",
+  "spec_add_screens",
+  "spec_add_data",
+  "spec_add_constraints",
+  "spec_add_assumptions",
+  "spec_add_open_questions",
+  "spec_remove_goals",
+  "spec_remove_users_roles",
+  "spec_remove_features",
+  "spec_remove_screens",
+  "spec_remove_data",
+  "spec_remove_constraints",
+  "spec_remove_assumptions",
+  "spec_remove_open_questions",
+  "spec_reason_empty",
+  "spec_versions",
   "spec_compare",
   "spec_approve",
   "spec_confirm_blocking",
@@ -2035,9 +2057,9 @@ const M3IV_KEYS = [
   "adm_act_spec_approve",
 ];
 
-test("TX-15 each of the 97 keys of the interview and the ТЗ has ru, kk and en values; every ru value holds no Latin letter but in «Sai» once the placeholder {n} is removed; no other key of these prefixes exists outside the list", () => {
-  assert.equal(M3IV_KEYS.length, 97);
-  assert.equal(new Set(M3IV_KEYS).size, 97);
+test("TX-15 each of the 119 keys of the interview and the ТЗ has ru, kk and en values; every ru value holds no Latin letter but in «Sai» once the placeholder {n} is removed; no other key of these prefixes exists outside the list", () => {
+  assert.equal(M3IV_KEYS.length, 119);
+  assert.equal(new Set(M3IV_KEYS).size, 119);
   const T = /** @type {Record<string, Record<string, string>>} */ (texts.TEXTS);
   for (const key of M3IV_KEYS) {
     const entry = T[key];

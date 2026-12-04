@@ -3,8 +3,10 @@
 // of the job that prepares the next question and, after the end, the state of the job that writes the ТЗ. The page
 // shows the AI disclosure above everything, the open question with one card per option, «Свой ответ» and «Не знаю»
 // (one tap sends the answer, POST …/interview/answer, no «Далее»), the honest waiting line with the seconds since
-// the job was really queued (so a reload does not restart the count) and the late line from 120 s on, the error of
-// a failed job with «Повторить», «Хватит — составьте ТЗ» while the interview runs, and the answers given. While a
+// the job was really queued (so a reload does not restart the count; over 60 s in minutes and seconds) and the late
+// line from 120 s on (it says the answers are saved only once there is one), the error of a failed job with
+// «Повторить», «Хватит — составьте ТЗ» while the interview runs (quieter than «Повторить» beside an error), the
+// answers given and, under «Аналитик», a plain line of what he does now. While a
 // job is queued or running the page reads the interview again after pollDelay (2 s, after the first 60 s of the
 // wait 5 s), never while the tab is hidden, and once at once when it is shown again. With no interview it goes to the
 // project page; once version 1 of the ТЗ exists it goes to the ТЗ page. A viewer reads and presses nothing. The id
@@ -63,6 +65,7 @@ function start(doc, win) {
     /** @type {HTMLButtonElement} */ (doc.getElementById(id));
   const err = byId("err");
   const head = byId("iv-head");
+  const doing = byId("iv-now");
   const question = byId("iv-question");
   const wait = byId("iv-wait");
   const draftWait = byId("iv-draft-wait");
@@ -117,6 +120,21 @@ function start(doc, win) {
   // ---- the waiting line ----
 
   /**
+   * The time waited in words: up to 60 s the seconds («45 с»), over 60 s the minutes and the seconds («2 мин 6 с»;
+   * «2 мин» on a whole minute).
+   * @param {number} seconds
+   * @returns {string}
+   */
+  const clock = (seconds) => {
+    if (seconds <= 60) return fill(t("iv_sec"), { n: seconds });
+    const minutes = fill(t("iv_min"), { n: Math.floor(seconds / 60) });
+    const rest = seconds % 60;
+    return rest === 0
+      ? minutes
+      : `${minutes} ${fill(t("iv_sec"), { n: rest })}`;
+  };
+
+  /**
    * Fills a waiting line: the words of its key around the number, the number in its own text node, so the
    * live region announces the line when it appears and not every second (its aria-relevant is "additions").
    * @param {HTMLElement} node
@@ -128,7 +146,7 @@ function start(doc, win) {
     const [before, after = ""] = t(key).split("{n}");
     const count = el("span", { cls: "num" });
     count.append(
-      doc.createTextNode(String(waitingState(since, Date.now()).seconds)),
+      doc.createTextNode(clock(waitingState(since, Date.now()).seconds)),
     );
     node.replaceChildren(before, count, after);
     node.setAttribute("data-key", key);
@@ -181,7 +199,7 @@ function start(doc, win) {
       const now = waitingState(since, Date.now());
       isLate = now.late;
       const count = node.querySelector(".num");
-      const value = String(now.seconds);
+      const value = clock(now.seconds);
       if (count !== null && count.firstChild !== null) {
         const textNode = /** @type {Text} */ (count.firstChild);
         if (textNode.data !== value) textNode.data = value;
@@ -294,6 +312,9 @@ function start(doc, win) {
     byId("iv-disclosure").hidden = false;
     byId("iv-test-ai").hidden = !iv.questions.some((x) => x.demo === true);
     head.hidden = false;
+    frame.say(doing, active ? "iv_now_asking" : "iv_now_writing");
+    // The late line says the answers are saved only once there is one.
+    frame.say(late, answered.length > 0 ? "iv_late" : "iv_late_first");
 
     // The question, or the waiting line in its place.
     question.hidden = q === undefined;
@@ -323,12 +344,9 @@ function start(doc, win) {
     tick();
 
     // The errors of the AI, each with «Повторить» for a person who may write.
-    byId("iv-error").hidden = !(
-      active &&
-      q === undefined &&
-      iv.job !== null &&
-      iv.job.state === "failed"
-    );
+    const failed =
+      active && q === undefined && iv.job !== null && iv.job.state === "failed";
+    byId("iv-error").hidden = !failed;
     retry.hidden = readOnly;
     byId("iv-draft-error").hidden = !(
       !active &&
@@ -344,8 +362,10 @@ function start(doc, win) {
     if (!asking) drawn = null;
     if (asking && !sending) lockAnswers(false);
 
-    // The bar: the way to the answers and «Хватит — составьте ТЗ».
+    // The bar: the way to the answers and «Хватит — составьте ТЗ», at any time while the interview runs; beside the
+    // error of the AI it is a quieter control than «Повторить».
     bar.hidden = !active || readOnly;
+    finish.classList.toggle("quiet", failed);
     toAnswers.hidden = answered.length === 0;
     toAnswers.textContent = `${t("iv_answers")} · ${answered.length}`;
 
@@ -548,6 +568,8 @@ function start(doc, win) {
     ownForm.hidden = false;
     countOwn();
     ownText.focus();
+    // On a phone the send button under the field is brought above the sticky bar (its scroll padding), not left under it.
+    ownSend.scrollIntoView({ block: "nearest" });
   });
 
   ownText.addEventListener("input", () => {

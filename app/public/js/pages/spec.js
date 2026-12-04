@@ -6,11 +6,15 @@
 // versions with «Сравнить с предыдущей версией», and by the reader's role on the newest version at stage spec:
 // «Утвердить эту версию» (the org owner; POST …/specs/<v>/approve with the version's sha256, after the box about the
 // blocking open questions when one is) and «Редактировать» (a role that writes). The edit form has one fieldset per
-// item, a list as one entry per line, «Убрать» and «Добавить», the required reason; «Сохранить новую версию» checks
-// the body with the shared validator and sends POST …/specs. With no version yet the page goes to the interview
-// page. The id comes from ?id=; anything but a uuid, or a version that is not a number, shows the text of not_found.
+// item, a list as one entry per line, «Убрать <what> <id>» and «Добавить <what>», the required reason with its own
+// message when it is empty; a short field (a title, a name) is as many rows high as it has lines, Enter adds none,
+// a pasted line break is kept; «Сохранить новую версию» checks the body with the shared validator and sends POST
+// …/specs. The test-AI mark stands on every version that still holds a text of the test AI. With no version yet the
+// page goes to the interview page. The id comes from ?id=; anything but a uuid, or a version that is not a number,
+// shows the text of not_found.
 
 import { TEXTS } from "../../shared/i18n/texts.js";
+import { DEMO_LABEL } from "../../shared/ai/limits.js";
 import { formatDate, formatDateTime } from "../../shared/format/kz.js";
 import { jsonTextFits } from "../../shared/interview/answer.js";
 import {
@@ -118,6 +122,28 @@ const ITEM_SECTIONS = Object.freeze({
     sub: "options",
   },
 });
+
+/**
+ * Whether a ТЗ body still holds a text of the test AI: a string anywhere in it that begins with the test AI's label
+ * of one of the languages (DEMO_LABEL, the words the fake provider puts before every text it writes).
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+const holdsDemoText = (value) => {
+  if (typeof value === "string")
+    return Object.values(DEMO_LABEL).some((label) => value.startsWith(label));
+  if (Array.isArray(value)) return value.some(holdsDemoText);
+  if (value !== null && typeof value === "object")
+    return Object.values(value).some(holdsDemoText);
+  return false;
+};
+
+/**
+ * The number of rows of a short field: one per line of its text, at least one.
+ * @param {string} value
+ * @returns {number}
+ */
+const linesOf = (value) => value.split(/\r\n|\r|\n/).length;
 
 /** The two sections that are lists of texts, and the letter of their ids in the render. */
 const LIST_SECTIONS = Object.freeze({
@@ -244,12 +270,16 @@ function start(doc, win) {
     const spec = /** @type {SectionSpec} */ (
       /** @type {Record<string, SectionSpec>} */ (ITEM_SECTIONS)[section]
     );
+    // The main text keeps its line breaks, as the comparison shows them.
     const bold = el("b", {}, [
       el("span", { cls: "sid", text: String(item.id) }),
-      String(
-        item[/** @type {Record<string, string>} */ (MAIN_FIELDS)[section]] ??
-          "",
-      ),
+      el("span", {
+        cls: "pre",
+        text: String(
+          item[/** @type {Record<string, string>} */ (MAIN_FIELDS)[section]] ??
+            "",
+        ),
+      }),
     ]);
     const mark =
       section === "features"
@@ -264,7 +294,9 @@ function start(doc, win) {
       el("span", { cls: "rn" }, [bold]),
     ]);
     if (spec.second !== undefined)
-      li.append(el("small", { text: String(item[spec.second] ?? "") }));
+      li.append(
+        el("small", { cls: "pre", text: String(item[spec.second] ?? "") }),
+      );
     if (
       spec.sub !== undefined &&
       Array.isArray(item[spec.sub]) &&
@@ -364,7 +396,12 @@ function start(doc, win) {
       " · ",
       byline(version),
     );
-    byId("spec-test-ai").hidden = version.demo !== true;
+    // The test-AI mark: on a version the test AI wrote, and on every later version that still holds one of its texts.
+    byId("spec-test-ai").hidden = !(
+      version.demo === true ||
+      (versions.some((v) => v.demo === true && v.version < version.version) &&
+        holdsDemoText(body))
+    );
     byId("spec-sec-summary").hidden = false;
     byId("spec-date").textContent = formatDate(Date.parse(version.created_at));
     byId("spec-summary").textContent = String(body.summary ?? "");
@@ -603,7 +640,7 @@ function start(doc, win) {
       box.append(hint);
     }
     const input = el("textarea", {
-      cls: "fld",
+      cls: kind === "short" ? "fld short" : "fld",
       id: fid,
       attrs: { rows: kind === "short" ? "1" : "3" },
     });
@@ -611,9 +648,22 @@ function start(doc, win) {
     const control = /** @type {HTMLTextAreaElement} */ (input);
     control.value = controlText(kind, value);
     filledOf.set(input, { kind, filled: control.value, stored: value });
-    input.addEventListener("input", () =>
-      input.removeAttribute("aria-invalid"),
-    );
+    // A short field is as many rows high as its text has lines, so a stored or pasted line break is never cut; Enter
+    // in it adds no line (only «Сохранить новую версию» sends the form).
+    const fit = () => {
+      if (kind === "short")
+        control.setAttribute("rows", String(linesOf(control.value)));
+    };
+    fit();
+    if (kind === "short")
+      input.addEventListener("keydown", (event) => {
+        const key = /** @type {KeyboardEvent} */ (event);
+        if (key.key === "Enter" && !key.isComposing) key.preventDefault();
+      });
+    input.addEventListener("input", () => {
+      input.removeAttribute("aria-invalid");
+      fit();
+    });
     box.append(input);
     return box;
   };
@@ -646,11 +696,9 @@ function start(doc, win) {
       /** @type {Record<string, SectionSpec>} */ (ITEM_SECTIONS)[section]
     );
     usedIds.add(`${section}:${item.id}`);
-    const remove = el("button", {
-      cls: "lnk",
-      attrs: { type: "button", "data-t": "spec_remove" },
-      text: t("spec_remove"),
-    });
+    // «Убрать» names what it removes: «Убрать функцию F1».
+    const remove = el("button", { cls: "lnk", attrs: { type: "button" } });
+    frame.say(remove, `spec_remove_${section}`, { n: String(item.id) });
     const set = el(
       "fieldset",
       {
@@ -747,6 +795,19 @@ function start(doc, win) {
     }
   };
 
+  /**
+   * Shows or clears the own message of an empty reason under its field.
+   * @param {boolean} shown
+   * @returns {void}
+   */
+  const reasonError = (shown) => {
+    const line = doc.getElementById("spec-reason-err");
+    if (line === null) return;
+    if (shown) frame.say(line, "spec_reason_empty");
+    else frame.clear(line);
+    line.hidden = !shown;
+  };
+
   /** The count of the reason under its field. */
   const countReason = () => {
     const reason = /** @type {HTMLTextAreaElement} */ (byId("spec-reason"));
@@ -793,10 +854,11 @@ function start(doc, win) {
         parts.push(fs);
         continue;
       }
+      // «Добавить» names what it adds: «Добавить функцию».
       const add = el("button", {
         cls: "btn small ghost",
-        attrs: { type: "button", "data-t": "spec_add" },
-        text: t("spec_add"),
+        attrs: { type: "button", "data-t": `spec_add_${section}` },
+        text: t(`spec_add_${section}`),
       });
       const items = Array.isArray(body[section]) ? body[section] : [];
       for (const item of items) {
@@ -824,11 +886,15 @@ function start(doc, win) {
       attrs: {
         rows: "3",
         required: "",
-        "aria-describedby": "spec-reason-count",
+        "aria-describedby": "spec-reason-err spec-reason-count",
       },
     });
+    // The own message of an empty reason, under its field.
+    const reasonErr = el("p", { cls: "fld-err", id: "spec-reason-err" });
+    reasonErr.hidden = true;
     reason.addEventListener("input", () => {
       reason.removeAttribute("aria-invalid");
+      reasonError(false);
       countReason();
     });
     parts.push(
@@ -838,6 +904,7 @@ function start(doc, win) {
           text: t("spec_reason"),
         }),
         reason,
+        reasonErr,
         el("span", { cls: "fine num", id: "spec-reason-count" }),
       ]),
       el("div", { cls: "msg-acts" }, [
@@ -1017,11 +1084,15 @@ function start(doc, win) {
     }
     const reason = /** @type {HTMLTextAreaElement} */ (byId("spec-reason"));
     const length = [...reason.value].length;
-    if (
-      reason.value.trim() === "" ||
-      length > REASON_MAX ||
-      !jsonTextFits(reason.value)
-    ) {
+    reasonError(false);
+    if (reason.value.trim() === "") {
+      // An empty reason: its own message under the field, not the general line.
+      reasonError(true);
+      reason.setAttribute("aria-invalid", "true");
+      reason.focus();
+      return;
+    }
+    if (length > REASON_MAX || !jsonTextFits(reason.value)) {
       frame.say(err, errorKey("bad_body"));
       reason.setAttribute("aria-invalid", "true");
       reason.focus();

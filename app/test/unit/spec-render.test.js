@@ -146,7 +146,7 @@ const HOSTILE_RU = [
   "",
   "## Цели",
   "",
-  "- **G1.** Меню с ценами (Источники: из вашей идеи, версия 1; из ответа на вопрос 2; из вашей правки, версия 3; допущение A1)",
+  "- **G1.** Меню с ценами (Источники: из вашей идеи, версия 1; из ответа на вопрос 2; из вашей правки, версия 3; предположение A1)",
   "",
   "## Роли",
   "",
@@ -172,7 +172,7 @@ const HOSTILE_RU = [
   "",
   "- **N1.** Доставка",
   "",
-  "## Допущения",
+  "## Что мы предположили",
   "",
   "- **A1.** Одна кофейня Почему: Не знаю",
   "",
@@ -181,7 +181,7 @@ const HOSTILE_RU = [
   "- **Q1.** Английский? (мешает утверждению) Почему важно: Тексты",
   "  - **Q1.1.** Да",
   "",
-  "## Критерии приёмки",
+  "## Как проверить, что всё готово",
   "",
 ];
 
@@ -195,9 +195,9 @@ const HEADINGS = Object.freeze({
     "Данные",
     "Ограничения",
     "Не входит",
-    "Допущения",
+    "Что мы предположили",
     "Открытые вопросы",
-    "Критерии приёмки",
+    "Как проверить, что всё готово",
   ],
   en: [
     "Summary",
@@ -208,9 +208,9 @@ const HEADINGS = Object.freeze({
     "Data",
     "Limits",
     "Not included",
-    "Assumptions",
+    "What we assumed",
     "Open questions",
-    "Acceptance criteria",
+    "How to check that it is done",
   ],
 });
 
@@ -272,7 +272,7 @@ test("SR-1 the canonical JSON and the sha256 of the seed body equal the literals
       );
 });
 
-test("SR-2 the render bound: the enum picks equal the literals of the code design (ru could, browser, true; en should, browser, true); (a) the base body renders 15 351 (ru) / 16 800 (en), at most 40 000; (b) one more `a` in any text adds exactly one code point, the body filled to exactly 40 000 is accepted and one more `a` (40 001) is refused by the render rule", () => {
+test("SR-2 the render bound: the enum picks equal the literals of the code design (ru could, browser, true; en should, browser, true); (a) the base body renders 15 414 (ru) / 16 829 (en), at most 40 000; (b) one more `a` in any text adds exactly one code point, the body filled to exactly 40 000 is accepted and one more `a` (40 001) is refused by the render rule", () => {
   for (const lang of /** @type {const} */ (["ru", "en"])) {
     // The picks: a one-item body with each value.
     const one = (/** @type {Record<string, unknown>} */ over) => {
@@ -309,7 +309,7 @@ test("SR-2 the render bound: the enum picks equal the literals of the code desig
     assert.equal(textSlots(base).length, 532);
     assert.equal(validateSpec(base, ctx), null);
     const r0 = render(base);
-    assert.equal(r0, { ru: 15351, en: 16800 }[lang]);
+    assert.equal(r0, { ru: 15414, en: 16829 }[lang]);
     // (b) one more `a` in each text adds exactly one code point.
     textSlots(base).forEach((s, i) => {
       s.set(`${s.get()}a`);
@@ -318,7 +318,7 @@ test("SR-2 the render bound: the enum picks equal the literals of the code desig
     });
     const exact = addSigns(baseBody(lang), 40000 - r0);
     assert.equal(render(exact), 40000);
-    assert.equal(textTotal(exact), { ru: 25181, en: 23732 }[lang]);
+    assert.equal(textTotal(exact), { ru: 25118, en: 23703 }[lang]);
     assert.ok(ownBytes(exact) <= 56000);
     assert.equal(validateSpec(exact, ctx), null);
     const over = addSigns(baseBody(lang), 40001 - r0);
@@ -331,12 +331,12 @@ test("SR-2 the render bound: the enum picks equal the literals of the code desig
 test("SR-3 (c) for each of line feed, carriage return, tab, `<`, `\\` and `*`: the base body with every text `a` and then the sign to its limit, stopped before the total or the canonical size breaks, is accepted exactly when it renders at most 40 000, and a refusal names the render rule", () => {
   /** @type {Record<string, [string, Record<string, number>, boolean]>} the stop, the render ru/en, accepted */
   const expected = {
-    "\n": ["bytes", { ru: 38389, en: 39825 }, true],
-    "\r": ["bytes", { ru: 38389, en: 39825 }, true],
-    "\t": ["bytes", { ru: 38389, en: 39825 }, true],
-    "<": ["total", { ru: 94287, en: 95736 }, false],
-    "\\": ["bytes", { ru: 61427, en: 62850 }, false],
-    "*": ["total", { ru: 94287, en: 95736 }, false],
+    "\n": ["bytes", { ru: 38452, en: 39854 }, true],
+    "\r": ["bytes", { ru: 38452, en: 39854 }, true],
+    "\t": ["bytes", { ru: 38452, en: 39854 }, true],
+    "<": ["total", { ru: 94350, en: 95765 }, false],
+    "\\": ["bytes", { ru: 61490, en: 62879 }, false],
+    "*": ["total", { ru: 94350, en: 95765 }, false],
   };
   for (const lang of /** @type {const} */ (["ru", "en"]))
     for (const [ch, [stop, renders, accepted]] of Object.entries(expected)) {
@@ -416,7 +416,7 @@ test("SR-5 the words of a ТЗ live once in render.js (decisions/0146 Additions 
   assert.equal(sourceLabel("idea:v2", "ru"), "из вашей идеи, версия 2");
   assert.equal(sourceLabel("turn:13", "ru"), "из ответа на вопрос 13");
   assert.equal(sourceLabel("edit:v4", "ru"), "из вашей правки, версия 4");
-  assert.equal(sourceLabel("assumption:A1", "ru"), "допущение A1");
+  assert.equal(sourceLabel("assumption:A1", "ru"), "предположение A1");
   assert.equal(sourceLabel("turn:3", "en"), "from the answer to question 3");
   assert.equal(sourceLabel("assumption:A9", "en"), "assumption A9");
   assert.equal(sourceLabel("web:x", "ru"), "web:x");

@@ -5,8 +5,9 @@
 // reason, author and time in the Kazakhstan format. A person who may write sees the form that adds a new
 // version with its reason (POST /api/projects/<id>/idea); a viewer sees none. The AI interview and the ТЗ (the code
 // design M3IV, 4.10): at stage draft a person who may write sees «Начать опрос» (POST /api/projects/<id>/interview/
-// start, then the interview page); at stage interview the link «Продолжить опрос», at spec and approved the link
-// «Открыть ТЗ», for every reader. The id comes from ?id=; anything but a uuid shows the text of not_found.
+// start, then the interview page) and the status line says to start it; at stage interview the link «Продолжить
+// опрос», at spec and approved the link «Открыть ТЗ», for every reader. The id comes from ?id=; anything but a uuid
+// shows the text of not_found.
 
 import { TEXTS } from "../../shared/i18n/texts.js";
 import { formatDateTime } from "../../shared/format/kz.js";
@@ -132,6 +133,12 @@ function start(doc, win) {
     field("edit-text").value = newest === undefined ? "" : String(newest.text);
     const ask = `?id=${encodeURIComponent(String(id))}`;
     startInterview.hidden = !(project.stage === "draft" && writer);
+    // While the interview can start, the status line says what to do now.
+    if (project.stage === "draft")
+      frame.say(
+        byId("next"),
+        startInterview.hidden ? "prj_next_draft" : "prj_next_interview",
+      );
     const toInterview = /** @type {HTMLAnchorElement} */ (
       byId("open-interview")
     );

@@ -383,9 +383,9 @@ test("IVS-4 the draft becomes version 1 (the eleven section headings, the label 
     data: "Данные",
     constraints: "Ограничения",
     out_of_scope: "Не входит",
-    assumptions: "Допущения",
+    assumptions: "Что мы предположили",
     open_questions: "Открытые вопросы",
-    acceptance_criteria: "Критерии приёмки",
+    acceptance_criteria: "Как проверить, что всё готово",
   };
   for (const [section, heading] of Object.entries(sections))
     assert.equal(
@@ -404,7 +404,7 @@ test("IVS-4 the draft becomes version 1 (the eleven section headings, the label 
   const v1 = await w.api("GET", `/api/projects/${p}/specs/1`, undefined);
   assert.equal(v1.status, 200);
   const PLAIN =
-    /^(из вашей идеи, версия \d+|из ответа на вопрос \d+|из вашей правки, версия \d+|допущение \w+)$/;
+    /^(из вашей идеи, версия \d+|из ответа на вопрос \d+|из вашей правки, версия \d+|предположение \w+)$/;
   for (const section of [
     "goals",
     "users_roles",
