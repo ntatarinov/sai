@@ -9,6 +9,8 @@ import {
   linesOf,
   readItem,
 } from "../../public/shared/spec/edit.js";
+import { TEXTS } from "../../public/shared/i18n/texts.js";
+import { readApp } from "../fixtures/helpers.js";
 import { pageWorld, settle } from "../fixtures/minidom.js";
 
 // REQ-123 criteria 5 and 12 (the code design M3IV, 4.10) with the answers of the code review and the fix rounds:
@@ -304,7 +306,7 @@ test("SP-1 the read rules of the edit form (shared/spec/edit.js): an untouched c
   assert.deepEqual(noPick, { item: { id: "F2" }, changed: true });
 });
 
-test("SP-2 the edit form keeps what was not touched: the title and every short text are one-row textareas; one goal edited posts every other text byte for byte (LF, CR, CRLF, tab and edge spaces kept) and gives only that goal edit:v2; an edited title and feature title keep their line breaks (CR and CRLF as LF) and tab", async (t) => {
+test("SP-2 the edit form keeps what was not touched: the title and every short text are textareas of class short, as many rows high as their lines; one goal edited posts every other text byte for byte (LF, CR, CRLF, tab and edge spaces kept) and gives only that goal edit:v2; an edited title and feature title keep their line breaks (CR and CRLF as LF) and tab", async (t) => {
   const b = body();
   const r = await editOnPage(t, b, 1, async (doc, form) => {
     const top = form.querySelector('fieldset[data-section="$"]');
@@ -432,5 +434,551 @@ test("SP-4 a refused form marks and focuses only a field control: every goal rem
   assert.equal(
     f.focus?.closest("fieldset.spec-item")?.getAttribute("data-id"),
     "G2",
+  );
+});
+
+// ---- the words round of decisions/0146 Additions 10 and 11 (step 06i): SP-5…SP-10. The expected texts are this
+// test's own literals; the frame says the words of the texts module where a test asks a language.
+
+/**
+ * The real ТЗ page on version `o.v` (else the newest) of the versions holding `o.bodies` (version i + 1 holds
+ * bodies[i], demo by o.demo[i]); every POST …/specs is recorded in `sent` and answered 201.
+ * @param {import("node:test").TestContext} t
+ * @param {{ bodies: any[], demo?: boolean[], v?: number, lang?: string, role?: string }} o
+ */
+async function openSpec(t, o) {
+  /** @type {any[]} */
+  const sent = [];
+  const versions = o.bodies.map((_, i) => ({
+    version: i + 1,
+    parent_version: i === 0 ? null : i,
+    author_kind: i === 0 ? "ai" : "user",
+    author: i === 0 ? { ai: true } : { name: "U" },
+    reason: i === 0 ? null : "r",
+    sha256: "0".repeat(64),
+    status: "proposed",
+    demo: o.demo?.[i] ?? false,
+    created_at: "2026-12-03T00:00:00.000Z",
+  }));
+  const w = await pageWorld(t, "js/pages/spec.js", {
+    search: `?id=${PID}${o.v === undefined ? "" : `&v=${o.v}`}`,
+    lang: o.lang,
+    role: o.role,
+    api: async (method, p, payload) => {
+      if (method === "GET" && p === `/api/projects/${PID}/specs`)
+        return {
+          ok: true,
+          status: 200,
+          body: {
+            stage: "spec",
+            approved_version: null,
+            draft: null,
+            versions,
+          },
+        };
+      const m = /^\/api\/projects\/[0-9a-f-]+\/specs\/(\d+)$/.exec(p);
+      if (method === "GET" && m !== null && Number(m[1]) <= versions.length)
+        return {
+          ok: true,
+          status: 200,
+          body: {
+            version: versions[Number(m[1]) - 1],
+            body: structuredClone(o.bodies[Number(m[1]) - 1]),
+          },
+        };
+      if (method === "POST" && p === `/api/projects/${PID}/specs`) {
+        sent.push(payload);
+        return {
+          ok: true,
+          status: 201,
+          body: { version: versions.length + 1 },
+        };
+      }
+      return { ok: false, status: 404, code: "not_found" };
+    },
+  });
+  const byId = (/** @type {string} */ id) => w.doc.getElementById(id);
+  return {
+    ...w,
+    sent,
+    byId,
+    /** Presses «Редактировать» and answers the form. */
+    async edit() {
+      await byId("spec-edit").click();
+      await settle();
+      return byId("spec-form");
+    },
+  };
+}
+
+test("SP-5 a short field (the title, a role's name, a feature's or a screen's title, an entity) is as many rows high as its text has lines, on typing and on a paste (CRLF and CR read as LF), never fewer than one; Enter and Shift+Enter in it are refused (no line, nothing sent) while the Enter that ends an IME composition is not; the summary, a list and the reason keep their Enter and rows; a short field of an item added in the form does the same (decisions/0146 Additions 9 and 10)", async (t) => {
+  const w = await openSpec(t, { bodies: [body()] });
+  const form = await w.edit();
+  const top = form.querySelector('fieldset[data-section="$"]');
+  const shorts = {
+    title: controlOf(top, "title"),
+    name: controlOf(itemOf(form, "users_roles", "R1"), "name"),
+    featureTitle: controlOf(itemOf(form, "features", "F1"), "title"),
+    screenTitle: controlOf(itemOf(form, "screens", "S1"), "title"),
+    entity: controlOf(itemOf(form, "data", "D1"), "entity"),
+  };
+  const others = {
+    summary: controlOf(top, "summary"),
+    description: controlOf(itemOf(form, "features", "F1"), "description"),
+    acceptance: controlOf(itemOf(form, "features", "F1"), "acceptance"),
+    outOfScope: form
+      .querySelector('fieldset.spec-fs[data-section="out_of_scope"]')
+      .querySelector("textarea"),
+    reason: w.byId("spec-reason"),
+  };
+  /** Sets a text as typing or a paste does and answers the rows. @param {any} c @param {string} v */
+  const typed = async (c, v, inputType = "insertText") => {
+    c.value = v;
+    await c.fire("input", { inputType });
+    return c.getAttribute("rows");
+  };
+  /** How many times a key press was refused. @param {any} c @param {Record<string, unknown>} key */
+  const press = async (c, key) => {
+    let refused = 0;
+    await c.fire("keydown", {
+      key: "Enter",
+      shiftKey: false,
+      isComposing: false,
+      ...key,
+      preventDefault: () => {
+        refused += 1;
+      },
+    });
+    return refused;
+  };
+  /** @type {Array<[string, string, string]>} the text, how it comes in, the rows */
+  const table = [
+    ["Одна строка", "insertText", "1"],
+    ["", "deleteContentBackward", "1"],
+    ["две\nстроки", "insertLineBreak", "2"],
+    ["Онлайн-меню\r\nс ценами", "insertFromPaste", "2"],
+    ["a\rb\rc", "insertFromPaste", "3"],
+    ["\n", "insertFromPaste", "2"],
+    ["a\n\n\nb", "insertFromPaste", "4"],
+    ["снова одна", "insertText", "1"],
+  ];
+  for (const [field, c] of Object.entries(shorts)) {
+    assert.equal(c.className, "fld short", field);
+    for (const [text, how, rows] of table)
+      assert.equal(
+        await typed(c, text, how),
+        rows,
+        `${field} ${how} ${JSON.stringify(text)}`,
+      );
+    // The pasted line break is kept in the value.
+    await typed(c, "Онлайн-меню\r\nс ценами", "insertFromPaste");
+    assert.equal(c.value, "Онлайн-меню\nс ценами", field);
+    assert.equal(await press(c, {}), 1, `${field} Enter`);
+    assert.equal(await press(c, { shiftKey: true }), 1, `${field} Shift+Enter`);
+    assert.equal(
+      await press(c, { isComposing: true }),
+      0,
+      `${field} IME Enter`,
+    );
+    assert.equal(await press(c, { key: "a" }), 0, `${field} a letter`);
+    assert.equal(c.getAttribute("rows"), "2", field);
+  }
+  for (const [field, c] of Object.entries(others)) {
+    const before = c.getAttribute("rows");
+    assert.equal(await press(c, {}), 0, `${field} Enter`);
+    assert.equal(await press(c, { shiftKey: true }), 0, `${field} Shift+Enter`);
+    assert.equal(
+      await typed(c, "1\n2\n3\n4\n5", "insertFromPaste"),
+      before,
+      field,
+    );
+    assert.notEqual(c.className.split(" ").includes("short"), true, field);
+  }
+  // An item added in the form: its name is a short field too.
+  await form
+    .querySelector('fieldset.spec-fs[data-section="users_roles"]')
+    .querySelector(".msg-acts button")
+    .click();
+  await settle();
+  const added = controlOf(itemOf(form, "users_roles", "R2"), "name");
+  assert.equal(added.getAttribute("rows"), "1");
+  assert.equal(await press(added, {}), 1);
+  assert.equal(await press(added, { isComposing: true }), 0);
+  assert.equal(await typed(added, "Гость\r\nкафе", "insertFromPaste"), "2");
+  assert.deepEqual(w.sent, []);
+});
+
+test("SP-6 the ТЗ page shows the title, every item's main text and its second text with their line breaks (decisions/0146 Addition 10): #spec-h holds the stored title, each item row its main text in its own span.pre after the id and the second text (needs, description, purpose) in small.pre; spec.html gives h1#spec-h the class pre and the style sheet makes .pre pre-wrap", async (t) => {
+  const b = body();
+  b.goals[1].text = "вторая\nцель";
+  b.screens[0].purpose = "строка 1\r\nстрока 2";
+  b.constraints = [
+    { id: "C1", text: "только\nрусский", source_refs: ["idea:v1"] },
+  ];
+  b.open_questions[0].question = "вопрос\rв две строки";
+  const w = await openSpec(t, { bodies: [b] });
+  assert.equal(w.byId("spec-h").textContent, b.title);
+  /** The main field and the second field of each section, as the design's render names them. */
+  const MAIN = {
+    goals: ["text", null],
+    users_roles: ["name", "needs"],
+    features: ["title", "description"],
+    screens: ["title", "purpose"],
+    data: ["entity", null],
+    constraints: ["text", null],
+    assumptions: ["text", null],
+    open_questions: ["question", null],
+  };
+  let rows = 0;
+  for (const [section, [main, second]] of Object.entries(MAIN))
+    for (const item of b[section]) {
+      const li = w.byId(`spec-${item.id}`);
+      assert.equal(li.localName, "li", item.id);
+      const parts = li.querySelector("b").children;
+      assert.equal(parts[0].className, "sid", item.id);
+      assert.equal(parts[0].textContent, item.id);
+      assert.equal(parts[1].localName, "span", item.id);
+      assert.equal(parts[1].className, "pre", item.id);
+      assert.equal(parts[1].textContent, item[main], item.id);
+      const small = li.querySelector("small");
+      if (second === null) assert.equal(small === null, true, item.id);
+      else {
+        assert.equal(small.className, "pre", item.id);
+        assert.equal(small.textContent, item[second], item.id);
+      }
+      rows += 1;
+    }
+  assert.equal(rows, 9);
+  // The markup and the style: the h1 and every .pre keep the line breaks of their text.
+  const html = readApp("public/spec.html").toString("utf8");
+  const h1 = /<h1\b([^>]*)>/.exec(html);
+  assert.ok(h1, "an h1");
+  assert.match(h1[1], /\bid="spec-h"/);
+  assert.ok(
+    (/\bclass="([^"]*)"/.exec(h1[1])?.[1] ?? "").split(/\s+/).includes("pre"),
+    h1[0],
+  );
+  const css = readApp("public/css/site.css").toString("utf8");
+  const pre = /(?:^|\n)\.pre \{([^}]*)\}/.exec(css);
+  assert.ok(pre, "the .pre rule");
+  assert.match(pre[1], /(?:^|\n)\s*white-space: pre-wrap;/);
+});
+
+test("SP-7 the test-AI mark (decisions/0146 Addition 10): on the version the test AI wrote; on a later version that still holds a text beginning with the label of the test AI in any of the three languages, wherever it stands in the body (the title, the summary, an item's text, a list in an item); hidden once no such text is left, for a label not at the beginning of a text or in another case, on every version when no earlier version is the test AI's (a later demo version marks only itself)", async (t) => {
+  const LABEL = { ru: "Тестовый ИИ: ", kk: "Тест ЖИ: ", en: "Test AI: " };
+  /** @param {(b: any) => void} change */
+  const changed = (change) => {
+    const b = body();
+    change(b);
+    return b;
+  };
+  const plain = body();
+  /** @type {Array<[string, boolean[], any[], number, boolean]>} the case, demo of each version, bodies, the version shown, the mark shown */
+  const table = [
+    ["the version of the test AI", [true], [plain], 1, true],
+    [
+      "v2 with a ru label in a feature's acceptance",
+      [true, false],
+      [
+        plain,
+        changed((b) => (b.features[0].acceptance[1] = `${LABEL.ru}проверка`)),
+      ],
+      2,
+      true,
+    ],
+    [
+      "v2 with a kk label in the title",
+      [true, false],
+      [plain, changed((b) => (b.title = `${LABEL.kk}Сайт`))],
+      2,
+      true,
+    ],
+    [
+      "v2 with an en label in an open question's option",
+      [true, false],
+      [
+        plain,
+        changed((b) => (b.open_questions[0].options[0] = `${LABEL.en}x`)),
+      ],
+      2,
+      true,
+    ],
+    [
+      "v2 with a ru label in the summary",
+      [true, false],
+      [plain, changed((b) => (b.summary = `${LABEL.ru}кратко`))],
+      2,
+      true,
+    ],
+    [
+      "v3 after two edits with a label in a goal",
+      [true, false, false],
+      [plain, plain, changed((b) => (b.goals[0].text = `${LABEL.ru}цель`))],
+      3,
+      true,
+    ],
+    ["v2 with no such text left", [true, false], [plain, plain], 2, false],
+    [
+      "v2 with the label inside a text, not at its beginning",
+      [true, false],
+      [plain, changed((b) => (b.summary = `См. ${LABEL.ru}кратко`))],
+      2,
+      false,
+    ],
+    [
+      "v2 with the label in another case",
+      [true, false],
+      [plain, changed((b) => (b.title = `тестовый ии: Сайт`))],
+      2,
+      false,
+    ],
+    [
+      "v2 with a label and no earlier version of the test AI",
+      [false, false],
+      [plain, changed((b) => (b.title = `${LABEL.ru}Сайт`))],
+      2,
+      false,
+    ],
+    [
+      "v1 with a label before a demo v2",
+      [false, true],
+      [changed((b) => (b.title = `${LABEL.ru}Сайт`)), plain],
+      1,
+      false,
+    ],
+    [
+      "the demo v2 itself",
+      [false, true],
+      [changed((b) => (b.title = `${LABEL.ru}Сайт`)), plain],
+      2,
+      true,
+    ],
+  ];
+  for (const [name, demo, bodies, v, shown] of table) {
+    const w = await openSpec(t, { bodies, demo, v });
+    assert.equal(w.byId("spec-app").hidden, false, name);
+    assert.equal(w.byId("spec-test-ai").hidden, !shown, name);
+  }
+});
+
+test("SP-8 an empty or blank reason gets its own message under the reason field (decisions/0146 Addition 10): #spec-reason-err says «Напишите, почему вы изменили ТЗ.», the reason is aria-invalid, described by that message and focused, the general error line stays empty and nothing is sent; typing clears it, and so does the next refusal of another kind; a reason over 2 000 signs or over 8 002 bytes keeps the general bad_body line", async (t) => {
+  const EMPTY = "Напишите, почему вы изменили ТЗ.";
+  const BAD = "Проверьте введённые данные: одно из полей заполнено неверно.";
+  for (const blank of ["", "   ", "\n\t \r\n", " "]) {
+    const w = await openSpec(t, { bodies: [body()], lang: "ru" });
+    const form = await w.edit();
+    const reason = w.byId("spec-reason");
+    const line = w.byId("spec-reason-err");
+    assert.equal(line.hidden, true, "hidden at first");
+    assert.deepEqual(
+      reason.getAttribute("aria-describedby").split(" ").sort(),
+      ["spec-reason-count", "spec-reason-err"],
+    );
+    reason.value = blank;
+    await form.fire("submit");
+    await settle();
+    const label = JSON.stringify(blank);
+    assert.deepEqual(w.sent, [], label);
+    assert.equal(line.hidden, false, label);
+    assert.equal(line.textContent, EMPTY, label);
+    assert.equal(reason.getAttribute("aria-invalid"), "true", label);
+    assert.equal(w.doc.activeElement?.id, "spec-reason", label);
+    assert.equal(w.byId("err").textContent, "", label);
+    // Typing clears it; the next save is sent.
+    reason.value = `${blank}Уточнили название`;
+    await reason.fire("input", { inputType: "insertText" });
+    assert.equal(line.hidden, true, label);
+    assert.equal(line.textContent, "", label);
+    assert.equal(reason.hasAttribute("aria-invalid"), false, label);
+    await form.fire("submit");
+    await settle();
+    assert.equal(w.sent.length, 1, label);
+    assert.equal(
+      w.sent[0].reason,
+      `${blank}Уточнили название`.replace(/\r\n/g, "\n"),
+    );
+  }
+  // Too long by signs or by bytes: the general line, not the own message; the own message of an earlier empty
+  // reason goes with the next refusal even with no typing in between.
+  const VT = "\u000b";
+  for (const long of ["я".repeat(2001), `a${VT.repeat(1334)}`]) {
+    const w = await openSpec(t, { bodies: [body()], lang: "ru" });
+    const form = await w.edit();
+    const reason = w.byId("spec-reason");
+    const line = w.byId("spec-reason-err");
+    reason.value = "";
+    await form.fire("submit");
+    await settle();
+    assert.equal(line.hidden, false);
+    reason.value = long;
+    await form.fire("submit");
+    await settle();
+    assert.deepEqual(w.sent, []);
+    assert.equal(line.hidden, true, `${long.length}`);
+    assert.equal(line.textContent, "");
+    assert.equal(w.byId("err").textContent, BAD);
+    assert.equal(reason.getAttribute("aria-invalid"), "true");
+    assert.equal(w.doc.activeElement?.id, "spec-reason");
+  }
+});
+
+test("SP-9 every «Убрать» and «Добавить» of the edit form names what it removes or adds (decisions/0146 Addition 10): «Убрать цель G1» … «Убрать вопрос Q1» with the item's id and «Добавить цель» … «Добавить вопрос» in ru, kk and en, when the form is built in that language and after each switch of the language buttons, also on an item added in the form", async (t) => {
+  /** The names of the «Убрать» buttons of body() in form order, and of the eight «Добавить», per language. */
+  const NAMES = {
+    ru: {
+      remove: [
+        "Убрать цель G1",
+        "Убрать цель G2",
+        "Убрать роль R1",
+        "Убрать функцию F1",
+        "Убрать экран S1",
+        "Убрать данные D1",
+        "Убрать предположение A1",
+        "Убрать вопрос Q1",
+      ],
+      add: [
+        "Добавить цель",
+        "Добавить роль",
+        "Добавить функцию",
+        "Добавить экран",
+        "Добавить данные",
+        "Добавить ограничение",
+        "Добавить предположение",
+        "Добавить вопрос",
+      ],
+      added: "Убрать цель G3",
+    },
+    kk: {
+      remove: [
+        "G1 мақсатын алып тастау",
+        "G2 мақсатын алып тастау",
+        "R1 рөлін алып тастау",
+        "F1 функциясын алып тастау",
+        "S1 экранын алып тастау",
+        "D1 деректерін алып тастау",
+        "A1 болжамын алып тастау",
+        "Q1 сұрағын алып тастау",
+      ],
+      add: [
+        "Мақсат қосу",
+        "Рөл қосу",
+        "Функция қосу",
+        "Экран қосу",
+        "Деректер қосу",
+        "Шектеу қосу",
+        "Болжам қосу",
+        "Сұрақ қосу",
+      ],
+      added: "G3 мақсатын алып тастау",
+    },
+    en: {
+      remove: [
+        "Remove goal G1",
+        "Remove goal G2",
+        "Remove role R1",
+        "Remove feature F1",
+        "Remove screen S1",
+        "Remove data D1",
+        "Remove assumption A1",
+        "Remove question Q1",
+      ],
+      add: [
+        "Add a goal",
+        "Add a role",
+        "Add a feature",
+        "Add a screen",
+        "Add data",
+        "Add a limit",
+        "Add an assumption",
+        "Add a question",
+      ],
+      added: "Remove goal G3",
+    },
+  };
+  /** The names the form shows now: «Убрать» of every item, «Добавить» of every section. @param {any} form */
+  const names = (form) => ({
+    remove: form
+      .querySelectorAll("fieldset.spec-item .spec-item-h button")
+      .map((/** @type {any} */ b) => b.textContent),
+    add: form
+      .querySelectorAll("fieldset.spec-fs .msg-acts button")
+      .map((/** @type {any} */ b) => b.textContent),
+  });
+  // Built in each language.
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"])) {
+    const w = await openSpec(t, { bodies: [body()], lang });
+    const form = await w.edit();
+    assert.deepEqual(
+      names(form),
+      { remove: NAMES[lang].remove, add: NAMES[lang].add },
+      lang,
+    );
+  }
+  // Built in ru, then the language buttons; a goal added in kk.
+  const w = await openSpec(t, { bodies: [body()], lang: "ru" });
+  const form = await w.edit();
+  for (const lang of /** @type {const} */ (["en", "kk"])) {
+    await w.switchLang(lang);
+    assert.deepEqual(
+      names(form),
+      { remove: NAMES[lang].remove, add: NAMES[lang].add },
+      `to ${lang}`,
+    );
+  }
+  await form
+    .querySelector('fieldset.spec-fs[data-section="goals"]')
+    .querySelector(".msg-acts button")
+    .click();
+  await settle();
+  const g3 = () =>
+    itemOf(form, "goals", "G3").querySelector(".spec-item-h button")
+      .textContent;
+  assert.equal(g3(), NAMES.kk.added);
+  for (const lang of /** @type {const} */ (["ru", "en"])) {
+    await w.switchLang(lang);
+    assert.equal(g3(), NAMES[lang].added, lang);
+    const now = names(form);
+    assert.deepEqual(now.add, NAMES[lang].add, lang);
+    assert.deepEqual(
+      now.remove,
+      [
+        ...NAMES[lang].remove.slice(0, 2),
+        NAMES[lang].added,
+        ...NAMES[lang].remove.slice(2),
+      ],
+      lang,
+    );
+  }
+});
+
+test("SP-10 the versions card of the ТЗ page has its heading (decisions/0146 Addition 10): in spec.html the section that holds ul#spec-versions is named by aria-labelledby after its own h3#spec-versions-h (data-t spec_versions, the static «Версии ТЗ»), which stands before the list and is the only element of that id; the key says «Версии ТЗ», «ТТ нұсқалары» and «Versions of the specification»", () => {
+  const html = readApp("public/spec.html").toString("utf8");
+  const list = html.indexOf('id="spec-versions"');
+  assert.ok(list > 0, "ul#spec-versions");
+  const open = html.lastIndexOf("<section", list);
+  const close = html.indexOf("</section>", list);
+  assert.ok(open >= 0 && close > list, "inside a section");
+  assert.equal(html.slice(open, list).includes("</section>"), false);
+  const section = html.slice(open, close);
+  const tag = /^<section\b([^>]*)>/.exec(section);
+  assert.ok(tag, section.slice(0, 80));
+  assert.match(tag[1], /\baria-labelledby="spec-versions-h"/);
+  const h = /<h3\b([^>]*)>([^<]*)<\/h3>/.exec(section);
+  assert.ok(h, "an h3 in the section");
+  assert.match(h[1], /\bid="spec-versions-h"/);
+  assert.match(h[1], /\bdata-t="spec_versions"/);
+  assert.equal(h[2].trim(), "Версии ТЗ");
+  assert.ok(
+    h.index < section.indexOf('id="spec-versions"'),
+    "the heading first",
+  );
+  assert.equal(html.split('id="spec-versions-h"').length - 1, 1);
+  assert.deepEqual(
+    { ...TEXTS.spec_versions },
+    {
+      ru: "Версии ТЗ",
+      kk: "ТТ нұсқалары",
+      en: "Versions of the specification",
+    },
   );
 });

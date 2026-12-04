@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { diffSpecs } from "../../public/shared/spec/diff.js";
+import { pageWorld } from "../fixtures/minidom.js";
 import { smallBody } from "../fixtures/spec.js";
 
 // REQ-123 criterion 6 (the code design M3IV, 4.5.5; 7.2 c6 SD-1): the difference of two ТЗ bodies, compared with the
@@ -93,4 +94,135 @@ test("SD-1 diffSpecs: a modified title with before and after, an added S2, a rem
       "acceptance_criteria/acceptance_criteria/modified",
     ],
   );
+});
+
+// The comparison page (decisions/0146 Addition 10, step 06i): the real page script js/pages/spec-diff.js on the DOM
+// model of fixtures/minidom.js; the field names and the source words it should show are this test's own literals.
+
+const PID = "11111111-2222-4333-8444-555555555555";
+
+/**
+ * The real comparison page of versions 1 and 2 holding `from` and `to`, the API answering `items` as the list of
+ * changes (by default diffSpecs of the two, as the route answers it).
+ * @param {import("node:test").TestContext} t
+ * @param {any} from @param {any} to @param {any[]} [items] @param {string} [lang]
+ */
+async function comparison(
+  t,
+  from,
+  to,
+  items = diffSpecs(from, to),
+  lang = "ru",
+) {
+  const w = await pageWorld(t, "js/pages/spec-diff.js", {
+    search: `?id=${PID}&from=1&to=2`,
+    lang,
+    api: async (method, p) => {
+      const base = `/api/projects/${PID}/specs`;
+      if (method === "GET" && p === `${base}/2/diff/1`)
+        return { ok: true, status: 200, body: { reason: "Уточнили", items } };
+      if (method === "GET" && p === `${base}/1`)
+        return { ok: true, status: 200, body: { body: from } };
+      if (method === "GET" && p === `${base}/2`)
+        return { ok: true, status: 200, body: { body: to } };
+      return { ok: false, status: 404, code: "not_found" };
+    },
+  });
+  const list = w.doc.getElementById("diff-list");
+  return {
+    w,
+    /** Each card: its code line and the names of its changed fields in the order shown. */
+    cards: () =>
+      list.children.map((/** @type {any} */ li) => [
+        li.querySelector(".sid").textContent,
+        li
+          .querySelectorAll(".dba")
+          .map((/** @type {any} */ d) => d.children[0].textContent),
+      ]),
+    list,
+  };
+}
+
+test("SD-2 the comparison page shows the change of the sources that an edit makes by itself inside the item's own card, after the fields the person changed (decisions/0146 Addition 10): an edit of F1's title gives one card «F1 · Функции» with «Название», then «Источники» (the route lists source_refs first), «было»/«стало» of the sources in words; wherever source_refs stands in the list it comes last, the other fields keep their order, a card of the sources alone shows them alone; also in en", async (t) => {
+  const from = smallBody();
+  const to = smallBody();
+  to.features[0].title = "Онлайн-меню";
+  to.features[0].source_refs = ["idea:v1", "turn:1", "edit:v2"];
+  // The route's list names the fields sorted: the sources before the title.
+  const items = diffSpecs(from, to);
+  assert.deepEqual(
+    items.map((/** @type {any} */ x) => [
+      x.id,
+      x.fields.map((/** @type {any} */ f) => f.name),
+    ]),
+    [["F1", ["source_refs", "title"]]],
+  );
+  const c = await comparison(t, from, to);
+  assert.deepEqual(c.cards(), [["F1 · Функции", ["Название", "Источники"]]]);
+  const parts = c.list
+    .querySelectorAll(".dba")
+    .map((/** @type {any} */ d) =>
+      d.querySelectorAll("p.pre").map((/** @type {any} */ p) => p.textContent),
+    );
+  assert.deepEqual(parts, [
+    ["Меню", "Онлайн-меню"],
+    [
+      "из вашей идеи, версия 1; из ответа на вопрос 1",
+      "из вашей идеи, версия 1; из ответа на вопрос 1; из вашей правки, версия 2",
+    ],
+  ]);
+  // Wherever the sources stand in the list, they come last; the other fields keep the list's order.
+  const field = (/** @type {string} */ name) => ({
+    name,
+    before: "a",
+    after: "b",
+  });
+  const sources = {
+    name: "source_refs",
+    before: ["idea:v1"],
+    after: ["edit:v2"],
+  };
+  const hand = [
+    {
+      section: "features",
+      id: "F1",
+      change: "modified",
+      fields: [sources, field("title"), field("description")],
+    },
+    {
+      section: "features",
+      id: "F2",
+      change: "modified",
+      fields: [field("title"), sources, field("description")],
+    },
+    {
+      section: "goals",
+      id: "G1",
+      change: "modified",
+      fields: [field("text"), sources],
+    },
+    { section: "screens", id: "S1", change: "modified", fields: [sources] },
+    {
+      section: "screens",
+      id: "S2",
+      change: "modified",
+      fields: [field("purpose"), field("title")],
+    },
+  ];
+  const ru = await comparison(t, from, to, hand);
+  assert.deepEqual(ru.cards(), [
+    ["F1 · Функции", ["Название", "Описание", "Источники"]],
+    ["F2 · Функции", ["Название", "Описание", "Источники"]],
+    ["G1 · Цели", ["Текст", "Источники"]],
+    ["S1 · Экраны", ["Источники"]],
+    ["S2 · Экраны", ["Зачем нужен", "Название"]],
+  ]);
+  const en = await comparison(t, from, to, hand, "en");
+  assert.deepEqual(en.cards(), [
+    ["F1 · Features", ["Title", "Description", "Sources"]],
+    ["F2 · Features", ["Title", "Description", "Sources"]],
+    ["G1 · Goals", ["Text", "Sources"]],
+    ["S1 · Screens", ["Sources"]],
+    ["S2 · Screens", ["What it is for", "Title"]],
+  ]);
 });

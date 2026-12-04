@@ -11,6 +11,11 @@ import { APP, tempDir } from "./helpers.js";
 // CR as LF. pageWorld copies app/public into a temporary folder, replaces js/api.js there by a stub whose `call`
 // answers by the test's own function, sets the globals a page reads (document, window, HTMLElement, a fake clock
 // and fake timers when asked) and imports the real page script of the copy; the globals are put back in t.after.
+// The stub's frame writes the key itself into a node by default; with a language asked (`lang`, the words round of
+// decisions/0146 Addition 10) it says the words of the copy's texts module in that language with their values, as
+// the real frame of js/api.js does, and `switchLang` plays the language switch of the real frame: every element with
+// data-t gets its text again, every node said with values gets its text with those values, then the page's own
+// callback runs.
 
 class Node {
   /** @param {any} doc */
@@ -374,16 +379,44 @@ const ORIGINAL = Object.fromEntries(
 /** The clock of the process when this module loaded. */
 const REAL_NOW = Date.now;
 
-/** The stub of js/api.js in the copy: `call` answers by globalThis.__miniApi, the session is an org_owner's. */
-const API_STUB = `export const AUTH_CODES = [];
+/**
+ * The stub of js/api.js in the copy: `call` answers by globalThis.__miniApi, the session is an org_owner's (or
+ * globalThis.__miniRole). With no language asked (globalThis.__miniLang) the frame is ru and writes the key; with
+ * one it says the words of the copy's texts module and globalThis.__miniSwitch switches the language.
+ */
+const API_STUB = `import { TEXTS } from "../shared/i18n/texts.js";
+import { applyTexts, fill, text } from "./dom.js";
+export const AUTH_CODES = [];
 export const errorKey = (code) => "auth_err_" + code;
 export const me = () => Promise.resolve({ ok: true, body: { memberships: [{ role: globalThis.__miniRole ?? "org_owner" }] } });
 export const call = (method, p, body) => globalThis.__miniApi(method, p, body);
-export const mountFrame = () => ({
-  lang: () => "ru",
-  say: (node, key) => { node.textContent = key; },
-  clear: (node) => { node.textContent = ""; },
-});
+export const mountFrame = (doc, onLang = () => {}) => {
+  const words = typeof globalThis.__miniLang === "string";
+  let lang = words ? globalThis.__miniLang : "ru";
+  const values = new Map();
+  globalThis.__miniSwitch = async (next) => {
+    lang = next;
+    applyTexts(doc, TEXTS, lang);
+    for (const [node, vals] of values) {
+      const key = node.getAttribute("data-t");
+      if (key !== null) node.textContent = fill(text(TEXTS, key, lang), vals);
+    }
+    await onLang(lang);
+  };
+  return {
+    lang: () => lang,
+    say: (node, key, vals = {}) => {
+      if (!words) { node.textContent = key; return; }
+      node.setAttribute("data-t", key);
+      values.set(node, vals);
+      node.textContent = fill(text(TEXTS, key, lang), vals);
+    },
+    clear: (node) => {
+      if (words) { node.removeAttribute("data-t"); values.delete(node); }
+      node.textContent = "";
+    },
+  };
+};
 `;
 
 /**
@@ -398,10 +431,11 @@ export async function settle() {
 /**
  * The real page script of a copy of app/public on a fresh Document. `api(method, path, body)` answers every call of
  * the page; `clock` (ms) makes Date.now fake and the page's window timers fake (`timers` lists them, `fire` runs
- * one); `role` is the membership of the session.
+ * one); `role` is the membership of the session; `lang` makes the frame say the words of that language (`switchLang`
+ * switches it as the language buttons do).
  * @param {import("node:test").TestContext} t
  * @param {string} script the page script, e.g. "js/pages/spec.js"
- * @param {{ search: string, api: (method: string, p: string, body?: any) => Promise<any>, clock?: number, role?: string }} o
+ * @param {{ search: string, api: (method: string, p: string, body?: any) => Promise<any>, clock?: number, role?: string, lang?: string }} o
  */
 export async function pageWorld(t, script, o) {
   const dir = tempDir(t);
@@ -456,6 +490,7 @@ export async function pageWorld(t, script, o) {
   g.HTMLElement = Element;
   g.__miniApi = o.api;
   g.__miniRole = o.role;
+  if (o.lang !== undefined) g.__miniLang = o.lang;
   t.after(() => {
     // A global the page did not find is removed again, not left as undefined (another test may read its presence).
     for (const name of /** @type {const} */ ([
@@ -468,6 +503,8 @@ export async function pageWorld(t, script, o) {
     Date.now = REAL_NOW;
     delete g.__miniApi;
     delete g.__miniRole;
+    delete g.__miniLang;
+    delete g.__miniSwitch;
     for (const id of [...timers.keys()]) timers.delete(id);
   });
   await import(pathToFileURL(path.join(pub, script)).href);
@@ -479,6 +516,11 @@ export async function pageWorld(t, script, o) {
     /** @param {number} ms */
     setClock: (ms) => {
       clock = ms;
+    },
+    /** @param {string} next the language the frame switches to, as its language buttons do */
+    async switchLang(next) {
+      await g.__miniSwitch(next);
+      await settle();
     },
     /** @param {(t: { ms: number, kind: string }) => boolean} pick runs (and removes) the first timer it picks */
     async fire(pick) {

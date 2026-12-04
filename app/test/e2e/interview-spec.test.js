@@ -1,4 +1,4 @@
-/* global document, location */
+/* global document, getComputedStyle, innerHeight, location */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { KINDS } from "../../public/shared/ai/schemas.js";
@@ -53,6 +53,98 @@ const filled = (page, selector) =>
 /** Whether the focused element matches a selector. @param {import("playwright-core").Page} page @param {string} selector */
 const focusedOn = (page, selector) =>
   page.evaluate((s) => document.activeElement?.matches(s) === true, selector);
+
+/**
+ * Where «Отправить ответ» stands after «Свой ответ» opened the field (decisions/0146 Addition 10, the look): its box,
+ * the top of the sticky bar #ticket, the window height and whether the point in its middle hits the button; `ok`
+ * when it stands whole in the window, above the bar, with nothing over it. Self-contained, run in the page.
+ */
+function sendPlaceIn() {
+  const send = /** @type {HTMLElement} */ (
+    document.getElementById("iv-own-send")
+  );
+  const bar = /** @type {HTMLElement} */ (document.getElementById("ticket"));
+  const s = send.getBoundingClientRect();
+  const barTop = bar.hidden ? null : bar.getBoundingClientRect().top;
+  const at = document.elementFromPoint(
+    s.left + s.width / 2,
+    s.top + s.height / 2,
+  );
+  const hit = at !== null && (at === send || send.contains(at));
+  const ok =
+    s.height > 0 &&
+    s.top >= 0 &&
+    s.bottom <= innerHeight &&
+    (barTop === null || s.bottom <= barTop) &&
+    hit;
+  return { top: s.top, bottom: s.bottom, barTop, height: innerHeight, hit, ok };
+}
+
+/**
+ * The focus ring of «Хватит — составьте ТЗ» as the page draws it (decisions/0146 Addition 10): whether the button
+ * matches :focus-visible, the outline style, width and colour, the button's background and the bar's. Run in the
+ * page.
+ */
+function finishRingIn() {
+  const finish = /** @type {HTMLElement} */ (
+    document.getElementById("iv-finish")
+  );
+  const style = getComputedStyle(finish);
+  return {
+    visible: finish.matches(":focus-visible"),
+    style: style.outlineStyle,
+    width: parseFloat(style.outlineWidth),
+    ring: style.outlineColor,
+    button: style.backgroundColor,
+    bar: getComputedStyle(
+      /** @type {HTMLElement} */ (document.getElementById("ticket")),
+    ).backgroundColor,
+  };
+}
+
+/**
+ * A computed colour («rgb(…)», «rgba(…)» or «color(srgb …)») as red, green, blue (0-255) and alpha.
+ * @param {string} css
+ * @returns {number[]}
+ */
+function rgba(css) {
+  let m = /^rgba?\(([^)]+)\)$/.exec(css);
+  if (m !== null) {
+    const p = m[1]
+      .split(/[ ,/]+/)
+      .filter(Boolean)
+      .map(Number);
+    return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+  }
+  m = /^color\(srgb ([^)]+)\)$/.exec(css);
+  if (m !== null) {
+    const p = m[1].split(/[ /]+/).filter(Boolean).map(Number);
+    return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1];
+  }
+  throw new Error(`a colour this test cannot read: ${css}`);
+}
+
+/**
+ * The contrast ratio of WCAG 2 between a colour and an opaque colour under it (the first composited over the second).
+ * @param {string} top
+ * @param {string} under
+ * @returns {number}
+ */
+function contrastOver(top, under) {
+  const u = rgba(under);
+  assert.equal(u[3], 1, `${under} is opaque`);
+  const t = rgba(top);
+  const mixed = [0, 1, 2].map((k) => t[k] * t[3] + u[k] * (1 - t[3]));
+  const lum = (/** @type {number[]} */ c) => {
+    const [r, g, b] = c.map((v) => {
+      const x = v / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [lum(mixed), lum(u)].sort((a, b) => b - a);
+  return (hi + 0.05) / (lo + 0.05);
+}
 
 /**
  * Moves the focus by the keyboard only, pressing Tab until the focused element matches the selector; at most 60
@@ -258,7 +350,7 @@ test("IVS-2 with no worker running the waiting line counts the seconds from the 
   assert.deepEqual(problemsOf(w.env, w.srv.origin), []);
 });
 
-test("IVS-3 the owner presses «Начать опрос», sees the disclosure and the first question; one tap on an option sends it and the next question comes with no other button; one answer «Не знаю», one own text; «Хватит — составьте ТЗ» ends the interview and the page shows the ТЗ draft state; no element wider than any of the three windows; once at 1470×784 the same by keyboard only (Tab, Shift+Tab, Enter, Space and typing into the focused field; no click, fill or programmatic focus); no console error", async (t) => {
+test("IVS-3 the owner presses «Начать опрос», sees the disclosure and the first question; one tap on an option sends it and the next question comes with no other button; one answer «Не знаю», one own text; «Хватит — составьте ТЗ» ends the interview and the page shows the ТЗ draft state; no element wider than any of the three windows; at 390×844 and 320×568 «Отправить ответ» stands whole above the sticky bar once «Свой ответ» opened the field; once at 1470×784 the same by keyboard only (Tab, Shift+Tab, Enter, Space and typing into the focused field; no click, fill or programmatic focus), the focus ring of «Хватит» at least 3:1 with the bar and with the button; no console error", async (t) => {
   for (const [i, win] of WINDOWS.entries()) {
     const w = await world(t, { width: win.width, height: win.height });
     const p = await w.project();
@@ -327,6 +419,18 @@ test("IVS-3 the owner presses «Начать опрос», sees the disclosure a
         await w.page.keyboard.press("Enter");
       } else {
         await w.page.click("#iv-own");
+        // At 390 and 320 the send button is brought above the sticky bar, not left under it.
+        const placed = await w.page
+          .waitForFunction(`(${sendPlaceIn})().ok`, null, { timeout: 3000 })
+          .then(
+            () => true,
+            () => false,
+          );
+        const place = await w.page.evaluate(sendPlaceIn);
+        assert.ok(
+          placed && place.ok,
+          `${win.name} «Отправить ответ» above the bar: ${JSON.stringify(place)}`,
+        );
         await w.page.fill("#iv-own-text", "Нужна карта проезда и часы работы");
         await w.page.click("#iv-own-send");
       }
@@ -343,6 +447,21 @@ test("IVS-3 the owner presses «Начать опрос», sees the disclosure a
     );
     if (keyboard) {
       assert.ok(await tabTo(w.page, "#iv-finish"), "Tab to «Хватит»");
+      // Its focus ring stands out from the cream bar and from the orange button (at least 3:1 with each).
+      const ring = await w.page.evaluate(finishRingIn);
+      assert.equal(ring.visible, true, JSON.stringify(ring));
+      assert.notEqual(ring.style, "none", JSON.stringify(ring));
+      assert.ok(ring.width >= 2, JSON.stringify(ring));
+      const withBar = contrastOver(ring.ring, ring.bar);
+      const withButton = contrastOver(ring.ring, ring.button);
+      assert.ok(
+        withBar >= 3,
+        `ring/bar ${withBar.toFixed(2)} ${JSON.stringify(ring)}`,
+      );
+      assert.ok(
+        withButton >= 3,
+        `ring/button ${withButton.toFixed(2)} ${JSON.stringify(ring)}`,
+      );
       await w.page.keyboard.press("Enter");
     } else await w.page.click("#iv-finish");
     await shown(w.page, "#iv-draft-wait");
@@ -356,7 +475,7 @@ test("IVS-3 the owner presses «Начать опрос», sees the disclosure a
   }
 });
 
-test("IVS-4 the draft becomes version 1 (the eleven section headings, the label «Тестовый ИИ», a plain source next to every goal, role, feature, screen and limit); one feature edited with a reason makes version 2 (read through the API after the page went to it); «Сравнить» opens the comparison of 1 and 2, which shows exactly that change and the reason; the approval of 2 shows «Утверждено» and no edit control; version 1, the edit form, the comparison and the approved page at the three windows; no console error", async (t) => {
+test("IVS-4 the draft becomes version 1 (the eleven section headings, the label «Тестовый ИИ», a plain source next to every goal, role, feature, screen and limit, the title and the item texts pre-wrap, the versions card a region named «Версии ТЗ»); one feature edited with a reason makes version 2 (read through the API after the page went to it); «Сравнить» opens the comparison of 1 and 2, which shows exactly that change and the reason; the approval of 2 shows «Утверждено» and no edit control; version 1, the edit form, the comparison and the approved page at the three windows; no console error", async (t) => {
   const w = await world(t);
   const p = await w.project();
   assert.equal(
@@ -373,6 +492,41 @@ test("IVS-4 the draft becomes version 1 (the eleven section headings, the label 
   assert.equal(await w.step(), true);
   await w.page.waitForURL(/\/spec\.html\?id=/, { timeout: 20000 });
   await shown(w.page, "#spec-test-ai");
+  // The title, an item's main text and its second text keep their line breaks (decisions/0146 Addition 10).
+  assert.deepEqual(
+    await w.page.evaluate(() =>
+      [
+        document.getElementById("spec-h"),
+        document.querySelector("#spec-sec-features li.si b > span.pre"),
+        document.querySelector("#spec-sec-features li.si > small.pre"),
+      ].map((e) => (e === null ? null : getComputedStyle(e).whiteSpace)),
+    ),
+    ["pre-wrap", "pre-wrap", "pre-wrap"],
+  );
+  // The versions card is a region named by its own heading «Версии ТЗ».
+  assert.deepEqual(
+    await w.page.evaluate(() => {
+      const card = document.getElementById("spec-versions")?.closest("section");
+      const h = card
+        ? document.getElementById(card.getAttribute("aria-labelledby") ?? "")
+        : null;
+      return {
+        tag: h?.tagName ?? null,
+        text: (h?.textContent ?? "").trim(),
+        inside:
+          card !== null && card !== undefined && h !== null && card.contains(h),
+        shown: h !== null && h.checkVisibility(),
+      };
+    }),
+    { tag: "H3", text: "Версии ТЗ", inside: true, shown: true },
+  );
+  assert.equal(
+    await w.page
+      .getByRole("region", { name: "Версии ТЗ" })
+      .locator("#spec-versions")
+      .count(),
+    1,
+  );
   // The eleven sections, each under its heading of texts.js.
   const sections = {
     summary: "Кратко",
