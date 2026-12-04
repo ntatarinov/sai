@@ -138,3 +138,11 @@ UAT-RUNNER walked every scenario in a real Chrome (all PASS) and listed one fiel
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-08b-frontend-dev-words.json` (I1, I2), `step-03d-security-reviewer.json` (PASS), `step-04d-reviewer.json` (finding 1 High, 2-4 Low, the CI note).
+
+## Addition 12 — the app check job's limit, 2026-12-04
+
+The check job of `.github/workflows/app.yml` gets `timeout-minutes: 25` (was 15). Attempt 1 of run 47393654736 was cut at 15 minutes while still passing tests (221 of 261 int tests passed, none failed, the last pass 8.9 s before the cancel); the same tests ran 1.32 times slower than in attempt 2, only the computing-heavy ones slowed (PM-1, CS-1, IS-5), the timer-bound ones kept their time — a slow runner, not a hang. A normal run takes about 13 minutes (52% of 25), a slow one about 17 (68%); 25 still stops a real hang far below GitHub's default. The same reason raised `check.yml` in decisions/0106. The pg job stays at 15. This answers ISS-0162's request for a recorded decision; DOC-UPDATER updates ISS-0162 and the «check 15» line of `docs/design/REQ-108-109-app-skeleton.md` at step 10. The three slowest int tests are the first to look at if the suite nears the limit again.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-07b-test-fixer.json` (the per-attempt timing analysis), `step-04e-reviewer.json` (the CI issue); decisions/0106.
