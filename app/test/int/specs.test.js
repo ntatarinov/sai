@@ -161,7 +161,7 @@ const versionRows = (w, p) =>
     [p],
   );
 
-test("SPC-1 every end of an interview (the AI's done, 15 answers, «Хватит», the spend cap) makes exactly one spec_draft job whose payload validatePayload accepts with the answer numbers; a second end makes none; its completion stores version 1 (ai, proposed, its sha256, demo, the test label) and moves interview → spec with one project.stage row; a failed T3 is repaired by the replay, once", async (t) => {
+test("SPC-1 every end of an interview (the AI's done, 15 answers, «Хватит» before the next question and while one is shown, the spend cap) makes exactly one spec_draft job whose payload validatePayload accepts with the answer numbers of the answered turns only; a second end makes none; its completion stores version 1 (ai, proposed, its sha256, demo, the test label) and moves interview → spec with one project.stage row; a failed T3 is repaired by the replay, once", async (t) => {
   const f = failOnce();
   const w = await ivWorld(t, { wrap: f.wrap });
   const fake = await w.addWorker("fake");
@@ -221,6 +221,26 @@ test("SPC-1 every end of an interview (the AI's done, 15 answers, «Хватит
   const p2 = await w.project(w.a, w.a.member);
   const iv2 = await toDraft(w, p2, w.a.member, fake);
   await oneDraft(p2, iv2, [1]);
+  // (2b) «Хватит» while question 2 is shown and not answered (step 06b V11): the transcript holds only the answered
+  // turn 1 with the answer given, never the shown question.
+  const p5 = await w.project(w.a, w.a.member);
+  const iv5 = (await w.start(p5, w.a.member)).json.id;
+  assert.equal((await w.step(fake, ["interview_turn"]))?.r.status, 200);
+  assert.equal(
+    (await w.answer(p5, w.a.member, 1, { kind: "text", text: "Мой ответ" }))
+      .status,
+    200,
+  );
+  assert.equal((await w.step(fake, ["interview_turn"]))?.r.status, 200);
+  assert.equal((await w.read(p5, w.a.member)).open, 2);
+  assert.equal((await w.finish(p5, w.a.member)).status, 200);
+  await oneDraft(p5, iv5, [1]);
+  assert.deepEqual(
+    (await w.jobsOf(p5, "spec_draft"))[0].payload.transcript.map(
+      (/** @type {any} */ x) => x.answer,
+    ),
+    ["Мой ответ"],
+  );
   // (3) 15 answers.
   const p3 = await w.project(w.a, w.a.owner);
   const iv3 = (await w.start(p3, w.a.owner)).json.id;
@@ -832,13 +852,26 @@ test("SPC-8 every version is kept and the approved one is immutable: after each 
   assert.deepEqual(await w.state(), all);
 });
 
-test("SPC-9 a member of B gets, on every ТЗ route of A's project, the status and body of an unknown project, and nothing of A changes; under withTenant(B) no version or approval of A is seen; the ТЗ reads of the store given B's organisation find nothing of A even under platform settings", async (t) => {
+test("SPC-9 a member of B gets, on every ТЗ route of A's project (an AI version 1, an edit version 2 and its approval), the status and body of an unknown project, and nothing of A changes; under withTenant(B) no version or approval of A is seen; the ТЗ reads of the store given B's organisation find nothing of A even under platform settings", async (t) => {
   const w = await ivWorld(t);
   const fake = await w.addWorker("fake");
   const pa = await w.project(w.a, w.a.member);
   await toSpec(w, pa, w.a.member, fake);
   const body = (await w.specs(pa, w.a.member, "/1")).json.body;
   const sha = ownSha(body);
+  // A's project gets an edit (version 2) and the owner's approval of it first, so every store read below has a row
+  // of A to leak (step 06b V37, V42).
+  const v2 = structuredClone(body);
+  v2.features[0].title = "Онлайн-меню";
+  const edited = await w.edit(pa, w.a.member, {
+    base_version: 1,
+    body: v2,
+    reason: "Уточнили",
+  });
+  assert.equal(edited.status, 201, edited.text);
+  const sha2 = ownSha((await w.specs(pa, w.a.member, "/2")).json.body);
+  const approved = await w.approve(pa, w.a.owner, 2, { sha256: sha2 });
+  assert.equal(approved.status, 200, approved.text);
   const before = await w.state();
   /** @type {Array<[string, string, unknown]>} */
   const routes = [
@@ -889,8 +922,12 @@ test("SPC-9 a member of B gets, on every ТЗ route of A's project, the status a
     edits: 0,
   });
   const own = await reads(w.a.orgId);
-  assert.equal(own.rows, 1);
-  assert.ok(own.one !== null && own.newest !== null);
+  assert.equal(own.rows, 2);
+  assert.ok(own.one !== null);
+  assert.deepEqual(own.newest, { version: 2, sha256: sha2 });
+  assert.equal(own.approval?.spec_version, 2);
+  assert.equal(own.approval?.spec_sha256, sha2);
+  assert.equal(own.edits, 1);
 });
 
 test("SPC-10 with the database refusing, silent or too slow, an edit and an approval each answer 503 db_unavailable within 5 s; after the recovery every version, approval and the stage are as before, and the repeated call succeeds once", async (t) => {
@@ -1190,4 +1227,60 @@ test("SPC-13 the draft key is read in one place: draftKey, draftOfKey, draftPref
     )
   )[0].id;
   assert.equal(await withPlatform(db, (q) => readDoneJob(q, failedId)), null);
+});
+
+test("SPC-14 the repair window of a done draft without its version (C15, DRAFT_REPAIR_MS literal 60 000 ms from the job's finish): it reads leased up to 59 999 ms, where the draft retry is 409 nothing_to_retry and writes nothing, and failed from 60 000 ms; the draft retry then answers 200 with exactly one new job draft:<p>:<iv>:2, still no version", async (t) => {
+  const f = failOnce();
+  const w = await ivWorld(t, { wrap: f.wrap });
+  const fake = await w.addWorker("fake");
+  const p = await w.project(w.a, w.a.member);
+  const iv = await toDraft(w, p, w.a.member, fake);
+  const c = await w.claim(fake, ["spec_draft"]);
+  assert.ok(c);
+  const out = await w.scripted(c);
+  // T3 fails once: the job is done, version 1 is not stored.
+  f.next((s) => s.startsWith("insert into spec_versions"));
+  const failed = await w.complete(fake, c, out.result, out.demo, out.spend);
+  assert.equal(failed.status, 503, failed.text);
+  const [job] = await w.jobsOf(p, "spec_draft");
+  assert.equal(job.status, "done");
+  assert.equal(await w.count("spec_versions where project_id = $1", [p]), 0);
+  const since = new Date(job.created_at).toISOString();
+  /** The draft state of the interview read and of the ТЗ list. */
+  const states = async () => [
+    (await w.read(p, w.a.member)).draft,
+    (await w.specs(p, w.a.member)).json.draft,
+  ];
+  const leased = { state: "leased", waiting_since: since };
+  /** The draft retry while the draft may still be repaired: 409 and nothing written. */
+  const refusedRetry = async () => {
+    const before = await w.state();
+    const r = await w.draftRetry(p, w.a.member);
+    assert.equal(r.status, 409, r.text);
+    assert.equal(r.json.error, "nothing_to_retry");
+    assert.deepEqual(await w.state(), before);
+  };
+  assert.deepEqual(await states(), [leased, leased]);
+  await refusedRetry();
+  w.h.tick(59999);
+  assert.deepEqual(await states(), [leased, leased]);
+  await refusedRetry();
+  w.h.tick(1);
+  const gone = { state: "failed", waiting_since: since };
+  assert.deepEqual(await states(), [gone, gone]);
+  const r = await w.draftRetry(p, w.a.member);
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.draft.state, "queued");
+  assert.deepEqual(
+    (await w.jobsOf(p, "spec_draft")).map((/** @type {any} */ x) => [
+      x.idempotency_key,
+      x.status,
+    ]),
+    [
+      [`draft:${p}:${iv}`, "done"],
+      [`draft:${p}:${iv}:2`, "queued"],
+    ],
+  );
+  assert.equal(await w.count("spec_versions where project_id = $1", [p]), 0);
+  assert.equal(await w.stageOf(p), "interview");
 });

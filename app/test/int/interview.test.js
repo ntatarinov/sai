@@ -24,6 +24,8 @@ import { ivWorld, spendEntry } from "../fixtures/interview.js";
 
 const VT = "\u000b";
 const EMOJI = "\u{1F600}";
+/** 1 330 VT and 10 U+4E2D: 8 012 bytes of JSON text in UTF-8, 7 992 UTF-16 units. */
+const MIXED_8012 = `${VT.repeat(1330)}${"中".repeat(10)}`;
 const UNKNOWN = "00000000-0000-4000-8000-00000000abcd";
 /** A question result of the test worker. @param {number} n */
 const question = (n, options = ["Да", "Нет", "Не уверен"]) => ({
@@ -219,7 +221,7 @@ test("IV-3 after a test worker completes a question, GET lists it (n, text, 2-4 
   assert.equal((await w.interviewOf(p)).question_count, answers.length);
 });
 
-test("IV-4 refused answers change nothing (422 bad_answer: 2 001, empty, spaces, U+0007, U+200B, U+202E, an option not of the question, 8 007 and 8 003 bytes; 409 question_closed: an answered question and one not open; the twin of 8 002 bytes is accepted)", async (t) => {
+test("IV-4 refused answers change nothing (422 bad_answer: 2 001, empty, spaces, U+0007, U+200B, U+202E, an option not of the question, 8 007 and 8 003 bytes, 8 012 bytes in 7 992 UTF-16 units; 409 question_closed: an answered question and one not open; the twin of 8 002 bytes is accepted)", async (t) => {
   const w = await ivWorld(t);
   const fake = await w.addWorker("fake");
   const p = await w.project(w.a, w.a.member);
@@ -240,6 +242,13 @@ test("IV-4 refused answers change nothing (422 bad_answer: 2 001, empty, spaces,
   await refused(1, { kind: "dont_know" }, 409, "question_closed");
   await completeNext(w, fake, question(1));
   const text = (/** @type {string} */ s) => ({ kind: "text", text: s });
+  assert.deepEqual(
+    [
+      Buffer.byteLength(JSON.stringify(MIXED_8012), "utf8"),
+      JSON.stringify(MIXED_8012).length,
+    ],
+    [8012, 7992],
+  );
   for (const a of [
     text("я".repeat(2001)),
     text(""),
@@ -250,6 +259,8 @@ test("IV-4 refused answers change nothing (422 bad_answer: 2 001, empty, spaces,
     { kind: "option", option: "Может быть" },
     text(`a${VT.repeat(1334)}`),
     text(`aaa${VT.repeat(1333)}`),
+    // 8 012 bytes in 7 992 UTF-16 units of JSON (step 06b V07): the bytes count, not the units.
+    text(MIXED_8012),
   ])
     await refused(1, a, 422, "bad_answer");
   // The question that is not the open one.

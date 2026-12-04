@@ -152,7 +152,7 @@ const controlOf = (root, field) =>
     .querySelector(`.spec-fld[data-field="${field}"]`)
     .querySelector("input, textarea");
 
-test("SP-1 the read rules of the edit form (shared/spec/edit.js): an untouched control gives the stored value byte for byte, a changed one its own text; the sources drop the edit's own ref and refs of removed assumptions and get the edit's ref when changed (in place of the last of four); the reason limit is 2 000", () => {
+test("SP-1 the read rules of the edit form (shared/spec/edit.js): an untouched control gives the stored value byte for byte, a changed one its own text, a text changed to the same value no change; the sources drop the edit's own ref and refs of removed assumptions and get the edit's ref when changed (in place of the last of four); the reason limit is 2 000", () => {
   assert.equal(REASON_MAX, 2000);
   assert.deepEqual(linesOf(" a \r\n\r\nb\rc\n "), ["a", "b", "c"]);
   assert.equal(controlText("lines", ["a\nb", "c"]), "a\nb\nc");
@@ -197,6 +197,26 @@ test("SP-1 the read rules of the edit form (shared/spec/edit.js): an untouched c
   // Typed and typed back: no change.
   const back = { kind: "short", filled: "x", now: "x", stored: "x" };
   assert.equal(controlChanged(/** @type {any} */ (back)), false);
+  // A text that differs from what it was filled with but gives the same value is no change (Addition 7 I2, both
+  // clauses; step 06b V22): a list with an added empty line, with spaces and CRLF around its entries.
+  for (const now of ["a\nb\n", " a \r\n\r\nb "]) {
+    const same = { kind: "lines", filled: "a\nb", now, stored: ["a", "b"] };
+    assert.deepEqual(controlValue(/** @type {any} */ (same)), ["a", "b"]);
+    assert.equal(controlChanged(/** @type {any} */ (same)), false, now);
+    assert.deepEqual(
+      readItem(
+        "F1",
+        [["acceptance", /** @type {any} */ (same)]],
+        { id: "F1", acceptance: ["a", "b"], source_refs: ["idea:v1"] },
+        { sources: true, editRef: "edit:v2", assumptions: new Set() },
+      ),
+      {
+        item: { id: "F1", acceptance: ["a", "b"], source_refs: ["idea:v1"] },
+        changed: false,
+      },
+      now,
+    );
+  }
   // Sources.
   const form = { editRef: "edit:v4", assumptions: new Set(["A2"]) };
   assert.deepEqual(

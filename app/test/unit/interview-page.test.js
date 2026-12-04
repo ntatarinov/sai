@@ -28,6 +28,7 @@ const SINCE = "2026-12-04T09:00:00.000Z";
 const T = Date.parse(SINCE);
 const VT = "\u000b";
 const EMOJI = "\u{1F600}";
+const HAN = "中";
 const QUESTION = Object.freeze({ options: Object.freeze(["Да", "Нет"]) });
 
 test("IVW-1 waitingState counts the whole seconds from waiting_since with the clock it is given (0, 12, 119 not late; 120 and later late), independent of when the page was opened; a time it cannot read or a clock behind the start is 0", () => {
@@ -68,7 +69,7 @@ test("IVW-1 waitingState counts the whole seconds from waiting_since with the cl
   });
 });
 
-test("IVW-2 answerFinding: each rule on literal answers in its order; the free text of 1 to 2 000 code points whose JSON text is at most 8 002 bytes (8 001 and 8 002 accepted; 8 003 and 8 007 refused by `bytes`); answerText and the fixed «Не знаю»", () => {
+test("IVW-2 answerFinding: each rule on literal answers in its order; the free text of 1 to 2 000 code points whose JSON text is at most 8 002 bytes (8 001 and 8 002 accepted; 8 003 and 8 007 refused by `bytes`, also where the UTF-8 bytes and the UTF-16 units differ: 8 012 bytes in 7 992 units refused); answerText and the fixed «Не знаю»", () => {
   const bytes = (/** @type {string} */ s) =>
     Buffer.byteLength(JSON.stringify(s), "utf8");
   // The byte classes of C17, measured here (F33): VT takes six bytes in JSON, U+1F600 four.
@@ -77,9 +78,18 @@ test("IVW-2 answerFinding: each rule on literal answers in its order; the free t
   const b8003 = `aaa${VT.repeat(1333)}`;
   const b8007 = `a${VT.repeat(1334)}`;
   const e8002 = EMOJI.repeat(2000);
+  // Mixed classes where the UTF-8 bytes and the UTF-16 units of the JSON text part (step 06b, V07): VT is six bytes
+  // and six units in JSON, U+4E2D three bytes and one unit; 1 330 VT and 10 U+4E2D are 8 012 bytes but 7 992 units.
+  const m8002 = `a${VT.repeat(1328)}${HAN.repeat(10)}a`;
+  const m8003 = `aa${VT.repeat(1328)}${HAN.repeat(10)}a`;
+  const m8012 = `${VT.repeat(1330)}${HAN.repeat(10)}`;
   assert.deepEqual(
-    [b8001, b8002, b8003, b8007, e8002].map(bytes),
-    [8001, 8002, 8003, 8007, 8002],
+    [b8001, b8002, b8003, b8007, e8002, m8002, m8003, m8012].map(bytes),
+    [8001, 8002, 8003, 8007, 8002, 8002, 8003, 8012],
+  );
+  assert.deepEqual(
+    [m8002, m8003, m8012].map((s) => JSON.stringify(s).length),
+    [7982, 7983, 7992],
   );
   assert.equal(JSON_TEXT_BYTES, 8002);
   const text = (/** @type {string} */ s) => ({ kind: "text", text: s });
@@ -98,6 +108,7 @@ test("IVW-2 answerFinding: each rule on literal answers in its order; the free t
     ["2 000 emoji (8 002 bytes)", text(e8002), null],
     ["a + 1 333 VT (8 001 bytes)", text(b8001), null],
     ["aa + 1 333 VT (8 002 bytes)", text(b8002), null],
+    ["a + 1 328 VT + 10 U+4E2D + a (8 002 bytes)", text(m8002), null],
     ["a line break and a tab", text("две\nстроки\tи всё"), null],
     ["null", null, "type"],
     ["a text, not an object", "Да", "type"],
@@ -133,6 +144,12 @@ test("IVW-2 answerFinding: each rule on literal answers in its order; the free t
     ["U+202E", text("a‮b"), "sign"],
     ["aaa + 1 333 VT (8 003 bytes)", text(b8003), "bytes"],
     ["a + 1 334 VT (8 007 bytes)", text(b8007), "bytes"],
+    ["aa + 1 328 VT + 10 U+4E2D + a (8 003 bytes)", text(m8003), "bytes"],
+    [
+      "1 330 VT + 10 U+4E2D (8 012 bytes, 7 992 UTF-16 units)",
+      text(m8012),
+      "bytes",
+    ],
   ];
   for (const [label, answer, rule] of table)
     assert.deepEqual(
@@ -145,6 +162,9 @@ test("IVW-2 answerFinding: each rule on literal answers in its order; the free t
   assert.equal(jsonTextFits(e8002), true);
   assert.equal(jsonTextFits(b8003), false);
   assert.equal(jsonTextFits(b8007), false);
+  assert.equal(jsonTextFits(m8002), true);
+  assert.equal(jsonTextFits(m8003), false);
+  assert.equal(jsonTextFits(m8012), false);
   // The text of an answer in the transcript.
   assert.deepEqual({ ...DONT_KNOW }, { ru: "Не знаю", en: "I don't know" });
   assert.ok(Object.isFrozen(DONT_KNOW));
@@ -265,5 +285,92 @@ test("IVW-4 the interview page waits honestly: it reads every 2 s for the first 
   const wait = w.doc.getElementById("iv-wait");
   assert.equal(wait.hidden, false);
   assert.equal(wait.textContent, "Аналитик думает… 400 с");
+  assert.equal(w.doc.getElementById("iv-late").hidden, false);
+});
+
+test("IVW-5 the page waits honestly for the ТЗ draft too (decisions/0146 Addition 5): after the end of the interview it reads every 2 s for the first 60 s of the draft's wait (from the draft's waiting_since) and then every 5 s, plans no read while the tab is hidden, reads once at once when it is shown again, and the line «Аналитик пишет ТЗ… N с» counts from the draft's waiting_since", async (t) => {
+  const PID = "11111111-2222-4333-8444-555555555555";
+  /** @type {number[]} the seconds of the draft's wait at each read */
+  const reads = [];
+  let clock = T + 1000;
+  const w = await pageWorld(t, "js/pages/interview.js", {
+    search: `?id=${PID}`,
+    clock,
+    api: async (method, p) => {
+      if (method === "GET" && p === `/api/projects/${PID}/interview`) {
+        reads.push(Math.round((clock - T) / 1000));
+        return {
+          ok: true,
+          status: 200,
+          body: {
+            interview: {
+              id: "iv",
+              status: "done",
+              end_reason: "user",
+              question_count: 1,
+              max_questions: 15,
+              questions: [
+                {
+                  n: 1,
+                  text: "Вопрос 1?",
+                  options: ["Да", "Нет"],
+                  demo: false,
+                  answer: { kind: "dont_know" },
+                },
+              ],
+              open: null,
+              // The question job ended long ago; only the draft's own start may set the pace.
+              job: null,
+              draft: { state: "queued", waiting_since: SINCE },
+              spec_version: null,
+            },
+          },
+        };
+      }
+      return { ok: false, status: 404, code: "not_found" };
+    },
+  });
+  const at = async (/** @type {number} */ ms) => {
+    clock = T + ms;
+    w.setClock(clock);
+  };
+  /** The pauses of the planned reads (the 50 ms timer of the waiting line left out). */
+  const planned = () =>
+    [...w.timers.values()]
+      .filter((x) => x.kind === "timeout" && x.ms !== 50)
+      .map((x) => x.ms);
+  const fireRead = () => w.fire((x) => x.kind === "timeout" && x.ms !== 50);
+  await w.fire((x) => x.kind === "timeout" && x.ms === 50);
+  assert.deepEqual(reads, [1]);
+  assert.equal(w.doc.getElementById("iv-wait").hidden, true);
+  assert.equal(
+    w.doc.getElementById("iv-draft-wait").textContent,
+    "Аналитик пишет ТЗ… 1 с",
+  );
+  assert.deepEqual(planned(), [2000]);
+  await at(59000);
+  assert.equal(await fireRead(), true);
+  assert.deepEqual(planned(), [2000]);
+  await at(60000);
+  assert.equal(await fireRead(), true);
+  assert.deepEqual(reads, [1, 59, 60]);
+  assert.deepEqual(planned(), [5000]);
+  // Hidden: the planned read is dropped and nothing is read while hidden.
+  w.doc.hidden = true;
+  await w.doc.fire("visibilitychange");
+  assert.deepEqual(planned(), []);
+  await at(200000);
+  assert.equal(await fireRead(), false);
+  assert.deepEqual(reads, [1, 59, 60]);
+  // Shown again: one read at once, then the slow pace.
+  w.doc.hidden = false;
+  await w.doc.fire("visibilitychange");
+  assert.deepEqual(reads, [1, 59, 60, 200]);
+  assert.deepEqual(planned(), [5000]);
+  await w.fire((x) => x.kind === "interval" && x.ms === 1000);
+  assert.equal(
+    w.doc.getElementById("iv-draft-wait").textContent,
+    "Аналитик пишет ТЗ… 200 с",
+  );
   assert.equal(w.doc.getElementById("iv-late").hidden, false);
 });
