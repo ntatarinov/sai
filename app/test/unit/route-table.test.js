@@ -31,6 +31,11 @@ function scannedFiles() {
     "server/services/projects.js",
     // M2.4 (REQ-118, guard row G4 of the code design M2WORK): the admin worker routes answer the pages.
     "server/routes/admin-workers.js",
+    // M3 (REQ-122, REQ-123, guard row G2 of the code design M3IV): the interview and ТЗ routes and their services.
+    "server/routes/interview.js",
+    "server/routes/specs.js",
+    "server/services/interview.js",
+    "server/services/specs.js",
   ];
 }
 
@@ -42,6 +47,8 @@ const WORKER_FILES = Object.freeze([
   "server/routes/worker.js",
   "server/services/jobs.js",
   "server/services/workers.js",
+  // M3 (guard row G2 of the code design M3IV): the job effects answer only the worker code invalid_output.
+  "server/services/job-effects.js",
 ]);
 
 /** Every .js file of server/ and api/, by its path from app/. */
@@ -161,6 +168,20 @@ test("RT-6 every code literal of new HttpError(…), { error: … }, refusal(…
     "registration_closed",
     "account_exists",
     "consent_stale",
+    // M3 (guard row G2 of the code design M3IV): the codes of the interview and ТЗ code, draft_limit of
+    // decisions/0146 Addition 7 among them.
+    "ai_not_enabled",
+    "wrong_stage",
+    "interview_closed",
+    "question_closed",
+    "bad_answer",
+    "spec_invalid",
+    "spec_unchanged",
+    "not_newest",
+    "sha_mismatch",
+    "confirm_needed",
+    "nothing_to_retry",
+    "draft_limit",
   ])
     assert.ok(codes.has(c), `the scan finds ${c}`);
   // The planted copies: each form with a code outside AUTH_CODES is found.
@@ -352,7 +373,7 @@ async function realTable(t) {
 
 test("RT-1 every route of the real table has a frozen meta object with exactly the six keys, each of its type", async (t) => {
   const rows = await realTable(t);
-  assert.ok(rows.length >= 37, `${rows.length} routes`);
+  assert.ok(rows.length >= 48, `${rows.length} routes`);
   assert.deepEqual(metaFindings(rows), []);
   // The design's values of the admin routes: admin, a user rate limit, the session, and their purposes (the
   // five of M2.2 and the seven of M2.3, rows N4-N10 of the code design M2PROJ, 4.3).
@@ -375,13 +396,27 @@ test("RT-1 every route of the real table has a frozen meta object with exactly t
     "POST /api/admin/workers": "worker_token",
     "DELETE /api/admin/workers/:id": "worker_token",
   };
-  // The four real tenant routes (rows N11-N14): the only rows whose tenant is true.
+  // The fifteen real tenant routes (rows N11-N14 of M2PROJ, and I1-I5, T1-T6 of the code design M3IV, 4.6.1;
+  // guard row G18): the only rows whose tenant is true.
   const tenant = [
     "GET /api/projects",
     "POST /api/projects",
     "GET /api/projects/:id",
     "POST /api/projects/:id/idea",
+    "GET /api/projects/:id/interview",
+    "POST /api/projects/:id/interview/start",
+    "POST /api/projects/:id/interview/answer",
+    "POST /api/projects/:id/interview/finish",
+    "POST /api/projects/:id/interview/retry",
+    "GET /api/projects/:id/specs",
+    "GET /api/projects/:id/specs/:v",
+    "GET /api/projects/:id/specs/:v/diff/:from",
+    "POST /api/projects/:id/specs",
+    "POST /api/projects/:id/specs/:v/approve",
+    "POST /api/projects/:id/specs/retry",
   ];
+  assert.equal(rows.length, 48, "the 48 rows of the code design M3IV, 4.6.1");
+  assert.equal(rows.filter((r) => r.meta.tenant).length, 15);
   // The five worker routes (rows W1-W5 of M2WORK 4.4.1): the only rows whose worker is true.
   const worker = [
     "POST /api/worker/claim",
@@ -402,6 +437,11 @@ test("RT-1 every route of the real table has a frozen meta object with exactly t
     else assert.equal(r.meta.reauth, null, key);
     assert.equal(r.meta.worker, worker.includes(key), key);
     assert.equal(r.meta.tenant, tenant.includes(key), key);
+    // The rows of M3IV (4.6.1): a session and the user rate limit.
+    if (tenant.indexOf(key) >= 4) {
+      assert.equal(r.meta.session, true, key);
+      assert.equal(r.meta.rateLimit, "user", key);
+    }
   }
 });
 
@@ -548,7 +588,7 @@ test("RT-5 session is false for the demo routes, the health route and the worker
   }
 });
 
-test("RT-7 a plan belongs to a tenant row, and withPlan refuses any other row, the real rows with a plan are exactly the two tenant writes, and every row keeps exactly the four keys", async (t) => {
+test("RT-7 a plan belongs to a tenant row, and withPlan refuses any other row, the real rows with a plan are exactly the five tenant writes, and every row keeps exactly the four keys", async (t) => {
   const { planOf, withPlan } = await import("../../server/http/plan.js");
   const rows = await realTable(t);
   // The rows keep exactly method, path, meta and handler (the plan stands beside the row, not in it).
@@ -560,6 +600,9 @@ test("RT-7 a plan belongs to a tenant row, and withPlan refuses any other row, t
   assert.deepEqual(planned, [
     "POST /api/projects",
     "POST /api/projects/:id/idea",
+    "POST /api/projects/:id/interview/start",
+    "POST /api/projects/:id/specs",
+    "POST /api/projects/:id/specs/:v/approve",
   ]);
   for (const r of rows)
     if (planOf(r) !== undefined)

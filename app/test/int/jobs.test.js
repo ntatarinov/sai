@@ -271,14 +271,15 @@ test("JOB-7 a kind outside the body's kinds and a kind the registry does not hol
   const w = await jobsWorld(t);
   const api = await w.addWorker("api");
   const turn = await w.addJob();
-  const draft = await w.addJob({ kind: "spec_draft", priority: 0 });
-  // The body names only spec_draft, which the real registry does not hold: nothing is claimed.
-  const none = await w.claim(api, { version: "m2.4", kinds: ["spec_draft"] });
+  const draft = await w.addJob({ kind: "spec_revise", priority: 0 });
+  // The body names only spec_revise, which the real registry does not hold (spec_draft joined it with the code
+  // design M3IV, guard row G26): nothing is claimed.
+  const none = await w.claim(api, { version: "m2.4", kinds: ["spec_revise"] });
   assert.equal(none.r.status, 204);
-  // The body names both: only the registered kind is claimed, never the spec_draft row.
+  // The body names both: only the registered kind is claimed, never the spec_revise row.
   const both = await w.claim(api, {
     version: "m2.4",
-    kinds: ["spec_draft", "interview_turn"],
+    kinds: ["spec_revise", "interview_turn"],
   });
   assert.equal(both.id, turn, both.r.text);
   assert.equal((await w.claim(api, CLAIM)).r.status, 204);
@@ -790,7 +791,7 @@ test("JOB-17 enqueue twice with one key answers the same job and makes one row; 
   // Program errors: no statement, no row.
   const n = (await w.h.counts()).jobs;
   for (const bad of [
-    { kind: "spec_draft" },
+    { kind: "spec_revise" },
     { kind: "build" },
     { payload: { ...payload(), idea: "" } },
     { payload: { ...payload(), extra: 1 } },

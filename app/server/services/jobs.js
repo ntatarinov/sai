@@ -15,6 +15,7 @@ import {
   finishFail,
   insertJob,
   insertSpend,
+  lockJobProject,
   lockLease,
   pollFacts,
   readLastEpoch,
@@ -27,11 +28,14 @@ import { HttpError } from "../http/errors.js";
 
 // The job queue (REQ-118; the code design M2WORK, 4.6.1, 4.6.2, C2, C7-C14). Services hold the rules and never run
 // a statement: every statement is a named function of db/job-store.js. enqueue is the one way a job is made (the
-// interview routes of M3 will call it). The worker functions run in the request's worker transaction (the worker
-// pipeline); every write is the fenced statement itself, or a row lock followed in the same transaction by the
-// fenced statement, and every content check runs before the first write. A refusal is thrown, so the whole
+// interview and ТЗ services of M3 call it). The worker functions run in the request's worker transaction (the
+// worker pipeline); every write is the fenced statement itself, or a row lock followed in the same transaction by
+// the fenced statement, and every content check runs before the first write. A refusal is thrown, so the whole
 // transaction rolls back (the sweep of the same transaction too) and the job row stays as it was. The kind
-// registry is injected (`jobs.kinds`; by default the registry of public/shared/ai/schemas.js).
+// registry is injected (`jobs.kinds`; by default the registry of public/shared/ai/schemas.js), and so are the job
+// effects (`jobs.effects`, services/job-effects.js; the code design M3IV, 4.8). complete, fail and the spend post
+// first take the job's project for key share (S0), so every path takes the project, then the interview, then the
+// job (4.8.1).
 
 /** @typedef {import("../db/index.js").Q} Q */
 /** @typedef {import("./workers.js").LiveWorker} LiveWorker */
@@ -43,9 +47,37 @@ import { HttpError } from "../http/errors.js";
  */
 
 /**
- * What the worker functions are given: the registry and whether a fake worker may take a job of an organisation
- * that is not the owner's (ALLOW_FAKE=1 with NODE_ENV=test; false otherwise).
- * @typedef {{ kinds: KindRegistry, allowFake: boolean }} JobsContext
+ * The job of S0: its kind, key, organisation and project (the code design M3IV, 4.8).
+ * @typedef {{ kind: string, idempotency_key: string, org_id: string, project_id: string }} JobHead
+ */
+
+/**
+ * The job of a lease under its row lock, as complete reads it.
+ * @typedef {NonNullable<Awaited<ReturnType<typeof lockLease>>>} LockedJob
+ */
+
+/**
+ * What an effect is given: the clock time, the worker, and the accounts context (the audit key of T3; null when a
+ * caller gives none).
+ * @typedef {{ now: number, worker: LiveWorker, auth: import("../http/auth-mw.js").AuthContext | null }} EffectContext
+ */
+
+/**
+ * The server side of a completed job of one kind (the code design M3IV, 4.8): `lock` runs after S0 and before the
+ * job's row lock and returns what it locked (or null); `check` runs before the first write and throws a refusal;
+ * `store` runs only after the job is done; `after` gives the body of the platform transaction T3 that the worker
+ * pipeline runs once the worker transaction has committed, for a done job only.
+ * @typedef {object} JobEffect
+ * @property {(q: Q, head: JobHead, ctx: EffectContext) => Promise<any>} [lock]
+ * @property {(q: Q, job: LockedJob, locked: any, result: any, ctx: EffectContext) => Promise<void>} check
+ * @property {(q: Q, job: LockedJob, locked: any, result: any, ctx: EffectContext) => Promise<void>} store
+ * @property {(job: LockedJob, ctx: EffectContext) => ((q: Q) => Promise<void>) | undefined} [after]
+ */
+
+/**
+ * What the worker functions are given: the registry, whether a fake worker may take a job of an organisation
+ * that is not the owner's (ALLOW_FAKE=1 with NODE_ENV=test; false otherwise), and the effects of the kinds.
+ * @typedef {{ kinds: KindRegistry, allowFake: boolean, effects?: Readonly<Record<string, JobEffect>> }} JobsContext
  */
 
 /** The poll hints of ARCH §8.6 (C13): busy, idle, and idle for ten minutes or more. */
@@ -289,6 +321,38 @@ export async function heartbeat(
 }
 
 /**
+ * S0 of complete, fail and the spend post: the project of the job the worker names by its id and the worker and
+ * epoch of its lease, locked for key share before any other lock (the order of 4.8.1); else 409 lease_lost, the
+ * answer the fence gives today.
+ * @param {Q} q
+ * @param {LiveWorker} worker
+ * @param {string} jobId
+ * @param {number} epoch
+ * @returns {Promise<JobHead>}
+ */
+async function lockedProject(q, worker, jobId, epoch) {
+  if (!UUID.test(jobId)) throw new HttpError("lease_lost");
+  const head = await lockJobProject(q, {
+    id: jobId,
+    workerId: worker.id,
+    epoch,
+  });
+  if (head === null) throw new HttpError("lease_lost");
+  return head;
+}
+
+/**
+ * The effect of a kind, or undefined.
+ * @param {JobsContext} jobs
+ * @param {string} kind
+ * @returns {JobEffect | undefined}
+ */
+const effectOf = (jobs, kind) =>
+  jobs.effects !== undefined && Object.hasOwn(jobs.effects, kind)
+    ? jobs.effects[kind]
+    : undefined;
+
+/**
  * The job of a live lease under its row lock (complete and fail): the fence of the lease, else 409 lease_lost.
  * @param {Q} q
  * @param {LiveWorker} worker
@@ -336,57 +400,79 @@ async function book(q, job, jobId, epoch, spend, now) {
 }
 
 /**
- * Complete (row W3): a done job of the same lease answers again with no write (C9); a live lease is checked
- * (the result by the schema of the kind of the injected registry, the demo flag equal to the worker's mode, the
- * spend entries), then done under the full fence and its spend booked. The demo flag stored is the worker's mode,
- * never the body's. Spend that would take the job's total over its cap is the honest spend of the current lease
- * (decisions/0142 Addition 9): it is booked, and in the same transaction the job ends failed with category budget
- * instead of done (terminal, never retried; the result is not stored); the answer says so with `budget: true`.
+ * Complete (row W3): S0 (the job's project for key share), then the effect's lock of the kind (an interview turn
+ * locks its interview), then the job's row lock. A done job of the same lease answers again with no write (C9); a
+ * live lease is checked (the result by the schema of the kind of the injected registry, the demo flag equal to the
+ * worker's mode, the effect's check, the spend entries), then done under the full fence, the effect's store, and
+ * its spend booked. The demo flag stored is the worker's mode, never the body's. Spend that would take the job's
+ * total over its cap is the honest spend of the current lease (decisions/0142 Addition 9): it is booked, and in the
+ * same transaction the job ends failed with category budget instead of done (terminal, never retried; the result
+ * is not stored, the effect stores nothing); the answer says so with `budget: true`. `after`, the body of the
+ * platform transaction T3 of the effect, is answered only for a done job: after the first done, and again on the
+ * replay of a done job (the code design M3IV, 4.8; never on a budget end, C18).
  * @param {Q} q
  * @param {LiveWorker} worker
  * @param {string} jobId
  * @param {{ leaseToken: string, epoch: number, result: unknown, demo: boolean, spend: unknown[] }} input
- * @param {{ now: number, mac: (label: string, text: string) => string, jobs: JobsContext }} ctx
- * @returns {Promise<{ ok: true, budget?: true }>}
+ * @param {{ now: number, mac: (label: string, text: string) => string, jobs: JobsContext, auth?: import("../http/auth-mw.js").AuthContext }} ctx
+ * @returns {Promise<{ ok: true, budget?: true, after?: (q: Q) => Promise<void> }>}
  */
 export async function complete(
   q,
   worker,
   jobId,
   { leaseToken, epoch, result, demo, spend },
-  { now, mac, jobs },
+  { now, mac, jobs, auth },
 ) {
   const tokenHash = mac("lease", leaseToken);
+  const head = await lockedProject(q, worker, jobId, epoch);
+  const effect = effectOf(jobs, head.kind);
+  /** @type {EffectContext} */
+  const ectx = { now, worker, auth: auth ?? null };
+  const locked = effect?.lock ? await effect.lock(q, head, ectx) : null;
   const job = await lockedLease(q, worker, jobId, tokenHash, epoch);
-  if (job.status === "done") return { ok: true };
+  const doneAnswer = () => {
+    const after = effect?.after?.(job, ectx);
+    return after === undefined
+      ? /** @type {{ ok: true }} */ ({ ok: true })
+      : { ok: /** @type {const} */ (true), after };
+  };
+  if (job.status === "done") return doneAnswer();
   const expires = msOf(job.lease_expires_at);
   if (job.status !== "leased" || expires === null || expires <= now)
     throw new HttpError("lease_lost");
   const fake = worker.mode === "fake";
   if (validateResult(job.kind, result, jobs.kinds) !== null || demo !== fake)
     throw new HttpError("invalid_output");
+  if (effect) await effect.check(q, job, locked, result, ectx);
   const cap = await spendAgainstCap(q, worker, job, jobId, spend);
   const fence = { id: jobId, workerId: worker.id, epoch, tokenHash, now };
-  const ended = cap.over
-    ? await finishFail(q, {
-        ...fence,
-        category: "budget",
-        requeue: false,
-        runAfter: null,
-      })
-    : await finishDone(q, { ...fence, result, demo: fake });
-  if (!ended) throw new HttpError("lease_lost");
+  if (cap.over) {
+    const failed = await finishFail(q, {
+      ...fence,
+      category: "budget",
+      requeue: false,
+      runAfter: null,
+    });
+    if (!failed) throw new HttpError("lease_lost");
+    await book(q, job, jobId, epoch, spend, now);
+    return { ok: true, budget: true };
+  }
+  if (!(await finishDone(q, { ...fence, result, demo: fake })))
+    throw new HttpError("lease_lost");
+  if (effect) await effect.store(q, job, locked, result, ectx);
   await book(q, job, jobId, epoch, spend, now);
-  return cap.over ? { ok: true, budget: true } : { ok: true };
+  return doneAnswer();
 }
 
 /**
- * Fail (row W4): on a live lease, a category of the two closed sets and good spend entries, the job is queued
- * again (a retryable category with attempts left; run_after = now + max(30 s × 2^(attempts − 1), retry_after_s))
- * or failed, under the full fence, and its spend booked. The server decides retryability, never the worker. The
- * cap of the job's total (decisions/0142 Addition 9): spend that would take the total over the cap is booked and
- * the job ends failed with category budget, whatever the category; a retryable fail whose total is then at or
- * over the cap also ends failed with budget instead of being queued again. The answer says so with `budget: true`.
+ * Fail (row W4): S0 (the job's project for key share), then on a live lease, a category of the two closed sets
+ * and good spend entries, the job is queued again (a retryable category with attempts left; run_after = now +
+ * max(30 s × 2^(attempts − 1), retry_after_s)) or failed, under the full fence, and its spend booked. The server
+ * decides retryability, never the worker. The cap of the job's total (decisions/0142 Addition 9): spend that would
+ * take the total over the cap is booked and the job ends failed with category budget, whatever the category; a
+ * retryable fail whose total is then at or over the cap also ends failed with budget instead of being queued
+ * again. The answer says so with `budget: true`.
  * @param {Q} q
  * @param {LiveWorker} worker
  * @param {string} jobId
@@ -402,6 +488,7 @@ export async function fail(
   { now, mac },
 ) {
   const tokenHash = mac("lease", leaseToken);
+  await lockedProject(q, worker, jobId, epoch);
   const job = await lockedLease(q, worker, jobId, tokenHash, epoch);
   const expires = msOf(job.lease_expires_at);
   if (job.status !== "leased" || expires === null || expires <= now)
@@ -433,9 +520,9 @@ export async function fail(
 }
 
 /**
- * Spend (row W5; the rules (a)-(d) of 4.6.2): the job is read by id under its row lock, the caller as the holder
- * of the epoch it names and that epoch as the job's last one, whatever the status; else 409 lease_lost. The
- * entries are checked by their form, then booked with that epoch; a ref already booked (at any epoch, or earlier
+ * Spend (row W5; the rules (a)-(d) of 4.6.2): S0 (the job's project for key share), then the job is read by id
+ * under its row lock, the caller as the holder of the epoch it names and that epoch as the job's last one,
+ * whatever the status; else 409 lease_lost. The entries are checked by their form, then booked with that epoch; a ref already booked (at any epoch, or earlier
  * in the body) is a replay and is not counted. Entries that would take the job's total over its cap
  * (decisions/0142 Addition 9): from the holder of the current live lease (the job leased to this worker and epoch,
  * not expired) they are booked and the job ends failed with category budget in the same transaction (S12), the
@@ -449,7 +536,7 @@ export async function fail(
  * @returns {Promise<{ booked: number, budget?: true }>}
  */
 export async function bookSpend(q, worker, jobId, { epoch, spend }, { now }) {
-  if (!UUID.test(jobId)) throw new HttpError("lease_lost");
+  await lockedProject(q, worker, jobId, epoch);
   const job = await readLastEpoch(q, {
     id: jobId,
     workerId: worker.id,
