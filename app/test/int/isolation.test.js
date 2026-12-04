@@ -24,6 +24,7 @@ import {
 } from "../fixtures/auth.js";
 import { MIGRATIONS, migrationList } from "../fixtures/db.js";
 import { APP } from "../fixtures/helpers.js";
+import { IV_ROUTES, plantIvState } from "../fixtures/interview.js";
 import { consentSha } from "../fixtures/m23.js";
 
 // REQ-115 criteria 7 and 8 (AC2.1, the code design M2AUTH, 4.12, 4.13 and C12): the route-level isolation suite
@@ -93,6 +94,15 @@ const MASKED = {
   ],
   "POST /api/worker/claim": [
     { field: "lease_token", kind: "token", shape: /^[A-Za-z0-9_-]{43}$/ },
+  ],
+  // M3 (guard row G20 of the code design M3IV): the id of an interview made by the start (the other interview
+  // answers name an interview of the cloned state; the ТЗ answers hold no uuid).
+  "POST /api/projects/:id/interview/start": [
+    {
+      field: "id",
+      kind: "id",
+      shape: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    },
   ],
 };
 
@@ -411,7 +421,10 @@ async function freshWorld(t, o = {}) {
     csrf: null,
   });
   const orgA = await w.addOrg("Organisation A");
-  const orgB = await w.addOrg("Organisation B");
+  // B may use AI: the canonical requests of the interview and ТЗ routes enqueue jobs (M3IV guard row G20).
+  const [{ id: orgB }] = await w.sql(
+    "insert into orgs (name, kind, ai_allowed) values ('Organisation B', 'customer', true) returning id",
+  );
   const orgX = await w.addOrg("Organisation X");
   const memberA = await w.signIn(await w.addUser(orgA, "member"));
   /** @type {Record<string, Actor>} */
@@ -577,6 +590,24 @@ async function canonical(base, w, route) {
       lease: { lease_token: c.json.lease_token, epoch: c.json.epoch },
     };
   };
+  // M3 (guard row G20 of the code design M3IV): a project of B in the state its route needs, B allowed to use AI,
+  // the member (the org_owner for the approval) as the caller.
+  if (Object.hasOwn(IV_ROUTES, route)) {
+    const spec = IV_ROUTES[route];
+    const actor = spec.owner ? base.inB.org_owner : member;
+    const project = await plantProject(w, base.orgB, actor.id, "canonical m3");
+    await plantIvState(w.sql, {
+      orgId: base.orgB,
+      projectId: project,
+      userId: actor.id,
+      at: new Date(base.shared.clock.now).toISOString(),
+      state: spec.state,
+    });
+    r.path = `/api/projects/${project}${spec.rest}`;
+    r.as = actor;
+    if (spec.body !== undefined) r.body = structuredClone(spec.body);
+    return r;
+  }
   switch (route) {
     case "GET /api/demo/questionnaire":
     case "GET /api/health":
@@ -866,15 +897,14 @@ async function isolationSuite(w, table, cases) {
     });
     if (c.kind === "object") {
       if (!row.path.includes(":id")) findings.push(`${route}: no :id`);
+      // The other parameters of a path (the version numbers of the ТЗ routes, M3IV) name version 1.
+      const at = (/** @type {string} */ id) =>
+        row.path.replace(":id", id).replace(":v", "1").replace(":from", "1");
       const foreign = await c.make(w.orgA, w);
-      const a1 = await w.call(
-        row.method,
-        row.path.replace(":id", foreign),
-        opt(memberB),
-      );
+      const a1 = await w.call(row.method, at(foreign), opt(memberB));
       const a2 = await w.call(
         row.method,
-        row.path.replace(":id", crypto.randomUUID()),
+        at(crypto.randomUUID()),
         opt(memberB),
       );
       if (a1.status !== 404 || a2.status !== 404)
@@ -885,11 +915,7 @@ async function isolationSuite(w, table, cases) {
         findings.push(
           `${route}: a foreign object answers unlike a missing one`,
         );
-      const anon = await w.call(
-        row.method,
-        row.path.replace(":id", foreign),
-        opt(null),
-      );
+      const anon = await w.call(row.method, at(foreign), opt(null));
       if (anon.status !== 401)
         findings.push(`${route}: anonymous ${anon.status}`);
     } else {
@@ -928,8 +954,36 @@ const projectsOfA = async (w) =>
 /** @param {World} w */
 const memberAOf = (w) => /** @type {any} */ (w).memberA.id;
 
+/**
+ * The case of a tenant route of M3IV (guard row G20): an object of A is a project of A in the state its route needs,
+ * with its interview, turns, jobs and version planted (plantIvState), and the body the route takes.
+ * @param {string} route
+ * @returns {Case}
+ */
+const ivCase = (route) => ({
+  kind: "object",
+  body: /** @type {any} */ (IV_ROUTES[route].body),
+  make: async (orgId, w) => {
+    const project = await plantProject(
+      w,
+      orgId,
+      memberAOf(w),
+      `secret ${route}`,
+    );
+    await plantIvState(w.sql, {
+      orgId,
+      projectId: project,
+      userId: memberAOf(w),
+      at: new Date(w.shared.clock.now).toISOString(),
+      state: IV_ROUTES[route].state,
+    });
+    return project;
+  },
+});
+
 /** @type {Record<string, Case>} */
 const CASES = {
+  ...Object.fromEntries(Object.keys(IV_ROUTES).map((r) => [r, ivCase(r)])),
   "GET /api/projects/:id": {
     kind: "object",
     make: (orgId, w) => plantProject(w, orgId, memberAOf(w), "secret-get"),
@@ -960,7 +1014,7 @@ const CASES = {
 test("IS-1 every tenant route of the real table that takes an object id answers a foreign object byte-equal to a missing one (404) and an anonymous caller 401; a tenant route without a case fails", async (t) => {
   const w = await freshWorld(t);
   const table = realRoutes(w);
-  assert.ok(table.length >= 37, `${table.length} routes`);
+  assert.ok(table.length >= 48, `${table.length} routes`);
   const r = await isolationSuite(
     w,
     table.filter((x) => x.path.includes(":id")),
@@ -968,8 +1022,9 @@ test("IS-1 every tenant route of the real table that takes an object id answers 
   );
   t.diagnostic(`isolation IS-1: ${r.count} object-id tenant routes`);
   assert.deepEqual(r.findings, []);
-  // The real object-id tenant routes of REQ-117 are both in the suite (the count is read, not assumed).
-  assert.equal(r.count, 2);
+  // The real object-id tenant routes of REQ-117 and the eleven of M3IV (I1-I5, T1-T6) are in the suite (the count
+  // is read, not assumed; guard row G20).
+  assert.equal(r.count, 13);
   // A tenant route that the cases do not name is a finding (the rule that makes a route enter its cases); the
   // planted row has a path that no case names, since the real /api/projects/:id has its case now.
   const planted = {

@@ -44,6 +44,10 @@ const ACCOUNT_PAGES = [
   "projects.html",
   "reset.html",
   "setup.html",
+  // M3 (REQ-122, REQ-123; guard row G5 of the code design M3IV).
+  "interview.html",
+  "spec-diff.html",
+  "spec.html",
 ];
 // The files that the public set changes (the code design 4.11, and the account pages); examples.html is
 // removed.
@@ -848,6 +852,7 @@ test("PB-6 the source pages' regions: each marker alone, one of the four forms, 
     "examples.html",
     "how.html",
     "index.html",
+    "interview.html",
     "invite.html",
     "login.html",
     "project-new.html",
@@ -855,6 +860,8 @@ test("PB-6 the source pages' regions: each marker alone, one of the four forms, 
     "projects.html",
     "reset.html",
     "setup.html",
+    "spec-diff.html",
+    "spec.html",
   ]);
   // The account pages: no finding (so no data-lang kk outside the one region), exactly one region, the kk one.
   for (const f of ACCOUNT_PAGES) {

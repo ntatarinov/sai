@@ -17,7 +17,10 @@ const PUBLIC = path.join(APP, "public");
 
 /** The six pages of M1: no M2 footer, and no byte changed by M2. */
 const M1_PAGES = ["404", "demo", "examples", "gate", "how", "index"];
-/** The fourteen pages of M2: the four account pages of REQ-114 and the ten of REQ-116 and REQ-117, with their scripts. */
+/**
+ * The seventeen pages of M2 and M3: the four account pages of REQ-114, the ten of REQ-116 and REQ-117 and the three of
+ * REQ-122 and REQ-123 (guard row G5 of the code design M3IV), with their scripts.
+ */
 const M2_PAGES = /** @type {Record<string, string>} */ ({
   account: "js/pages/account.js",
   admin: "js/admin/admin.js",
@@ -33,6 +36,9 @@ const M2_PAGES = /** @type {Record<string, string>} */ ({
   projects: "js/pages/projects.js",
   reset: "js/pages/reset.js",
   setup: "js/pages/setup.js",
+  interview: "js/pages/interview.js",
+  spec: "js/pages/spec.js",
+  "spec-diff": "js/pages/spec-diff.js",
 });
 
 const FOOTER = {
@@ -72,13 +78,13 @@ function elementById(html, id) {
   };
 }
 
-test("M2P-1 the list of the fourteen pages of M2 is closed here: every .html file of app/public outside the six M1 pages is on it, and every page on it exists", () => {
+test("M2P-1 the list of the seventeen pages of M2 and M3 is closed here: every .html file of app/public outside the six M1 pages is on it, and every page on it exists", () => {
   const files = fs
     .readdirSync(PUBLIC)
     .filter((f) => f.toLowerCase().endsWith(".html"))
     .map((f) => f.replace(/\.html$/i, ""))
     .sort();
-  assert.equal(Object.keys(M2_PAGES).length, 14);
+  assert.equal(Object.keys(M2_PAGES).length, 17);
   assert.deepEqual(
     files.filter((f) => !M1_PAGES.includes(f)),
     Object.keys(M2_PAGES).sort(),
@@ -243,7 +249,11 @@ function keysOfPage(name) {
   );
   const script = blank(read(M2_PAGES[name]), true);
   for (const m of script.matchAll(/(["'`])([a-z0-9_]+)\1/g))
-    if (/^(m2|consent|inv|acc|prj|adm|qf|stage|board)_[a-z0-9_]+$/.test(m[2]))
+    if (
+      /^(m2|consent|inv|acc|prj|adm|qf|stage|board|iv|spec|diff|fld)_[a-z0-9_]+$/.test(
+        m[2],
+      )
+    )
       keys.add(m[2]);
   return [...keys].sort();
 }

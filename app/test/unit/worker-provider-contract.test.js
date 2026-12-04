@@ -3,7 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { OPTIONS } from "../../public/shared/project/quick-facts.js";
-import { KINDS, validateResult } from "../../public/shared/ai/schemas.js";
+import {
+  KINDS,
+  resultFinding,
+  validateResult,
+} from "../../public/shared/ai/schemas.js";
 import { spendEntryRule } from "../../public/shared/ai/spend.js";
 import { WorkerError } from "../../worker/errors.js";
 import { checkOutcome } from "../../worker/providers/contract.js";
@@ -14,7 +18,12 @@ import {
 } from "../../worker/providers/registry.js";
 import { APP } from "../fixtures/helpers.js";
 import { apiStub } from "../fixtures/worker/api-stub.js";
-import { JOB_ID, PLANTED, payloadOf } from "../fixtures/worker/kit.js";
+import {
+  JOB_ID,
+  PLANTED,
+  draftPayloadOf,
+  payloadOf,
+} from "../fixtures/worker/kit.js";
 
 // REQ-119 criteria 4 and 6 (decisions/0127, audit R-8; the code design M2WORK, 4.10.1, 4.10.7 and 7.2): the
 // provider registry of app/worker/providers/registry.js is a frozen lookup with no default; one suite of cases runs
@@ -35,6 +44,16 @@ const CONFIGS = {
     valid: { mode: "fake", model: null, apiKey: null },
     fields: ["mode"],
   },
+};
+
+/**
+ * A payload of each kind, and the recorded answer of the Messages API stand-in for it (guard row G27 of the code
+ * design M3IV: the recording api-spec-draft.json is an en body citing idea:v1).
+ * @type {Record<string, { payload: () => any, answer: string }>}
+ */
+const PER_KIND = {
+  interview_turn: { payload: () => payloadOf("ru"), answer: "question" },
+  spec_draft: { payload: () => draftPayloadOf("en"), answer: "spec-draft" },
 };
 
 /** The labels of a test answer, the test's own literals (limits.js DEMO_LABEL). */
@@ -132,8 +151,11 @@ test("WPC-3 one suite over every code read from the registry: its kinds are regi
       );
     }
     for (const kind of p.kinds) {
+      const per = PER_KIND[kind];
+      assert.ok(per, `${code} ${kind}: the suite has a payload for this kind`);
       const stub = apiStub();
-      const outcome = await p.run(job(kind), {
+      stub.set(per.answer);
+      const outcome = await p.run(job(kind, per.payload()), {
         signal: new AbortController().signal,
         config: /** @type {any} */ (c.valid),
         fetch: stub.fetch,
@@ -145,6 +167,11 @@ test("WPC-3 one suite over every code read from the registry: its kinds are regi
         null,
         `${code} ${kind}: the schema accepts the result`,
       );
+      assert.equal(
+        resultFinding(kind, outcome.result, per.payload()),
+        null,
+        `${code} ${kind}: the refs of the payload accept the result`,
+      );
       assert.equal(outcome.demo, p.mode === "fake");
       assert.ok(outcome.spend.length >= 1);
       for (const e of outcome.spend)
@@ -154,11 +181,15 @@ test("WPC-3 one suite over every code read from the registry: its kinds are regi
           `${code} ${kind}: ${JSON.stringify(e)}`,
         );
       assert.equal(checkOutcome(kind, outcome, p.mode), null);
+      assert.equal(
+        checkOutcome(kind, outcome, p.mode, KINDS, per.payload()),
+        null,
+      );
       assert.equal(stub.foreign(), 0);
       const aborted = new AbortController();
       aborted.abort();
       await assert.rejects(
-        p.run(job(kind), {
+        p.run(job(kind, per.payload()), {
           signal: aborted.signal,
           config: /** @type {any} */ (c.valid),
           fetch: stub.fetch,
@@ -253,7 +284,56 @@ test("WPC-5 every result of scripted is marked demo with zero spend, and each of
     },
   );
   assert.deepEqual(bad, { ok: false, category: "invalid_input", spend: [] });
-  const other = await p.run(job("spec_draft"), {
+  // A ТЗ draft (the code design M3IV, 4.9.2): the prepared body of its language, every text labelled, every
+  // source list idea:v<the payload's idea version> and turn:<its first turn>, demo, one zero spend entry.
+  for (const language of OPTIONS.lang) {
+    const payload = {
+      ...draftPayloadOf(language),
+      idea: { version: 3, text: "x" },
+    };
+    payload.transcript = [
+      { turn: 2, question: "q", options: ["a", "b"], answer: "a" },
+      { turn: 5, question: "q", options: ["a", "b"], answer: "b" },
+    ];
+    const d = await p.run(job("spec_draft", payload, 2), {
+      signal: new AbortController().signal,
+      config: { mode: "fake", model: null, apiKey: null },
+      fetch: globalThis.fetch,
+      clock: Date.now,
+    });
+    assert.equal(d.ok, true, language);
+    assert.equal(d.demo, true);
+    assert.deepEqual(d.spend, [
+      {
+        ref: "scripted:2",
+        mode: "fake",
+        model: "scripted",
+        usd: 0,
+        accounted: "reported",
+        tokens: {},
+      },
+    ]);
+    assert.equal(resultFinding("spec_draft", d.result, payload), null);
+    assert.equal(d.result.language, language);
+    /** @type {string[]} */
+    const texts = [];
+    /** @type {string[][]} */
+    const refs = [];
+    const walk = (/** @type {any} */ v, /** @type {string} */ key) => {
+      if (key === "source_refs") refs.push(v);
+      else if (typeof v === "string") {
+        if (!["id", "language", "priority", "storage", "kind"].includes(key))
+          texts.push(v);
+      } else if (Array.isArray(v)) v.forEach((x) => walk(x, key));
+      else if (v !== null && typeof v === "object")
+        for (const [k, x] of Object.entries(v)) walk(x, k);
+    };
+    walk(d.result, "");
+    assert.ok(texts.length >= 10 && refs.length >= 5, language);
+    for (const t of texts) assert.ok(t.startsWith(LABELS[language]), t);
+    for (const r of refs) assert.deepEqual(r, ["idea:v3", "turn:2"]);
+  }
+  const other = await p.run(job("spec_revise"), {
     signal: new AbortController().signal,
     config: { mode: "fake", model: null, apiKey: null },
     fetch: globalThis.fetch,
