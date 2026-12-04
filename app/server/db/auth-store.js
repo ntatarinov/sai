@@ -22,6 +22,13 @@ export function msOf(value) {
   return Number.isFinite(t) ? t : null;
 }
 
+/**
+ * A time column as an ISO text with milliseconds (the one form the services answer).
+ * @param {unknown} value
+ * @returns {string}
+ */
+export const isoOf = (value) => iso(/** @type {number} */ (msOf(value)));
+
 // Sessions (4.9.3).
 
 /**

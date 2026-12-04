@@ -44,6 +44,8 @@ const ANSWERS = {
   done: () => json(200, recorded("api-interview-turn-done.json")),
   refusal: () => json(200, recorded("api-refusal.json")),
   bad: () => json(200, recorded("api-bad-schema.json")),
+  "spec-draft": () => json(200, recorded("api-spec-draft.json")),
+  "spec-draft-bad": () => json(200, recorded("api-spec-draft-bad.json")),
   429: (planted) =>
     json(
       429,

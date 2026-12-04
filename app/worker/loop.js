@@ -1,4 +1,4 @@
-import { KINDS } from "../public/shared/ai/schemas.js";
+import { KINDS, resultFinding } from "../public/shared/ai/schemas.js";
 import {
   APP_CODES,
   backoffMs,
@@ -849,8 +849,10 @@ export function createWorker(deps) {
         settled = await run;
       }
       const done = /** @type {{ outcome: any, error: unknown }} */ (settled);
-      // The loop hands back what the provider answered; the app checks its content (a refusal is a closed exit).
-      // An outcome without its frame (ok, a spend list) is a program error of the provider.
+      // The loop checks a result by its kind's schema, with its payload, before it completes the job (the code
+      // design M3IV, 4.9.1): a result with a finding is never completed but failed as invalid_output after one
+      // closed line with the finding's rule; the app checks the content again (a refusal is a closed exit). An
+      // outcome without its frame (ok, a spend list) is a program error of the provider.
       if (
         done.outcome !== null &&
         (typeof done.outcome !== "object" ||
@@ -897,12 +899,32 @@ export function createWorker(deps) {
           spend,
         });
       const outcome = done.outcome;
-      if (outcome.ok)
+      if (outcome.ok) {
+        const found = resultFinding(
+          job.kind,
+          outcome.result,
+          job.payload,
+          kinds,
+        );
+        if (found !== null) {
+          log.line({
+            level: "warn",
+            event: "result_invalid",
+            job_id: job.id,
+            kind: job.kind,
+            rule: found.rule,
+          });
+          return await handBack("fail", job, lease, {
+            category: "invalid_output",
+            spend,
+          });
+        }
         return await handBack("complete", job, lease, {
           result: outcome.result,
           demo: outcome.demo,
           spend,
         });
+      }
       /** @type {Record<string, unknown> & { spend: SpendEntry[] }} */
       const failBody = { category: outcome.category, spend };
       if (outcome.retryAfterMs !== undefined)
