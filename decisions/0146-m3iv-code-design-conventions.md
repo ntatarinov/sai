@@ -126,3 +126,15 @@ UAT-RUNNER walked every scenario in a real Chrome (all PASS) and listed one fiel
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-08-uat-runner.json`, `docs/uat/M3IV-20261203-01.md`; decisions/0139, 0140; ORCH's autonomy (decisions/0140, «А дальше сам делай»).
+
+## Addition 11 — the words round (step 08b) and its re-reads (steps 03d, 04d), 2026-12-04
+
+- **Correction of Addition 10, the «Look» bullet:** «Хватит» stays available at any time while the interview runs, before the first question too, as REQ-122 says; FRONTEND-DEV's first version hid it until a question was on screen and ORCH had it undone (08b, I2). The quieter style beside the AI error and the new focus ring stay.
+- **The disclosure stays word for word** (REQ-122 fixes it, TX-4 and IVS-1 pin it); «техническое задание (ТЗ)» is spelled out in the analyst line under it and on the project page (08b, I1).
+- **The wait in minutes and seconds** («Аналитик думает… 2 мин 6 с») is taken; REQ-122 still writes «… N с», so REQ-ANALYST makes a wording micro-amendment before the release, together with the REQ-123 description figures of Addition 2 (I4).
+- **Reviewer's Low remarks (04d):** 2 — Enter is blocked on keydown only; a phone keyboard that inserts a break through `beforeinput` still adds a line, the field grows and nothing is hidden: kept, listed for the next page round. 3 — the en buttons say «Start/Continue the interview» with the page title, beyond the letter of Addition 10: taken (one en term for the interview pages; the landing's demo survey is a different thing and keeps its word). 4 — the values map of «Убрать» names: harmless, kept.
+- **CI:** the app check job of snapshot 5c26f4e hit its 15-minute limit in the int suite with no failing test (unit 263/263); the job is re-run before the next gate.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-08b-frontend-dev-words.json` (I1, I2), `step-03d-security-reviewer.json` (PASS), `step-04d-reviewer.json` (finding 1 High, 2-4 Low, the CI note).
