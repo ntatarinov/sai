@@ -3,7 +3,7 @@
 The invariants of accounts and tenancy that a change must keep (REQ-115 criterion 11; the audit
 docs/audits/SAI-ARCHITECTURE-AUDIT.md, chapter 10, stage 2; the code design
 `docs/design/M2AUTH-accounts-tenancy-backup.md`, 4.14; rows 14-19: `docs/design/M2PROJ-invites-projects.md`, 4.10; rows 20-24:
-`docs/design/M2WORK-queue-worker.md`, question О15). Each row names the test file and the test
+`docs/design/M2WORK-queue-worker.md`, question О15; rows 25-26: `docs/design/M3IV-interview-spec.md`, 4.14). Each row names the test file and the test
 that proves it: that pair is the row's check command (the CI jobs of `.github/workflows/app.yml` run the file; the name is the test).
 
 | # | Invariant | Test file | Test name |
@@ -32,3 +32,5 @@ that proves it: that pair is the row's check command (the CI jobs of `.github/wo
 | 22 | The claim never crosses its filter: a fake worker takes only the owner organisation's jobs unless ALLOW_FAKE=1 in a test | app/test/int/jobs.test.js | JOB-4 |
 | 23 | Every worker route answers one and the same 401 to a missing, malformed, unknown or revoked token and to a session cookie, within the per-address limit for a token of the worker form that names no live worker: 60 a minute per client address, past it 429 rate_limited with Retry-After (WA-5 in the same file; decisions/0142 Addition 8) | app/test/int/worker-auth.test.js | WA-1 |
 | 24 | The worker takes its secrets only from files: a secret or any ANTHROPIC_ name in its environment refuses the start | app/test/unit/worker-start-checks.test.js | WSC-1 |
+| 25 | Customer text reaches a model only inside one `<customer_data>` block after the constant prompt of its kind, and no environment name or value enters a stored text or a log line | app/test/int/data-boundary.test.js | DB-1 |
+| 26 | A ТЗ version, an approval and an interview turn are never changed and never deleted outside the purge, for every role | app/test/int/specs.test.js | SPC-8 |

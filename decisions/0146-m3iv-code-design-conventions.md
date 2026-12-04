@@ -50,3 +50,62 @@ The recommendation is taken for every question, as written in the design:
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-01d-code-design-validator.json` (findings 1-4); decisions/0142 (the spend rules), this decision's Addition 2.
+
+## Addition 4 — ORCH's answers to the build of B1-B4 (step 02a), 2026-12-03
+
+- **The eight divergences of 02a** (result.issues of `handoffs/M3IV-20261203-01/step-02a-backend-dev-b1-b4.json`) are taken: canonicalJson refuses a symbol and a big integer and validateSpec answers `{$, type}` for a body without a canonical form; answerFinding names `length`, `empty` and `type`; an assumption's source label uses its id («допущение A1»); resultFinding returns the payload's own finding for an invalid spec_draft payload; checkOutcome takes an optional fifth `payload` parameter; the loop passes the demo flag on as today; the imports that eslint would refuse as unused are dropped (table 10.1's «keeps its tag imports» yields to the lint rule); scripted.js checks only spec_draft results with resultFinding. TEST-DESIGNER pins each of them.
+- **The tests the design listed as red that stay green** (RL-4, JOB-17, WPC-5, WLS-15 after B4) are read again after B6/B7 by the builder of those sub-steps; a red list that differs from the design is reported, not silently changed.
+- **The wording the builder wrote itself** (6 of the 11 error texts ru/en) goes through the text rules and the fresh reader like every other text; the kk drafts (25 render keys, 11 error keys) go to the native-speaker list.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-02a-backend-dev-b1-b4.json`; this decision's Additions 1-3.
+
+## Addition 5 — ORCH's answers to the build of B9 (step 02c), 2026-12-03
+
+- **The page script name:** the released convention the page guards enforce (a page `x.html` has its own script `js/pages/x.js`) wins over the design's name: the comparison page's script is `js/pages/spec-diff.js`, not `js/pages/diff.js`.
+- **The eleven divergences D1-D11 of 02c** (released imports beyond table 10.1, separate title keys, a separate «not found» block, the change-card heading for title/summary and list sections, the approval stamp shown to every reader, helper selectors, a new item with no tap value until picked, every job state except failed read as waiting, an unreadable time read as 0 s, the announce-once method, the trimmed comparison of list lines) are taken; DESIGN-QA and UAT see them on the running pages, and the differences from the sample go to the owner's side-by-side page.
+- **The 26 texts the builder wrote itself** go to the fresh reader; the 60 kk drafts go to the native-speaker list.
+- **I6 (a process slip):** the builder ran a formatter once from the project folder with the system Node before its clone was ready; the files were formatted again with the pinned version and are byte-equal. Nothing else outside its folder changed. The launch rules already forbid it; it is noted for the error journal at the end of the run.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-02c-frontend-dev-b9.json`; this decision's Additions 1-4.
+
+## Addition 6 — ORCH's answers to the build of B5-B7 (step 02b), 2026-12-03
+
+- **Taken as built** (result.issues of `handoffs/M3IV-20261203-01/step-02b-backend-dev-b5-b8.json`): the import differences from table 10.1 (all from the tag or an earlier sub-step; `newestVersion` answers finding 1 of 01f); `draftState` and `DRAFT_REPAIR_MS` exported from specs.js so the 60-second rule lives in one place; a done draft without its version reads `leased` before 60 s; the newest job of an interview breaks a `created_at` tie by the key's numbers; `blocking_confirmed` is true only when a blocking question existed and was confirmed; the stage-move audit actor is `admin` for the platform admin's session, otherwise `user`; with ai_allowed switched off after the start, answer and retry refuse 403 `ai_not_enabled` and roll back; `applyDraft` also checks the job's kind and that its key names the project's interview; `after` travels as a field of the worker route's answer and is removed before the answer is written. TEST-DESIGNER pins each.
+- **The red lists:** IS-2 stays green and PM-1 turns red with PM-2 (one golden file); RL-4, JOB-17, WPC-5 and WLS-15 stay green. The CI snapshot of the whole build is read against these lists.
+- **Finding 2 of 01f** stays a design-text point: the build keeps the released spend rules (an over-cap spend post on a job no longer leased is 422 `invalid_spend`).
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-02b-backend-dev-b5-b8.json`; this decision's Additions 1-5.
+
+## Addition 7 — ORCH's answers to the code review (step 04), 2026-12-03
+
+- **I3 — removing an assumption that other items cite:** the removal also drops `assumption:<id>` from every item that cites it; each such item counts as edited and gets `edit:v<n>` like any changed item (so it never ends without a source). The removal never makes the save impossible. The error mark and focus go only to field controls, never to «Убрать» or «Добавить».
+- **I2 — D11 of Addition 5 is corrected:** an item counts as changed only when one of its controls differs from what it was filled with; an untouched control keeps the stored value byte for byte (no trimming, no line-break change). This replaces D11's «list lines compared trimmed».
+- **I4 — the waiting page reads the interview every 2 s for the first 60 s, then every 5 s, and not at all while the tab is hidden** (it reads once at once when the tab is shown again). The seconds counter and the late line at 120 s do not change. Two waiting tabs stay well under the session's request limit.
+- **One rule in one place** (findings 3-7): the 8 002-byte JSON rule, the source-ref words, the field and option labels, the limits (`TEXT.answer`, the reason limit, `SPEC_LIMITS.counts`, `INTERVIEW.maxQuestions`), the job key forms and `isoOf` each live in one shared export that every user imports; `readDoneJob` is renamed to what it does (`readJob`) or checks the status itself.
+- **The language list** (CI red of PB-5 on the build snapshot, not in the design's red list): `shared/ai/schemas.js` and `shared/spec/schema.js` import `PUBLIC_LANGS`-style language lists from their one place instead of writing `["ru","en"]` again.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-04-reviewer.json` (findings 1-8, issues I1-I4); CI run 47222846286 (unit PB-5).
+- **F1 of the security review (step 03) — a limit on draft retries:** the real model is paid from a small balance (decisions/0145: 5 USD in all), so a ТЗ draft cannot be retried without end. An interview has at most 3 `spec_draft` jobs in all; a fourth «Повторить» answers 409 with a new code `draft_limit` and writes nothing; the page shows a plain sentence (ru, en natural, kk draft) that the ТЗ could not be written and the owner should be asked. The test pins the 3rd allowed and the 4th refused.
+
+## Addition 8 — the fix round (step 05a), 2026-12-04
+
+- **The draft retry limit reads exactly:** an interview has at most 3 `spec_draft` jobs in all — the first draft and two retries; the press of «Повторить» that would make a fourth job answers 409 `draft_limit` and writes nothing (this states Addition 7's last bullet precisely).
+- **The design text yields to the fixed code** where the fix round changed names or rules: the 8 002-byte rule is `JSON_TEXT_BYTES` with `jsonTextFits` (was `ANSWER_JSON_BYTES`); the waiting page's pause is `pollDelay` (2 s for 60 s, then 5 s, none while hidden) besides `POLL_MS`; `readDoneJob` reads only a done job; the form read rules live in the new shared module `shared/spec/edit.js`, and `render.js` exports the source words and the label maps; the language list of the shared schemas is `OPTIONS.lang` of `shared/project/quick-facts.js` (PB-5 lets only the build script and the server name `PUBLIC_LANGS`). D11 of Addition 5 is replaced by Addition 7 I2. In the second round: `isoOf` has one home in `server/db/auth-store.js`; `render.js` exports `MAIN_FIELDS`; `routes/specs.js` takes `REASON_MAX` from `shared/spec/edit.js`. DOC-UPDATER records these in the design's file table at step 10.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-05a-code-fixer.json` (issues I1-I5).
+
+## Addition 9 — the re-reviews (steps 03b, 04b), 2026-12-04
+
+Both PASS. A short fix (step 05b) takes the small points before the tests: the edit's own ref `edit:v<n>` is computed in one place (reviewer L1); a title that holds a line break keeps it when the person edits it — the title control is a textarea of one row that keeps LF, CR and tab, like the stored title allows (decisions/0143 H2; reviewer I3); `applyDraft` checks the key with `draftOfKey` like its neighbours (security F1 Info). The exports no other module imports (reviewer L2) stay when TEST-DESIGNER pins them, else they lose the export keyword. The money fence per interview (about 1.5 USD of questions plus 3 × 1 USD of drafts) stands; the project and day caps come with ARCHITECTURE §15 (security I1).
+- **Step 05b, taken:** the fix covers every short field that may hold a line break (the ТЗ title, role name, feature title, screen title, data entity), since one place builds them all; in these one-row fields Enter makes a line break and only «Сохранить новую версию» sends the form — UAT sees it, and the look of the one-row field is checked in a real Chrome at acceptance.
+- **Steps 03c, 04c:** both PASS. Their one note (a short field whose stored text holds a line break shows only its first line in the edit form; the text is kept) is a look question for the real-Chrome check at acceptance: titles and names with a line break are rare, and the stored text is never lost. If acceptance finds it confusing, the field grows to the number of its lines.

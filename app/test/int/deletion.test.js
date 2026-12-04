@@ -32,6 +32,82 @@ const KEPT = /** @type {const} */ ([
   "user_consents",
 ]);
 
+/** The tables of 0005 and the jobs, whose rows of a purged organisation go (guard row G17 of the code design M3IV). */
+const M3_TABLES = /** @type {const} */ ([
+  "interviews",
+  "interview_turns",
+  "spec_versions",
+  "approvals",
+  "jobs",
+]);
+
+/**
+ * An ended interview with a question job, a question and an answer turn, version 1 of the AI, version 2 of a user
+ * and the approval of version 2, planted by SQL in a project (the code design M3IV, 4.2).
+ * @param {import("../fixtures/auth.js").AuthHarness} h
+ * @param {string} orgId
+ * @param {string} projectId
+ * @param {string} userId
+ */
+async function plantInterviewSpec(h, orgId, projectId, userId) {
+  const at = new Date(h.now()).toISOString();
+  const job = (
+    await h.sql(
+      "insert into jobs (org_id, project_id, kind, payload, status, priority, run_after, attempts, max_attempts, cap_usd, idempotency_key, created_at, finished_at, result) values ($1, $2, 'interview_turn', '{}'::jsonb, 'done', 100, $3::timestamptz, 1, 3, 1.5, $4, $3::timestamptz, $3::timestamptz, '{}'::jsonb) returning id",
+      [orgId, projectId, at, `plant:${projectId}`],
+    )
+  )[0].id;
+  const iv = (
+    await h.sql(
+      "insert into interviews (org_id, project_id, status, question_count, end_reason, created_by, created_at, finished_at) values ($1, $2, 'done', 1, 'user', $3, $4::timestamptz, $4::timestamptz) returning id",
+      [orgId, projectId, userId, at],
+    )
+  )[0].id;
+  await h.sql(
+    'insert into interview_turns (id, org_id, interview_id, seq, kind, body, job_id, demo, created_by, created_at) values (gen_random_uuid(), $1, $2, 1, \'question\', \'{"text": "q", "options": ["a", "b"]}\'::jsonb, $3, true, null, $4::timestamptz), (gen_random_uuid(), $1, $2, 2, \'answer\', \'{"kind": "dont_know"}\'::jsonb, null, false, $5, $4::timestamptz)',
+    [orgId, iv, job, at, userId],
+  );
+  const sha1 = crypto
+    .createHash("sha256")
+    .update(`${projectId}:1`)
+    .digest("hex");
+  const sha2 = crypto
+    .createHash("sha256")
+    .update(`${projectId}:2`)
+    .digest("hex");
+  await h.sql(
+    "insert into spec_versions (id, org_id, project_id, version, parent_version, author_kind, body, sha256, demo, reason, interview_id, job_id, created_by, created_at) values (gen_random_uuid(), $1, $2, 1, null, 'ai', '{\"v\": 1}'::jsonb, $3, true, null, $4, $5, null, $7::timestamptz), (gen_random_uuid(), $1, $2, 2, 1, 'user', '{\"v\": 2}'::jsonb, $6, false, 'why', null, null, $8, $7::timestamptz)",
+    [orgId, projectId, sha1, iv, job, sha2, at, userId],
+  );
+  await h.sql(
+    "insert into approvals (id, org_id, project_id, spec_version, spec_sha256, blocking_confirmed, approved_by, approved_at) values (gen_random_uuid(), $1, $2, 2, $3, false, $4, $5::timestamptz)",
+    [orgId, projectId, sha2, userId, at],
+  );
+}
+
+/**
+ * The row counts and the sha256 of the rows of one organisation in each table of M3_TABLES.
+ * @param {import("../fixtures/auth.js").AuthHarness} h
+ * @param {string} orgId
+ */
+async function m3RowsOf(h, orgId) {
+  /** @type {Record<string, [number, string]>} */
+  const out = {};
+  for (const table of M3_TABLES) {
+    const rows = (
+      await h.sql(
+        `select row_to_json(x)::text as j from ${table} x where org_id = $1`,
+        [orgId],
+      )
+    ).map((/** @type {any} */ r) => /** @type {string} */ (r.j));
+    out[table] = [
+      rows.length,
+      crypto.createHash("sha256").update(rows.sort().join("\n")).digest("hex"),
+    ];
+  }
+  return out;
+}
+
 /** @param {import("node:test").TestContext} t */
 async function world(t) {
   const h = await authHarness(t);
@@ -591,7 +667,7 @@ test("DEL-6 a delete without a token, of the platform admin (even by himself), b
   assert.equal(await unspent(), 1);
 });
 
-test("DEL-7 deleting the only member of a customer organisation removes that organisation's projects and idea versions and keeps their audit rows; deleting one of two members keeps them; the owner organisation is never purged", async (t) => {
+test("DEL-7 deleting the only member of a customer organisation removes that organisation's projects and idea versions, its interviews, turns, jobs, ТЗ versions (an approved one too) and approvals, and keeps their audit rows; deleting one of two members keeps them; every row of another organisation and of the owner organisation stays; the owner organisation is never purged", async (t) => {
   const { h, A, admin } = await world(t);
   const lone = await joinAsClient(h, admin, {
     email: "lone@example.test",
@@ -622,6 +698,17 @@ test("DEL-7 deleting the only member of a customer organisation removes that org
     createdBy: admin.id,
     title: "Owner project",
   });
+  // An interview, its turns and jobs, two ТЗ versions and the approval of the second, in the lone organisation and in
+  // the two that stay (REQ-122 criterion 15, REQ-123 criterion 14).
+  await plantInterviewSpec(h, lone.orgId, p1.id, lone.id);
+  await plantInterviewSpec(h, A.member.orgId, keep.id, A.member.id);
+  await plantInterviewSpec(h, ownerOrg, ownersOwn.id, admin.id);
+  const keptRows = {
+    member: await m3RowsOf(h, A.member.orgId),
+    owner: await m3RowsOf(h, ownerOrg),
+  };
+  for (const table of M3_TABLES)
+    assert.ok((await m3RowsOf(h, lone.orgId))[table][0] >= 1, table);
   // A pair: delete one member of an organisation that keeps another: the projects stay.
   const pair = await joinAsClient(h, admin, {
     email: "pair@example.test",
@@ -688,6 +775,16 @@ test("DEL-7 deleting the only member of a customer organisation removes that org
   const d2 = await del(lone.id);
   assert.equal(d2.status, 200, d2.text);
   assert.deepEqual(await projectsOf(lone.orgId), { p: 0, v: 0 });
+  for (const [table, [n]] of Object.entries(await m3RowsOf(h, lone.orgId)))
+    assert.equal(n, 0, `${table} of the purged organisation`);
+  assert.deepEqual(
+    {
+      member: await m3RowsOf(h, A.member.orgId),
+      owner: await m3RowsOf(h, ownerOrg),
+    },
+    keptRows,
+    "the rows of the other organisations",
+  );
   assert.equal(
     Number(
       (
@@ -745,11 +842,12 @@ test("DEL-7 deleting the only member of a customer organisation removes that org
     name: "Extra",
     ip: "203.0.113.77",
   });
-  await addProject(h, {
+  const extraProject = await addProject(h, {
     orgId: extra.orgId,
     createdBy: extra.id,
     versions: [{ text: "a" }, { text: "b", reason: "c" }],
   });
+  await plantInterviewSpec(h, extra.orgId, extraProject.id, extra.id);
   await h.sql("delete from org_members where user_id = $1", [extra.id]);
   const res = await withPlatform(
     { transaction: h.raw.transaction.bind(h.raw) },
@@ -757,11 +855,15 @@ test("DEL-7 deleting the only member of a customer organisation removes that org
   );
   assert.deepEqual(res, { versions: 2, projects: 1 });
   assert.deepEqual(await projectsOf(extra.orgId), { p: 0, v: 0 });
+  for (const [table, [n]] of Object.entries(await m3RowsOf(h, extra.orgId)))
+    assert.equal(n, 0, `${table} after the helper`);
 });
 
-test("DEL-8 `delete from idea_versions` and `purge_org` stand in app/server only in the project store", async () => {
+test("DEL-8 `delete from idea_versions`, a `delete from` of interviews, interview_turns, spec_versions or approvals, and `purge_org` stand in app/server only in the project store", async () => {
   /** @type {string[]} */
   const deletes = [];
+  /** @type {string[]} */
+  const m3 = [];
   /** @type {string[]} */
   const settings = [];
   const walk = (/** @type {string} */ dir) => {
@@ -772,12 +874,19 @@ test("DEL-8 `delete from idea_versions` and `purge_org` stand in app/server only
         const rel = path.relative(APP, p).split(path.sep).join("/");
         const text = fs.readFileSync(p, "utf8");
         if (/delete\s+from\s+idea_versions/i.test(text)) deletes.push(rel);
+        if (
+          /delete\s+from\s+(interviews|interview_turns|spec_versions|approvals)\b/i.test(
+            text,
+          )
+        )
+          m3.push(rel);
         if (/purge_org/.test(text)) settings.push(rel);
       }
     }
   };
   walk(path.join(APP, "server"));
   assert.deepEqual(deletes, ["server/db/project-store.js"]);
+  assert.deepEqual(m3, ["server/db/project-store.js"]);
   assert.deepEqual(settings, ["server/db/project-store.js"]);
   // Self-check of the scan: the expression finds a planted line in any case and spacing, and not another table.
   const holds = (/** @type {string} */ text) =>

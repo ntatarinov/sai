@@ -121,3 +121,27 @@ do $$ begin
     grant select, insert on public.spend_ledger to sai_app;
   end if;
 end $$;
+
+do $$ begin
+  if to_regclass('public.interviews') is not null then
+    grant select, insert, update, delete on public.interviews to sai_app;
+  end if;
+end $$;
+
+do $$ begin
+  if to_regclass('public.interview_turns') is not null then
+    grant select, insert, delete on public.interview_turns to sai_app;
+  end if;
+end $$;
+
+do $$ begin
+  if to_regclass('public.spec_versions') is not null then
+    grant select, insert, delete on public.spec_versions to sai_app;
+  end if;
+end $$;
+
+do $$ begin
+  if to_regclass('public.approvals') is not null then
+    grant select, insert, delete on public.approvals to sai_app;
+  end if;
+end $$;

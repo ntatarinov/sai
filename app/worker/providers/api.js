@@ -10,8 +10,8 @@ import Anthropic, {
 import { MODELS, PRICES_PER_MTOK } from "../../public/shared/ai/limits.js";
 import {
   apiSchema,
+  resultFinding,
   validatePayload,
-  validateResult,
 } from "../../public/shared/ai/schemas.js";
 import { WorkerError } from "../errors.js";
 import { createLog } from "../log.js";
@@ -20,10 +20,12 @@ import { customerBlock } from "../text/customer-data.js";
 // The provider `api` of mode api (REQ-119 criterion 5; the code design M2WORK, 4.10.6; F13, F14): one Messages API
 // request per job through @anthropic-ai/sdk, with the structured answer of the kind's JSON Schema. The constant
 // system prompt of the kind comes first; the customer's text stands only inside <customer_data>. The answer's
-// stop_reason is read before its content; spend = usage × the price table. The client gets its own logger and a
-// fixed level, so the SDK never prints a request or an answer (the start refuses every ANTHROPIC_* name, so
-// ANTHROPIC_LOG never reaches the SDK's default logger either). Nothing of an error's message is kept. No retry
-// here: the app requeues a retryable category. The address is the constant one; no other is ever called.
+// stop_reason is read before its content, and the answer is checked by resultFinding with the job's payload (for
+// spec_draft: the ТЗ body against the refs of its payload; the code design M3IV, 4.9.2); spend = usage × the price
+// table. The client gets its own logger and a fixed level, so the SDK never prints a request or an answer (the start
+// refuses every ANTHROPIC_* name, so ANTHROPIC_LOG never reaches the SDK's default logger either). Nothing of an
+// error's message is kept. No retry here: the app requeues a retryable category. The address is the constant one; no
+// other is ever called.
 
 /** @typedef {import("./contract.js").Provider} Provider */
 /** @typedef {import("./contract.js").RunOutcome} RunOutcome */
@@ -64,6 +66,7 @@ export const SDK_LOGGER = Object.freeze({
 /** The constant system prompt file of each kind the provider serves. */
 const PROMPTS = Object.freeze({
   interview_turn: new URL("../prompts/interview-turn.md", import.meta.url),
+  spec_draft: new URL("../prompts/spec-draft.md", import.meta.url),
 });
 
 /** The language line of each language of a payload. */
@@ -145,14 +148,15 @@ function spendOf(answer, model) {
 /**
  * The outcome of a model answer: an answer without a message id (not a text, or empty) is invalid_output with no
  * spend entry (decisions/0142 Addition 7: never a ref `msg:` alone); then stop_reason, then the one text block as
- * JSON, checked by the kind's schema.
+ * JSON, checked by resultFinding with the job's payload.
  * @param {any} answer
  * @param {string} kind
+ * @param {unknown} payload
  * @param {string} model
  * @param {import("../../public/shared/ai/schemas.js").KindRegistry | undefined} kinds
  * @returns {RunOutcome}
  */
-function outcomeOf(answer, kind, model, kinds) {
+function outcomeOf(answer, kind, payload, model, kinds) {
   if (typeof answer?.id !== "string" || answer.id === "")
     return { ok: false, category: "invalid_output", spend: [] };
   const spend = spendOf(answer, model);
@@ -175,7 +179,7 @@ function outcomeOf(answer, kind, model, kinds) {
   } catch {
     return { ok: false, category: "invalid_output", spend };
   }
-  if (validateResult(kind, result, kinds) !== null)
+  if (resultFinding(kind, result, payload, kinds) !== null)
     return { ok: false, category: "invalid_output", spend };
   return { ok: true, result, demo: false, spend };
 }
@@ -216,7 +220,7 @@ function failureOf(err) {
 export const apiProvider = Object.freeze({
   code: "api",
   mode: "api",
-  kinds: Object.freeze(["interview_turn"]),
+  kinds: Object.freeze(["interview_turn", "spec_draft"]),
   capabilities: Object.freeze({
     structuredOutput: true,
     tools: false,
@@ -262,12 +266,17 @@ export const apiProvider = Object.freeze({
       logger: SDK_LOGGER,
       logLevel: "warn",
     });
-    const content = `${line}\n${customerBlock({
-      idea: p.idea,
-      quick_facts: p.quick_facts,
-      transcript: p.transcript,
-      question_count: p.question_count,
-    })}`;
+    // The customer's data of the kind, only inside the block; a ТЗ draft has no question count.
+    const data =
+      job.kind === "spec_draft"
+        ? { idea: p.idea, quick_facts: p.quick_facts, transcript: p.transcript }
+        : {
+            idea: p.idea,
+            quick_facts: p.quick_facts,
+            transcript: p.transcript,
+            question_count: p.question_count,
+          };
+    const content = `${line}\n${customerBlock(data)}`;
     let answer;
     try {
       answer = await client.messages.create(
@@ -286,6 +295,6 @@ export const apiProvider = Object.freeze({
     } catch (err) {
       return failureOf(err);
     }
-    return outcomeOf(answer, job.kind, model, kinds);
+    return outcomeOf(answer, job.kind, job.payload, model, kinds);
   },
 });
