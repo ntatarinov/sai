@@ -1,0 +1,159 @@
+{
+  "handoff_id": "step04-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "04",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M3IV-20261203-01/step-04-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the code: git diff base/M3IV-20261203-01..df6da49 -- app (50 files; commits 72b16dd B1-B4, 72334c6 B9, df6da49 B5-B7)",
+      "docs/design/M3IV-interview-spec.md (as gated, sha256 83803a91…) and docs/design/M3IV-ui.md",
+      "decisions/0146 with Additions 1-6 (the divergences already taken), decisions/0143, 0142",
+      "handoffs/M3IV-20261203-01/step-02a-*.json, step-02b-*.json, step-02c-*.json (what was built and proved; probes in <scratch>/../m3iv-02a/probes, ../m3iv-02b/probes, ../m3iv-02c/probe)",
+      "docs/requirements.yaml REQ-122, REQ-123; .claude/agents/reviewer.md; WF-02 step 4"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-04-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "SECURITY-REVIEWER tries to break the same code in step 03; ORCH reads a CI snapshot of df6da49 against the expected red lists"
+    ],
+    "orch_check": {
+      "at": "2026-12-03T23:12:53Z",
+      "by": "ORCH",
+      "verdict": "FAIL",
+      "checked": "ORCH checked: spec.js lines 200-212 and 950-962 read form values trimmed/split and compare to the untrimmed stored value, confirming finding 1; findings 3-7 duplication; I2-I4 answered in decisions/0146 Addition 7; fix round goes to CODE-FIXER with the security findings"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 4, REVIEWER of the interview and ТЗ build at df6da49. Read every changed line against the design, the look description and the criteria of REQ-122 and REQ-123: crutches, dead or duplicated code (one rule in one place: the 60 s repair rule, the byte rules, the uuid form), divergences not recorded in decisions/0146, error paths that leave state changed (every refusal rolls back), misleading names or comments, page states the look describes but the code lacks (loading, empty, error, late, done, failed draft with «Повторить», viewer), texts that are not plain ru for a non-programmer, tests the design names that the code makes impossible to write, files outside the design list. Repeat on a fresh clone: prettier, eslint, tsc, check-public; read the developers' main probes critically and re-run two of them yourself. Never call a real model; never run the repository test scripts. Numbered findings with severity, file:line and fix. PASS or FAIL. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-03T22:58:46Z",
+  "started_at": "2026-12-03T22:58:48Z",
+  "completed_at": "2026-12-03T23:12:53Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "WF-02 step 4, REVIEWER of the interview and ТЗ build at df6da49 (base/M3IV-20261203-01 = afa2fbb; 50 files under app/, every one in the file list of design section 3, the comparison page script js/pages/spec-diff.js by decisions/0146 Addition 5). Every changed line was read against docs/design/M3IV-interview-spec.md (sha256 83803a91…, unchanged by the build commits), docs/design/M3IV-ui.md, REQ-122/REQ-123 and decisions/0146 Additions 1-6. (1) Cause and errors: every refusal of the eleven tenant routes and of the worker effects is thrown before the first write, so the request transaction rolls back; T2/T3 of the draft is the split design C2 records, T3 is idempotent (re-run 02b probe: T3 failure 503, replay applies v1 once); nothing is swallowed and no check is silenced. (2) Agreement with the record: the server, the worker, the migration and the shared modules follow design 4.1-4.9 and the divergences taken in Additions 4 and 6 (import differences, draftState/DRAFT_REPAIR_MS in one place, the 60 s rule nowhere else, the uuid form only in db/tx.js with job-effects.js deriving its key patterns from it, the lock order project -> interview -> job in complete/fail/spend (S0), «Хватит», the retries, T3 and the purge). The page divergences D1-D12 of 02c are taken (Addition 5), but D11 as recorded («a list after trimming its lines») does not describe the code, which compares the trimmed read-back with the untrimmed stored value (finding 1). (3) More than ordered: no extra layer, setting or file; the file list equals the design's. (4) The bar: the erosion search over the added lines finds nothing; no test is touched except the rehearsal seed the design assigns to B2; prettier, eslint, tsc and check-public pass on a fresh clone. (5) How it is written: the server and worker code is in the style of the neighbouring M2 code. The blocking findings are in the ТЗ edit form of spec.js (two High: an untouched item is rewritten and marked «из вашей правки» when its text holds a line break, a carriage return or an edge space; removing an assumption that an item cites makes the edit unsavable and puts the error mark and focus on «Убрать» of an untouched item) and two Medium duplications the task names explicitly (the 8 002-byte rule in three places; the source-ref label rule and the label maps in three files). Verdict FAIL. For TEST-DESIGNER after the fix: an edit that changes one field keeps every other item byte-equal (list entry with a line break and a leading space, a title or summary with CRLF), no edit source on untouched items; removing a cited assumption either drops its refs or is refused by a plain message, and the error never targets «Убрать»; the D1-D12 and Addition 6 pins (draft reads leased before 60 s, the key tie-break of newestJobOfInterview, blocking_confirmed only when a question blocks, after only for a done job), IVP-5 on Postgres 17, SPC-11 by the direct call of complete.",
+    "findings": [
+      {
+        "id": "F1",
+        "where": "app/public/js/pages/spec.js:206-210 (linesOf), 674-682 (prefill), 894-907 (valueOf), 921-928 (title, summary), 952-962 (the change test)",
+        "severity": "High",
+        "blocking": true,
+        "what": "The edit form reads every field back through its control and treats the read-back as the new value: an input type=text drops line breaks (HTML value sanitisation), a textarea turns CR and CRLF into LF, and a list field is split at every line break with each entry trimmed. The validator accepts line feeds, carriage returns and edge spaces in texts (design 4.5.3, H2), so a version whose text holds them is read back different from what is stored although the person did not touch it. Then (a) the untouched item counts as changed (line 959 compares JSON of the stored, untrimmed value with the trimmed read-back; D11 of decisions/0146 Addition 5 says the comparison trims, the code does not) and gets edit:v<n> - a source that says «из вашей правки» for an item nobody edited, replacing its last real source when it has four; (b) its texts change silently in the new version and the comparison page shows changes the person did not make; (c) a list entry with a line break becomes two entries, so an item at its per-item maximum (acceptance 5, elements 8, fields 12, options 4) goes over it and the save is refused with a mark on an item the person did not touch. Probe <scratch>/m3iv-04/probe/form-fidelity.mjs (linesOf and the change test copied verbatim, the real validator): {\"validatorAcceptsBody\":null,\"acceptanceAsStored\":[\" leading space\",\"two\\nlines\"],\"acceptanceReadBackUntouched\":[\"leading space\",\"two\",\"lines\"],\"untouchedItemCountsAsChanged\":true}.",
+        "fix": "Keep the stored value of every field whose control still holds the text it was prefilled with: remember the prefill per control (for example a Map control -> {prefill, stored}) and in valueOf/readForm return the stored value (the stored array for a list) when the control's value equals its prefill; an item counts as changed only when one of its controls differs from its prefill. Correct the D11 wording through ORCH. TEST-DESIGNER pins it (an item with a list entry holding a line break and a leading space, a summary with CRLF: an edit of another item leaves them byte-equal and without edit:v<n>)."
+      },
+      {
+        "id": "F2",
+        "where": "app/public/js/pages/spec.js:748-752 («Убрать»), 695-704 (nextId never gives a used id again), 963-972 (the refs of an item are kept read-only), 987-1022 (markField's target); app/public/shared/spec/schema.js rule 7",
+        "severity": "High",
+        "blocking": true,
+        "what": "An AI draft cites assumptions as sources (assumption:A<n>; the prompt asks for it). «Убрать» on such an assumption leaves the refs of the citing items as they are (the form shows sources read-only and readForm keeps them), so the page's own check refuses the body: probe <scratch>/m3iv-04/probe/assumption-removed.mjs -> {\"before\":null,\"afterRemovingA1\":{\"path\":\"$.goals[0].source_refs[1]\",\"rule\":\"ref\"}}. The person cannot repair it in the form: sources are not editable and «Добавить» never gives the removed id back (nextId reads usedIds). markField picks the nearest data-path, the item fieldset $.goals[0], and focuses querySelector(\"input, textarea, button\"), which is the item's «Убрать» button (div.spec-item-h stands before the fields): the error mark and the focus land on «Убрать» of a goal the person did not touch, and Enter there removes it. The only way out is to reload the page and lose the edit (the form has no «Отмена», decisions/0146 Addition 1 I5).",
+        "fix": "In readForm, when an assumption id is no longer in the form, drop assumption:<id> from the refs of every other item and count those items as changed (they get edit:v<n>, so each keeps at least one source); in markField target only a field control (.spec-fld input, .spec-fld textarea, .spec-fld .opts button), never «Убрать» or «Добавить», and fall back to #err. If ORCH prefers to refuse the removal of a cited assumption with a plain message, that is a choice to record in decisions/0146 (issue I3)."
+      },
+      {
+        "id": "F3",
+        "where": "app/public/shared/interview/answer.js:14, 26, 60; app/server/services/specs.js:83, 88, 351-354; app/public/js/pages/spec.js:29, 1040-1045",
+        "severity": "Medium",
+        "blocking": true,
+        "what": "One rule written three times: «the UTF-8 length of JSON.stringify(text), quotes included, at most 8 002 bytes» (C9 for the edit reason, C17 for an own answer - the design calls it the same byte bound). Three literals 8002 and three encoders: ANSWER_JSON_BYTES in answer.js, REASON_JSON_BYTES in the server's specs.js and another REASON_JSON_BYTES in the page spec.js. A change of the bound (the payload margin of 4.7.4 depends on it) must be made in three places, and the page and the server can drift apart.",
+        "fix": "One shared export, for example JSON_TEXT_BYTES = 8002 and jsonTextFits(text) in app/public/shared/text-rules.js (or interview/answer.js), used by answerFinding, planEdit and the page's reason check."
+      },
+      {
+        "id": "F4",
+        "where": "app/public/shared/spec/render.js:28-33, 66-74; app/public/js/pages/spec.js:143-187, 280-293; app/public/js/pages/spec-diff.js:32-71, 129-141",
+        "severity": "Medium",
+        "blocking": true,
+        "what": "How a source ref becomes words («из ответа на вопрос 3»: which kinds lose their «v», the assumption keeps its id) is coded three times (render.js sourceLabel, spec.js sourceLabel, spec-diff.js words), each with its own SOURCE_KEYS map; FIELD_LABELS (18 and 19 keys) and the enum label maps (ENUMS / ENUM_LABELS) twice. The render is what REQ-123 c3 and the sha pin, and the two pages must show the same words: a change of a ref form or of one label key has to be made in three places.",
+        "fix": "Export sourceLabel(ref, language) and SOURCE_KEYS from shared/spec/render.js and use it on both pages (spec.js wraps the assumption label in its link); put FIELD_LABELS and the enum label keys in one shared module (for example shared/spec/labels.js) imported by spec.js and spec-diff.js."
+      },
+      {
+        "id": "F5",
+        "where": "app/public/shared/interview/answer.js:17; app/public/js/pages/interview.js:29; app/public/js/pages/spec.js:26, 128-137; app/server/routes/interview.js:73",
+        "severity": "Low",
+        "blocking": false,
+        "what": "Limits copied as literals although their one source is imported nearby: ANSWER_MAX and OWN_MAX = 2000 (TEXT.answer of shared/ai/limits.js), REASON_MAX = 2000 (the route's reason rule), MAX_ITEMS (SPEC_LIMITS.counts of shared/spec/schema.js, which spec.js already imports from), the answer body's question max 15 (INTERVIEW.maxQuestions).",
+        "fix": "Import TEXT.answer, SPEC_LIMITS.counts[section][1] and INTERVIEW.maxQuestions instead of the literals."
+      },
+      {
+        "id": "F6",
+        "where": "app/server/services/interview.js:269 and app/server/services/specs.js:109-112; app/server/services/interview.js:64-72, 515-516 and app/server/services/job-effects.js:30-37",
+        "severity": "Low",
+        "blocking": false,
+        "what": "The first draft key draft:<project>:<interview> is built inline in endInterview although specs.js has draftPrefix for it; the turn key is built in interview.js, parsed by a regular expression in job-effects.js and again by split(\":\") in runRetry. Correct today, but a key form lives in more than one place.",
+        "fix": "Export draftPrefix (or one small key module with the builders and the parsers) and use it in endInterview and runRetry."
+      },
+      {
+        "id": "F7",
+        "where": "app/server/services/interview.js:79, app/server/services/specs.js:106 (third copy at services/projects.js:61); app/server/db/job-store.js readDoneJob",
+        "severity": "Low",
+        "blocking": false,
+        "what": "isoOf is defined again in two new files; readDoneJob reads a job of any status (applyDraft then checks status = done), so its name says more than it does (the name is the design's).",
+        "fix": "One exported isoOf (for example beside iso/msOf in db/auth-store.js); a name such as readJobForDraft or a comment line that it reads any status."
+      },
+      {
+        "id": "F8",
+        "where": "app/public/js/pages/interview.js:379-434 with app/public/shared/interview/waiting.js:8 and app/server/http/rate-limit.js LIMITS.user",
+        "severity": "Low",
+        "blocking": false,
+        "what": "A waiting interview page reads I1 every 2 s with no back-off, also after the late line: one tab uses 300 of the session's 600 requests per 10 minutes, so two tabs left waiting on a slow real draft reach 429 together. The page honours Retry-After, so nothing breaks; POLL_MS is the design's value.",
+        "fix": "Optional, a design choice for ORCH: after LATE_AFTER_S read every 10 s."
+      }
+    ],
+    "self_check": [
+      "date -u at the start (handoff started_at) -> 2026-12-03T22:58:48Z; date -u at the hand-over -> 2026-12-03T23:11:39Z",
+      "git clone -c core.autocrlf=false -c core.longpaths=true <the local repository> <scratch>/m3iv-04/clone; git checkout df6da49 (in the clone only); git rev-parse base/M3IV-20261203-01 df6da49 -> afa2fbb…, df6da49…",
+      "git log --oneline base/M3IV-20261203-01..df6da49 -> df6da49 B5-B7, 72334c6 B9, 72b16dd B1-B4, fac4716, f5b54fc; git diff --stat base..df6da49 -- app -> 50 files changed, 7485 insertions(+), 276 deletions(-); every file is in design section 3 (diff.js -> spec-diff.js by decisions/0146 Addition 5); git diff --stat base..df6da49 over tools .github app/public/office app/public/shared/project/stages.js app/worker/prompts/interview-turn.md app/worker/fixtures/ai/scripted-interview-turn.json app/Dockerfile.worker app/compose.yaml -> empty",
+      "sha256sum docs/design/M3IV-interview-spec.md -> 83803a91d62ee3e19c19e38e5e8bfd2fc4141bff0882e7f3c05d6178d3b27aec (as gated); git diff --stat fac4716..df6da49 outside app/ -> only the rehearsal seed, decisions/0146 and the three step-02 handoffs",
+      "Fresh clone, Node v22.23.4 first on PATH, cd app && npm ci -> added 110 packages; npx prettier --check . -> All matched files use Prettier code style! (exit 0); npx eslint . --max-warnings 0 -> exit 0; npx tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> check-public: app/public is clean (exit 0)",
+      "Erosion search over the added lines of app/: git diff base..df6da49 -- app | grep '^+' | grep -nEi '\\.skip\\(|\\.only\\(|todo|fixme|eslint-disable|ts-ignore|ts-nocheck|\\|\\| true|for now|hack' -> no line (exit 1); over the whole changed files only two older en texts of texts.js («For now Sai invites only your own accounts», «For now you can only invite your own account»), not of this work",
+      "grep -rnI 'Claude Code' app/public app/server app/worker -> no line (exit 1)",
+      "grep -n 'data-boundary.test.js' docs/security-invariants.md -> no line (exit 1); grep -n 'specs.test.js' docs/security-invariants.md -> no line (exit 1): rows 25 and 26 are TEST-DESIGNER's at step 5 (design 4.14), issue I1",
+      "git diff --name-only base..df6da49 -- app/test -> app/test/fixtures/rehearsal/0005_interview_spec.sql only (design B2, 4.4)",
+      "Every element id the page scripts look up exists in their pages (script over byId/getElementById of interview.js, spec.js, spec-diff.js, project.js against the html) -> only spec-reason, spec-reason-count, spec-save not in spec.html, and spec.js creates them in buildForm",
+      "Texts probe <scratch>/m3iv-04/probe/texts-check.mjs (base texts.js against df6da49) -> {\"added\":96,\"changed\":[],\"latinInRu\":[],\"missingLang\":[],\"tyForm\":[]}",
+      "Seed probe <scratch>/m3iv-04/probe/seed-sha.mjs -> stored 674fa529…482c = computed specSha256 of the seed body, validateSpec null",
+      "Re-run 1 (the main server probe of 02b): <scratch>/../m3iv-02b/probes/full.mjs, harness.mjs, pre.mjs copied to <scratch>/m3iv-04/probes-02b; node --import ./pre.mjs full.mjs <clone>/app pglite (in-process createApp, no port, no real model) -> exit 0, {\"summary\":{\"pass\":134,\"fail\":0}}, stderr empty, counts interviews 9, turns 49, versions 11, approvals 1, jobs 43, spend 44, audit 48 - equal to the 134 of 134 the builder reported. Read critically: it covers the whole server path (start, answers and refusals, the byte edges 8 002/8 003/8 007, done, T3 failure and replay, «Хватит», 15 questions, the 60 s repair, the draft and the interview spend caps, edit/diff/approve and refusals, foreign tenant on all 11 routes, RLS, the audit chain); it does not touch the pages, so F1 and F2 are outside it",
+      "Re-run 2 (the shared-module probe of 02a): <scratch>/../m3iv-02a/probes/b1.mjs copied to <scratch>/m3iv-04/probes-02a; node b1.mjs <clone>/app -> exit 0; compared field by field with the builder's b1-out.json: equal except $.registry.kinds[1] (null at B1, \"spec_draft\" now - registered at B4, expected) and msPerValidate25 (0.22 vs 0.19 ms); the design figures hold: render base ru 15 351 / en 16 800, filled 40 000 accepted, 40 001 refused render, picks ru could/browser/true and en should/browser/true, LF/CR/TAB accepted at 56 000 bytes, <, \\ and * refused render",
+      "Own probes: form-fidelity.mjs (F1) and assumption-removed.mjs (F2), outputs quoted in the findings",
+      "Not run, by the rules of this PC: npm run check, cd app && npm run …, node --test, the tools tests, e2e, a browser, Postgres 17 (the 02b lock probe lock.mjs was read, not re-run); no CI record read by me (ORCH reads the snapshot of df6da49)",
+      "cd tools && npm run -s traces -> on the clone: файлов проверено 3461, следов 0, пропущено 95, exit 0; in the project after this result was written: файлов проверено 3463, следов 0, пропущено 95, exit 0. npm run -s handoffs-check -> on the clone: файлов проверено 1829, нарушений 0, исключений использовано 110 из 110, exit 0; in the project after this result was written: файлов проверено 1831, нарушений 0, исключений использовано 110 из 110, exit 0",
+      "No process of mine left running (every command ran in the foreground and ended); no git write in the project; the only project file written is this result"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "INFO",
+        "text": "The gate greps of design 7.1 c9 and 7.2 c8 give no line yet: docs/security-invariants.md has no row naming data-boundary.test.js (row 25) or specs.test.js (row 26). They are written by TEST-DESIGNER at step 5 (design 4.14, 3); TEST-DESIGNER and RELEASE-VALIDATOR re-run the two greps."
+      },
+      {
+        "id": "I2",
+        "kind": "DISCREPANCY",
+        "text": "decisions/0146 Addition 5 takes D11 as «the edit form finds a changed item by comparing each field with the version's value (a list after trimming its lines and dropping empty ones)»; the code (spec.js:957-961) trims only the read-back, not the stored value, and also rewrites line breaks of short and long texts (F1). The taken divergence does not describe the code; after the fix of F1 its wording should be corrected."
+      },
+      {
+        "id": "I3",
+        "kind": "QUESTION",
+        "text": "F2 needs a behaviour the design does not name: when an assumption that other items cite is removed in the edit form, either (a) the page drops assumption:<id> from those items' sources and marks them edited, or (b) «Убрать» on a cited assumption is refused with a plain line. The fix in F2 recommends (a); ORCH records the choice in decisions/0146 if it prefers (b)."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "F8 (polling every 2 s without back-off against the session limit of 600 per 10 minutes) touches the design value POLL_MS; non-blocking, for ORCH to decide."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

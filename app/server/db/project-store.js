@@ -236,11 +236,13 @@ export async function readAuditRows(q, after, limit) {
 }
 
 /**
- * The purge of an organisation's projects (REQ-117 criterion 9): the one place that deletes idea versions. It
- * refuses unless the transaction is under platform settings (no statement runs) and refuses the organisation of
- * kind owner (a read only, no delete), sets the transaction-local
- * setting that the insert-only trigger of idea_versions reads, deletes the organisation's versions, clears the
- * setting, then deletes its projects.
+ * The purge of an organisation's projects (REQ-117 criterion 9; REQ-122 and REQ-123, the code design M3IV, 4.7.3):
+ * the one place that deletes idea versions, interviews, their turns, ТЗ versions and approvals. It refuses unless the
+ * transaction is under platform settings (no statement runs) and refuses the organisation of kind owner (a read only,
+ * no delete), sets the transaction-local setting that the insert-only triggers read, then first locks every project
+ * of the organisation (the lock order project → interview → job of 4.8.1, so a running complete of one of its jobs
+ * ends before any row is deleted), deletes its approvals, ТЗ versions, interview turns, interviews and idea versions,
+ * clears the setting, then deletes its projects (their jobs and spend rows go by cascade).
  * @param {Q} q
  * @param {string} orgId
  * @returns {Promise<{ versions: number, projects: number }>}
@@ -253,6 +255,14 @@ export async function purgeOrg(q, orgId) {
   if (org.rows[0]?.kind === "owner")
     throw new TypeError("purge: the owner organisation is never purged");
   await q.query("select set_config('app.purge_org', $1, true)", [orgId]);
+  await q.query(
+    "select id from projects where org_id = $1 order by id for update",
+    [orgId],
+  );
+  await q.query("delete from approvals where org_id = $1", [orgId]);
+  await q.query("delete from spec_versions where org_id = $1", [orgId]);
+  await q.query("delete from interview_turns where org_id = $1", [orgId]);
+  await q.query("delete from interviews where org_id = $1", [orgId]);
   const v = await q.query(
     "delete from idea_versions where org_id = $1 returning id",
     [orgId],

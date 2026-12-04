@@ -531,7 +531,7 @@ test("WSC-3 a start with every check passing makes exactly one claim, with the t
   assert.equal(init.headers.authorization, `Bearer ${PLANTED.token}`);
   assert.deepEqual(JSON.parse(init.body), {
     version: "m2.4",
-    kinds: ["interview_turn"],
+    kinds: ["interview_turn", "spec_draft"],
   });
   assert.ok(!init.body.includes(PLANTED.token));
   assert.equal(r.ready.token, PLANTED.token);

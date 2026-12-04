@@ -1,0 +1,80 @@
+{
+  "handoff_id": "step06f-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "06f",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGN-VALIDATOR",
+  "file": "handoffs/M3IV-20261203-01/step-06f-test-design-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3IV-20261203-01/step-06d-test-design-validator.json (your pass 2: FAIL, finding 1 SPC-14 N03/N05, finding 2 info) and your materials in <scratch>/../m3iv-06d (read only)",
+      "handoffs/M3IV-20261203-01/step-06e-test-designer.json (the rework: SPC-14 +13 lines, the 30 s tick, finished_at asserted)",
+      "git diff 2aac8d3..250291a (only app/test/int/specs.test.js SPC-14 and the handoff)",
+      "CI run 47269990208 on ci/m3iv-tests-2 (all green, e2e 22/22, tree 4e8341d); the new CI run on ci/m3iv-tests-3 (snapshot 0136315 of the tree 250291a) — read it with gh (read-only) when it finishes"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "rework_of": "handoffs/M3IV-20261203-01/step-06d-test-design-validator.json",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-06f-test-design-validator.json (result only)"
+    ],
+    "parallel_work_now": [
+      "none"
+    ],
+    "orch_check": {
+      "at": "2026-12-04T06:12:30Z",
+      "by": "ORCH",
+      "verdict": "FAIL",
+      "checked": "ORCH checked: CI run 47276606907 all five jobs green; pass-2 finding closed (N03, N05 killed); the new gap is real: a retried draft's waiting_since is never asserted (P12, P13 survive), test-only, about ten lines; third FAIL of this gate, stop and ask the owner"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 5b, TEST-DESIGN-VALIDATOR gate pass 3 at 250291a: (1) finding 1 of pass 2 is closed: SPC-14 really separates the draft job's creation and finish and measures the 60 s window from the finish (read the assertions and the code it hits); re-apply N03 and N05 and your other SPC-14 mutants and show each red; add at least 5 new mutants on the repair window and waiting_since; (2) nothing else changed since 4e8341d (git diff), no assertion was weakened, the test stays deterministic; (3) wait for the CI run on ci/m3iv-tests-3 and require every job green (check, pg, e2e, docker, migration-rehearsal). Your pass-2 verdict on everything else stands unless the diff touches it. Same rules as before (own fresh clone in scratch, stand-in harness, nothing left running). PASS or FAIL with numbered findings. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-04T05:48:56Z",
+  "started_at": "2026-12-04T05:48:57Z",
+  "completed_at": "2026-12-04T06:12:30Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "WF-02 step 5b, TEST-DESIGN-VALIDATOR gate pass 3 (narrow: SPC-14 after rework 06e) at 250291a; base tag base/M3IV-20261203-01. Own fresh clone in <scratch> (git clone -c core.longpaths=true -c core.autocrlf=false -b m0-records, npm ci, Node 22.23.4 first on PATH), the stand-in harness, mutrun.mjs, muts-06d.mjs and muts-own.mjs of pass 2 copied unchanged. (1) Finding 1 of pass 2 is closed: SPC-14 now ticks the injected clock 30 000 ms between the scripted draft run and its complete, reads the job's finished_at by id and asserts it equals the clock at the complete and is 30 000 ms after created_at; the leased expectations at finish + 0 and finish + 59 999 ms (each with the draft retry 409 nothing_to_retry and the state unchanged), failed at finish + 60 000 ms, and waiting_since = the job's created_at (30 s before the finish) all stay. Checked against the code it hits: services/specs.js draftState (since = isoOf(job.created_at); finished = msOf(job.finished_at); leased while now - finished < DRAFT_REPAIR_MS), the complete of db/job-store.js (finished_at = $5, the request clock), and design 4.6.1 / C15 ('done with no version for 60 s after its finished_at'; WaitState waiting_since = created_at). Mutants on specs.test.js (whole file, 14 tests; one exact replacement each, file restored and sha256 checked): the pass-2 set V43r, V43br, N01, N02, N03, N04, N05, N06 = 8 of 8 killed (N03 and N05, the pass-2 survivors, now red by SPC-14; N04 by SPC-1 and SPC-14); 13 new ones on the repair window and waiting_since: P01 (finished !== null negated) SPC-1, SPC-14; P02 (window applied to failed instead of done) SPC-1, SPC-11, SPC-12, SPC-14; P03 (since = finished_at ?? created_at) SPC-14; P04 (leased-in-repair waits since finish) SPC-14; P05 (window from the midpoint of creation and finish) SPC-14; P06 (window from the interview's finish) SPC-14; P07 (complete stores finished_at = created_at) SPC-14; P08 (ТЗ list reads now - 30 000) SPC-14; P09 (interview read now + 1) SPC-14; P10 (draft retry now + 1: accepted at 59 999 ms) SPC-14; P11 (window DRAFT_REPAIR_MS - 1) SPC-14 = 11 killed; P12 (the failed draft waits since the interview's finish) and P13 (a queued or leased draft waits since the interview's finish) SURVIVE specs.test.js and the 91 tests of specs, interview, data-boundary, worker-loop, deletion, jobs, interview-page and spec-page (finding 1). Totals of this pass: 21 applied, 19 killed, 2 survived; every run ended with its summary line, none near the 290 s bound (AP-116). (2) git diff 4e8341d..250291a touches only app/test/int/specs.test.js (+13 lines, 0 removed) and the 06d/06e handoffs; nothing in app/server, app/public, app/worker, app/db, tools or docs; test( 14 -> 14, assert. 232 -> 234 in specs.test.js (the file is new in this run, absent at the base tag); no assertion removed or weakened; the test stays deterministic (injected clock only: w.h.tick, w.h.now; no real time, no randomness). Own runs: SPC-14 alone 1/1 green; specs.test.js three times in a row 14/14, 14/14, 14/14. (3) GitHub: workflow run 47276606907 (app) on ci/m3iv-tests-3, head 0136315 whose tree 9864df15... equals the tree of 250291a: conclusion success; jobs check success (unit # tests 263 pass 263, int # tests 261 pass 261, SPC-14 ok), pg success (45/45), e2e success (22/22), docker success, migration-rehearsal success; workflow run 47276606891 (check) success. Pass-2 verdict on everything else stands (the diff touches nothing else). Verdict FAIL by finding 1: two survivors on waiting_since of a retried draft; the repair window itself is fully pinned.",
+    "findings": [
+      {
+        "id": 1,
+        "severity": "Medium",
+        "place": "app/test/int/specs.test.js SPC-14 (end: the draft retry) — or any test that reads a retried draft",
+        "what": "Own mutants P12 (draftState's failed branch returns waiting_since = interview.finished_at instead of the newest draft job's created_at) and P13 (its queued/leased branch does the same) survive specs.test.js and all 91 tests of specs, interview, data-boundary, worker-loop, deletion, jobs, interview-page and spec-page. For the first draft job the two times are equal (endInterview enqueues it in the same transaction with the same now), so only a retried draft (draft:<p>:<iv>:k, k >= 2) tells them apart, and no test reads the waiting_since of a retried draft: SPC-14 asserts only r.json.draft.state === 'queued' after the retry, SPC-1/SPC-11/SPC-12 only the state. Design 4.6.1 makes the draft's waiting_since the newest spec_draft job's created_at (the same WaitState as the question job, IV-11). Effect if the code regressed this way: after «Повторить» the page's honest waiting line for the new draft would count from the interview's end (here 90 s earlier), so it shows the late line at once and the slow pace of IVW-5 from the start — the waiting would not be honest. Proved by a probe in the scratch clone only (not the project): appending to SPC-14 after its last assertion `const second = { state: \"queued\", waiting_since: new Date(w.h.now()).toISOString() }; assert.deepEqual(r.json.draft, second); assert.deepEqual(await states(), [second, second]); w.h.tick(5000);` then claiming the new job, failing it (w.fail(fake, c2, \"refused\", [spendEntry(`f:${c2.id}`, 0, \"fake\")]) -> 200) and asserting states() deepEqual [{ state: \"failed\", waiting_since: second.waiting_since }] x2: green on the real code (1/1), P12 and P13 each red (2 of 2 killed); file restored, sha256 dd94bdfa... checked.",
+        "fix": "TEST-DESIGNER: in SPC-14 (after the retry) assert the retried draft's full state, not only its state field: r.json.draft and both reads deepEqual { state: 'queued', waiting_since: the clock at the retry }, then claim and fail the new job after a tick and assert both reads give { state: 'failed', waiting_since: the retry's time }. Update the title or the design's criterion -> test row accordingly. Tests only; no product change (the code is right)."
+      }
+    ],
+    "self_check": [
+      "date -u at the start 2026-12-04T05:49:24Z; before writing 2026-12-04T06:11:18Z",
+      "Project before: HEAD 250291a on m0-records; git status --porcelain -> `?? handoffs/M3IV-20261203-01/step-06f-test-design-validator.json` only; `git ls-files -s app | git hash-object --stdin` e1beb479fb54ae083986c243459b4cba72ac6ca1; sha256 of this handoff 4db9094a...0e01536. After: the same HEAD, the same app index hash, the same porcelain line; only this handoff's result changed",
+      "Clone: <scratch>/m3iv-06f/clone at 250291a; npm ci -> added 110 packages; node -v v22.23.4; sha256 of app/test/int/specs.test.js dd94bdfa1d3eea694951139e3cbe7d7f235574cbee14d9ea28213420f5f6fe87 in the clone and the project",
+      "git diff --stat 2aac8d3..250291a -> app/test/int/specs.test.js 13 +, the 06e handoff; git diff --stat 4e8341d..250291a -- app tools docs -> app/test/int/specs.test.js | 13 +++ only; removed lines in specs.test.js: none",
+      "Counts specs.test.js test(/assert.: 4e8341d 14/232, 2aac8d3 14/232, 250291a 14/234 (not present at base/M3IV-20261203-01)",
+      "SPC-14 alone: # harness tests 1 pass 1 fail 0; specs.test.js x3: # harness tests 14 pass 14 fail 0 (each)",
+      "Mutants (muts-06f.mjs via mutrun on the clone, whole specs file): # mutants 21 killed 19 survived P12,P13 errors (none); widened P12w, P13w on 8 files: # harness tests 91 pass 91 fail 0 each; probe (SPC-14 + retried-draft assertions, scratch only): baseline 1/1 green, P12p and P13p killed (# mutants 2 killed 2), file restored (sha256 dd94bdfa... checked); clone git status --porcelain empty and app index hash e1beb479... after all runs",
+      "gh run list --branch ci/m3iv-tests-3: 47276606907 (app) completed success, 47276606891 (check) completed success; head 0136315f3d2ba55272dc8ff3fc9eede110b62d89, tree 9864df15450efae1da5a01485b414dcca9884b32 = `git rev-parse 250291a^{tree}`; jobs: check success (# tests 263 pass 263; # tests 261 pass 261; ok 226 SPC-14), pg success (# tests 45 pass 45), e2e success (# tests 22 pass 22 fail 0), docker success, migration-rehearsal success",
+      "cd tools && npm run -s handoffs-check (before writing): handoffs-check: файлов проверено 1843, нарушений 0, исключений использовано 110 из 110",
+      "No Postgres, no server, no browser; nothing left running",
+      "Not run, by the rules of this PC: npm run check, cd app && npm run ..., node --test, the tools test scripts, the e2e tests; no git write in the project"
+    ],
+    "issues": [
+      {
+        "id": "Q1",
+        "kind": "QUESTION",
+        "text": "This is gate pass 3 of the test gate. Finding 1 is a test gap on the retried draft's waiting_since (tests only, a fix of about ten lines in SPC-14 proven in a scratch probe; no code error). The original finding of pass 2 (the repair window from the finish) is closed and CI run 47276606907 is all green. By the three-pass limit ORCH decides with the owner whether to send finding 1 back to TEST-DESIGNER for a fourth pass or to record it for a later run."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

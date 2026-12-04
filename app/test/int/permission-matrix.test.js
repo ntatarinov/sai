@@ -11,9 +11,11 @@ import { APP } from "../fixtures/helpers.js";
 import {
   acceptBody,
   addProject,
+  asOwner,
   createInvite,
   inviteBody,
 } from "../fixtures/m23.js";
+import { IV_ROUTES, plantIvState } from "../fixtures/interview.js";
 
 // REQ-115 criterion 9 (audit chapter 10, stage 2; the code design M2AUTH, 4.12): every route of the real route
 // table is called by every actor with its canonical request, and the class of each answer equals the row of
@@ -378,6 +380,31 @@ async function callAsEveryActor(t, route) {
         break;
       }
       default:
+        // M3 (guard row G4 of the code design M3IV): the interview and ТЗ routes (I1-I5, T1-T6). Each actor's
+        // call gets a project of its own organisation in the state the route needs (plantIvState), every
+        // organisation allowed to use AI; an anonymous caller gets any id.
+        if (Object.hasOwn(IV_ROUTES, route)) {
+          const spec = IV_ROUTES[route];
+          await asOwner(h, "update orgs set ai_allowed = true");
+          let id = "00000000-0000-4000-8000-000000000000";
+          if (a?.orgId) {
+            id = (await addProject(h, { orgId: a.orgId, createdBy: a.id })).id;
+            await plantIvState(h.sql, {
+              orgId: a.orgId,
+              projectId: id,
+              userId: a.id,
+              at: new Date(h.now()).toISOString(),
+              state: spec.state,
+            });
+          }
+          p = `/api/projects/${id}${spec.rest}`;
+          body =
+            spec.body === undefined
+              ? undefined
+              : /** @type {Record<string, unknown>} */ (
+                  structuredClone(spec.body)
+                );
+        }
         break;
     }
     // Every signed-in actor gets a real token of the route's purpose too (any user may get one), so the

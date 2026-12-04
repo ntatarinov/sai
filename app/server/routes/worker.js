@@ -15,12 +15,14 @@ import {
 // services check the content (422) and fence every write (409 lease_lost, a body with no field of the job). The
 // organisation of a job always comes from the job row, never from a body. A hand-back or a spend post whose
 // honest spend took the job over its cap and ended it (failed, category budget; decisions/0142 Addition 9) answers
-// 200 with the one extra field `budget: true`; every other answer keeps its form.
+// 200 with the one extra field `budget: true`; every other answer keeps its form. The complete of a done job whose
+// kind has an effect with a platform transaction (a ТЗ draft, the code design M3IV, 4.8) hands its body `after` on
+// to the worker pipeline, which runs it after the worker transaction has committed; it is never part of the answer.
 
 /** @typedef {import("../http/auth-mw.js").AuthContext} AuthContext */
 /** @typedef {import("../services/jobs.js").JobsContext} JobsContext */
 /** @typedef {import("../http/worker-mw.js").WorkerRequest} WorkerRequest */
-/** @typedef {{ status: number, body: unknown, headers?: Array<[string, string]> }} RouteAnswer */
+/** @typedef {{ status: number, body: unknown, headers?: Array<[string, string]>, after?: (q: import("../db/index.js").Q) => Promise<void> }} RouteAnswer */
 
 /** The header of the poll hint on a 204 answer, which can carry no body (the code design M2WORK, C3). */
 export const POLL_HEADER = "Sai-Next-Poll-Ms";
@@ -49,6 +51,7 @@ export function workerRoutes(ctx) {
     now: req.now,
     mac: keysOf(ctx).mac,
     jobs: ctx.jobs,
+    auth: ctx,
   });
 
   /** POST /api/worker/claim (W1). @param {WorkerRequest} req @returns {Promise<RouteAnswer>} */
@@ -102,10 +105,10 @@ export function workerRoutes(ctx) {
       },
       deps(req),
     );
-    return {
-      status: 200,
-      body: r.budget === true ? { ok: true, budget: true } : { ok: true },
-    };
+    const body = r.budget === true ? { ok: true, budget: true } : { ok: true };
+    return r.after === undefined
+      ? { status: 200, body }
+      : { status: 200, body, after: r.after };
   }
 
   /** POST /api/worker/jobs/:id/fail (W4). @param {WorkerRequest} req @returns {Promise<RouteAnswer>} */
