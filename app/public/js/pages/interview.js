@@ -5,7 +5,7 @@
 // (one tap sends the answer, POST …/interview/answer, no «Далее»), the honest waiting line with the seconds since
 // the job was really queued (so a reload does not restart the count; over 60 s in minutes and seconds) and the late
 // line from 120 s on (it says the answers are saved only once there is one), under the waiting line what to expect
-// (the usual time and that the page can be closed), the counter «Вопрос N из 15» only while a question is on
+// (the usual time and that the page can be closed; hidden once the late line shows), the counter «Вопрос N из 15» only while a question is on
 // screen, the error of a failed job with «Повторить», «Хватит — составьте ТЗ» while the interview runs (quieter
 // than «Повторить» beside an error), the answers given and, under «Аналитик», a plain line of what he does now. While a
 // job is queued or running the page reads the interview again after pollDelay (2 s, after the first 60 s of the
@@ -190,7 +190,10 @@ function start(doc, win) {
     fillBubble(node, key, since);
   };
 
-  /** Counts the seconds of the line shown and shows the late line from 120 s on. */
+  /**
+   * Counts the seconds of the line shown and shows the late line from 120 s on; the usual-time hint under the line is
+   * hidden while the late line shows, so «быстро» never stands beside «задерживается».
+   */
   const tick = () => {
     let isLate = false;
     let shown = false;
@@ -208,6 +211,7 @@ function start(doc, win) {
       }
     }
     late.hidden = !isLate;
+    if (isLate) expect.hidden = true;
     if (!shown && ticker !== null) {
       win.clearInterval(ticker);
       ticker = null;
@@ -334,7 +338,7 @@ function start(doc, win) {
       !active && pending(iv.draft) ? iv.draft.waiting_since : null,
     );
     // What to expect while a line waits: the usual time and that nothing is lost when the page is closed;
-    // the ТЗ wait says the answers are saved only once there is one, like the late line.
+    // the ТЗ wait says the answers are saved only once there is one, like the late line (tick hides it once late).
     const hint = !wait.hidden
       ? "iv_wait_hint"
       : !draftWait.hidden

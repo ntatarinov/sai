@@ -4,10 +4,10 @@
 // ?v= (the newest without it): the title, the status line («Черновик» with its plain hint on the newest version not
 // approved, «Прежняя версия» on an older one, «Утверждено»; the newest marked «последняя»), the «Кратко» receipt, the
 // ten other sections with every item's texts (the item codes stay in the data and in the anchors, not on screen) and
-// plain sources («из ответа на вопрос 3»; an assumption is a link to its item), the list of versions with «Сравнить с
-// предыдущей версией», and by the reader's role on the newest version at stage spec: «Утвердить эту версию» with the
-// line that an approved version can no longer be changed (the org owner; POST …/specs/<v>/approve with the version's
-// sha256, after the box about the blocking open questions when one is) and «Редактировать» (a role that writes);
+// plain sources («из ответа на вопрос 3»; an assumption is a link to its item, named by its own text cut short), the
+// list of versions with «Сравнить с предыдущей версией», and by the reader's role on the newest version at stage
+// spec: «Утвердить эту версию» with the line that an approved version can no longer be changed (the org owner; POST
+// …/specs/<v>/approve with the version's sha256, after the box about the blocking open questions when one is) and «Редактировать» (a role that writes);
 // after the approval what comes next. The edit form has one fieldset per item (named by its section and title for a
 // screen reader), a list as one entry per line, «Убрать эту <what>» (its accessible name with the item's title) and
 // «Добавить <what>», the required reason with its own
@@ -44,6 +44,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A version number of the address: 1 to 10 000, digits only. */
 const VERSION = /^[1-9][0-9]{0,4}$/;
+
+/** The most code points of an assumption's own text in a source line, before «…». */
+const SOURCE_TEXT_MAX = 60;
 
 /**
  * The sections with ids, in body order: the letter of their ids, the fields of an item (a short text, a long
@@ -223,21 +226,53 @@ function start(doc, win) {
     });
 
   /**
-   * The label of one source ref (the words of sourceParts of the render); an assumption is a link to its item.
+   * The text of an assumption of the version shown, cut short for a source line (white space collapsed; over
+   * SOURCE_TEXT_MAX code points cut at the last space in the last third, else at the limit, and «…» added); null
+   * when the version holds no such assumption or its text is empty.
+   * @param {string} aid
+   * @returns {string | null}
+   */
+  const assumptionText = (aid) => {
+    const items = shown?.body?.assumptions;
+    const item = Array.isArray(items)
+      ? items.find((/** @type {any} */ a) => a?.id === aid)
+      : undefined;
+    const flat = String(item?.text ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (flat === "") return null;
+    const chars = [...flat];
+    if (chars.length <= SOURCE_TEXT_MAX) return flat;
+    const cut = chars.slice(0, SOURCE_TEXT_MAX).join("");
+    const space = cut.lastIndexOf(" ");
+    const kept =
+      space >= Math.floor((SOURCE_TEXT_MAX * 2) / 3)
+        ? cut.slice(0, space)
+        : cut;
+    return `${kept.trimEnd()}…`;
+  };
+
+  /**
+   * The label of one source ref (the words of sourceParts of the render); an assumption is a link to its item, named
+   * by its own text cut short, not by its code.
    * @param {string} ref
    * @returns {Node}
    */
   const sourceLabel = (ref) => {
     const parts = sourceParts(ref);
     if (parts === null) return doc.createTextNode(ref);
-    const words = fill(t(parts.key), { n: parts.n });
-    if (parts.kind === "assumption")
+    if (parts.kind === "assumption") {
+      const own = assumptionText(parts.n);
       return el("a", {
         cls: "lnk",
         attrs: { href: `#spec-${parts.n}` },
-        text: words,
+        text:
+          own === null
+            ? fill(t(parts.key), { n: parts.n })
+            : fill(t("spec_src_assumption_text"), { n: own }),
       });
-    return doc.createTextNode(words);
+    }
+    return doc.createTextNode(fill(t(parts.key), { n: parts.n }));
   };
 
   /**

@@ -1040,3 +1040,106 @@ test("IVW-11 the counter «Вопрос N из 15 — не больше» shows 
     [false, COUNTER(4).en],
   );
 });
+
+test("IVW-12 the usual-time hint and the late line are never shown together (decisions/0146 Addition 19, 08f M-1): on the question's wait and on the ТЗ's wait (with an answer and with none) #iv-expect shows at 119 s and is hidden from the tick at 120 s that shows #iv-late, also after the next read and on a page opened late (130 s); once the question came and a new wait began, the hint shows again and the late line is hidden; in ru, kk and en and after a language switch", async (t) => {
+  const HINT = {
+    question: {
+      ru: "Обычно вопрос готов быстро. Страницу можно закрыть — ничего не потеряется.",
+      kk: "Әдетте сұрақ тез дайын болады. Бетті жабуға болады — ештеңе жоғалмайды.",
+      en: "A question is usually ready quickly. You can close the page — nothing will be lost.",
+    },
+    draft: {
+      ru: "ТЗ обычно пишется дольше, чем вопрос. Страницу можно закрыть — ответы сохранены, а ТЗ появится в проекте.",
+      kk: "ТТ әдетте сұрақтан ұзағырақ жазылады. Бетті жабуға болады — жауаптарыңыз сақталды, ал ТТ жобада пайда болады.",
+      en: "The specification usually takes longer than a question. You can close the page — your answers are saved and the specification will appear in the project.",
+    },
+    draftFirst: {
+      ru: "ТЗ обычно пишется дольше, чем вопрос. Страницу можно закрыть — ТЗ появится в проекте.",
+      kk: "ТТ әдетте сұрақтан ұзағырақ жазылады. Бетті жабуға болады — ТТ жобада пайда болады.",
+      en: "The specification usually takes longer than a question. You can close the page — the specification will appear in the project.",
+    },
+  };
+  const one = [asked(1, { kind: "dont_know" })];
+  /** @type {Array<[keyof typeof HINT, () => any]>} the hint, the read of the wait */
+  const WAITS = [
+    ["question", () => read({ job: QUEUED })],
+    [
+      "draft",
+      () =>
+        read({
+          status: "done",
+          end_reason: "user",
+          question_count: 1,
+          questions: one,
+          draft: QUEUED,
+        }),
+    ],
+    [
+      "draftFirst",
+      () => read({ status: "done", end_reason: "user", draft: QUEUED }),
+    ],
+  ];
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"]))
+    for (const [hint, state] of WAITS) {
+      const name = `${lang} ${hint}`;
+      // At 119 s: the hint, no late line.
+      const w = await interviewPage(t, { clock: T + 119000, lang, state });
+      const expect = w.byId("iv-expect");
+      const late = w.byId("iv-late");
+      assert.deepEqual(
+        [expect.hidden, expect.textContent, late.hidden],
+        [false, HINT[hint][lang], true],
+        `${name} 119 s`,
+      );
+      // The tick at 120 s shows the late line and hides the hint.
+      w.setClock(T + 120000);
+      assert.equal(await w.tick(), true);
+      assert.deepEqual([expect.hidden, late.hidden], [true, false], name);
+      // The next read draws the page again: still only the late line.
+      w.setClock(T + 125000);
+      assert.equal(await w.reread(), true);
+      assert.deepEqual([expect.hidden, late.hidden], [true, false], name);
+      // A page opened late shows the late line alone at once.
+      const opened = await interviewPage(t, { clock: T + 130000, lang, state });
+      assert.deepEqual(
+        [opened.byId("iv-expect").hidden, opened.byId("iv-late").hidden],
+        [true, false],
+        `${name} opened at 130 s`,
+      );
+    }
+  // One interview in ru: late on the first question, the question comes, its answer starts a new wait.
+  const AGAIN = new Date(T + 200000).toISOString();
+  let state = read({ job: QUEUED });
+  const w = await interviewPage(t, {
+    clock: T + 130000,
+    lang: "ru",
+    state: () => state,
+    posts: {
+      answer: () =>
+        read({
+          question_count: 1,
+          questions: one,
+          job: { state: "queued", waiting_since: AGAIN },
+        }),
+    },
+  });
+  const expect = w.byId("iv-expect");
+  const late = w.byId("iv-late");
+  assert.deepEqual([expect.hidden, late.hidden], [true, false]);
+  await w.switchLang("en");
+  assert.deepEqual([expect.hidden, late.hidden], [true, false], "en");
+  await w.switchLang("ru");
+  state = read({ question_count: 1, questions: [asked(1, null)], open: 1 });
+  w.setClock(T + 199000);
+  assert.equal(await w.reread(), true);
+  assert.deepEqual([expect.hidden, late.hidden], [true, true], "the question");
+  w.setClock(T + 205000);
+  await w.byId("iv-dont-know").click();
+  await settle();
+  assert.deepEqual(w.sent, ["answer"]);
+  assert.deepEqual(
+    [expect.hidden, expect.textContent, late.hidden],
+    [false, HINT.question.ru, true],
+    "a new wait",
+  );
+});

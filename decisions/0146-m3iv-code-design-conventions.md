@@ -222,3 +222,11 @@ Kept: the kk badge «Тест ЖИ» beside sample texts that read «Тесто�
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-08f-uat-runner.json` (M-1…M-3, the still-open items); screenshots r2-08 and r2-15 viewed by ORCH.
+
+## Addition 20 — the third words round as built (step 08g), 2026-12-05
+
+Taken as built: the five changes of Addition 19. A new text key names an assumption by its own text cut to 60 characters; the old key stays for the Markdown export. The assumption link in a source line stays inline and may wrap: it is a link inside a line of text, which the target-size rule (WCAG 2.2, 2.5.8) exempts, so the layout check's 44-px and «covered» notes on it (08g I1) are accepted.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-08g-frontend-dev-words3.json`; after-shots viewed by ORCH.

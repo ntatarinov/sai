@@ -2433,6 +2433,13 @@ export const TEXTS = Object.freeze({
     kk: "{n} болжам",
     en: "assumption {n}",
   }),
+  // On the ТЗ page an assumption is named by its own text cut short ({n}), never by its code; the Markdown export
+  // keeps spec_src_assumption.
+  spec_src_assumption_text: Object.freeze({
+    ru: "предположение «{n}»",
+    kk: "«{n}» болжамы",
+    en: "assumption “{n}”",
+  }),
 
   // The pages of the interview, the ТЗ and the comparison of two versions (the code design M3IV, 4.10 and 4.11; the
   // look of the three pages, 13). {n} is a number, in spec_item_<section> the item's title (an item is named by its
@@ -2774,14 +2781,14 @@ export const TEXTS = Object.freeze({
     en: "latest",
   }),
   spec_draft_hint: Object.freeze({
-    ru: "Черновик: ТЗ ещё не утверждено, его можно изменить.",
-    kk: "Нобай: ТТ әлі бекітілмеген, оны өзгертуге болады.",
-    en: "Draft: the specification is not approved yet and can still be changed.",
+    ru: "ТЗ ещё не утверждено, его можно изменить.",
+    kk: "ТТ әлі бекітілмеген, оны өзгертуге болады.",
+    en: "The specification is not approved yet and can still be changed.",
   }),
   spec_draft_hint_view: Object.freeze({
-    ru: "Черновик: ТЗ ещё не утверждено.",
-    kk: "Нобай: ТТ әлі бекітілмеген.",
-    en: "Draft: the specification is not approved yet.",
+    ru: "ТЗ ещё не утверждено.",
+    kk: "ТТ әлі бекітілмеген.",
+    en: "The specification is not approved yet.",
   }),
   spec_not_blocking: Object.freeze({
     ru: "не мешает утверждению",

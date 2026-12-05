@@ -1105,15 +1105,16 @@ test("SP-11 the version words (decisions/0146 Addition 14): the status line and 
 });
 
 test("SP-12 the hints of the action card (decisions/0146 Additions 14 and 16): #spec-draft-hint only on the newest version not approved, saying «…его можно изменить» to a person who may edit at stage spec and only «…ещё не утверждено» to a viewer or outside stage spec; #spec-approve-hint shown exactly when «Утвердить эту версию» is, which spec.html describes by it; #spec-next only once the version shown is approved; in ru, kk and en and after a language switch", async (t) => {
+  // The hints do not repeat «Черновик»: the status badge says it (decisions/0146 Addition 19).
   const EDIT = {
-    ru: "Черновик: ТЗ ещё не утверждено, его можно изменить.",
-    kk: "Нобай: ТТ әлі бекітілмеген, оны өзгертуге болады.",
-    en: "Draft: the specification is not approved yet and can still be changed.",
+    ru: "ТЗ ещё не утверждено, его можно изменить.",
+    kk: "ТТ әлі бекітілмеген, оны өзгертуге болады.",
+    en: "The specification is not approved yet and can still be changed.",
   };
   const VIEW = {
-    ru: "Черновик: ТЗ ещё не утверждено.",
-    kk: "Нобай: ТТ әлі бекітілмеген.",
-    en: "Draft: the specification is not approved yet.",
+    ru: "ТЗ ещё не утверждено.",
+    kk: "ТТ әлі бекітілмеген.",
+    en: "The specification is not approved yet.",
   };
   /**
    * @type {Array<[string, string, string, string[], number, null | Record<string, string>, boolean, boolean]>}
@@ -1548,4 +1549,140 @@ test("SP-16 the look notes of the round, pinned by the markup and the style shee
   assert.equal(reason.classList.contains("fld"), true);
   assert.equal(kids[at + 1].id, "spec-reason-err");
   assert.equal(kids[at + 1].classList.contains("fld-err"), true);
+});
+
+// ---- the third words round of decisions/0146 Addition 19 (step 08g): SP-17, SP-18. The expected texts are this
+// test's own literals.
+
+test("SP-17 a source that cites an assumption names it by the assumption's own text cut short, never by its code (decisions/0146 Addition 19): white space collapsed; up to 60 code points whole; over 60 cut at the last space in the last third of the 60, else at 60 code points, and «…» added; still a link to #spec-<id>; the same words in the edit form's read-only source line; in ru, kk and en and after a language switch; a ref to an assumption the body does not hold keeps the former words", async (t) => {
+  const words10 = Array.from({ length: 10 }, () => "Слово").join(" ");
+  const b = body();
+  b.assumptions = [
+    {
+      id: "A1",
+      text: " Тексты для  страниц\nпришлёт\tвладелец дела. ",
+      why: "w",
+    },
+    { id: "A2", text: `${words10}!`, why: "w" },
+    {
+      id: "A3",
+      text: Array.from({ length: 12 }, () => "Слово").join(" "),
+      why: "w",
+    },
+    { id: "A4", text: `${"ё".repeat(30)}${"😀".repeat(40)}`, why: "w" },
+    { id: "A5", text: `Короткое начало ${"Я".repeat(60)}`, why: "w" },
+  ];
+  b.goals[1].source_refs = [
+    "idea:v1",
+    "assumption:A2",
+    "assumption:A3",
+    "assumption:A4",
+    "assumption:A5",
+  ];
+  b.features[0].source_refs = ["assumption:A1", "assumption:A9"];
+  /** The shortened texts, in the order of the refs of G2 and F1. */
+  const SHORT = {
+    A1: "Тексты для страниц пришлёт владелец дела.",
+    A2: `${words10}!`,
+    A3: `${words10}…`,
+    A4: `${"ё".repeat(30)}${"😀".repeat(30)}…`,
+    A5: `Короткое начало ${"Я".repeat(44)}…`,
+  };
+  /** The words of a cited assumption in each language. */
+  const LABEL = {
+    ru: (/** @type {string} */ s) => `предположение «${s}»`,
+    kk: (/** @type {string} */ s) => `«${s}» болжамы`,
+    en: (/** @type {string} */ s) => `assumption “${s}”`,
+  };
+  const FORMER = {
+    ru: "предположение A9",
+    kk: "A9 болжам",
+    en: "assumption A9",
+  };
+  const IDEA = {
+    ru: "из вашей идеи, версия 1",
+    kk: "идеяңыздан, 1-нұсқа",
+    en: "from your idea, version 1",
+  };
+  /** The links of a source line: [href, text]. @param {any} line */
+  const links = (line) =>
+    line
+      .querySelectorAll("a")
+      .map((/** @type {any} */ a) => [a.getAttribute("href"), a.textContent]);
+  /** What the two lines must show in a language. @param {"ru" | "kk" | "en"} lang */
+  const expected = (lang) => ({
+    G2: [
+      ["#spec-A2", LABEL[lang](SHORT.A2)],
+      ["#spec-A3", LABEL[lang](SHORT.A3)],
+      ["#spec-A4", LABEL[lang](SHORT.A4)],
+      ["#spec-A5", LABEL[lang](SHORT.A5)],
+    ],
+    F1: [
+      ["#spec-A1", LABEL[lang](SHORT.A1)],
+      ["#spec-A9", FORMER[lang]],
+    ],
+  });
+  /** The view's lines. @param {any} w */
+  const seen = (w) => ({
+    G2: links(w.byId("spec-G2").querySelector("p.spec-src")),
+    F1: links(w.byId("spec-F1").querySelector("p.spec-src")),
+  });
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"])) {
+    const w = await openSpec(t, { bodies: [b], lang });
+    assert.deepEqual(seen(w), expected(lang), lang);
+    // The idea stays plain words before the assumptions, the code never shown as words.
+    const line = w.byId("spec-G2").querySelector("p.spec-src");
+    assert.ok(line.textContent.includes(IDEA[lang]), lang);
+    for (const code of ["A2", "A3", "A4", "A5"])
+      assert.equal(line.textContent.includes(code), false, `${lang} ${code}`);
+    // The edit form's read-only source line says the same.
+    const form = await w.edit();
+    const inForm = {
+      G2: links(itemOf(form, "goals", "G2").querySelector("p.spec-src")),
+      F1: links(itemOf(form, "features", "F1").querySelector("p.spec-src")),
+    };
+    assert.deepEqual(inForm, expected(lang), `${lang} form`);
+  }
+  // A language switch: the view's lines follow; so do the form's.
+  const w = await openSpec(t, { bodies: [b], lang: "ru" });
+  await w.switchLang("en");
+  assert.deepEqual(seen(w), expected("en"));
+  const form = await w.edit();
+  await w.switchLang("kk");
+  assert.deepEqual(
+    links(itemOf(form, "goals", "G2").querySelector("p.spec-src")),
+    expected("kk").G2,
+  );
+});
+
+test("SP-18 the reason field after the last section has the same gap from the field above as every other label (decisions/0146 Addition 19, 08c N-5): `.spec-fs + .spec-fld` is in the rule of `.spec-fld + .spec-fld` (margin-top 8 px), and in the form the reason's .spec-fld follows the last section's fieldset.spec-fs at once", async (t) => {
+  const css = readApp("public/css/site.css").toString("utf8");
+  const rule = /(?:^|\n)((?:[^{}\n]+,\n)*[^{}\n]+) \{([^}]*)\}/g;
+  /** @type {string[] | null} */
+  let selectors = null;
+  /** @type {string} */
+  let declarations = "";
+  for (const m of css.matchAll(rule)) {
+    const list = m[1].split(",\n").map((s) => s.trim());
+    if (list.includes(".spec-fld + .spec-fld")) {
+      selectors = list;
+      declarations = m[2];
+    }
+  }
+  assert.ok(selectors, "the rule of the gap between fields");
+  assert.ok(selectors.includes(".spec-fs + .spec-fld"), selectors.join());
+  assert.match(declarations, /(?:^|\n)\s*margin-top: 8px;/);
+  const w = await openSpec(t, { bodies: [body()], lang: "ru" });
+  const form = await w.edit();
+  const box = w.byId("spec-reason").parentElement;
+  const kids = form.children;
+  const at = kids.indexOf(box);
+  assert.equal(box.classList.contains("spec-fld"), true);
+  assert.ok(at > 0, "the reason's box in the form");
+  assert.equal(kids[at - 1].localName, "fieldset");
+  assert.equal(kids[at - 1].classList.contains("spec-fs"), true);
+  assert.equal(
+    kids[at - 1].getAttribute("data-section"),
+    "acceptance_criteria",
+  );
 });
