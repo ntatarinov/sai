@@ -156,3 +156,21 @@ PASS (CI run 47448683209 all green: unit 274, int 261, pg 45, e2e 22; the check 
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-06j-test-design-validator-words.json`.
+
+## Addition 14 — the fresh reader (step 08d) and the re-walk notes (step 08c), 2026-12-05
+
+The fresh reader (no background, the r- screens only) gave FAIL: the main path is clear, six points need help. With the re-walk's new notes N-1…N-5, ORCH takes these into one FRONTEND-DEV round (step 08e), followed by the re-reads, the tests and a second fresh reader:
+
+- **Approval:** under «Утвердить эту версию» one line says that an approved version can no longer be changed and that work goes on from it. After approval the page says what comes next, honestly for today: the Sai team looks at the ТЗ and tells when the build can start.
+- **Version words:** the newest version is marked as the latest; a version that is not approved and not the latest is not called «Черновик» (it is an earlier version); «Черновик» carries a plain hint that the ТЗ is not approved yet and can still be changed.
+- **Waiting:** the wait lines add what to expect in plain words (usually up to a minute for a question, a few minutes for the ТЗ; the page can be closed, nothing is lost). The counter «Вопрос N из 15 — не больше» shows only while a question is on screen (N-3).
+- **Item codes:** this replaces the «item codes stay» bullet of Addition 10. The codes (G1, F1.1 …) stay in the data and in the sources' references but are not shown as bare labels to the person: «Убрать функцию F1» becomes «Убрать эту функцию» (the accessible name may keep the item's own title), and the comparison card names the item by its section and title («Функция «Главная страница»»).
+- **Sources word:** «Источники» becomes «Откуда взято» on the ТЗ page and in the comparison.
+- **Words:** the stage strip says «Опрос» like the button and the page (N-1, ru; en and kk follow their own interview word); «Как проверить, что всё готово» is not printed twice (N-4).
+- **Look:** a gap between the reason field's focus ring and its message (N-5).
+- **The scripted «Тестовый ИИ» texts** (`app/worker/fixtures/ai/scripted-*.json`) are made coherent: a contact request reaches the owner (no promise that contradicts «без своего сервера»), and the two questions the reader named read plainly. They stay a labelled sample.
+- **Kept, with the reason:** the «Тестовый ИИ:» label on every test text and inside the edit fields (REQ-122 labels every fake text; a real AI's text has none); the disclosure word for word (REQ-122); «Хватит — составьте ТЗ» with one label at any time (REQ-122); two late lines (with and without an answer, Addition 10); the author «Команда Sai» on an idea version the platform owner wrote (M2 rule); R-3 and R-8 (the first window at 320 and the empty half of the bar before an answer) as look notes for the owner's side-by-side review.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-08d-uat-runner-reader.json` (FAIL, 6 blockers and the minor list), `step-08c-uat-runner.json` (N-1…N-5); decisions/0139, 0140.
