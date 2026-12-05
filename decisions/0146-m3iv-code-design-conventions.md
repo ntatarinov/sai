@@ -206,3 +206,19 @@ PASS. Two non-blocking notes go to the release report: SD-3 has no inner run of 
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-06l-test-design-validator-words3.json`; CI runs 47465801794 and 47465801987 on the snapshot of b649fe7.
+
+## Addition 19 — the third small words round after the re-walk (step 08f), 2026-12-05
+
+The re-walk closed the six blockers of the first fresh reader. Before the second fresh reader, one small round (FRONTEND-DEV, step 08g) fixes what a person would still stumble on:
+
+- **The wait hint and the late line are not shown together.** Once the late line shows (from 120 s), the usual-time hint («Обычно вопрос готов быстро…», «ТЗ обычно пишется дольше…») is hidden, so the page never says «быстро» next to «задерживается» and never repeats «ничего не потеряется» (08f M-1).
+- **«Черновик» is not said twice.** The draft hints drop their leading «Черновик:»; the badge already says it (ru «ТЗ ещё не утверждено, его можно изменить.» / viewer «ТЗ ещё не утверждено.», kk and en alike) (08f M-2).
+- **A source that cites an assumption names it by its own text**, cut to a short length, not by its code («предположение A1»); it stays a link to the row (Addition 14: no bare item codes) (08f, blocker 5 remainder). The Markdown export is not changed in this round.
+- **The sample ТЗ's data** match the site: messages reach the owner in WhatsApp and the site keeps nothing (08f M-3).
+- **The reason field's label** gets the same gap from the field above as the other labels (08f, N-5 remainder).
+
+Kept: the kk badge «Тест ЖИ» beside sample texts that read «Тестовый ИИ» — the badge follows the interface language, the sample texts are the test AI's own ru words with the REQ-122 label; the phone line break inside «Тестовый ИИ:» (a label on narrow screens may wrap).
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-08f-uat-runner.json` (M-1…M-3, the still-open items); screenshots r2-08 and r2-15 viewed by ORCH.
