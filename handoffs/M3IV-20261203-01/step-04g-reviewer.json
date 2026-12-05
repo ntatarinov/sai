@@ -1,0 +1,71 @@
+{
+  "handoff_id": "step04g-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "04g",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M3IV-20261203-01/step-04g-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the fix: git diff 5b83fd8 1f8ae34 -- app (interview.js, spec.js, texts.js, texts.test.js)",
+      "handoffs/M3IV-20261203-01/step-05c-code-fixer.json (texts before -> after, live checks, screenshots in <scratch>/../m3iv-05c)",
+      "handoffs/M3IV-20261203-01/step-04f-reviewer.json (findings 1, 2), decisions/0146 Addition 16"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-04g-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer reads the same diff"
+    ],
+    "orch_check": {
+      "at": "2026-12-05T01:28:57Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: diff 5b83fd8..1f8ae34 touches 4 app files only; interview.js picks iv_draft_hint_first with no answer; spec.js shows spec_draft_hint only with the edit button; TX-15 lists both new keys; untested hint choice goes to step 06k"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 4 again, CODE narrow read of the short fix at 1f8ae34 (git diff 5b83fd8 1f8ae34 -- app, 4 files): findings 1 and 2 of step 04f are closed as decisions/0146 Addition 16 says, nothing else changed, the TX-15 count change keeps the same strength; prettier, eslint, tsc, check-public on a fresh clone. PASS or FAIL with numbered findings. Be short. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-05T01:26:15Z",
+  "started_at": "2026-12-05T01:26:26Z",
+  "completed_at": "2026-12-05T01:28:57Z",
+  "result": {
+    "status": "COMPLETED",
+    "at": "2026-12-05T01:28:31Z",
+    "verdict": "PASS",
+    "summary": "Narrow re-read of the short fix (git diff 5b83fd8 1f8ae34 -- app, 4 files; the only other file of the commit is the step-05c handoff). 1) Cause: step-04f finding 1 is closed as decisions/0146 Addition 16 says: interview.js render picks the ТЗ wait's hint by answered.length (iv_draft_hint with an answer, iv_draft_hint_first without), the same const answered that already picks the late line; the new key drops only the saved-answers clause in ru, kk and en. Finding 2 is closed: spec.js shows spec_draft_hint («…его можно изменить») only when writer && atSpec, which with the existing isNewest && !approved guard is exactly the condition of «Редактировать» (spec.js:442); everyone else sees spec_draft_hint_view. Both go through frame.say, which stores the key in data-t, so a language switch keeps the right variant (api.js mountFrame render); the static data-t in spec.html is overwritten before the element is shown. 2) Records: matches Addition 16; no other behaviour changed. 3) Nothing beyond the order. 4) Quality bar: TX-15 keeps the same strength: the two new keys are added to M3IV_KEYS, the length and unique-size asserts move 134 -> 136 together, every listed key is still checked for ru/kk/en and Latin-free ru, and the prefix sweep (iv_|spec_|diff_|fld_ outside the list = []) is unchanged, so an unlisted key would still fail; no skip, disable or weakened assert. 5) Idioms: same style as the neighbouring late-line choice; prettier, eslint, tsc and check-public pass on a fresh clone. For TEST-DESIGNER: no unit or e2e test asserts which of the two hint keys is shown; check the ТЗ wait with zero answers («Хватит» before any answer) shows iv_draft_hint_first and with answers iv_draft_hint, and that a viewer on the newest unapproved version sees spec_draft_hint_view while a writer sees spec_draft_hint, in all three languages and after a language switch.",
+    "findings": [],
+    "ci": "No GitHub run exists yet for 1f8ae34 (gh run list --commit 1f8ae34: empty); the run record is for ORCH or TEST-RUNNER.",
+    "self_check": {
+      "read": [
+        ".claude/agents/reviewer.md, this handoff, step-04f-reviewer.json findings 1-4, decisions/0146 Addition 16",
+        "git diff --stat and git diff 5b83fd8 1f8ae34 -- app: interview.js, spec.js, texts.js, texts.test.js",
+        "context: interview.js render (300-350), spec.js render (391-444), api.js mountFrame/say/showBox (234-289), spec.html #spec-draft-hint, interview.html #iv-expect, TX-15 body (2077-2110)"
+      ],
+      "commands": [
+        "git clone -c core.autocrlf=false <sai> <scratch>/m3iv-04g/repo; git checkout 1f8ae34 (in the clone); cd app && npm ci -> exit 0",
+        "npx prettier --check . -> All matched files use Prettier code style!",
+        "npx eslint . --max-warnings 0 -> exit 0",
+        "npx tsc --noEmit -p jsconfig.json -> exit 0",
+        "node scripts/check-public.js -> check-public: app/public is clean, exit 0",
+        "git diff 5b83fd8 1f8ae34 -- app | grep -nE '^+.*(.skip(|.only(|todo|TODO|eslint-disable|ts-ignore|ts-nocheck||| true|prettier-ignore)' -> no match (exit 1)",
+        "grep -rn 'iv_draft_hint|spec_draft_hint|spec-draft-hint|iv-expect' app/test (outside the TX-15 list) -> no other test names these keys",
+        "gh run list --commit 1f8ae34 -> empty"
+      ],
+      "not_run": "npm run check, node --test, e2e (rules of this PC, decisions/0110, 0127, 0129)"
+    },
+    "issues": [],
+    "artifacts_out": []
+  }
+}

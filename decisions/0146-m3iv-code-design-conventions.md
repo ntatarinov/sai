@@ -190,3 +190,11 @@ Security PASS. Code FAIL on one Medium: the ТЗ wait's hint says the answers ar
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-03e-security-reviewer.json` (PASS, the render note), `step-04f-reviewer.json` (finding 1 Medium, 2-4 Low).
+
+## Addition 17 — the test mark with leading white space (step 06j finding 1), 2026-12-05
+
+A version text that starts with the «Тестовый ИИ:» label after leading white space (« Тестовый ИИ: …», reachable because the edit form keeps edge spaces) still holds text of the test AI, so the test mark shows on that version. `holdsDemoText` compares after `trimStart()`. TEST-DESIGNER (step 06k) makes this one-line change together with the SP-7 row that pins it; the gate 06l checks that nothing else in the product changed.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-06j-test-design-validator-words.json` (finding 1, own mutant V23); Addition 10 («every version that still holds text of the test AI»).
