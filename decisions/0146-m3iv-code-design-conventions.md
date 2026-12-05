@@ -182,3 +182,11 @@ Taken as built: the waiting hints say what to expect without minute figures («�
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-08e-frontend-dev-words2.json` (issues I1-I9).
+
+## Addition 16 — the re-reads of the second words round (steps 03e, 04f), 2026-12-05
+
+Security PASS. Code FAIL on one Medium: the ТЗ wait's hint says the answers are saved, while «Хватит» can queue a draft with no answer. A short fix (CODE-FIXER, step 05c) picks the ТЗ wait's hint by the number of answers, like the late line (a second key without the saved-answers clause), and shows the draft hint's «можно изменить» only to a person who can edit (a viewer sees only that the ТЗ is not approved yet). Kept: the 4-px mark on the row a source link jumps to (`.rl li.si:target`, 08e I4) — it shows the person where the link took him. The render limit of 40 000 is checked only when a body is made, so a stored version never fails on read, list, approval or comparison; an edit of a ru body stored within 189 code points of the limit is refused with the general message — test stands only, M3IV is not on the site; a message naming the excess and deploying the worker with the server go to the build-handler work.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-03e-security-reviewer.json` (PASS, the render note), `step-04f-reviewer.json` (finding 1 Medium, 2-4 Low).
