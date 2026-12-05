@@ -3,7 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { OPTIONS } from "../../public/shared/project/quick-facts.js";
-import { KINDS, validateResult } from "../../public/shared/ai/schemas.js";
+import {
+  KINDS,
+  resultFinding,
+  validateResult,
+} from "../../public/shared/ai/schemas.js";
 import { spendEntryRule } from "../../public/shared/ai/spend.js";
 import { WorkerError } from "../../worker/errors.js";
 import { checkOutcome } from "../../worker/providers/contract.js";
@@ -14,7 +18,12 @@ import {
 } from "../../worker/providers/registry.js";
 import { APP } from "../fixtures/helpers.js";
 import { apiStub } from "../fixtures/worker/api-stub.js";
-import { JOB_ID, PLANTED, payloadOf } from "../fixtures/worker/kit.js";
+import {
+  JOB_ID,
+  PLANTED,
+  draftPayloadOf,
+  payloadOf,
+} from "../fixtures/worker/kit.js";
 
 // REQ-119 criteria 4 and 6 (decisions/0127, audit R-8; the code design M2WORK, 4.10.1, 4.10.7 and 7.2): the
 // provider registry of app/worker/providers/registry.js is a frozen lookup with no default; one suite of cases runs
@@ -35,6 +44,16 @@ const CONFIGS = {
     valid: { mode: "fake", model: null, apiKey: null },
     fields: ["mode"],
   },
+};
+
+/**
+ * A payload of each kind, and the recorded answer of the Messages API stand-in for it (guard row G27 of the code
+ * design M3IV: the recording api-spec-draft.json is an en body citing idea:v1).
+ * @type {Record<string, { payload: () => any, answer: string }>}
+ */
+const PER_KIND = {
+  interview_turn: { payload: () => payloadOf("ru"), answer: "question" },
+  spec_draft: { payload: () => draftPayloadOf("en"), answer: "spec-draft" },
 };
 
 /** The labels of a test answer, the test's own literals (limits.js DEMO_LABEL). */
@@ -132,8 +151,11 @@ test("WPC-3 one suite over every code read from the registry: its kinds are regi
       );
     }
     for (const kind of p.kinds) {
+      const per = PER_KIND[kind];
+      assert.ok(per, `${code} ${kind}: the suite has a payload for this kind`);
       const stub = apiStub();
-      const outcome = await p.run(job(kind), {
+      stub.set(per.answer);
+      const outcome = await p.run(job(kind, per.payload()), {
         signal: new AbortController().signal,
         config: /** @type {any} */ (c.valid),
         fetch: stub.fetch,
@@ -145,6 +167,11 @@ test("WPC-3 one suite over every code read from the registry: its kinds are regi
         null,
         `${code} ${kind}: the schema accepts the result`,
       );
+      assert.equal(
+        resultFinding(kind, outcome.result, per.payload()),
+        null,
+        `${code} ${kind}: the refs of the payload accept the result`,
+      );
       assert.equal(outcome.demo, p.mode === "fake");
       assert.ok(outcome.spend.length >= 1);
       for (const e of outcome.spend)
@@ -154,11 +181,15 @@ test("WPC-3 one suite over every code read from the registry: its kinds are regi
           `${code} ${kind}: ${JSON.stringify(e)}`,
         );
       assert.equal(checkOutcome(kind, outcome, p.mode), null);
+      assert.equal(
+        checkOutcome(kind, outcome, p.mode, KINDS, per.payload()),
+        null,
+      );
       assert.equal(stub.foreign(), 0);
       const aborted = new AbortController();
       aborted.abort();
       await assert.rejects(
-        p.run(job(kind), {
+        p.run(job(kind, per.payload()), {
           signal: aborted.signal,
           config: /** @type {any} */ (c.valid),
           fetch: stub.fetch,
@@ -253,7 +284,56 @@ test("WPC-5 every result of scripted is marked demo with zero spend, and each of
     },
   );
   assert.deepEqual(bad, { ok: false, category: "invalid_input", spend: [] });
-  const other = await p.run(job("spec_draft"), {
+  // A ТЗ draft (the code design M3IV, 4.9.2): the prepared body of its language, every text labelled, every
+  // source list idea:v<the payload's idea version> and turn:<its first turn>, demo, one zero spend entry.
+  for (const language of OPTIONS.lang) {
+    const payload = {
+      ...draftPayloadOf(language),
+      idea: { version: 3, text: "x" },
+    };
+    payload.transcript = [
+      { turn: 2, question: "q", options: ["a", "b"], answer: "a" },
+      { turn: 5, question: "q", options: ["a", "b"], answer: "b" },
+    ];
+    const d = await p.run(job("spec_draft", payload, 2), {
+      signal: new AbortController().signal,
+      config: { mode: "fake", model: null, apiKey: null },
+      fetch: globalThis.fetch,
+      clock: Date.now,
+    });
+    assert.equal(d.ok, true, language);
+    assert.equal(d.demo, true);
+    assert.deepEqual(d.spend, [
+      {
+        ref: "scripted:2",
+        mode: "fake",
+        model: "scripted",
+        usd: 0,
+        accounted: "reported",
+        tokens: {},
+      },
+    ]);
+    assert.equal(resultFinding("spec_draft", d.result, payload), null);
+    assert.equal(d.result.language, language);
+    /** @type {string[]} */
+    const texts = [];
+    /** @type {string[][]} */
+    const refs = [];
+    const walk = (/** @type {any} */ v, /** @type {string} */ key) => {
+      if (key === "source_refs") refs.push(v);
+      else if (typeof v === "string") {
+        if (!["id", "language", "priority", "storage", "kind"].includes(key))
+          texts.push(v);
+      } else if (Array.isArray(v)) v.forEach((x) => walk(x, key));
+      else if (v !== null && typeof v === "object")
+        for (const [k, x] of Object.entries(v)) walk(x, k);
+    };
+    walk(d.result, "");
+    assert.ok(texts.length >= 10 && refs.length >= 5, language);
+    for (const t of texts) assert.ok(t.startsWith(LABELS[language]), t);
+    for (const r of refs) assert.deepEqual(r, ["idea:v3", "turn:2"]);
+  }
+  const other = await p.run(job("spec_revise"), {
     signal: new AbortController().signal,
     config: { mode: "fake", model: null, apiKey: null },
     fetch: globalThis.fetch,
@@ -261,4 +341,65 @@ test("WPC-5 every result of scripted is marked demo with zero spend, and each of
   });
   assert.deepEqual(other, { ok: false, category: "invalid_input", spend: [] });
   assert.equal(p.check({ mode: "api" })?.code, "E_PROVIDER_CONFIG");
+});
+
+test("WPC-6 the prepared texts of scripted read as one sample (decisions/0146 Additions 14 and 15): the ТЗ of each language has the same shape (sections, ids, priorities, storage, blocking, lengths of every list, sources, build profile), keeps no data anywhere (every entity «не хранится», a static site), and its words are of its language (no Latin letter in ru but in «WhatsApp», no Cyrillic in en); the interview has as many questions in each language, each a question with three different options", () => {
+  const read = (/** @type {string} */ name) =>
+    JSON.parse(
+      fs.readFileSync(path.join(APP, "worker", "fixtures", "ai", name), "utf8"),
+    );
+  const draft = read("scripted-spec-draft.json");
+  const turns = read("scripted-interview-turn.json");
+  assert.deepEqual(Object.keys(draft).sort(), ["en", "ru"]);
+  assert.deepEqual(Object.keys(turns).sort(), ["en", "ru"]);
+  /** The keys whose values are codes, not words (this test's own list). */
+  const CODES = ["id", "priority", "storage", "kind", "source_refs"];
+  /**
+   * The shape of a value: every text replaced by "T", codes, numbers and booleans kept.
+   * @param {unknown} value @param {string} key
+   * @returns {unknown}
+   */
+  const shape = (value, key) => {
+    if (typeof value === "string") return CODES.includes(key) ? value : "T";
+    if (Array.isArray(value)) return value.map((x) => shape(x, key));
+    if (value !== null && typeof value === "object")
+      return Object.fromEntries(
+        Object.entries(value).map(([k, v]) => [k, shape(v, k)]),
+      );
+    return value;
+  };
+  assert.deepEqual(shape(draft.en, ""), shape(draft.ru, ""));
+  assert.deepEqual(shape(turns.en, ""), shape(turns.ru, ""));
+  /**
+   * Every text of a value with the key it stands under (codes and the language left out).
+   * @param {unknown} value @param {string} key
+   * @returns {string[]}
+   */
+  const texts = (value, key) => {
+    if (typeof value === "string")
+      return CODES.includes(key) || key === "language" ? [] : [value];
+    if (Array.isArray(value)) return value.flatMap((x) => texts(x, key));
+    if (value !== null && typeof value === "object")
+      return Object.entries(value).flatMap(([k, v]) => texts(v, k));
+    return [];
+  };
+  for (const lang of /** @type {const} */ (["ru", "en"])) {
+    const body = draft[lang];
+    assert.equal(body.language, lang);
+    assert.ok(body.data.length >= 1, lang);
+    for (const entity of body.data) assert.equal(entity.storage, "none", lang);
+    assert.deepEqual(body.build_profile, { kind: "static-web" }, lang);
+    const words = [...texts(body, ""), ...texts(turns[lang], "")];
+    assert.ok(words.length >= 40, `${lang} ${words.length} texts`);
+    for (const w of words)
+      if (lang === "ru")
+        assert.equal(/[A-Za-z]/.test(w.replaceAll("WhatsApp", "")), false, w);
+      else assert.equal(/[\u0400-\u04FF]/.test(w), false, w);
+    assert.ok(turns[lang].length >= 3, lang);
+    for (const q of turns[lang]) {
+      assert.match(q.text, /\?$/, q.text);
+      assert.equal(q.options.length, 3, q.text);
+      assert.equal(new Set(q.options).size, 3, q.text);
+    }
+  }
 });

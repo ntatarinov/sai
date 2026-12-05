@@ -1,0 +1,88 @@
+{
+  "handoff_id": "step03c-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "03c",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M3IV-20261203-01/step-03c-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the fix: git diff 0b9855b ff5350c -- app (3 files: app/public/js/pages/spec.js, app/public/css/site.css, app/server/services/specs.js)",
+      "handoffs/M3IV-20261203-01/step-05b-code-fixer.json (what was fixed and proved; probes in <scratch>/../m3iv-05b)",
+      "decisions/0146 Addition 9"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "rework_of": "handoffs/M3IV-20261203-01/step-05b-code-fixer.json",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-03c-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer reads the same small diff"
+    ],
+    "orch_check": {
+      "at": "2026-12-04T00:08:35Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: verdict PASS with no findings; one INFO (a short field with a line break shows only its first line in the edit form) goes to the code re-read and design QA; three files unchanged during the read"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 3 again, SECURITY narrow read of the three small fixes at ff5350c (one edit ref; every short field a one-row textarea keeping LF/CR/tab; applyDraft checks the key with draftOfKey). Security: server text still only as text in the DOM (textarea value, never markup); a crafted draft key cannot make applyDraft write; nothing else in the fixed files changed. Re-run the fixer probe draft-key.mjs and your own hostile keys on a fresh clone at ff5350c (PGlite is enough). Numbered findings with severity, file:line and fix. PASS or FAIL. Be economical. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-04T00:04:28Z",
+  "started_at": "2026-12-04T00:04:41Z",
+  "completed_at": "2026-12-04T00:08:35Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": {
+      "scope": "WF-02 step 3 again, SECURITY-REVIEWER, narrow read of the fix 0b9855b..ff5350c in app/: 3 files, 26 insertions, 13 deletions (git diff --stat). Nothing else in the three files changed: the diff has exactly the hunks of the three points (spec.js fieldBlock comment and control, editRefOf comment, readForm signature and its one caller; site.css one rule; specs.js applyDraft key check).",
+      "map": [
+        "app/server/services/specs.js:616-623 (applyDraft) -> customer data (writes version 1, audit, stage move in a platform transaction) and comes from outside (the job key is stored by the queue; a crafted key is the hostile input): Q8, Q10, input check",
+        "app/public/js/pages/spec.js:538-541, 605-612, 715, 903-906, 1012 -> goes to the browser (server text of a ТЗ version is put into a control): text display, Q7",
+        "app/public/css/site.css:2624-2631 -> goes to the browser, presentation only (min-height, overflow, resize, white-space); no url(), no content:, no selector on data: no security surface beyond the page"
+      ],
+      "items": {
+        "Q7": "applicable, met: git diff 0b9855b ff5350c -- app | grep -inE 'secret|token|password|passwd|api[_-]?key|bearer|sk-|PRIVATE|authorization' -> no match (exit 1); the page files spec.js and site.css searched for key shapes (sk-, AKIA, ghp_, PRIVATE KEY) -> no match (exit 1)",
+        "Q8": "applicable, met: applyDraft still reads the job by id, locks the project by job.org_id, and now requires draftOfKey(job.key) to name exactly this project and this project's own interview (read by project and org); a key naming another organisation's real project/interview, or own project with another interview, writes nothing (probe B below, Org L untouched)",
+        "Q9": "applicable, met: the fix adds no statement; applyDraft's reads/writes are the unchanged parameterised store calls (readDoneJob `where id = $1`, insertVersion, appendAudit, moveStage); the key is matched in JS by a regex, never put into SQL",
+        "Q10": "applicable, met: a hostile key returns before any write, with no throw (probe: threw null on every crafted key); the key column is `text not null` with length 1..200 (app/db/migrations/0004_jobs.sql:51), so key.match cannot meet null; DRAFT_KEY is anchored, fixed-length uuid groups and one optional number group, no nested quantifier: 3 ms worst on 1e6-char inputs; no external call added",
+        "Q11": "not applicable: no outgoing request in the change",
+        "R3": "not applicable: no photos of people (decision 0033)",
+        "R2": "not applicable: no Pixel Office file in the change",
+        "text_display": "met: the short control is el(\"textarea\") (dom.js el: createElement, attributes by setAttribute with style/on* refused, text by textContent) and the stored text is set by the property control.value = controlText(kind, value) (spec.js:612; controlText is String(value)); a textarea's value is never parsed as markup, so a title like `</textarea><img onerror=…>` stays text. No innerHTML/outerHTML/insertAdjacentHTML/DOMParser/eval/new Function in app/public/js/pages/spec.js, app/public/js/*.js and app/public/shared/spec/*.js (grep -> no match)",
+        "shared_mechanism": "AP-014: the draft key is now read by draftOfKey in both writers that act on it (job-effects.js:31 isOwnDraft and specs.js:616 applyDraft); draftPrefix stays only in org-scoped reads/counts (specs.js:160 draftState, 564 retry count via countJobsOfInterview with org_id = $1), which write nothing from the key"
+      },
+      "probes": "A: draftOfKey vs an independent split-based oracle (no regex of the code) on 14432 mutated keys (insert/replace at every position with LF, CR, U+2028, NUL, ':', '-', digits incl. fullwidth, hex/non-hex, upper case) -> 0 mismatches; 4 inputs of 1e6 chars -> worst 3 ms. B: the real app over PGlite (02b harness, in process, no port): the fixer's draft-key.mjs -> exit 0, pass 13 fail 0; my hostile-keys.mjs -> exit 0, pass 23 fail 0: 17 crafted keys (<real>\n, <real>:2\n, \n<real>, :1, :-2, :+2, ': 2', fullwidth 2, :2:3, Org L's real p2:iv2, p:iv2, p2:iv, swapped ids, spec: prefix, x prefix, upper-case project id, a 200-char key) -> no throw, no version anywhere, audit and both projects' stage/updated_at unchanged; control draft:<p>:<iv>:2 -> version 1 of p only, stage spec, Org L still interview with 0 versions."
+    },
+    "findings": [],
+    "self_check": [
+      "date -u at the start -> 2026-12-04T00:05:37Z",
+      "Read: CLAUDE.md, .claude/agents/security-reviewer.md, this handoff, step-05b-code-fixer.json, git diff 0b9855b ff5350c -- app, specs.js 107-140 (UUID_TEXT, DRAFT_KEY, draftOfKey) and 590-660 (applyDraft), job-store.js readDoneJob, migrations/0004_jobs.sql:51, dom.js el, shared/spec/edit.js controlText/controlValue",
+      "git clone -c core.autocrlf=false -c core.longpaths=true <the local repository> <scratch>/m3iv-03c/clone -> HEAD ff5350c0e656aa0dba24ce4f55e9b7ff88a08555; Node v22.23.4 first on PATH; cd app && npm ci -> added 110 packages",
+      "sha256 of the three files, project at the start = clone = project at the end: spec.js df58701d…3c07275, site.css f2141d98…2538be, specs.js 86da12cd…877929 (unchanged during the check)",
+      "<scratch>/m3iv-03c/probe/draft-key.mjs (copied from 05b) -> exit 0, {pass 13, fail 0}, stderr empty",
+      "<scratch>/m3iv-03c/probe/hostile-keys.mjs -> exit 0, {pass 23, fail 0}, stderr empty. A probe slip, recorded: the first run had a crafted key of 201 chars, the owner update was refused by the column check (length 1..200) and the probe stopped there (exit 1, 21 pass, the fail was the probe's own update); the key was shortened to exactly 200 chars and the probe repeated; the output above is of the repeated run",
+      "secret search: diff grep and page key-shape grep -> no match (exit 1 both)",
+      "Not run, by the rules of this PC: npm run check, cd app && npm run …, node --test, the tools tests, e2e, a browser. No server bound a port; every process ran in the foreground and ended; no git write in the project",
+      "cd tools && npm run -s traces and handoffs-check after this result: see the hand-over message"
+    ],
+    "issues": [
+      {
+        "kind": "INFO",
+        "to": "REVIEWER / ORCH (not a security item, no effect on the verdict)",
+        "text": "site.css:2624-2631 makes the one-row title control `white-space: pre; overflow: hidden`: a stored title with a line break shows only its first line in the edit form (the rest scrolls into view with the caret). Untouched it is saved byte for byte, so nothing is lost or altered; whether the owner should see the whole value at a glance is a look/usability question for REVIEWER or DESIGN-QA."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

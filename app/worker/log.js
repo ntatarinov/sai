@@ -1,4 +1,5 @@
 import {
+  FINDING_RULES,
   KIND_NAMES,
   NOT_RETRYABLE,
   RETRYABLE,
@@ -8,7 +9,9 @@ import { APP_CODES } from "./client.js";
 // The log of the worker (REQ-119 criterion 8; the code design M2WORK, 4.10.9; ARCH §14.10): one JSON line per
 // entry, with a closed set of keys and closed value forms only. There is no free text: no message, no error text,
 // no field of a job, no token, key or address. An entry with any other key or a value outside its form is a
-// program error: it throws a TypeError and no line is written.
+// program error: it throws a TypeError and no line is written. The event result_invalid (a result the loop refused
+// before complete; the code design M3IV, 4.9.1) carries `rule`, the name of the finding's rule from the closed list
+// FINDING_RULES, never its path or a value.
 
 /** The closed list of events. */
 export const EVENTS = Object.freeze([
@@ -30,6 +33,7 @@ export const EVENTS = Object.freeze([
   "spend_posted",
   "refused",
   "unbooked_kept",
+  "result_invalid",
 ]);
 
 /** The worker's own codes (the app's codes are those of APP_CODES). */
@@ -76,6 +80,7 @@ const KEYS = Object.freeze([
   "ms",
   "next_poll_ms",
   "exit_code",
+  "rule",
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -90,6 +95,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  * @property {number} [ms]
  * @property {number} [next_poll_ms]
  * @property {number} [exit_code] 0 to 7
+ * @property {string} [rule] one of FINDING_RULES (the event result_invalid)
  */
 
 /**
@@ -132,6 +138,12 @@ function ruleOf(e) {
     return "next_poll_ms";
   if (e.exit_code !== undefined && !wholeUpTo(e.exit_code, 7))
     return "exit_code";
+  if (
+    e.rule !== undefined &&
+    !FINDING_RULES.includes(/** @type {any} */ (e.rule))
+  )
+    return "rule";
+  if (e.event === "result_invalid" && e.rule === undefined) return "rule";
   return null;
 }
 

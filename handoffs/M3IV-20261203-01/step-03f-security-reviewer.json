@@ -1,0 +1,87 @@
+{
+  "handoff_id": "step03f-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "03f",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M3IV-20261203-01/step-03f-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the fix: git diff 5b83fd8 1f8ae34 -- app (interview.js, spec.js, texts.js, texts.test.js)",
+      "handoffs/M3IV-20261203-01/step-05c-code-fixer.json (texts before -> after, live checks, screenshots in <scratch>/../m3iv-05c)",
+      "handoffs/M3IV-20261203-01/step-04f-reviewer.json (findings 1, 2), decisions/0146 Addition 16"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-03f-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer reads the same diff"
+    ],
+    "orch_check": {
+      "at": "2026-12-05T01:27:51Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: the fix touches only 4 app files (interview.js, spec.js, texts.js, texts.test.js); hint keys are fixed keys chosen by yes/no facts; text goes through textContent; reviewer ran check-public clean on a fresh clone"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 3 again, SECURITY narrow read of the short fix at 1f8ae34 (git diff 5b83fd8 1f8ae34 -- app, 4 files): the hint keys are chosen from fixed keys, no customer text reaches the DOM as markup, the viewer variant does not reveal an edit control or an action a viewer may not take; check-public on a fresh clone. PASS or FAIL with numbered findings. Be short. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-05T01:26:13Z",
+  "started_at": "2026-12-05T01:26:26Z",
+  "completed_at": "2026-12-05T01:27:52Z",
+  "result": {
+    "status": "COMPLETED",
+    "completed_at": "2026-12-05T01:27:30Z",
+    "verdict": "PASS",
+    "summary": {
+      "scope": "Narrow re-read of git diff 5b83fd8 1f8ae34 -- app (4 files) at HEAD 1f8ae34; the fifth file of the commit range is the step-05c handoff (no surface).",
+      "map": [
+        "app/public/js/pages/interview.js -> goes to the browser (text display): the waiting hint key is chosen from three string literals (iv_wait_hint, iv_draft_hint, iv_draft_hint_first) by booleans only (wait.hidden, draftWait.hidden, answered.length > 0 from iv.questions[].answer !== null); no customer text selects or fills the key.",
+        "app/public/js/pages/spec.js -> goes to the browser (text display, permissions shown): the draft hint key is one of two literals (spec_draft_hint, spec_draft_hint_view) chosen by writer && atSpec; writer = role !== null && role !== \"viewer\", atSpec = list.stage === \"spec\".",
+        "app/public/shared/i18n/texts.js -> goes to the browser: two new frozen constant entries (iv_draft_hint_first, spec_draft_hint_view), ru/kk/en plain text, no markup, no address, no secret.",
+        "app/test/unit/texts.test.js -> no surface: a test list and counts (134 -> 136), not served."
+      ],
+      "items": {
+        "Q7": "applicable and met: secret/markup search over the added lines of the diff (secret|token|password|api key|sk-|Bearer|innerHTML|outerHTML|insertAdjacent|http(s)://) has no match; check-public on a fresh clone of 1f8ae34 is clean (covers the served texts module and pages).",
+        "Q8": "not applicable to a data path: no server or API code changed; the change is display only. The shown permission matches the real control: the editable wording (spec_draft_hint) shows exactly when the edit button shows (writer && isNewest && atSpec && !approved, spec.js lines 416-421 vs 440); a viewer, or any reader off stage spec, gets spec_draft_hint_view, which names no action. No new control or action is revealed.",
+        "Q9": "not applicable: no query code in the change.",
+        "Q10": "not applicable: no new input path, external call or error path; answered is computed by the existing render from the server response already used by the late line.",
+        "Q11": "not applicable: no outbound request.",
+        "R3": "not applicable: no photos of people (decision 0033).",
+        "R2": "not applicable: Pixel Office is not touched."
+      },
+      "text_display": "met: frame.say (app/public/js/api.js line 274-280) sets node.textContent = fill(text(TEXTS, key, lang), vals) with vals = {} here; the key is stored in data-t and re-rendered by the same textContent path on a language switch. No markup sink.",
+      "hostile_input_probes": "0 new probes needed: no customer-controlled value reaches either key choice or the text; the only data-derived inputs are booleans (answer !== null, role === viewer, stage === spec).",
+      "check_public": "node scripts/check-public.js on a fresh clone (<scratch>/m3iv-03f, core.autocrlf=false, HEAD 1f8ae34, Node 22.23.4): \"check-public: app/public is clean\", exit 0."
+    },
+    "findings": [],
+    "self_check": {
+      "commands": [
+        "git diff --stat 5b83fd8 1f8ae34 -> 5 files (4 app files + handoffs/M3IV-20261203-01/step-05c-code-fixer.json)",
+        "git diff 5b83fd8 1f8ae34 -- app | grep -E \"^+\" | grep -inE \"secret|token|password|api[_-]?key|sk-|Bearer|innerHTML|outerHTML|insertAdjacent|https?://\" -> no match (exit 1)",
+        "read: spec.js 391-445 (writer, atSpec, edit.hidden), interview.js 306-347 (answered, hint), api.js 234-280 (say, showBox)",
+        "fresh clone: node scripts/check-public.js -> check-public: app/public is clean (exit 0)"
+      ],
+      "hashes_before_and_after_same": {
+        "app/public/js/pages/interview.js": "eace7519a8301b2b887092b8af8c06f2809faff8b6b4c26cd8a7cac6d5d7a0e6",
+        "app/public/js/pages/spec.js": "1c988739d8a999c4c3c1c6bc5d85f2946d2d37120c784182436fc9eb0e081b72",
+        "app/public/shared/i18n/texts.js": "b61ca6bec7b9ae4f629741edc44f85d7c966dec1b1e2ee73600ac71eebab44e3",
+        "app/test/unit/texts.test.js": "dc45e680a389fa033c8bb959be5f8640826063b9e852ffab4afdf65ffde52db7"
+      },
+      "head_before_and_after": "1f8ae34a7b0b6c06ddff5cb703a607e240c53da6"
+    },
+    "issues": [],
+    "artifacts_out": []
+  }
+}

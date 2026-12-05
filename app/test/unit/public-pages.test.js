@@ -26,7 +26,8 @@ const CLOSED_TEST = "Sai — закрытое тестирование";
 // The sha256 of the gate page of REQ-108, which REQ-111 leaves unchanged.
 const GATE_SHA256 =
   "ac889bc15c7c6346acb45b932d021b2a70186d2fe5c286b86b7749792b1a065d";
-// The twenty pages: the ten of M2.2 and the ten of M2.3 (guard row G15 of the code design M2PROJ).
+// The twenty-three pages: the ten of M2.2, the ten of M2.3 (guard row G15 of the code design M2PROJ) and the three of
+// M3 (interview, spec, spec-diff; guard row G5 of the code design M3IV).
 const PAGES = [
   "404.html",
   "account.html",
@@ -41,6 +42,7 @@ const PAGES = [
   "gate.html",
   "how.html",
   "index.html",
+  "interview.html",
   "invite.html",
   "login.html",
   "project-new.html",
@@ -48,14 +50,19 @@ const PAGES = [
   "projects.html",
   "reset.html",
   "setup.html",
+  "spec-diff.html",
+  "spec.html",
 ];
-// The five client pages of M2.3 load a module of js/pages, the five admin pages one of js/admin.
+// The five client pages of M2.3 and the three of M3 load a module of js/pages, the five admin pages one of js/admin.
 const CLIENT_PAGES = [
   "account.html",
+  "interview.html",
   "invite.html",
   "project-new.html",
   "project.html",
   "projects.html",
+  "spec-diff.html",
+  "spec.html",
 ];
 const ADMIN_PAGES = [
   "admin-audit.html",
@@ -369,7 +376,7 @@ function swap(text, from, to) {
 
 // ---------------------------------------------------------------------------------------------------------
 
-test("PP-1 the .html files of app/public are exactly the twenty; gate.html keeps its sha256", () => {
+test("PP-1 the .html files of app/public are exactly the twenty-three; gate.html keeps its sha256", () => {
   assert.deepEqual(
     filesOf(PUBLIC).filter((f) => f.toLowerCase().endsWith(".html")),
     PAGES,

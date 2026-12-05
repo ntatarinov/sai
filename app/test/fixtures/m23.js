@@ -17,13 +17,17 @@ import crypto from "node:crypto";
 
 /** The tables the refusal tests compare before and after (row counts and the sha256 of the rows). */
 export const STATE_TABLES = Object.freeze([
+  "approvals",
   "audit_log",
   "deletion_requests",
   "idea_versions",
+  "interview_turns",
+  "interviews",
   "invites",
   "org_members",
   "orgs",
   "projects",
+  "spec_versions",
   "user_consents",
   "users",
 ]);

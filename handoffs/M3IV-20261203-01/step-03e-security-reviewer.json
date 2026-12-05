@@ -1,0 +1,100 @@
+{
+  "handoff_id": "step03e-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "03e",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M3IV-20261203-01/step-03e-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the round: git diff 2162c12 07e00dd -- app (pages, texts.js, site.css, two worker fixtures, six test files)",
+      "handoffs/M3IV-20261203-01/step-08e-frontend-dev-words2.json (texts before -> after, fixture changes, look measurements, issues I1-I9, untested behaviours; screenshots in <scratch>/../m3iv-08e)",
+      "decisions/0146 Additions 14, 15; handoffs/M3IV-20261203-01/step-08d-uat-runner-reader.json",
+      "CI snapshot 6c5b7ed on ci/m3iv-words-3 (read with gh when it finishes)"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-03e-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer reads the same diff"
+    ],
+    "orch_check": {
+      "at": "2026-12-05T01:09:41Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: PASS with empty findings; no innerHTML in app/public (grep), fixtures pass their schemas through the scripted provider, check-public clean; the render-length note goes to the code reviewer and the design figures"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 3 again, SECURITY narrow read of the second words round at 07e00dd (git diff 2162c12 07e00dd -- app): no new way for customer or AI text to reach the DOM as markup (the item titles now inside accessible names and card titles, the new hints, the source-jump highlight), no new outside request, the worker fixtures still pass their schemas and hold no secret, address or path; the test mark logic unchanged; check-public on a fresh clone. Numbered findings with severity, file:line and fix. PASS or FAIL. Be economical. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-05T01:06:17Z",
+  "started_at": "2026-12-05T01:06:20Z",
+  "completed_at": "2026-12-05T01:09:41Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": {
+      "scope": "git diff 2162c12 07e00dd -- app, 15 files (5 page files, texts.js, site.css, 2 worker fixtures, 6 test files). The working tree app/ equals 07e00dd (git status --short -- app empty) and the app tree of the CI snapshot 6c5b7ed (git diff --stat 6c5b7ed 07e00dd -- app is empty). Area touched: yes, the row 'goes to the browser' (pages, texts) and, for the fake provider only, the worker fixtures; no other row.",
+      "map_of_surfaces": [
+        "app/public/js/pages/spec.js — goes to the browser: item codes removed from the rows (texts now el(..., {text}) i.e. textContent); new statusMark/versionName (fixed keys + version number, textContent); #spec-draft-hint, #spec-approve-hint, #spec-next toggled by hidden only; new nameItem(): the item's title (customer or AI text from the form's textarea) goes into legend.textContent through fill(t('spec_item_<section>'), {n}) and into remove.setAttribute('aria-label', fixed key + ': ' + title) — an attribute value with a fixed name, not markup. section comes from data-section set by the code from ITEM_SECTIONS keys. Remove button now carries data-t (applyTexts/say set textContent only).",
+        "app/public/js/pages/spec-diff.js — goes to the browser: itemName() builds the card title from the stored item text (mainText) via fill(t('spec_item_' + section), {n}) and el('span', {cls:'dname', text}) — textContent. section comes from the server response; t() uses Object.hasOwn, so an unknown or '__proto__' section gives '' (no prototype read into the DOM). The removed/added p/b with the item text are gone (fewer sinks).",
+        "app/public/js/pages/interview.js — goes to the browser: #iv-expect via frame.say with two fixed keys; the counter now only with a question on screen, the number q.n from the server through String(Math.min(...)) into textContent (sink unchanged).",
+        "app/public/interview.html, app/public/spec.html — goes to the browser: static elements with data-t and text, aria-describedby to a static id; no script, style, on* attribute or address (check-public clean).",
+        "app/public/shared/i18n/texts.js — goes to the browser (and the render labels): 15 new keys, changed values; no markup, no address, one {n} per spec_item_ template (probe).",
+        "app/public/css/site.css — goes to the browser: .rl li.si:target highlight (box-shadow, padding), .dname, margin rule; no url(), no @import, no external resource.",
+        "app/worker/fixtures/ai/scripted-interview-turn.json, scripted-spec-draft.json — the fake provider's prepared texts (mode fake only): text changes, D1 storage browser -> none (an allowed enum value); no secret, address, phone number, link or path (probe).",
+        "app/test/e2e/accounts.test.js, interview-spec.test.js, app/test/unit/spec-diff.test.js, spec-page.test.js, spec-render.test.js, texts.test.js — no surface: tests, not served, not run in production; only expected texts and numbers changed."
+      ],
+      "items": {
+        "Q7": "applicable, met: no secret in the change or the served files (search outputs in self_check 3, 4); the fixtures hold no key, token, address or path (probe group 4).",
+        "Q8": "not applicable: no server route, query or data path changed (diff touches app/public, app/worker/fixtures and app/test only); the pages read the same routes as before.",
+        "Q9": "not applicable: no query code in the change.",
+        "Q10": "not applicable as a new path: no new external call, request or input route; the only input-like change (titles in names) is handled as text; the scripted provider still checks its draft by resultFinding and the fixtures pass it (probe group 3).",
+        "Q11": "not applicable: no new outside request (search self_check 3: no fetch/http/url()/import/location/window.open in the added lines).",
+        "R3": "not applicable: no photos of people (decision 0033).",
+        "R2": "not applicable: Pixel Office not touched."
+      },
+      "task_points": [
+        "Customer or AI text to the DOM as markup: none new. Item titles reach legend.textContent, span.dname textContent and aria-label via setAttribute with a fixed name; fill() uses a replacer function, so '$&', '$1', '{n}' in a title are literal (probe group 1, own split/join oracle). No innerHTML/outerHTML/insertAdjacentHTML/DOMParser/eval in app/public (grep empty).",
+        "New hints and the source-jump highlight: the hints are static data-t texts; the highlight is CSS :target only; the source link href '#spec-' + id is unchanged by this round.",
+        "No new outside request: confirmed (self_check 3).",
+        "Worker fixtures: pass their schemas through scriptedProvider.run (spec_draft ru/en ok and validateSpec null with a full context; interview_turn ru/en question_count 0..5 ok) and hold no secret, address or path.",
+        "Test mark logic unchanged: the spec-test-ai block (version.demo / holdsDemoText over DEMO_LABEL) and the interview test mark are context lines only; the scripted provider still prefixes every text with DEMO_LABEL and returns demo: true.",
+        "check-public on a fresh clone at 07e00dd: 'check-public: app/public is clean', exit 0."
+      ],
+      "hostile_probes": "542 probes, 0 failed: 8 spec_item_ templates x 3 languages x 17 hostile titles (replacement patterns, {n}, markup, bidi, NUL, 2000 signs) against a split/join oracle; template shape; 45 new/changed key values for markup/address; whitespace collapse against a hand-written loop oracle and a 1 200 004-sign input in 1.5 ms (no ReDoS); scripted provider spec_draft and interview_turn in ru and en; 9 secret/address/path patterns over both fixtures."
+    },
+    "findings": [],
+    "self_check": [
+      "1. Change captured: HEAD 07e00dd; git status --short -- app empty at the start and at the end; sha256 over git hash-object of the 15 changed files: bfb6c90eb23547215fbda49e35dc739c42061504ca8c902187d1e293d4a2a5e2 at the start and at the end.",
+      "2. grep -rn 'innerHTML|outerHTML|insertAdjacentHTML|document.write|DOMParser|createContextualFragment|eval(|new Function' app/public --include=*.js -> no output.",
+      "3. git diff 2162c12 07e00dd -- app | grep '^+' | grep -iE 'fetch\\(|https?:|url\\(|import |XMLHttp|sendBeacon|WebSocket|EventSource|location|window\\.open|href|src=|innerHTML|setAttribute\\(' -> one line: '+      remove.setAttribute(' (aria-label, fixed name).",
+      "4. Secrets: same added lines | grep -iE 'secret|token|password|api[_-]?key|sk-|ghp_|AKIA|BEGIN .*KEY|<drive path>|/Users/|/home/' -> no output; grep -rnE '(sk-ant|ghp_|AKIA)[A-Za-z0-9_-]{8,}|BEGIN [A-Z ]*PRIVATE KEY' app/public -> no output.",
+      "5. Fresh clone (git clone -c core.longpaths=true -c core.autocrlf=false) in <scratch>, checkout 07e00dd, Node 22: node scripts/check-public.js -> 'check-public: app/public is clean', exit 0.",
+      "6. Own probe script in <scratch> against the clone's app: 'collapse 1200004 chars: 1.5 ms', 'validateSpec ru: null', 'validateSpec en: null', 'probes: 542, failed: 0'.",
+      "7. git diff --stat 6c5b7ed 07e00dd -- app -> empty (the CI snapshot holds the same app tree); gh run list --branch ci/m3iv-words-3: runs 47459078448 (app) and 47459078445 (check) in_progress at the time of this check."
+    ],
+    "issues": [
+      {
+        "kind": "NOTE",
+        "text": "The CI snapshot 6c5b7ed was still running during this check; this PASS does not rest on it. ORCH reads its result before the next gate."
+      },
+      {
+        "kind": "NOTE",
+        "text": "Not security (for REVIEWER/ORCH): the ru render label 'Откуда взято' is longer than 'Источники', so the base ru body renders 189 signs more (SR-2 15 414 -> 15 603). validateSpec runs only on the write paths (server/services/specs.js:385, job-effects.js:91), so an already stored version near the 40 000 bound is not re-checked on read or approve, but an edit of such a version may now be refused by the render rule."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
