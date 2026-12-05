@@ -6,9 +6,11 @@ import { createApp } from "../../server/app.js";
 import { loadIntake } from "../../server/routes/demo.js";
 import { routeTable } from "../../server/routes/index.js";
 import { ADMIN, authHarness, totpCode } from "../fixtures/auth.js";
+import { IV_ROUTES, plantIvState } from "../fixtures/interview.js";
 import {
   acceptBody,
   addProject,
+  asOwner,
   createInvite,
   inviteBody,
 } from "../fixtures/m23.js";
@@ -57,10 +59,76 @@ async function adminBase(/** @type {import("node:test").TestContext} */ t) {
 }
 
 /**
+ * The case of a write route of the interview or the ТЗ (guard row G21 of the code design M3IV): a project of the
+ * caller's organisation in the state the route needs (plantIvState), the organisation allowed to use AI, the
+ * caller a member (an org_owner for the approval).
+ * @param {string} route
+ * @param {number} ok
+ */
+const ivCase =
+  (route, ok) => async (/** @type {import("node:test").TestContext} */ t) => {
+    const spec = IV_ROUTES[route];
+    const h = await authHarness(t);
+    const as = await h.signIn(
+      await h.addUser({
+        email: "caller@example.test",
+        role: spec.owner ? "org_owner" : "member",
+      }),
+    );
+    const other = await h.signIn(
+      await h.addUser({ email: "other@example.test" }),
+    );
+    const orgId = /** @type {string} */ (as.orgId);
+    await asOwner(h, `update orgs set ai_allowed = true where id = '${orgId}'`);
+    const p = await addProject(h, { orgId, createdBy: as.id });
+    await plantIvState(h.sql, {
+      orgId,
+      projectId: p.id,
+      userId: as.id,
+      at: new Date(h.now()).toISOString(),
+      state: spec.state,
+    });
+    return {
+      h,
+      as,
+      other,
+      path: `/api/projects/${p.id}${spec.rest}`,
+      body: /** @type {Record<string, unknown>} */ (structuredClone(spec.body)),
+      ok,
+    };
+  };
+
+/**
  * The cases by route: a request that the route accepts (`ok`) when every header is right.
  * @type {Record<string, (t: import("node:test").TestContext) => Promise<Prepared>>}
  */
 const CASES = {
+  // M3 (guard row G21 of the code design M3IV): the write routes of the interview (I2-I5) and of the ТЗ (T4-T6).
+  "POST /api/projects/:id/interview/start": ivCase(
+    "POST /api/projects/:id/interview/start",
+    201,
+  ),
+  "POST /api/projects/:id/interview/answer": ivCase(
+    "POST /api/projects/:id/interview/answer",
+    200,
+  ),
+  "POST /api/projects/:id/interview/finish": ivCase(
+    "POST /api/projects/:id/interview/finish",
+    200,
+  ),
+  "POST /api/projects/:id/interview/retry": ivCase(
+    "POST /api/projects/:id/interview/retry",
+    200,
+  ),
+  "POST /api/projects/:id/specs": ivCase("POST /api/projects/:id/specs", 201),
+  "POST /api/projects/:id/specs/:v/approve": ivCase(
+    "POST /api/projects/:id/specs/:v/approve",
+    200,
+  ),
+  "POST /api/projects/:id/specs/retry": ivCase(
+    "POST /api/projects/:id/specs/retry",
+    200,
+  ),
   "POST /api/auth/setup": async (t) => {
     const { h, as, other } = await base(t);
     return {
@@ -547,6 +615,11 @@ test("CS-4 every GET route of the table changes no row except auth_sessions.last
     "workers",
     "jobs",
     "spend_ledger",
+    // M3 (guard row G16 of the code design M3IV): the tables of 0005.
+    "interviews",
+    "interview_turns",
+    "spec_versions",
+    "approvals",
   ];
   const omit = { auth_sessions: ["last_seen_at"] };
   for (const r of gets)

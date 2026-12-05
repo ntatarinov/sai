@@ -1,0 +1,96 @@
+{
+  "handoff_id": "step03d-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "03d",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M3IV-20261203-01/step-03d-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the round: git diff 601a30e 238e6dd -- app (13 files: pages, texts.js, site.css, five test files)",
+      "handoffs/M3IV-20261203-01/step-08b-frontend-dev-words.json (texts before -> after, look measurements, issues I1-I5, the rework of «Хватит»; screenshots and driver in <scratch>/../m3iv-08b)",
+      "decisions/0146 Addition 10, docs/uat/M3IV-20261203-01.md",
+      "CI snapshot 5c26f4e on ci/m3iv-words-1 (read with gh when it finishes)"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-03d-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer reads the same diff"
+    ],
+    "orch_check": {
+      "at": "2026-12-04T18:06:41Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: verdict PASS with empty findings; no innerHTML in the diff (grep of the 13 files), check-public clean on a fresh clone, 24 hostile probes; the CI result is read before the next gate"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 3 again, SECURITY narrow read of the words and look round at 238e6dd (git diff 601a30e 238e6dd -- app): no new way for customer or AI text to reach the DOM as markup (every new text and the item ids in the new accessible names go through textContent or attribute setters, never innerHTML), no new outside request, the test mark logic cannot be steered by stored text to hide the label of a real/test AI wrongly in a way that misleads, the short-field Enter handler drops no data, no secret or path in texts; check-public on a fresh clone. Numbered findings with severity, file:line and fix. PASS or FAIL. Be economical. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-04T18:03:40Z",
+  "started_at": "2026-12-04T18:04:06Z",
+  "completed_at": "2026-12-04T18:06:41Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": {
+      "scope": "git diff 601a30e 238e6dd -- app, 13 files; the working tree app/ equals 238e6dd and the app tree of the CI snapshot 5c26f4e (git diff --stat 238e6dd 5c26f4e -- app is empty). Area touched: yes, the row 'goes to the browser' only.",
+      "map_of_surfaces": [
+        "app/public/js/pages/interview.js — goes to the browser: new clock() text of the waiting count (number + fixed texts, textContent of a Text node), frame.say of #iv-now and #iv-late (fixed keys), class toggle 'quiet', scrollIntoView. No new input, no new request.",
+        "app/public/js/pages/spec.js — goes to the browser: item main text and second field now in el('span'|'small', {text}) (textContent); the remove button's name via frame.say(remove, 'spec_remove_<section>', {n: item.id}) (fill + textContent; the key built from the fixed ITEM_SECTIONS list, all 8 keys exist); add button data-t from the fixed list; the reason error line by frame.say/clear; holdsDemoText over the server's body (read only, decides the hidden of a static mark); short-field rows attribute set from a counted number; Enter keydown preventDefault on short fields.",
+        "app/public/js/pages/spec-diff.js — goes to the browser: ownFirst only reorders the server's changed fields; rendering unchanged (el with text).",
+        "app/public/js/pages/project.js — goes to the browser: frame.say(#next, fixed key) at stage draft.",
+        "app/public/interview.html, app/public/spec.html — static markup: new data-t keys, an h3 with a fixed text, class 'pre'; no script, no style attribute, no address.",
+        "app/public/css/site.css — no surface: style rules only (no url(), no import).",
+        "app/public/shared/i18n/texts.js — goes to the browser as text: new and changed strings only; placeholders {n}; no markup, address, path or secret (search below).",
+        "app/test/e2e/interview-spec.test.js, app/test/unit/interview-page.test.js, spec-page.test.js, spec-render.test.js, texts.test.js — no surface: tests, not served; the search found no secret and no network address in the added lines."
+      ],
+      "items": {
+        "Q7": "applicable and met — secret/path/address search on every added line of the change and check-public on the served folder of a fresh clone: no match (self_check 1, 2).",
+        "Q8": "not applicable — no server, API or storage file changed; the pages read the same endpoints as before.",
+        "Q9": "not applicable — no query code in the change.",
+        "Q10": "not applicable as a new path — no new external call, no new network input handler; the only new handling of server data (holdsDemoText) is read-only and tested on hostile and large input below.",
+        "Q11": "not applicable — no new outside request (search for fetch/XMLHttpRequest/sendBeacon/new URL/http addresses in the change: none new; location use unchanged).",
+        "R3": "not applicable — no photos of people (decision 0033).",
+        "R2": "not applicable — Pixel Office not touched.",
+        "text_display": "met — every new text and the item ids in the new accessible names reach the DOM through textContent (el {text}, frame.say -> fill -> textContent, Text node data) or setAttribute of fixed names (data-t, rows, aria-describedby, aria-invalid); no innerHTML or HTML sink in the change (search and check-public)."
+      },
+      "task_points": {
+        "markup_sinks": "none new (see text_display).",
+        "outside_request": "none new.",
+        "test_mark": "#spec-test-ai is shown when version.demo === true regardless of any text, so stored text cannot hide the mark of a version the test AI wrote. On a later version it is shown only if an earlier version is demo AND a string of the body starts with a DEMO_LABEL; stored text can at most add the mark (a person typing the label after a demo version), which over-discloses and does not mislead toward a real AI. The interview disclosure (#iv-disclosure) is shown unconditionally; #iv-test-ai is unchanged logic. No finding.",
+        "enter_handler": "short fields only, keydown Enter (not during IME composition) preventDefault: the value is not changed, a stored or pasted line break stays in control.value and is read back by controlOf/controlValue unchanged (an untouched control keeps the stored value byte for byte); rows grows with the line count, so nothing is hidden. Drops no data.",
+        "texts": "no secret, path, address or markup in the new texts (self_check 1)."
+      },
+      "hostile_probes": "24 probes, 0 failed (own script outside the project, functions taken from the source text of 238e6dd): holdsDemoText against an own stack-walk oracle on 10 bodies (label in nested arrays, in source_refs, as an object key, with a leading space or zero-width space, lower case, label without the trailing space); linesOf against an own character-loop oracle on 8 strings (\\r\\n, lone \\r, mixed, U+2028); fill with 6 hostile ids (<img onerror>, {n}, $&, $1, quote+script, {what}) stays one-pass literal text. Timing: linesOf on 8e6 characters 106 ms; holdsDemoText on a 5000-item body of about 15 MB 23 ms; a 2000-deep nested array 0 ms, no exception."
+    },
+    "findings": [],
+    "self_check": [
+      "1. git diff 601a30e 238e6dd -- app | grep '^+' | grep -inE 'secret|token|api[_-]?key|password|passwd|sk-[a-z0-9]|bearer|BEGIN [A-Z ]*PRIVATE|[A-Z]:[\\\\/]|/Users/|/home/|AppData|https?://|innerHTML|outerHTML|insertAdjacent|eval\\(|new Function' -> no match",
+      "2. fresh clone (git clone -c core.longpaths=true -c core.autocrlf=false) at 238e6dd in <scratch>, Node v22.23.4: cd app && node scripts/check-public.js -> 'check-public: app/public is clean', exit 0",
+      "3. grep -n 'innerHTML|insertAdjacentHTML|outerHTML|document.write|fetch(|XMLHttpRequest|sendBeacon|new URL' in the four changed page scripts -> only URLSearchParams and location.replace/assign lines that the change did not touch",
+      "4. keys spec_remove_<section> and spec_add_<section> in texts.js: 16 = 8 sections x 2, all ITEM_SECTIONS sections covered",
+      "5. probe script (<scratch>/probe.mjs): probes=24 failed=0 linesOf(8e6 chars)=106ms holdsDemoText(5000 items, ~15MB)=23ms deep2000=false 0ms",
+      "6. sha256 (first 16 hex) of the 13 changed files in diff --name-only order, at start and at end, identical: 29447b70bff7cd87 1236ad2206b51cee 8483476c412729cc 7cd1b49e04b93a0f 87566310dd854ccc d6584a4f19157bc4 8b177fc15bdc98e2 03552840f95bfa3a da615cd746f915eb a8e0592a48efd5ae 84ce8b3893747bbf f1b82295a95ec510 2aba9685bf71934c; git diff --quiet 238e6dd -- app -> equal",
+      "7. gh run list --branch ci/m3iv-words-1: runs 'check' and 'app' on 5c26f4e were in_progress at the time of this check (not read as a result here); git diff --stat 238e6dd 5c26f4e -- app is empty"
+    ],
+    "issues": [
+      {
+        "kind": "NOTE",
+        "text": "The CI snapshot 5c26f4e was still running during this check; this PASS does not rest on it. ORCH reads its result before the next gate."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

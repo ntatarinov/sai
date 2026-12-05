@@ -1,0 +1,76 @@
+{
+  "handoff_id": "step04c-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "04c",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M3IV-20261203-01/step-04c-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the fix: git diff 0b9855b ff5350c -- app (3 files: app/public/js/pages/spec.js, app/public/css/site.css, app/server/services/specs.js)",
+      "handoffs/M3IV-20261203-01/step-05b-code-fixer.json (what was fixed and proved; probes in <scratch>/../m3iv-05b)",
+      "decisions/0146 Addition 9"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "rework_of": "handoffs/M3IV-20261203-01/step-05b-code-fixer.json",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-04c-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer reads the same small diff"
+    ],
+    "orch_check": {
+      "at": "2026-12-04T00:09:11Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: verdict PASS, no findings above Info; N1 (first line only in a one-row field) recorded in decisions/0146 Addition 9 for acceptance; fixer probes re-run green on the real fixed page"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 4 again, CODE narrow read of the three small fixes at ff5350c (one edit ref; every short field a one-row textarea keeping LF/CR/tab; applyDraft checks the key with draftOfKey). Code: the change does what decisions/0146 Addition 9 says and nothing more; no new duplication; the CSS rule is narrow; prettier, eslint, tsc, check-public on a fresh clone at ff5350c; re-run the fixer probe title-breaks.mjs and page-form.mjs against the real fixed page. Numbered findings with severity, file:line and fix. PASS or FAIL. Be economical. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-04T00:04:30Z",
+  "started_at": "2026-12-04T00:04:42Z",
+  "completed_at": "2026-12-04T00:09:11Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "WF-02 step 4 again, CODE narrow read of the fix at ff5350c (git diff 0b9855b ff5350c -- app: 3 files, app/public/js/pages/spec.js, app/public/css/site.css, app/server/services/specs.js; read whole, with the code around each hunk). No Critical, High, Medium or Low finding. (1) Cause: L1 — readForm now takes the edit's ref from editRefOf() (spec.js:905-906), the same function refreshCiting uses (spec.js:728), so the shown source line and the saved refs come from one computation; the `making` parameter and its JSDoc are gone, the one caller (spec.js:1012) passes one argument; base_version still reads the newest of the same shown.list.versions (1011, 1033). I3 — fieldBlock builds every text control as a textarea, rows 1 for kind short (spec.js:605-609); controlText/controlValue of shared/spec/edit.js are unchanged, so untouched -> the stored value byte for byte, edited -> the textarea's API value (CR and CRLF as LF, tab kept). F1 — applyDraft reads the key with draftOfKey and compares both ids (specs.js:616-623), like isOwnDraft of job-effects.js:30-31; the anchored DRAFT_KEY (specs.js:128-130) now rejects :0, :01, junk and other ids that the prefix test let through. (2) Recorded: exactly decisions/0146 Addition 9 and its «Step 05b, taken» line (every short field, Enter makes a line break, the look checked in a real Chrome); nothing else changed. (3) Nothing extra: no new helper, layer or setting; one CSS rule; no duplication (the second edit-ref computation is removed). (4) Bar: no skip, no disabled rule, no ts-ignore, no `|| true` in the changed files or the diff (grep exit 1). (5) Style: the neighbouring selectors (spec.js:813, 865, 877, 987-989: `input, textarea`) already match the textarea; no test or e2e file references the spec form; the CSS rule `.spec-fld textarea.fld[rows=\"1\"]` (site.css:2626-2631, specificity 0,3,1) only reaches the one-row fields of the ТЗ form (the only rows=\"1\" in app/public), overriding `.spec-fld textarea.fld` (96px) and `textarea.fld` (140px, resize vertical) back to the 48px of `.fld` under the global border-box; the other one-line inputs of the site (account, admin pages) are not ТЗ texts and stay inputs. For TEST-DESIGNER especially: the four tests in 05b tests_to_add (I3 page: textarea rows 1 for title, role name, feature title, screen title, entity; untouched LF/CR/CRLF/tab byte-equal with no edit ref; edited keeps breaks as LF and the tab and gets edit:v<n>; L1 page: newest N, «Убрать» on a cited assumption -> shown line = saved refs with edit:v<N+1>, base_version N; F1 server over PGlite: draft:<p>:<iv>:0, :01, junk, :2x, another project or interview, upper case -> nothing written, the real key -> version 1 once). For UAT in a real Chrome: the look of the one-row field (48px, no handle, no wrap, both themes, three widths), Enter makes a line break in it, and a stored title with a line break shows only its first line (N1).",
+    "findings": [
+      {
+        "id": "N1",
+        "severity": "Info",
+        "blocking": false,
+        "where": "app/public/css/site.css:2626-2631 with app/public/js/pages/spec.js:605-609",
+        "what": "A stored short text with a line break (for example a title \"Сайт\\nдля пекарни\") shows only its first line in the one-row field: `overflow: hidden` hides the next lines and there is no scrollbar, so a person may not know the field holds more until the caret moves into it. This is the look decisions/0146 Addition 9 chose (a textarea of one row) and the fixer named it for acceptance (05b tests_to_add, I3 look); not a code defect.",
+        "fix": "None in code now. UAT-RUNNER or DESIGN-QA-VALIDATOR checks it in a real Chrome; if the owner finds it confusing, a later change (for example rows equal to the number of lines of the stored value) goes through a decision."
+      }
+    ],
+    "self_check": [
+      "date -u at the start -> 2026-12-04T00:05:05Z",
+      "Read: CLAUDE.md, docs/quality-bar.md, .claude/agents/reviewer.md, this handoff, step-05b-code-fixer.json, decisions/0146 Addition 9 (lines 107-110)",
+      "git log --oneline -5 (project, read-only) -> ff5350c on top of 0b9855b; git diff --stat 0b9855b ff5350c -> app/public/css/site.css +9, app/public/js/pages/spec.js 25 (+13 -12), app/server/services/specs.js 5 (+4 -1), decisions/0146 +1, step-05b handoff; the app part read in full",
+      "git clone -q -c core.autocrlf=false -c core.longpaths=true <the local repository> <scratch>/m3iv-04c/clone -> HEAD ff5350c; Node v22.23.4 first on PATH; cd app && npm ci -> exit 0; git status --short in the clone -> empty; CR bytes in the three changed files -> 0, 0, 0",
+      "In the clone (app): npx prettier --check . -> All matched files use Prettier code style! (exit 0); npx eslint . --max-warnings 0 -> exit 0; npx tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> check-public: app/public is clean (exit 0)",
+      "Erosion search: grep -nE \"\\.skip\\(|todo|TODO|eslint-disable|ts-ignore|ts-nocheck|\\|\\| true\" over the three changed files -> no match (exit 1); the same over the added lines of git diff 0b9855b ff5350c -- app -> no match (exit 1)",
+      "Neighbours: grep in spec.js of the selectors that find a control -> 813 `.spec-fld input, .spec-fld textarea, .spec-fld button`, 865 and 877 `input, textarea`, 987-989 `.opts, input, textarea` (all match a textarea); grep `rows=\"1\"|rows: \"1\"` in app/public -> only site.css:2626; grep of app/test for the spec page or spec-fld -> no file; readForm callers -> one (spec.js:1012); draftOfKey users -> job-effects.js:10,31 and specs.js:616",
+      "Fixer probe re-run against the REAL fixed page of my clone: title-breaks.mjs and page-form.mjs with minidom.mjs copied from <scratch>/../m3iv-05b/probe to <scratch>/m3iv-04c/probe; node title-breaks.mjs <clone>/app/public <work> -> exit 0, stderr empty: K title, roleName, featureTitle, screenTitle, entity = textarea rows 1 class fld, summary textarea rows 3; U posted, valid null, title/roleName/featureTitle/screenTitle/entity byte-equal, feature refs [idea:v1]; E posted, valid null, title saved \"Сайт\\nдля\\nпекарни\\nи\\tкафе и бар\" (keeps breaks), feature title \"Меню\\nи\\nцены\\tнедели!\" (keeps breaks), feature refs [idea:v1, edit:v2], role name byte-equal; L1 base_version 3, G1 shown = saved [idea:v1, edit:v2, edit:v4]",
+      "node page-form.mjs <clone>/app/public <work> -> exit 0, stderr empty: baseValid null; F1 posted, valid null, title and summary byte-equal, every untouched section equal, diff [goals/G2/modified/source_refs+text]; F2 posted, valid null, G1 [idea:v1, edit:v2], F1 [edit:v2], G2 [idea:v1], linesEqualSaved true, F1 acceptance byte-equal, diff [goals/G1/modified/source_refs, features/F1/modified/source_refs, assumptions/A1/removed/]; F2m no post, focus #err; F2f no post, focus textarea spec-f4 aria-invalid true in goals:G2 — equal to the fixer's report",
+      "F1 key check by reading (no server run asked): DRAFT_KEY ^draft:(uuid):(uuid)(:[2-9]|:[1-9][0-9]+)?$ is anchored, so :0, :01, :2x and trailing junk give null; the ids are compared with project.id and interview.id read under lockProject in the same transaction; a null key would throw as the former startsWith did (no change of behaviour)",
+      "cd tools && npm run -s traces (project, before this result) -> traces: файлов проверено 3471, следов 0, пропущено 95, exit 0; npm run -s handoffs-check -> файлов проверено 1838, нарушений 0, исключений использовано 110 из 110, exit 0; after this result: see the hand-over message",
+      "Not run, by the rules of this PC: npm run check, cd app && npm run …, node --test, the tools tests, e2e, a browser. No server started, no port bound; every process ran in the foreground and ended; no git write in the project; the code did not change during the check (git diff --stat ff5350c -- app in the project -> empty)",
+      "date -u before writing this result -> 2026-12-04T00:08:24Z"
+    ],
+    "issues": [],
+    "artifacts_out": []
+  }
+}

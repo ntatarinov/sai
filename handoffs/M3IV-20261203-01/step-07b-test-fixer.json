@@ -1,0 +1,79 @@
+{
+  "handoff_id": "step07b-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "07b",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-FIXER",
+  "file": "handoffs/M3IV-20261203-01/step-07b-test-fixer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "GitHub run 47393654736 on ci/m3iv-words-1: attempt 1 cancelled at the check job's timeout-minutes 15 (int suite, no failing test); attempt 2 green, the app check step 12 min 32 s, int 261/261 in 690 s; earlier green runs 11 min 11 s and 12 min 15 s (read with gh, both attempts' logs)",
+      "handoffs/M3IV-20261203-01/step-04e-reviewer.json (the CI issue), .github/workflows/app.yml (the check job, line 32), app/test/unit/ci-workflow.test.js (the guards on the workflow text and timeouts)",
+      ".claude/agents/test-fixer.md"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      ".github/workflows/app.yml (the check job's limit only, if the analysis supports it)",
+      "app/test/unit/ci-workflow.test.js (only if a guard pins the old value; same strength)",
+      "handoffs/M3IV-20261203-01/step-07b-test-fixer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "TEST-DESIGNER 06i adds unit/int/e2e tests for the words round (app/test, not ci-workflow.test.js)"
+    ],
+    "orch_check": {
+      "at": "2026-12-04T18:39:46Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: app.yml diff is the one line 15 -> 25 on the check job; the timing numbers are consistent with the runs' step times read earlier (11:11, 12:15, 12:32); recorded in decisions/0146 Addition 12; the next CI run proves the file"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 6 analysis, TEST-FIXER: from the logs of both attempts find where attempt 1 spent its time (which int files ran slow or stalled; compare per-file durations with attempt 2 and the earlier green runs ci/m3iv-tests-2..4) and say whether it is a hang (a test that can wait without bound — name it and the fix) or runner slowness near the limit. If it is slowness: raise the check job's timeout-minutes to a value with a real margin (state the numbers) and keep every guard of ci-workflow.test.js at the same strength. If it is a hang: do not change the limit, describe the test defect for a TEST-DESIGNER fix. Never run tests on this PC; prove the workflow edit by the repository's own static guard in a fresh clone in <scratch> with your stand-in harness (ci-workflow.test.js only). result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-04T18:35:34Z",
+  "started_at": "2026-12-04T18:35:35Z",
+  "completed_at": "2026-12-04T18:39:46Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "TEST-FIXER, WF-02 step 6 analysis of the app check job cancel in run 47393654736 (ci/m3iv-words-1, tree 5c26f4e). Verdict: runner slowness near the limit, not a hang. Attempt 1 ran every phase uniformly slower and was still making progress when the 15-minute limit cut it: 221 of 261 int tests ok, 0 not ok, the last ok 8.9 s before the cancel (18:18:45 -> 18:18:53Z), and no gap between two results longer than the test's own duration_ms. The same 221 tests took 799 s of wall time in attempt 1 against 606 s in attempt 2 (x1.32); unit 74.0 s against 51.2 s (x1.45); everything before the int suite 90 s against 62 s. The slowdown sits in the CPU-heavy tests (PM-1 86.8 s against 63.6 s; CS-1 70.4 against 50.5; IS-5 62.8 against 47.4), while the timer-bound tests kept their time (IV-14 23.2 against 22.6 s; DD 15 against 14 s; HL 24 against 22 s), which is the mark of a slower runner, not of a wait. Projected full time of attempt 1: about 17 min (job setup 15 s + 90 s + int about 910 s, the last 40 tests 84 s x1.32). So the check job's limit goes from 15 to 25 minutes; nothing else changes, every guard of ci-workflow.test.js keeps its strength (no guard pins the value 15 of this job; the generic rule «every job has timeout-minutes: N» still covers it).",
+    "changes": [
+      "CODE (CI config) .github/workflows/app.yml line 32, job check: `timeout-minutes: 15` -> `timeout-minutes: 25`. The only edit. Numbers: the step «Run the app check» took 11 min 11 s (47377521755), 12 min 15 s (47276606907) and 12 min 32 s (47393654736 attempt 2); the job 12 min 53 s at attempt 2; the int suite grew 225 tests / 641 s (main 47168315137) -> 261 / 615-698 s in the m3iv runs (47377521755 615 s, 47276606907 675 s, 47393654736/2 690 s, 47269990208 698 s); ISS-0162 records a success at 14 min 43 s and an earlier cancel at 15 min 15 s (ci/m3core-1). Margin at 25 min: the slow runner seen in attempt 1 (about 17 min projected) uses 68 percent of the limit, a normal run (about 13 min) 52 percent; the int suite can grow about 40 percent at the slow-runner speed before it touches 25 min; 25 min still stops a real hang far below the 360-minute default (the reason of the limit, Q10). Precedent: decisions/0106 raised check.yml for the same reason. Which criterion: Q4 (the one check must pass honestly; a red from the clock with no failing test is not a test result) and ISS-0162 «Как исправить» item 2 (a margin of at least five minutes over the slowest measured run). The pg job keeps 15 (it takes about 1 min).",
+      "TEST app/test/unit/ci-workflow.test.js: not changed. No row pins the check job's 15: the rule at line 619 accepts any `timeout-minutes: d+` per job; the CIW-2 row «job permissions» (line 858) replaces the first «runs-on ... timeout-minutes: 15 ... steps:», which is now the pg job, and still turns red with the finding «job permissions» (the rule scans every job), so its strength is the same."
+    ],
+    "self_check": [
+      "Hang or slowness, read with gh run view 47393654736 --attempt 1 --log and --attempt 2 --log (read-only), and gh run view --log of 47377521755, 47276606907, 47269990208, 47168315137; per-test wall times parsed from the TAP timestamps by an own script in <scratch>: attempt 1 221/261 int ok, 0 not ok, cancel 8.9 s after the last ok; per-prefix wall times all larger by 1.1-1.5x in attempt 1, none stalled; the five longest tests are the same in all runs (PM-1, CS-1, IS-5, IV-14, then SPC-10/IS-4).",
+      "gh api repos/<repo>/actions/runs/47393654736/attempts/1/jobs: check 18:03:41 -> 18:18:57 cancelled; attempt 2: check 18:20:29 -> 18:33:22 success; the other four jobs success in attempt 1 (e2e 10 min 32 s of its 20).",
+      "Static guard in a fresh clone in <scratch> (git clone -c core.longpaths=true -c core.autocrlf=false of HEAD 0834158, the edited app.yml copied in, npm ci in app), stand-in node:test harness, ci-workflow.test.js only: CIW-1 ok, CIW-2 ok (every damaged copy red with its finding, the «job permissions» row applied), CIW-3 ok; harness tests 3 pass 3 fail 0.",
+      "Own mutant on the clone: the check job's timeout-minutes line removed -> CIW-1 red with the finding 'check timeout'; restored to the edited file afterwards.",
+      "Not run on this PC by decisions/0110, 0127, 0129: npm run check, node --test, e2e. The real verdict is the next TEST-RUNNER run on GitHub.",
+      "cd tools && npm run -s handoffs-check after this result was written: файлов проверено 1853, нарушений 0, исключений использовано 110 из 110 (exit 0)."
+    ],
+    "issues": [
+      {
+        "kind": "DECISION",
+        "text": "ISS-0162 asks for a decision record with the limit change (as decisions/0106 did for check.yml); decisions/ is outside this write set. ORCH: record the 15 -> 25 change of the app check job (numbers above) or name who writes it, and close or update ISS-0162 by DOC-UPDATER."
+      },
+      {
+        "kind": "INFO",
+        "text": "The time of the int suite is dominated by three tests (PM-1 55-87 s, CS-1 42-70 s, IS-5 41-63 s; 141-220 s of the 615-910 s). If the suite nears 20 min again, look at these before raising the limit further (ISS-0162 item 1, option to split the job)."
+      },
+      {
+        "kind": "INFO",
+        "text": "The design docs/design/REQ-108-109-app-skeleton.md line 587 says «check 15»; DOC-UPDATER notes it as history, not rewritten here."
+      }
+    ],
+    "artifacts_out": [
+      ".github/workflows/app.yml",
+      "handoffs/M3IV-20261203-01/step-07b-test-fixer.json"
+    ]
+  }
+}
