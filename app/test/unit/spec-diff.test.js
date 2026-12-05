@@ -228,3 +228,85 @@ test("SD-2 the comparison page shows the change of the sources that an edit make
     ["Screens", ["What it is for", "Title"]],
   ]);
 });
+
+test("SD-3 each card of the comparison names its item without its code (decisions/0146 Addition 14): a modified item by its title in the earlier version, an added one by its title in the newer version, a removed one by its title in the earlier version (white space as one space), the title and the summary as «Кратко», a list of texts by its section heading, an item whose title is blank by its section heading; a card of an added or removed item has only its head, no field and no paragraph; in ru, kk and en", async (t) => {
+  const from = smallBody();
+  const to = smallBody();
+  to.title = "Новое название";
+  to.summary = "Новое кратко";
+  to.goals[0].text = "Гости видят меню";
+  to.goals.splice(1, 1);
+  to.features.push({
+    id: "F3",
+    title: "  Новая\nфункция\tс тортами ",
+    description: "d",
+    priority: "could",
+    acceptance: [],
+    source_refs: ["idea:v1"],
+  });
+  from.screens[0].title = " \n ";
+  to.out_of_scope = ["Доставка", "Оплата"];
+  const items = diffSpecs(from, to);
+  assert.deepEqual(
+    items.map((/** @type {any} */ x) => `${x.section}:${x.id}:${x.change}`),
+    [
+      "$:title:modified",
+      "$:summary:modified",
+      "goals:G1:modified",
+      "goals:G2:removed",
+      "features:F3:added",
+      "screens:S1:modified",
+      "out_of_scope:out_of_scope:modified",
+    ],
+  );
+  const NAMES = {
+    ru: [
+      "Кратко",
+      "Кратко",
+      "Цель «Гости находят меню»",
+      "Цель «Гости находят дорогу»",
+      "Функция «Новая функция с тортами»",
+      "Экраны",
+      "Не входит",
+    ],
+    kk: [
+      "Қысқаша",
+      "Қысқаша",
+      "«Гости находят меню» мақсаты",
+      "«Гости находят дорогу» мақсаты",
+      "«Новая функция с тортами» функциясы",
+      "Экрандар",
+      "Кірмейді",
+    ],
+    en: [
+      "Summary",
+      "Summary",
+      "Goal “Гости находят меню”",
+      "Goal “Гости находят дорогу”",
+      "Feature “Новая функция с тортами”",
+      "Screens",
+      "Not included",
+    ],
+  };
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"])) {
+    const c = await comparison(t, from, to, items, lang);
+    assert.deepEqual(
+      c.cards().map(([name]) => name),
+      NAMES[lang],
+      lang,
+    );
+    // The added and the removed card: the head alone.
+    const cards = c.list.children;
+    for (const at of [3, 4]) {
+      const card = cards[at];
+      assert.deepEqual(
+        card.children.map((/** @type {any} */ x) => x.className),
+        ["dcard-h"],
+        `${lang} ${NAMES[lang][at]}`,
+      );
+      assert.equal(card.querySelectorAll("p").length, 0, lang);
+    }
+    // A modified card shows its fields.
+    assert.equal(cards[2].querySelectorAll(".dba").length, 1, lang);
+  }
+});

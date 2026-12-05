@@ -490,7 +490,9 @@ export async function pageWorld(t, script, o) {
   g.HTMLElement = Element;
   g.__miniApi = o.api;
   g.__miniRole = o.role;
+  // A world with no language asked writes the keys, even after a world with one in the same test.
   if (o.lang !== undefined) g.__miniLang = o.lang;
+  else delete g.__miniLang;
   t.after(() => {
     // A global the page did not find is removed again, not left as undefined (another test may read its presence).
     for (const name of /** @type {const} */ ([

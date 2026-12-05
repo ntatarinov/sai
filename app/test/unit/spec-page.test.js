@@ -442,9 +442,10 @@ test("SP-4 a refused form marks and focuses only a field control: every goal rem
 
 /**
  * The real ТЗ page on version `o.v` (else the newest) of the versions holding `o.bodies` (version i + 1 holds
- * bodies[i], demo by o.demo[i]); every POST …/specs is recorded in `sent` and answered 201.
+ * bodies[i], demo by o.demo[i], status by o.status[i], else proposed) at stage `o.stage` (else spec); every POST
+ * …/specs is recorded in `sent` and answered 201.
  * @param {import("node:test").TestContext} t
- * @param {{ bodies: any[], demo?: boolean[], v?: number, lang?: string, role?: string }} o
+ * @param {{ bodies: any[], demo?: boolean[], status?: string[], stage?: string, v?: number, lang?: string, role?: string }} o
  */
 async function openSpec(t, o) {
   /** @type {any[]} */
@@ -456,7 +457,7 @@ async function openSpec(t, o) {
     author: i === 0 ? { ai: true } : { name: "U" },
     reason: i === 0 ? null : "r",
     sha256: "0".repeat(64),
-    status: "proposed",
+    status: o.status?.[i] ?? "proposed",
     demo: o.demo?.[i] ?? false,
     created_at: "2026-12-03T00:00:00.000Z",
   }));
@@ -470,8 +471,9 @@ async function openSpec(t, o) {
           ok: true,
           status: 200,
           body: {
-            stage: "spec",
-            approved_version: null,
+            stage: o.stage ?? "spec",
+            approved_version:
+              versions.find((v) => v.status === "approved")?.version ?? null,
             draft: null,
             versions,
           },
@@ -664,7 +666,7 @@ test("SP-6 the ТЗ page shows the title, every item's main text and its second 
   assert.match(pre[1], /(?:^|\n)\s*white-space: pre-wrap;/);
 });
 
-test("SP-7 the test-AI mark (decisions/0146 Addition 10): on the version the test AI wrote; on a later version that still holds a text beginning with the label of the test AI in any of the three languages, wherever it stands in the body (the title, the summary, an item's text, a list in an item); hidden once no such text is left, for a label not at the beginning of a text or in another case, on every version when no earlier version is the test AI's (a later demo version marks only itself)", async (t) => {
+test("SP-7 the test-AI mark (decisions/0146 Additions 10 and 17): on the version the test AI wrote; on a later version that still holds a text beginning with the label of the test AI in any of the three languages, also after leading white space, wherever it stands in the body (the title, the summary, an item's text, a list in an item); hidden once no such text is left, for a label not at the beginning of a text or in another case, on every version when no earlier version is the test AI's (a later demo version marks only itself)", async (t) => {
   const LABEL = { ru: "Тестовый ИИ: ", kk: "Тест ЖИ: ", en: "Test AI: " };
   /** @param {(b: any) => void} change */
   const changed = (change) => {
@@ -724,6 +726,23 @@ test("SP-7 the test-AI mark (decisions/0146 Addition 10): on the version the tes
       [plain, changed((b) => (b.summary = `См. ${LABEL.ru}кратко`))],
       2,
       false,
+    ],
+    [
+      "v2 with a ru label after a leading space in the summary (decisions/0146 Addition 17)",
+      [true, false],
+      [plain, changed((b) => (b.summary = ` ${LABEL.ru}кратко`))],
+      2,
+      true,
+    ],
+    [
+      "v2 with an en label after a line break and a tab in an open question's option",
+      [true, false],
+      [
+        plain,
+        changed((b) => (b.open_questions[0].options[0] = `\n\t${LABEL.en}x`)),
+      ],
+      2,
+      true,
     ],
     [
       "v2 with the label in another case",
@@ -981,4 +1000,552 @@ test("SP-10 the versions card of the ТЗ page has its heading (decisions/0146 A
       en: "Versions of the specification",
     },
   );
+});
+
+// ---- the third words round (decisions/0146 Additions 14, 16 and 17; step 06k): SP-11…SP-16. The expected texts are
+// this test's own literals.
+
+test("SP-11 the version words (decisions/0146 Addition 14): the status line and the versions list mark the newest version «…, последняя», call an older version that is not approved «Прежняя версия» and only the newest one not approved «Черновик», an approved one «Утверждено»; with 1, 2 and 3 versions and an approved newest one, whichever version is shown; in ru, kk and en and after a language switch", async (t) => {
+  const W = {
+    ru: {
+      v: (/** @type {number} */ n) => `Версия ${n}`,
+      latest: (/** @type {number} */ n) => `Версия ${n}, последняя`,
+      draft: "Черновик",
+      earlier: "Прежняя версия",
+      approved: "Утверждено",
+    },
+    kk: {
+      v: (/** @type {number} */ n) => `${n}-нұсқа`,
+      latest: (/** @type {number} */ n) => `${n}-нұсқа, соңғы`,
+      draft: "Нобай",
+      earlier: "Алдыңғы нұсқа",
+      approved: "Бекітілді",
+    },
+    en: {
+      v: (/** @type {number} */ n) => `Version ${n}`,
+      latest: (/** @type {number} */ n) => `Version ${n}, latest`,
+      draft: "Draft",
+      earlier: "Earlier version",
+      approved: "Approved",
+    },
+  };
+  /** The status line now: [the mark, the version's name]. @param {any} w */
+  const line = (w) =>
+    w.byId("spec-status").children.map((/** @type {any} */ x) => x.textContent);
+  /** The versions list now: [name, mark] per version, oldest first. @param {any} w */
+  const listed = (w) =>
+    w
+      .byId("spec-versions")
+      .children.map((/** @type {any} */ li) => [
+        li.children[0].textContent,
+        li.children[1].textContent,
+      ]);
+  /** @type {Array<[string, string[], number, "ru" | "kk" | "en"]>} the case: statuses, the version shown, language */
+  const cases = [
+    ["one version", ["proposed"], 1, "ru"],
+    ["two, the newest shown", ["proposed", "proposed"], 2, "ru"],
+    ["two, the older shown", ["proposed", "proposed"], 1, "ru"],
+    ["three, the middle shown", ["proposed", "proposed", "proposed"], 2, "ru"],
+    ["three, the first shown", ["proposed", "proposed", "proposed"], 1, "kk"],
+    ["two, the newest approved and shown", ["proposed", "approved"], 2, "ru"],
+    [
+      "two, the newest approved, the older shown",
+      ["proposed", "approved"],
+      1,
+      "en",
+    ],
+    ["three, the newest shown", ["proposed", "proposed", "proposed"], 3, "en"],
+    ["one approved version", ["approved"], 1, "kk"],
+  ];
+  for (const [name, status, v, lang] of cases) {
+    const words = W[lang];
+    const newest = status.length;
+    /** The words of version n: [name, mark]. @param {number} n */
+    const of = (n) => [
+      n === newest ? words.latest(n) : words.v(n),
+      status[n - 1] === "approved"
+        ? words.approved
+        : n === newest
+          ? words.draft
+          : words.earlier,
+    ];
+    const w = await openSpec(t, {
+      bodies: status.map(() => body()),
+      status,
+      stage: status.includes("approved") ? "approved" : "spec",
+      v,
+      lang,
+    });
+    const [nameOf, markOf] = of(v);
+    assert.deepEqual(line(w), [markOf, nameOf], `${name}: the status line`);
+    assert.deepEqual(
+      listed(w),
+      status.map((_, i) => of(i + 1)),
+      `${name}: the list`,
+    );
+  }
+  // The language buttons: an older version shown in ru, then en and kk.
+  const w = await openSpec(t, {
+    bodies: [body(), body()],
+    v: 1,
+    lang: "ru",
+  });
+  assert.deepEqual(line(w), ["Прежняя версия", "Версия 1"]);
+  await w.switchLang("en");
+  assert.deepEqual(line(w), ["Earlier version", "Version 1"]);
+  assert.deepEqual(listed(w), [
+    ["Version 1", "Earlier version"],
+    ["Version 2, latest", "Draft"],
+  ]);
+  await w.switchLang("kk");
+  assert.deepEqual(listed(w), [
+    ["1-нұсқа", "Алдыңғы нұсқа"],
+    ["2-нұсқа, соңғы", "Нобай"],
+  ]);
+});
+
+test("SP-12 the hints of the action card (decisions/0146 Additions 14 and 16): #spec-draft-hint only on the newest version not approved, saying «…его можно изменить» to a person who may edit at stage spec and only «…ещё не утверждено» to a viewer or outside stage spec; #spec-approve-hint shown exactly when «Утвердить эту версию» is, which spec.html describes by it; #spec-next only once the version shown is approved; in ru, kk and en and after a language switch", async (t) => {
+  const EDIT = {
+    ru: "Черновик: ТЗ ещё не утверждено, его можно изменить.",
+    kk: "Нобай: ТТ әлі бекітілмеген, оны өзгертуге болады.",
+    en: "Draft: the specification is not approved yet and can still be changed.",
+  };
+  const VIEW = {
+    ru: "Черновик: ТЗ ещё не утверждено.",
+    kk: "Нобай: ТТ әлі бекітілмеген.",
+    en: "Draft: the specification is not approved yet.",
+  };
+  /**
+   * @type {Array<[string, string, string, string[], number, null | Record<string, string>, boolean, boolean]>}
+   * the case, role, stage, statuses, the version shown, the draft hint, «Утвердить» shown, «Что дальше» shown
+   */
+  const table = [
+    [
+      "the owner, newest at spec",
+      "org_owner",
+      "spec",
+      ["proposed"],
+      1,
+      EDIT,
+      true,
+      false,
+    ],
+    [
+      "an admin, newest at spec",
+      "org_admin",
+      "spec",
+      ["proposed"],
+      1,
+      EDIT,
+      false,
+      false,
+    ],
+    [
+      "a member, newest at spec",
+      "member",
+      "spec",
+      ["proposed", "proposed"],
+      2,
+      EDIT,
+      false,
+      false,
+    ],
+    [
+      "a viewer, newest at spec",
+      "viewer",
+      "spec",
+      ["proposed"],
+      1,
+      VIEW,
+      false,
+      false,
+    ],
+    [
+      "the owner, newest outside stage spec",
+      "org_owner",
+      "archived",
+      ["proposed"],
+      1,
+      VIEW,
+      false,
+      false,
+    ],
+    [
+      "a member, newest outside stage spec",
+      "member",
+      "interview",
+      ["proposed", "proposed"],
+      2,
+      VIEW,
+      false,
+      false,
+    ],
+    [
+      "the owner, an older version",
+      "org_owner",
+      "spec",
+      ["proposed", "proposed"],
+      1,
+      null,
+      false,
+      false,
+    ],
+    [
+      "a viewer, an older version",
+      "viewer",
+      "spec",
+      ["proposed", "proposed"],
+      1,
+      null,
+      false,
+      false,
+    ],
+    [
+      "the owner, the approved newest",
+      "org_owner",
+      "approved",
+      ["proposed", "approved"],
+      2,
+      null,
+      false,
+      true,
+    ],
+    [
+      "a viewer, the approved newest",
+      "viewer",
+      "approved",
+      ["approved"],
+      1,
+      null,
+      false,
+      true,
+    ],
+    [
+      "the owner, older than the approved one",
+      "org_owner",
+      "approved",
+      ["proposed", "approved"],
+      1,
+      null,
+      false,
+      false,
+    ],
+  ];
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"]))
+    for (const [name, role, stage, status, v, hint, approve, next] of table) {
+      const w = await openSpec(t, {
+        bodies: status.map(() => body()),
+        status,
+        stage,
+        v,
+        role,
+        lang,
+      });
+      const shown = `${lang} ${name}`;
+      const draftHint = w.byId("spec-draft-hint");
+      assert.equal(draftHint.hidden, hint === null, shown);
+      if (hint !== null) assert.equal(draftHint.textContent, hint[lang], shown);
+      assert.equal(w.byId("spec-approve").hidden, !approve, shown);
+      assert.equal(w.byId("spec-approve-hint").hidden, !approve, shown);
+      assert.equal(w.byId("spec-next").hidden, !next, shown);
+    }
+  // The language buttons: the draft hint follows, for the owner and for a viewer.
+  for (const [role, words] of /** @type {const} */ ([
+    ["org_owner", EDIT],
+    ["viewer", VIEW],
+  ])) {
+    const w = await openSpec(t, { bodies: [body()], role, lang: "ru" });
+    const draftHint = w.byId("spec-draft-hint");
+    assert.equal(draftHint.textContent, words.ru, role);
+    await w.switchLang("en");
+    assert.equal(draftHint.textContent, words.en, role);
+    await w.switchLang("kk");
+    assert.equal(draftHint.textContent, words.kk, role);
+  }
+  // The markup: «Утвердить эту версию» is described by the one #spec-approve-hint.
+  const html = readApp("public/spec.html").toString("utf8");
+  const button = /<button\b([^>]*\bid="spec-approve"[^>]*)>/.exec(html);
+  assert.ok(button, "button#spec-approve");
+  assert.match(button[1], /\baria-describedby="spec-approve-hint"/);
+  assert.equal(html.split('id="spec-approve-hint"').length - 1, 1);
+});
+
+test("SP-13 every item of the edit form is named without its code for a screen reader (decisions/0146 Addition 14): its hidden legend (class sr) says the section and the text of its main field («Цель «первая цель»», white space as one space; the section heading while the text is empty), and its «Убрать» has the accessible name «Убрать эту цель: первая цель» (none while the text is empty, so the visible words name it); both follow typing in the main field, the language buttons and an item added in the form", async (t) => {
+  const NAMES = {
+    ru: {
+      legend: [
+        "Цель «первая цель»",
+        "Цель «вторая цель»",
+        "Роль «Хозяин пекарни 1»",
+        "Функция «Меню и цены недели»",
+        "Экран «Главная страница»",
+        "Данные «Заказ недели»",
+        "Предположение «t»",
+        "Вопрос «q»",
+      ],
+      remove: [
+        "Убрать эту цель: первая цель",
+        "Убрать эту цель: вторая цель",
+        "Убрать эту роль: Хозяин пекарни 1",
+        "Убрать эту функцию: Меню и цены недели",
+        "Убрать этот экран: Главная страница",
+        "Убрать эти данные: Заказ недели",
+        "Убрать это предположение: t",
+        "Убрать этот вопрос: q",
+      ],
+      goals: "Цели",
+      goal: (/** @type {string} */ x) => `Цель «${x}»`,
+      removeGoal: (/** @type {string} */ x) => `Убрать эту цель: ${x}`,
+    },
+    kk: {
+      legend: [
+        "«первая цель» мақсаты",
+        "«вторая цель» мақсаты",
+        "«Хозяин пекарни 1» рөлі",
+        "«Меню и цены недели» функциясы",
+        "«Главная страница» экраны",
+        "«Заказ недели» деректері",
+        "«t» болжамы",
+        "«q» сұрағы",
+      ],
+      remove: [
+        "Бұл мақсатты алып тастау: первая цель",
+        "Бұл мақсатты алып тастау: вторая цель",
+        "Бұл рөлді алып тастау: Хозяин пекарни 1",
+        "Бұл функцияны алып тастау: Меню и цены недели",
+        "Бұл экранды алып тастау: Главная страница",
+        "Бұл деректерді алып тастау: Заказ недели",
+        "Бұл болжамды алып тастау: t",
+        "Бұл сұрақты алып тастау: q",
+      ],
+      goals: "Мақсаттар",
+      goal: (/** @type {string} */ x) => `«${x}» мақсаты`,
+      removeGoal: (/** @type {string} */ x) => `Бұл мақсатты алып тастау: ${x}`,
+    },
+    en: {
+      legend: [
+        "Goal “первая цель”",
+        "Goal “вторая цель”",
+        "Role “Хозяин пекарни 1”",
+        "Feature “Меню и цены недели”",
+        "Screen “Главная страница”",
+        "Data “Заказ недели”",
+        "Assumption “t”",
+        "Question “q”",
+      ],
+      remove: [
+        "Remove this goal: первая цель",
+        "Remove this goal: вторая цель",
+        "Remove this role: Хозяин пекарни 1",
+        "Remove this feature: Меню и цены недели",
+        "Remove this screen: Главная страница",
+        "Remove this data: Заказ недели",
+        "Remove this assumption: t",
+        "Remove this question: q",
+      ],
+      goals: "Goals",
+      goal: (/** @type {string} */ x) => `Goal “${x}”`,
+      removeGoal: (/** @type {string} */ x) => `Remove this goal: ${x}`,
+    },
+  };
+  /** The item fieldsets of the form in order. @param {any} form */
+  const sets = (form) => form.querySelectorAll("fieldset.spec-item");
+  /** [legend, «Убрать» aria-label or null] of every item. @param {any} form */
+  const named = (form) => ({
+    legend: sets(form).map((/** @type {any} */ s) => s.children[0].textContent),
+    remove: sets(form).map((/** @type {any} */ s) =>
+      s.querySelector(".spec-item-h button").getAttribute("aria-label"),
+    ),
+  });
+  // Built in each language: the legend is the first child, a legend of class sr, and holds no item code.
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"])) {
+    const w = await openSpec(t, { bodies: [body()], lang });
+    const form = await w.edit();
+    assert.deepEqual(
+      named(form),
+      { legend: NAMES[lang].legend, remove: NAMES[lang].remove },
+      lang,
+    );
+    for (const s of sets(form)) {
+      const legend = s.children[0];
+      assert.equal(legend.localName, "legend", lang);
+      assert.deepEqual(legend.classList.list(), ["sr"], lang);
+      assert.equal(
+        legend.textContent.includes(String(s.getAttribute("data-id"))),
+        false,
+        legend.textContent,
+      );
+    }
+  }
+  // Typing in the main field of G1: the names follow; spaces alone give the heading and no accessible name.
+  const w = await openSpec(t, { bodies: [body()], lang: "ru" });
+  const form = await w.edit();
+  const g1 = itemOf(form, "goals", "G1");
+  const text = controlOf(g1, "text");
+  const g1Names = () => [
+    g1.children[0].textContent,
+    g1.querySelector(".spec-item-h button").getAttribute("aria-label"),
+  ];
+  text.value = "  новая\n\tцель ";
+  await text.fire("input");
+  assert.deepEqual(g1Names(), [
+    NAMES.ru.goal("новая цель"),
+    NAMES.ru.removeGoal("новая цель"),
+  ]);
+  text.value = " \n ";
+  await text.fire("input");
+  assert.deepEqual(g1Names(), [NAMES.ru.goals, null]);
+  // The language buttons: the names of every item follow, the empty G1 keeps the heading of the new language.
+  for (const lang of /** @type {const} */ (["en", "kk"])) {
+    await w.switchLang(lang);
+    const now = named(form);
+    assert.deepEqual(
+      now,
+      {
+        legend: [NAMES[lang].goals, ...NAMES[lang].legend.slice(1)],
+        remove: [null, ...NAMES[lang].remove.slice(1)],
+      },
+      lang,
+    );
+  }
+  // An item added in the form (in kk): named by the heading until its text is typed.
+  await form
+    .querySelector('fieldset.spec-fs[data-section="goals"]')
+    .querySelector(".msg-acts button")
+    .click();
+  await settle();
+  const g3 = itemOf(form, "goals", "G3");
+  const g3Names = () => [
+    g3.children[0].textContent,
+    g3.querySelector(".spec-item-h button").getAttribute("aria-label"),
+  ];
+  assert.deepEqual(g3Names(), [NAMES.kk.goals, null]);
+  const g3Text = controlOf(g3, "text");
+  g3Text.value = "третья";
+  await g3Text.fire("input");
+  assert.deepEqual(g3Names(), [
+    NAMES.kk.goal("третья"),
+    NAMES.kk.removeGoal("третья"),
+  ]);
+  await w.switchLang("ru");
+  assert.deepEqual(g3Names(), [
+    NAMES.ru.goal("третья"),
+    NAMES.ru.removeGoal("третья"),
+  ]);
+});
+
+test("SP-14 the two list sections of the edit form print their heading once (decisions/0146 Addition 14, N-4): «Не входит» and «Как проверить, что всё готово» are the visible legend of their fieldset, while the label of the field under it says the same words for a screen reader only (class sr) and stays tied to the field; the label of every other field stays visible", async (t) => {
+  const HEAD = {
+    out_of_scope: "Не входит",
+    acceptance_criteria: "Как проверить, что всё готово",
+  };
+  const w = await openSpec(t, { bodies: [body()], lang: "ru" });
+  const form = await w.edit();
+  for (const [section, words] of Object.entries(HEAD)) {
+    const fs = form.querySelector(
+      `fieldset.spec-fs[data-section="${section}"]`,
+    );
+    const legend = fs.children[0];
+    assert.equal(legend.localName, "legend", section);
+    assert.equal(legend.textContent, words, section);
+    assert.equal(legend.classList.contains("sr"), false, section);
+    const label = fs.querySelector(`.spec-fld[data-field="${section}"] label`);
+    assert.equal(label.textContent, words, section);
+    assert.deepEqual(label.classList.list(), ["sr"], section);
+    const control = controlOf(fs, section);
+    assert.equal(label.getAttribute("for"), control.id, section);
+    // The heading is seen once: no other visible legend or label of the fieldset says it.
+    const seen = fs
+      .querySelectorAll("legend, label")
+      .filter(
+        (/** @type {any} */ x) =>
+          x.textContent === words && !x.classList.contains("sr"),
+      );
+    assert.equal(seen.length, 1, section);
+  }
+  // Every other label of the form (the title, the summary, the fields of the items, the reason) is visible.
+  const others = form
+    .querySelectorAll("label")
+    .filter(
+      (/** @type {any} */ l) =>
+        !Object.hasOwn(
+          HEAD,
+          String(l.parentElement.getAttribute("data-field")),
+        ),
+    );
+  assert.ok(others.length >= 20, `${others.length} labels`);
+  for (const label of others)
+    assert.equal(label.classList.contains("sr"), false, label.textContent);
+});
+
+test("SP-15 no item code is shown in the sub-lists of an item or in the rows of the two list sections (decisions/0146 Addition 14): every li of ol.si-sub (a feature's acceptance, a screen's elements, an entity's fields, a question's options) holds exactly its entry, and every row li#spec-N<k> / li#spec-K<k> exactly its text, while the ids stay for the links", async (t) => {
+  const b = body();
+  b.acceptance_criteria = ["первый\nкритерий", "второй"];
+  b.out_of_scope = [" край ", "оплата"];
+  const w = await openSpec(t, { bodies: [b], lang: "ru" });
+  /** @type {Array<[string, string[]]>} the item and its sub-list */
+  const subs = [
+    ["F1", b.features[0].acceptance],
+    ["S1", b.screens[0].elements],
+    ["D1", b.data[0].fields],
+    ["Q1", b.open_questions[0].options],
+  ];
+  for (const [id, entries] of subs) {
+    const li = w.byId(`spec-${id}`);
+    const ol = li.querySelector("ol.si-sub");
+    assert.ok(ol, id);
+    assert.deepEqual(
+      ol.children.map((/** @type {any} */ x) => x.textContent),
+      entries,
+      id,
+    );
+  }
+  /** @type {Array<[string, string[]]>} the letter and its section's texts */
+  const rows = [
+    ["N", b.out_of_scope],
+    ["K", b.acceptance_criteria],
+  ];
+  for (const [letter, entries] of rows)
+    entries.forEach((entry, k) => {
+      const li = w.doc
+        .getElementById("spec-body")
+        .querySelector(`#spec-${letter}${k + 1}`);
+      assert.ok(li, `${letter}${k + 1}`);
+      assert.equal(li.localName, "li");
+      assert.equal(li.textContent, entry, `${letter}${k + 1}`);
+    });
+});
+
+test("SP-16 the look notes of the round, pinned by the markup and the style sheet (decisions/0146 Additions 14 and 16): the row a source link jumps to (li.si inside ul.rl, the link's #spec-A1) is marked by the 4-px bar of `.rl li.si:target`; the reason's own message stands right after the reason field inside its .spec-fld, which `.spec-fld > .fld + .fld-err` puts 10 px under the field", async (t) => {
+  const css = readApp("public/css/site.css").toString("utf8");
+  const target = /(?:^|\n)\.rl li\.si:target \{([^}]*)\}/.exec(css);
+  assert.ok(target, "the :target rule");
+  assert.match(
+    target[1],
+    /(?:^|\n)\s*box-shadow: inset 4px 0 0 var\(--acc2\);/,
+  );
+  const gap = /(?:^|\n)\.spec-fld > \.fld \+ \.fld-err \{([^}]*)\}/.exec(css);
+  assert.ok(gap, "the gap rule");
+  assert.match(gap[1], /(?:^|\n)\s*margin-top: 10px;/);
+  // The page: the link of an assumption leads to a row the rule selects.
+  const w = await openSpec(t, { bodies: [body()], lang: "ru" });
+  const link = w
+    .byId("spec-F1")
+    .querySelectorAll("p.spec-src a")
+    .find((/** @type {any} */ a) => a.getAttribute("href") === "#spec-A1");
+  assert.ok(link, "the link to A1");
+  const row = w.byId("spec-A1");
+  assert.equal(row.localName, "li");
+  assert.equal(row.matches(".rl li.si"), true);
+  // The form: the message follows the reason field (class fld) at once, inside .spec-fld.
+  const form = await w.edit();
+  const reason = w.byId("spec-reason");
+  const box = reason.parentElement;
+  assert.equal(box.classList.contains("spec-fld"), true);
+  assert.equal(form.contains(box), true);
+  const kids = box.children;
+  const at = kids.indexOf(reason);
+  assert.equal(reason.classList.contains("fld"), true);
+  assert.equal(kids[at + 1].id, "spec-reason-err");
+  assert.equal(kids[at + 1].classList.contains("fld-err"), true);
 });

@@ -453,13 +453,14 @@ async function interviewPage(t, o) {
   };
 }
 
-test("IVW-6 the waiting lines count in minutes and seconds over 60 s (decisions/0146 Additions 10 and 11): 0, 59 and 60 s in seconds, 61 s «1 мин 1 с», 120 s «2 мин», 126 s «2 мин 6 с», 3 601 s «60 мин 1 с», in ru, kk and en, on the question's line #iv-wait and the draft's line #iv-draft-wait, both when the line is filled and on every tick, the count in its own .num node", async (t) => {
+test("IVW-6 the waiting lines count in minutes and seconds over 60 s (decisions/0146 Additions 10 and 11): 0, 59 and 60 s in seconds, 61 s «1 мин 1 с», 119 s «1 мин 59 с», 120 s «2 мин», 126 s «2 мин 6 с», 3 601 s «60 мин 1 с», in ru, kk and en, on the question's line #iv-wait and the draft's line #iv-draft-wait, both when the line is filled and on every tick, the count in its own .num node", async (t) => {
   /** @type {Array<[number, string, string, string]>} the seconds, then the count in ru, kk and en */
   const COUNTS = [
     [0, "0 с", "0 с", "0 s"],
     [59, "59 с", "59 с", "59 s"],
     [60, "60 с", "60 с", "60 s"],
     [61, "1 мин 1 с", "1 мин 1 с", "1 min 1 s"],
+    [119, "1 мин 59 с", "1 мин 59 с", "1 min 59 s"],
     [120, "2 мин", "2 мин", "2 min"],
     [126, "2 мин 6 с", "2 мин 6 с", "2 min 6 s"],
     [3601, "60 мин 1 с", "60 мин 1 с", "60 min 1 s"],
@@ -537,7 +538,7 @@ test("IVW-6 the waiting lines count in minutes and seconds over 60 s (decisions/
       assert.equal(await late.fillLines(), true);
       assert.equal(
         late.byId(line).textContent,
-        `${words}${COUNTS[5][k + 1]}`,
+        `${words}${COUNTS.find((row) => row[0] === 126)?.[k + 1]}`,
         `${lang} ${line} filled at 126 s`,
       );
     }
@@ -771,4 +772,271 @@ test("IVW-9 the project page before the interview (decisions/0146 Addition 10): 
     assert.equal(w.doc.getElementById("start-interview").hidden, true, role);
     assert.equal(w.doc.getElementById("open-interview").hidden, false, role);
   }
+});
+
+// ---- the third words round (decisions/0146 Additions 14 and 16; step 06k): what to expect under a waiting line and
+// the question counter. Every expected text is this test's own literal.
+
+test("IVW-10 under a waiting line the page says what to expect (decisions/0146 Additions 14 and 16): #iv-expect says the question hint while a question is awaited, the ТЗ hint with «ответы сохранены» while the ТЗ is awaited after at least one answer and the hint without it while the ТЗ is awaited with no answer (an asked question not answered counts none), in ru, kk and en and after a language switch; hidden beside an open question, an error of the AI or of the ТЗ and with nothing awaited; a world with no language asked writes the keys again after one with a language", async (t) => {
+  const WAIT = {
+    ru: "Обычно вопрос готов быстро. Страницу можно закрыть — ничего не потеряется.",
+    kk: "Әдетте сұрақ тез дайын болады. Бетті жабуға болады — ештеңе жоғалмайды.",
+    en: "A question is usually ready quickly. You can close the page — nothing will be lost.",
+  };
+  const DRAFT = {
+    ru: "ТЗ обычно пишется дольше, чем вопрос. Страницу можно закрыть — ответы сохранены, а ТЗ появится в проекте.",
+    kk: "ТТ әдетте сұрақтан ұзағырақ жазылады. Бетті жабуға болады — жауаптарыңыз сақталды, ал ТТ жобада пайда болады.",
+    en: "The specification usually takes longer than a question. You can close the page — your answers are saved and the specification will appear in the project.",
+  };
+  const DRAFT_FIRST = {
+    ru: "ТЗ обычно пишется дольше, чем вопрос. Страницу можно закрыть — ТЗ появится в проекте.",
+    kk: "ТТ әдетте сұрақтан ұзағырақ жазылады. Бетті жабуға болады — ТТ жобада пайда болады.",
+    en: "The specification usually takes longer than a question. You can close the page — the specification will appear in the project.",
+  };
+  /** The interview ended by «Хватит» with these questions, the ТЗ awaited. @param {any[]} questions */
+  const writing = (questions) =>
+    read({
+      status: "done",
+      end_reason: "user",
+      question_count: questions.length,
+      questions,
+      draft: QUEUED,
+    });
+  const option = { kind: "option", option: "Да" };
+  /** @type {Array<[string, any, null | Record<string, string>]>} the case, the read, the hint or null */
+  const table = [
+    ["a question awaited, none asked yet", read({ job: QUEUED }), WAIT],
+    [
+      "the next question awaited after an answer",
+      read({ question_count: 1, questions: [asked(1, option)], job: QUEUED }),
+      WAIT,
+    ],
+    ["the ТЗ awaited, no question asked", writing([]), DRAFT_FIRST],
+    [
+      "the ТЗ awaited, one question asked and not answered",
+      writing([asked(1, null)]),
+      DRAFT_FIRST,
+    ],
+    [
+      "the ТЗ awaited after one answer «Не знаю»",
+      writing([asked(1, { kind: "dont_know" })]),
+      DRAFT,
+    ],
+    [
+      "the ТЗ awaited, an answer and a question not answered",
+      writing([asked(1, option), asked(2, null)]),
+      DRAFT,
+    ],
+    [
+      "an open question",
+      read({ question_count: 1, questions: [asked(1, null)], open: 1 }),
+      null,
+    ],
+    ["the AI failed on a question", read({ job: FAILED }), null],
+    [
+      "the AI failed on the ТЗ",
+      read({
+        status: "done",
+        end_reason: "user",
+        question_count: 1,
+        questions: [asked(1, option)],
+        draft: FAILED,
+      }),
+      null,
+    ],
+    ["nothing awaited", read({}), null],
+  ];
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"]))
+    for (const [name, state, hint] of table) {
+      const w = await interviewPage(t, {
+        clock: T + 5000,
+        lang,
+        state: () => state,
+      });
+      const expect = w.byId("iv-expect");
+      const shown = `${lang} ${name}`;
+      assert.equal(expect.hidden, hint === null, shown);
+      if (hint !== null) assert.equal(expect.textContent, hint[lang], shown);
+    }
+  // One interview in ru: the question awaited, the language buttons, the question, its answer, «Хватит».
+  let state = read({ job: QUEUED });
+  const one = [asked(1, { kind: "dont_know" })];
+  const w = await interviewPage(t, {
+    clock: T + 5000,
+    lang: "ru",
+    state: () => state,
+    posts: {
+      answer: () => read({ question_count: 1, questions: one, job: QUEUED }),
+      finish: () => writing(one),
+    },
+  });
+  const expect = w.byId("iv-expect");
+  assert.equal(expect.textContent, WAIT.ru);
+  await w.switchLang("en");
+  assert.equal(expect.textContent, WAIT.en);
+  await w.switchLang("ru");
+  state = read({ question_count: 1, questions: [asked(1, null)], open: 1 });
+  assert.equal(await w.reread(), true);
+  assert.equal(expect.hidden, true, "beside the question");
+  await w.byId("iv-dont-know").click();
+  await settle();
+  assert.deepEqual([expect.hidden, expect.textContent], [false, WAIT.ru]);
+  await w.byId("iv-finish").click();
+  await settle();
+  assert.deepEqual(w.sent, ["answer", "finish"]);
+  assert.deepEqual([expect.hidden, expect.textContent], [false, DRAFT.ru]);
+  await w.switchLang("kk");
+  assert.equal(expect.textContent, DRAFT.kk);
+  // «Хватит» before any answer: the ТЗ hint without the saved answers, also after a switch.
+  const e = await interviewPage(t, {
+    clock: T + 5000,
+    lang: "en",
+    state: () => read({ job: QUEUED }),
+    posts: { finish: () => writing([]) },
+  });
+  await e.byId("iv-finish").click();
+  await settle();
+  assert.equal(e.byId("iv-expect").textContent, DRAFT_FIRST.en);
+  await e.switchLang("ru");
+  assert.equal(e.byId("iv-expect").textContent, DRAFT_FIRST.ru);
+  // The fixture: a world with no language asked, after worlds with one in the same test, writes the keys.
+  const keys = await interviewPage(t, {
+    clock: T + 5000,
+    state: () => writing([]),
+  });
+  assert.equal(keys.byId("iv-expect").textContent, "iv_draft_hint_first");
+});
+
+test("IVW-11 the counter «Вопрос N из 15 — не больше» shows only while a question is on screen (decisions/0146 Addition 14, N-3): hidden before the first question, while the next question or the ТЗ is awaited, after an error of the AI and once the interview ended with a question still open; N is the open question's number, never more than max_questions; in ru, kk and en and after a language switch", async (t) => {
+  /** The counter of question n in each language. @param {number} n */
+  const COUNTER = (n) => ({
+    ru: `Вопрос ${n} из 15 — не больше`,
+    kk: `${n}-сұрақ, барлығы 15-тен аспайды`,
+    en: `Question ${n} of 15 at most`,
+  });
+  /** The first n questions, the last one open and not answered. @param {number} n */
+  const upTo = (n) =>
+    Array.from({ length: n }, (_, i) =>
+      asked(i + 1, i + 1 === n ? null : { kind: "dont_know" }),
+    );
+  const answered = [asked(1, { kind: "dont_know" })];
+  /** @type {Array<[string, any, number | null]>} the case, the read, the number shown or null */
+  const table = [
+    ["before the first question", read({ job: QUEUED }), null],
+    [
+      "the first question open",
+      read({ question_count: 1, questions: upTo(1), open: 1 }),
+      1,
+    ],
+    [
+      "the seventh question open",
+      read({ question_count: 7, questions: upTo(7), open: 7 }),
+      7,
+    ],
+    [
+      "question 15 of max 15",
+      read({ question_count: 15, questions: upTo(15), open: 15 }),
+      15,
+    ],
+    [
+      "question 16 over max 15",
+      read({ question_count: 16, questions: upTo(16), open: 16 }),
+      15,
+    ],
+    [
+      "question 12 over max 10",
+      read({
+        question_count: 12,
+        max_questions: 10,
+        questions: upTo(12),
+        open: 12,
+      }),
+      10,
+    ],
+    [
+      "question 3 under max 10",
+      read({
+        question_count: 3,
+        max_questions: 10,
+        questions: upTo(3),
+        open: 3,
+      }),
+      3,
+    ],
+    [
+      "the next question awaited after an answer",
+      read({ question_count: 1, questions: answered, job: QUEUED }),
+      null,
+    ],
+    [
+      "the AI failed after an answer",
+      read({ question_count: 1, questions: answered, job: FAILED }),
+      null,
+    ],
+    [
+      "the ТЗ awaited",
+      read({
+        status: "done",
+        end_reason: "user",
+        question_count: 1,
+        questions: answered,
+        draft: QUEUED,
+      }),
+      null,
+    ],
+    [
+      "ended with a question still open",
+      read({
+        status: "done",
+        end_reason: "user",
+        question_count: 2,
+        questions: upTo(2),
+        open: 2,
+        draft: QUEUED,
+      }),
+      null,
+    ],
+  ];
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"]))
+    for (const [name, state, n] of table) {
+      const w = await interviewPage(t, {
+        clock: T + 5000,
+        lang,
+        state: () => state,
+      });
+      const progress = w.byId("iv-progress");
+      const shown = `${lang} ${name}`;
+      assert.equal(progress.hidden, n === null, shown);
+      if (n !== null)
+        assert.equal(progress.textContent, COUNTER(n)[lang], shown);
+    }
+  // A switch of the language: the counter follows; then the answer hides it while the next question is awaited.
+  let state = read({ question_count: 3, questions: upTo(3), open: 3 });
+  const w = await interviewPage(t, {
+    clock: T + 5000,
+    lang: "ru",
+    state: () => state,
+    posts: {
+      answer: () =>
+        read({
+          question_count: 3,
+          questions: upTo(4).slice(0, 3),
+          job: QUEUED,
+        }),
+    },
+  });
+  const progress = w.byId("iv-progress");
+  assert.equal(progress.textContent, COUNTER(3).ru);
+  await w.switchLang("en");
+  assert.equal(progress.textContent, COUNTER(3).en);
+  await w.byId("iv-dont-know").click();
+  await settle();
+  assert.deepEqual(w.sent, ["answer"]);
+  assert.equal(progress.hidden, true);
+  state = read({ question_count: 4, questions: upTo(4), open: 4 });
+  assert.equal(await w.reread(), true);
+  assert.deepEqual(
+    [progress.hidden, progress.textContent],
+    [false, COUNTER(4).en],
+  );
 });

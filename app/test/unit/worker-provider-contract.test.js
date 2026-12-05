@@ -342,3 +342,64 @@ test("WPC-5 every result of scripted is marked demo with zero spend, and each of
   assert.deepEqual(other, { ok: false, category: "invalid_input", spend: [] });
   assert.equal(p.check({ mode: "api" })?.code, "E_PROVIDER_CONFIG");
 });
+
+test("WPC-6 the prepared texts of scripted read as one sample (decisions/0146 Additions 14 and 15): the ТЗ of each language has the same shape (sections, ids, priorities, storage, blocking, lengths of every list, sources, build profile), keeps no data anywhere (every entity «не хранится», a static site), and its words are of its language (no Latin letter in ru but in «WhatsApp», no Cyrillic in en); the interview has as many questions in each language, each a question with three different options", () => {
+  const read = (/** @type {string} */ name) =>
+    JSON.parse(
+      fs.readFileSync(path.join(APP, "worker", "fixtures", "ai", name), "utf8"),
+    );
+  const draft = read("scripted-spec-draft.json");
+  const turns = read("scripted-interview-turn.json");
+  assert.deepEqual(Object.keys(draft).sort(), ["en", "ru"]);
+  assert.deepEqual(Object.keys(turns).sort(), ["en", "ru"]);
+  /** The keys whose values are codes, not words (this test's own list). */
+  const CODES = ["id", "priority", "storage", "kind", "source_refs"];
+  /**
+   * The shape of a value: every text replaced by "T", codes, numbers and booleans kept.
+   * @param {unknown} value @param {string} key
+   * @returns {unknown}
+   */
+  const shape = (value, key) => {
+    if (typeof value === "string") return CODES.includes(key) ? value : "T";
+    if (Array.isArray(value)) return value.map((x) => shape(x, key));
+    if (value !== null && typeof value === "object")
+      return Object.fromEntries(
+        Object.entries(value).map(([k, v]) => [k, shape(v, k)]),
+      );
+    return value;
+  };
+  assert.deepEqual(shape(draft.en, ""), shape(draft.ru, ""));
+  assert.deepEqual(shape(turns.en, ""), shape(turns.ru, ""));
+  /**
+   * Every text of a value with the key it stands under (codes and the language left out).
+   * @param {unknown} value @param {string} key
+   * @returns {string[]}
+   */
+  const texts = (value, key) => {
+    if (typeof value === "string")
+      return CODES.includes(key) || key === "language" ? [] : [value];
+    if (Array.isArray(value)) return value.flatMap((x) => texts(x, key));
+    if (value !== null && typeof value === "object")
+      return Object.entries(value).flatMap(([k, v]) => texts(v, k));
+    return [];
+  };
+  for (const lang of /** @type {const} */ (["ru", "en"])) {
+    const body = draft[lang];
+    assert.equal(body.language, lang);
+    assert.ok(body.data.length >= 1, lang);
+    for (const entity of body.data) assert.equal(entity.storage, "none", lang);
+    assert.deepEqual(body.build_profile, { kind: "static-web" }, lang);
+    const words = [...texts(body, ""), ...texts(turns[lang], "")];
+    assert.ok(words.length >= 40, `${lang} ${words.length} texts`);
+    for (const w of words)
+      if (lang === "ru")
+        assert.equal(/[A-Za-z]/.test(w.replaceAll("WhatsApp", "")), false, w);
+      else assert.equal(/[\u0400-\u04FF]/.test(w), false, w);
+    assert.ok(turns[lang].length >= 3, lang);
+    for (const q of turns[lang]) {
+      assert.match(q.text, /\?$/, q.text);
+      assert.equal(q.options.length, 3, q.text);
+      assert.equal(new Set(q.options).size, 3, q.text);
+    }
+  }
+});

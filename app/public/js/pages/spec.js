@@ -135,7 +135,9 @@ const ITEM_SECTIONS = Object.freeze({
  */
 const holdsDemoText = (value) => {
   if (typeof value === "string")
-    return Object.values(DEMO_LABEL).some((label) => value.startsWith(label));
+    return Object.values(DEMO_LABEL).some((label) =>
+      value.trimStart().startsWith(label),
+    );
   if (Array.isArray(value)) return value.some(holdsDemoText);
   if (value !== null && typeof value === "object")
     return Object.values(value).some(holdsDemoText);
