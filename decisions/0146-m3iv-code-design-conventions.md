@@ -230,3 +230,19 @@ Taken as built: the five changes of Addition 19. A new text key names an assumpt
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-08g-frontend-dev-words3.json`; after-shots viewed by ORCH.
+
+## Addition 21 — the second fresh reader (step 08i), 2026-12-05
+
+PASS: an owner understands every screen without help (REQ-122 criterion 13). Of the 14 minors, five cheap word changes go to one last small round (FRONTEND-DEV, step 08j), in ru, kk and en:
+
+- the approval line says who works from the approved version: «После утверждения эту версию нельзя будет изменить. По ней команда Sai будет делать ваш продукт.» (08i m3);
+- the late line of the question wait names the question, not «Ответ» (which elsewhere means the person's own answers): «Следующий вопрос задерживается…», and «Первый вопрос задерживается…» before any answer (08i m7);
+- the counter reads «Вопрос N. Всего будет не больше 15» (08i m8);
+- the comparison page's back link reads «Назад к ТЗ» (08i m12);
+- the sample data line says the place once: «Сообщения в WhatsApp — приходят вам» (the badge «не хранится» says the rest) (08h P-1).
+
+Kept, with the reason: the sample items that the idea does not hold and their «из вашей идеи» sources (the sample ignores the idea and is labelled, Addition 14); the «Тестовый ИИ:» label inside answers and edit fields (REQ-122); no time figures (Addition 15); «Обычно вопрос готов быстро» until 120 s (Addition 19); no promise of when the team answers after approval, and no word on who approves for a viewer (nothing the system does today would back it); «предположение» in a source (plain enough with its own text); «Прежняя версия» (it opens and is not offered for approval on screen); the project stage names and the light bottom bar on phones (outside this run's screens; notes for the owner's side-by-side review).
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-08i-uat-runner-reader2.json`, `step-08h-uat-runner.json` (P-1).
