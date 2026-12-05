@@ -198,3 +198,11 @@ A version text that starts with the «Тестовый ИИ:» label after leadi
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-06j-test-design-validator-words.json` (finding 1, own mutant V23); Addition 10 («every version that still holds text of the test AI»).
+
+## Addition 18 — the gate on the words-round tests (step 06l), 2026-12-05
+
+PASS. Two non-blocking notes go to the release report: SD-3 has no inner run of white space in its title (a mutant that replaces instead of collapsing survives; the same rule is pinned in the edit form by SP-13), and the counter text «из 15» is fixed while the number is capped at `max_questions` (the server always sends 15 today, so no person can see a difference). Both may be closed in a later round.
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-06l-test-design-validator-words3.json`; CI runs 47465801794 and 47465801987 on the snapshot of b649fe7.
