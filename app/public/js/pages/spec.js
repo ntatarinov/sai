@@ -412,8 +412,14 @@ function start(doc, win) {
       " · ",
       byline(version),
     );
-    // «Черновик» says plainly what it means on the version it marks.
-    byId("spec-draft-hint").hidden = !(isNewest && !approved);
+    // «Черновик» says plainly what it means on the version it marks; «можно изменить» only to a person who can edit.
+    const draftHint = byId("spec-draft-hint");
+    draftHint.hidden = !(isNewest && !approved);
+    if (!draftHint.hidden)
+      frame.say(
+        draftHint,
+        writer && atSpec ? "spec_draft_hint" : "spec_draft_hint_view",
+      );
     // The test-AI mark: on a version the test AI wrote, and on every later version that still holds one of its texts.
     byId("spec-test-ai").hidden = !(
       version.demo === true ||

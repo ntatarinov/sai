@@ -2538,6 +2538,11 @@ export const TEXTS = Object.freeze({
     kk: "ТТ әдетте сұрақтан ұзағырақ жазылады. Бетті жабуға болады — жауаптарыңыз сақталды, ал ТТ жобада пайда болады.",
     en: "The specification usually takes longer than a question. You can close the page — your answers are saved and the specification will appear in the project.",
   }),
+  iv_draft_hint_first: Object.freeze({
+    ru: "ТЗ обычно пишется дольше, чем вопрос. Страницу можно закрыть — ТЗ появится в проекте.",
+    kk: "ТТ әдетте сұрақтан ұзағырақ жазылады. Бетті жабуға болады — ТТ жобада пайда болады.",
+    en: "The specification usually takes longer than a question. You can close the page — the specification will appear in the project.",
+  }),
   iv_draft_failed: Object.freeze({
     ru: "Аналитик не смог написать ТЗ. Ваши ответы сохранены.",
     kk: "Талдаушы ТТ жаза алмады. Жауаптарыңыз сақталды.",
@@ -2772,6 +2777,11 @@ export const TEXTS = Object.freeze({
     ru: "Черновик: ТЗ ещё не утверждено, его можно изменить.",
     kk: "Нобай: ТТ әлі бекітілмеген, оны өзгертуге болады.",
     en: "Draft: the specification is not approved yet and can still be changed.",
+  }),
+  spec_draft_hint_view: Object.freeze({
+    ru: "Черновик: ТЗ ещё не утверждено.",
+    kk: "Нобай: ТТ әлі бекітілмеген.",
+    en: "Draft: the specification is not approved yet.",
   }),
   spec_not_blocking: Object.freeze({
     ru: "не мешает утверждению",

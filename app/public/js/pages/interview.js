@@ -333,11 +333,14 @@ function start(doc, win) {
       "iv_draft_wait",
       !active && pending(iv.draft) ? iv.draft.waiting_since : null,
     );
-    // What to expect while a line waits: the usual time and that nothing is lost when the page is closed.
+    // What to expect while a line waits: the usual time and that nothing is lost when the page is closed;
+    // the ТЗ wait says the answers are saved only once there is one, like the late line.
     const hint = !wait.hidden
       ? "iv_wait_hint"
       : !draftWait.hidden
-        ? "iv_draft_hint"
+        ? answered.length > 0
+          ? "iv_draft_hint"
+          : "iv_draft_hint_first"
         : null;
     expect.hidden = hint === null;
     if (hint !== null) frame.say(expect, hint);
