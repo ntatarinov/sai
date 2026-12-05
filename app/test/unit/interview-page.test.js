@@ -544,16 +544,21 @@ test("IVW-6 the waiting lines count in minutes and seconds over 60 s (decisions/
     }
 });
 
-test("IVW-7 the late line says the answers are saved only once there is one, and the line under «Аналитик» says what he does now (decisions/0146 Addition 10): with no answer iv_late_first, an open question with no answer yet counts none, from the first answer on iv_late; «Задаёт вопросы…» while the interview runs and «Составляет техническое задание…» after «Хватит»; in ru, kk and en and after a language switch", async (t) => {
+test("IVW-7 the late line names what is late, and the line under «Аналитик» says what he does now (decisions/0146 Additions 10 and 21): on the question's wait iv_late_first «Первый вопрос задерживается…» with no answer (an open question with no answer yet counts none) and iv_late «Следующий вопрос задерживается…» from the first answer on; on the ТЗ's wait iv_draft_late «ТЗ пишется дольше обычного…» with no answer and with one, never a question line and never saved answers; «Задаёт вопросы…» while the interview runs and «Составляет техническое задание…» after «Хватит»; in ru, kk and en and after a language switch", async (t) => {
   const LATE_FIRST = {
-    ru: "Ответ задерживается. Можно подождать или зайти позже — ничего не потеряется.",
-    kk: "Жауап кешігіп жатыр. Күтуге немесе кейінірек кіруге болады — ештеңе жоғалмайды.",
-    en: "The answer is late. You can wait or come back later — nothing will be lost.",
+    ru: "Первый вопрос задерживается. Можно подождать или зайти позже — ничего не потеряется.",
+    kk: "Бірінші сұрақ кешігіп жатыр. Күтуге немесе кейінірек кіруге болады — ештеңе жоғалмайды.",
+    en: "The first question is late. You can wait or come back later — nothing will be lost.",
   };
   const LATE = {
-    ru: "Ответ задерживается. Ваши ответы сохранены — можно подождать или зайти позже.",
-    kk: "Жауап кешігіп жатыр. Жауаптарыңыз сақталды — күтуге немесе кейінірек кіруге болады.",
-    en: "The answer is late. Your answers are saved — you can wait or come back later.",
+    ru: "Следующий вопрос задерживается. Можно подождать или зайти позже — ничего не потеряется.",
+    kk: "Келесі сұрақ кешігіп жатыр. Күтуге немесе кейінірек кіруге болады — ештеңе жоғалмайды.",
+    en: "The next question is late. You can wait or come back later — nothing will be lost.",
+  };
+  const DRAFT_LATE = {
+    ru: "ТЗ пишется дольше обычного. Можно подождать или зайти позже — ТЗ появится в проекте.",
+    kk: "ТТ әдеттегіден ұзағырақ жазылып жатыр. Күтуге немесе кейінірек кіруге болады — ТТ жобада пайда болады.",
+    en: "The specification is taking longer than usual. You can wait or come back later — it will appear in the project.",
   };
   const ASKING = {
     ru: "Задаёт вопросы, чтобы составить техническое задание (ТЗ)",
@@ -576,6 +581,48 @@ test("IVW-7 the late line says the answers are saved only once there is one, and
     assert.equal(w.byId("iv-late").textContent, LATE_FIRST[lang], lang);
     assert.equal(w.byId("iv-now").textContent, ASKING[lang], lang);
   }
+  // Late (130 s) on the question's wait after one answer, and on the ТЗ's wait with no answer and with one, in each
+  // language: the question's wait names the next question, the ТЗ's wait the ТЗ alike with or without an answer.
+  const answeredOne = [asked(1, { kind: "dont_know" })];
+  /** @type {Array<[string, () => any, Record<string, string>]>} */
+  const LATE_WAITS = [
+    [
+      "question, one answer",
+      () => read({ question_count: 1, questions: answeredOne, job: QUEUED }),
+      LATE,
+    ],
+    [
+      "ТЗ, no answer",
+      () => read({ status: "done", end_reason: "user", draft: QUEUED }),
+      DRAFT_LATE,
+    ],
+    [
+      "ТЗ, one answer",
+      () =>
+        read({
+          status: "done",
+          end_reason: "user",
+          question_count: 1,
+          questions: answeredOne,
+          draft: QUEUED,
+        }),
+      DRAFT_LATE,
+    ],
+  ];
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"]))
+    for (const [name, state, want] of LATE_WAITS) {
+      const w = await interviewPage(t, { clock: T + 130000, lang, state });
+      const line = w.byId("iv-late");
+      assert.deepEqual(
+        [line.hidden, line.textContent],
+        [false, want[lang]],
+        `${lang} ${name}`,
+      );
+      if (want === DRAFT_LATE) {
+        assert.equal(w.byId("iv-draft-wait").hidden, false, `${lang} ${name}`);
+        assert.equal(w.byId("iv-now").textContent, WRITING[lang], lang);
+      }
+    }
   // One interview in ru: waiting with no answer, the first question open, its answer, then «Хватит».
   let state = read({ job: QUEUED });
   const one = [asked(1, { kind: "dont_know" })];
@@ -619,13 +666,16 @@ test("IVW-7 the late line says the answers are saved only once there is one, and
   assert.deepEqual(w.sent, ["answer", "finish"]);
   assert.equal(w.byId("iv-draft-wait").hidden, false);
   assert.equal(late.hidden, false);
-  assert.deepEqual([late.textContent, now.textContent], [LATE.ru, WRITING.ru]);
+  assert.deepEqual(
+    [late.textContent, now.textContent],
+    [DRAFT_LATE.ru, WRITING.ru],
+  );
   // The language buttons: both lines follow.
   for (const lang of /** @type {const} */ (["en", "kk", "ru"])) {
     await w.switchLang(lang);
     assert.deepEqual(
       [late.textContent, now.textContent],
-      [LATE[lang], WRITING[lang]],
+      [DRAFT_LATE[lang], WRITING[lang]],
       lang,
     );
   }
@@ -907,12 +957,12 @@ test("IVW-10 under a waiting line the page says what to expect (decisions/0146 A
   assert.equal(keys.byId("iv-expect").textContent, "iv_draft_hint_first");
 });
 
-test("IVW-11 the counter «Вопрос N из 15 — не больше» shows only while a question is on screen (decisions/0146 Addition 14, N-3): hidden before the first question, while the next question or the ТЗ is awaited, after an error of the AI and once the interview ended with a question still open; N is the open question's number, never more than max_questions; in ru, kk and en and after a language switch", async (t) => {
+test("IVW-11 the counter «Вопрос N. Всего будет не больше 15» shows only while a question is on screen (decisions/0146 Addition 14, N-3): hidden before the first question, while the next question or the ТЗ is awaited, after an error of the AI and once the interview ended with a question still open; N is the open question's number, never more than max_questions; in ru, kk and en and after a language switch", async (t) => {
   /** The counter of question n in each language. @param {number} n */
   const COUNTER = (n) => ({
-    ru: `Вопрос ${n} из 15 — не больше`,
-    kk: `${n}-сұрақ, барлығы 15-тен аспайды`,
-    en: `Question ${n} of 15 at most`,
+    ru: `Вопрос ${n}. Всего будет не больше 15`,
+    kk: `${n}-сұрақ. Барлығы 15-тен аспайды`,
+    en: `Question ${n}. There will be no more than 15`,
   });
   /** The first n questions, the last one open and not answered. @param {number} n */
   const upTo = (n) =>
@@ -1041,7 +1091,7 @@ test("IVW-11 the counter «Вопрос N из 15 — не больше» shows 
   );
 });
 
-test("IVW-12 the usual-time hint and the late line are never shown together (decisions/0146 Addition 19, 08f M-1): on the question's wait and on the ТЗ's wait (with an answer and with none) #iv-expect shows at 119 s and is hidden from the tick at 120 s that shows #iv-late, also after the next read and on a page opened late (130 s); once the question came and a new wait began, the hint shows again and the late line is hidden; in ru, kk and en and after a language switch", async (t) => {
+test("IVW-12 the usual-time hint and the late line are never shown together (decisions/0146 Addition 19, 08f M-1): on the question's wait and on the ТЗ's wait (with an answer and with none) #iv-expect shows at 119 s and is hidden from the tick at 120 s that shows #iv-late (the first question's line on the question's wait, the ТЗ's line on the ТЗ's wait), also after the next read and on a page opened late (130 s); once the question came and a new wait began, the hint shows again and the late line is hidden; in ru, kk and en and after a language switch", async (t) => {
   const HINT = {
     question: {
       ru: "Обычно вопрос готов быстро. Страницу можно закрыть — ничего не потеряется.",
@@ -1058,6 +1108,21 @@ test("IVW-12 the usual-time hint and the late line are never shown together (dec
       kk: "ТТ әдетте сұрақтан ұзағырақ жазылады. Бетті жабуға болады — ТТ жобада пайда болады.",
       en: "The specification usually takes longer than a question. You can close the page — the specification will appear in the project.",
     },
+  };
+  const DRAFT_LATE = {
+    ru: "ТЗ пишется дольше обычного. Можно подождать или зайти позже — ТЗ появится в проекте.",
+    kk: "ТТ әдеттегіден ұзағырақ жазылып жатыр. Күтуге немесе кейінірек кіруге болады — ТТ жобада пайда болады.",
+    en: "The specification is taking longer than usual. You can wait or come back later — it will appear in the project.",
+  };
+  /** The late line of each wait. */
+  const LATE = {
+    question: {
+      ru: "Первый вопрос задерживается. Можно подождать или зайти позже — ничего не потеряется.",
+      kk: "Бірінші сұрақ кешігіп жатыр. Күтуге немесе кейінірек кіруге болады — ештеңе жоғалмайды.",
+      en: "The first question is late. You can wait or come back later — nothing will be lost.",
+    },
+    draft: DRAFT_LATE,
+    draftFirst: DRAFT_LATE,
   };
   const one = [asked(1, { kind: "dont_know" })];
   /** @type {Array<[keyof typeof HINT, () => any]>} the hint, the read of the wait */
@@ -1094,7 +1159,11 @@ test("IVW-12 the usual-time hint and the late line are never shown together (dec
       // The tick at 120 s shows the late line and hides the hint.
       w.setClock(T + 120000);
       assert.equal(await w.tick(), true);
-      assert.deepEqual([expect.hidden, late.hidden], [true, false], name);
+      assert.deepEqual(
+        [expect.hidden, late.hidden, late.textContent],
+        [true, false, LATE[hint][lang]],
+        name,
+      );
       // The next read draws the page again: still only the late line.
       w.setClock(T + 125000);
       assert.equal(await w.reread(), true);

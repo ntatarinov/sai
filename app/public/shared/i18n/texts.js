@@ -2461,9 +2461,9 @@ export const TEXTS = Object.freeze({
     en: "Interview about your idea — Sai",
   }),
   iv_progress: Object.freeze({
-    ru: "Вопрос {n} из 15 — не больше",
-    kk: "{n}-сұрақ, барлығы 15-тен аспайды",
-    en: "Question {n} of 15 at most",
+    ru: "Вопрос {n}. Всего будет не больше 15",
+    kk: "{n}-сұрақ. Барлығы 15-тен аспайды",
+    en: "Question {n}. There will be no more than 15",
   }),
   iv_dont_know: Object.freeze({
     ru: "Не знаю",
@@ -2496,14 +2496,19 @@ export const TEXTS = Object.freeze({
     en: "{n} min",
   }),
   iv_late: Object.freeze({
-    ru: "Ответ задерживается. Ваши ответы сохранены — можно подождать или зайти позже.",
-    kk: "Жауап кешігіп жатыр. Жауаптарыңыз сақталды — күтуге немесе кейінірек кіруге болады.",
-    en: "The answer is late. Your answers are saved — you can wait or come back later.",
+    ru: "Следующий вопрос задерживается. Можно подождать или зайти позже — ничего не потеряется.",
+    kk: "Келесі сұрақ кешігіп жатыр. Күтуге немесе кейінірек кіруге болады — ештеңе жоғалмайды.",
+    en: "The next question is late. You can wait or come back later — nothing will be lost.",
   }),
   iv_late_first: Object.freeze({
-    ru: "Ответ задерживается. Можно подождать или зайти позже — ничего не потеряется.",
-    kk: "Жауап кешігіп жатыр. Күтуге немесе кейінірек кіруге болады — ештеңе жоғалмайды.",
-    en: "The answer is late. You can wait or come back later — nothing will be lost.",
+    ru: "Первый вопрос задерживается. Можно подождать или зайти позже — ничего не потеряется.",
+    kk: "Бірінші сұрақ кешігіп жатыр. Күтуге немесе кейінірек кіруге болады — ештеңе жоғалмайды.",
+    en: "The first question is late. You can wait or come back later — nothing will be lost.",
+  }),
+  iv_draft_late: Object.freeze({
+    ru: "ТЗ пишется дольше обычного. Можно подождать или зайти позже — ТЗ появится в проекте.",
+    kk: "ТТ әдеттегіден ұзағырақ жазылып жатыр. Күтуге немесе кейінірек кіруге болады — ТТ жобада пайда болады.",
+    en: "The specification is taking longer than usual. You can wait or come back later — it will appear in the project.",
   }),
   iv_failed: Object.freeze({
     ru: "Аналитик не смог подготовить вопрос. Ничего не потеряно.",
@@ -2741,9 +2746,9 @@ export const TEXTS = Object.freeze({
     en: "Approve this version",
   }),
   spec_approve_hint: Object.freeze({
-    ru: "После утверждения эту версию нельзя будет изменить. Дальше работа пойдёт по ней.",
-    kk: "Бекіткеннен кейін бұл нұсқаны өзгертуге болмайды. Әрі қарай жұмыс осы нұсқа бойынша жүреді.",
-    en: "Once approved, this version cannot be changed. The work then goes on from it.",
+    ru: "После утверждения эту версию нельзя будет изменить. По ней команда Sai будет делать ваш продукт.",
+    kk: "Бекіткеннен кейін бұл нұсқаны өзгертуге болмайды. Sai командасы өніміңізді осы нұсқа бойынша жасайды.",
+    en: "Once approved, this version cannot be changed. The Sai team will build your product from it.",
   }),
   spec_confirm_blocking: Object.freeze({
     ru: "Я понимаю, что открытые вопросы ещё не решены",
@@ -2898,6 +2903,11 @@ export const TEXTS = Object.freeze({
     ru: "Отличий нет",
     kk: "Айырмашылық жоқ",
     en: "No differences",
+  }),
+  diff_back: Object.freeze({
+    ru: "Назад к ТЗ",
+    kk: "ТТ-ға оралу",
+    en: "Back to the specification",
   }),
   prj_start_interview: Object.freeze({
     ru: "Начать опрос",

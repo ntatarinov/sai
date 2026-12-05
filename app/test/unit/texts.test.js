@@ -1932,8 +1932,8 @@ test("TX-14 every wrk_ key and the two adm_act_worker_ keys have ru, kk and en v
 });
 
 /**
- * The 137 keys of REQ-122 and REQ-123 (the code design M3IV, 4.11; decisions/0146 Additions 1, 4, 5, 7, 10, 14, 16 and
- * 19): the error texts, the render labels, the pages' texts and the admin names of the two audit actions.
+ * The 139 keys of REQ-122 and REQ-123 (the code design M3IV, 4.11; decisions/0146 Additions 1, 4, 5, 7, 10, 14, 16, 19
+ * and 21): the error texts, the render labels, the pages' texts and the admin names of the two audit actions.
  */
 const M3IV_KEYS = [
   "auth_err_ai_not_enabled",
@@ -1986,6 +1986,7 @@ const M3IV_KEYS = [
   "iv_min",
   "iv_late",
   "iv_late_first",
+  "iv_draft_late",
   "iv_failed",
   "iv_retry",
   "iv_finish",
@@ -2068,6 +2069,7 @@ const M3IV_KEYS = [
   "diff_before",
   "diff_after",
   "diff_empty",
+  "diff_back",
   "prj_start_interview",
   "prj_continue_interview",
   "prj_open_spec",
@@ -2075,9 +2077,9 @@ const M3IV_KEYS = [
   "adm_act_spec_approve",
 ];
 
-test("TX-15 each of the 137 keys of the interview and the ТЗ has ru, kk and en values; every ru value holds no Latin letter but in «Sai» once the placeholder {n} is removed; no other key of these prefixes exists outside the list", () => {
-  assert.equal(M3IV_KEYS.length, 137);
-  assert.equal(new Set(M3IV_KEYS).size, 137);
+test("TX-15 each of the 139 keys of the interview and the ТЗ has ru, kk and en values; every ru value holds no Latin letter but in «Sai» once the placeholder {n} is removed; no other key of these prefixes exists outside the list", () => {
+  assert.equal(M3IV_KEYS.length, 139);
+  assert.equal(new Set(M3IV_KEYS).size, 139);
   const T = /** @type {Record<string, Record<string, string>>} */ (texts.TEXTS);
   for (const key of M3IV_KEYS) {
     const entry = T[key];

@@ -4,8 +4,9 @@
 // shows the AI disclosure above everything, the open question with one card per option, «Свой ответ» and «Не знаю»
 // (one tap sends the answer, POST …/interview/answer, no «Далее»), the honest waiting line with the seconds since
 // the job was really queued (so a reload does not restart the count; over 60 s in minutes and seconds) and the late
-// line from 120 s on (it says the answers are saved only once there is one), under the waiting line what to expect
-// (the usual time and that the page can be closed; hidden once the late line shows), the counter «Вопрос N из 15» only while a question is on
+// line from 120 s on (on the question's wait it names the first or the next question, on the ТЗ's wait the ТЗ, and it
+// never claims saved answers), under the waiting line what to expect (the usual time and that the page can be closed;
+// hidden once the late line shows), the counter «Вопрос N. Всего будет не больше 15» only while a question is on
 // screen, the error of a failed job with «Повторить», «Хватит — составьте ТЗ» while the interview runs (quieter
 // than «Повторить» beside an error), the answers given and, under «Аналитик», a plain line of what he does now. While a
 // job is queued or running the page reads the interview again after pollDelay (2 s, after the first 60 s of the
@@ -319,8 +320,6 @@ function start(doc, win) {
     byId("iv-test-ai").hidden = !iv.questions.some((x) => x.demo === true);
     head.hidden = false;
     frame.say(doing, active ? "iv_now_asking" : "iv_now_writing");
-    // The late line says the answers are saved only once there is one.
-    frame.say(late, answered.length > 0 ? "iv_late" : "iv_late_first");
 
     // The question, or the waiting line in its place.
     question.hidden = q === undefined;
@@ -337,8 +336,18 @@ function start(doc, win) {
       "iv_draft_wait",
       !active && pending(iv.draft) ? iv.draft.waiting_since : null,
     );
+    // The late line names what is late: the ТЗ on the ТЗ's wait (with an answer or with none), else the first
+    // question before any answer and the next question after one.
+    frame.say(
+      late,
+      !draftWait.hidden
+        ? "iv_draft_late"
+        : answered.length > 0
+          ? "iv_late"
+          : "iv_late_first",
+    );
     // What to expect while a line waits: the usual time and that nothing is lost when the page is closed;
-    // the ТЗ wait says the answers are saved only once there is one, like the late line (tick hides it once late).
+    // the ТЗ wait says the answers are saved only once there is one (tick hides it once late).
     const hint = !wait.hidden
       ? "iv_wait_hint"
       : !draftWait.hidden

@@ -246,3 +246,5 @@ Kept, with the reason: the sample items that the idea does not hold and their «
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-08i-uat-runner-reader2.json`, `step-08h-uat-runner.json` (P-1).
+
+Amendment of Addition 21 (step 08j I1, same day): the page had one late line for both waits, so «Следующий вопрос задерживается» would have shown while the ТЗ is written. The ТЗ wait gets its own late line, the same with or without answers and never claiming saved answers: «ТЗ пишется дольше обычного. Можно подождать или зайти позже — ТЗ появится в проекте.»; the question wait keeps its two lines with the new words.
