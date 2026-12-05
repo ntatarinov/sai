@@ -1554,7 +1554,7 @@ test("SP-16 the look notes of the round, pinned by the markup and the style shee
 // ---- the third words round of decisions/0146 Addition 19 (step 08g): SP-17, SP-18. The expected texts are this
 // test's own literals.
 
-test("SP-17 a source that cites an assumption names it by the assumption's own text cut short, never by its code (decisions/0146 Addition 19): white space collapsed; up to 60 code points whole; over 60 cut at the last space in the last third of the 60, else at 60 code points, and «…» added; still a link to #spec-<id>; the same words in the edit form's read-only source line; in ru, kk and en and after a language switch; a ref to an assumption the body does not hold keeps the former words", async (t) => {
+test("SP-17 a source that cites an assumption names it by the assumption's own text cut short, never by its code (decisions/0146 Addition 19): white space collapsed; up to 60 code points whole; over 60 cut at the last space in the last third of the 60, else at 60 code points, and «…» added; still a link to #spec-<id>; the same words in the edit form's read-only source line; in ru, kk and en and after a language switch; a ref to an assumption the body does not hold keeps the former words; markup and «{n}» in the text are shown as those signs (one text node, «{n}» not filled); the last third is counted in code points", async (t) => {
   const words10 = Array.from({ length: 10 }, () => "Слово").join(" ");
   const b = body();
   b.assumptions = [
@@ -1571,6 +1571,11 @@ test("SP-17 a source that cites an assumption names it by the assumption's own t
     },
     { id: "A4", text: `${"ё".repeat(30)}${"😀".repeat(40)}`, why: "w" },
     { id: "A5", text: `Короткое начало ${"Я".repeat(60)}`, why: "w" },
+    // Markup and a placeholder inside the text: shown as these very signs, never as markup, «{n}» not filled again.
+    { id: "A6", text: "<b>Жирно</b> &amp; {n} <img src=x>", why: "w" },
+    // The only space is the 21st code point but the 41st UTF-16 unit: before the last third of the 60 code points,
+    // so the text is cut at 60 code points, not at that space.
+    { id: "A7", text: `${"😀".repeat(20)} ${"Я".repeat(50)}`, why: "w" },
   ];
   b.goals[1].source_refs = [
     "idea:v1",
@@ -1579,7 +1584,12 @@ test("SP-17 a source that cites an assumption names it by the assumption's own t
     "assumption:A4",
     "assumption:A5",
   ];
-  b.features[0].source_refs = ["assumption:A1", "assumption:A9"];
+  b.features[0].source_refs = [
+    "assumption:A1",
+    "assumption:A9",
+    "assumption:A6",
+    "assumption:A7",
+  ];
   /** The shortened texts, in the order of the refs of G2 and F1. */
   const SHORT = {
     A1: "Тексты для страниц пришлёт владелец дела.",
@@ -1587,6 +1597,8 @@ test("SP-17 a source that cites an assumption names it by the assumption's own t
     A3: `${words10}…`,
     A4: `${"ё".repeat(30)}${"😀".repeat(30)}…`,
     A5: `Короткое начало ${"Я".repeat(44)}…`,
+    A6: "<b>Жирно</b> &amp; {n} <img src=x>",
+    A7: `${"😀".repeat(20)} ${"Я".repeat(39)}…`,
   };
   /** The words of a cited assumption in each language. */
   const LABEL = {
@@ -1620,8 +1632,19 @@ test("SP-17 a source that cites an assumption names it by the assumption's own t
     F1: [
       ["#spec-A1", LABEL[lang](SHORT.A1)],
       ["#spec-A9", FORMER[lang]],
+      ["#spec-A6", LABEL[lang](SHORT.A6)],
+      ["#spec-A7", LABEL[lang](SHORT.A7)],
     ],
   });
+  /** The links of a source line hold one text node each and no element (the text of A6 is no markup). @param {any} line @param {string} what */
+  const plainLinks = (line, what) => {
+    for (const a of line.querySelectorAll("a"))
+      assert.deepEqual(
+        a.childNodes.map((/** @type {any} */ c) => c.constructor.name),
+        ["Text"],
+        `${what} ${a.getAttribute("href")}`,
+      );
+  };
   /** The view's lines. @param {any} w */
   const seen = (w) => ({
     G2: links(w.byId("spec-G2").querySelector("p.spec-src")),
@@ -1642,6 +1665,11 @@ test("SP-17 a source that cites an assumption names it by the assumption's own t
       F1: links(itemOf(form, "features", "F1").querySelector("p.spec-src")),
     };
     assert.deepEqual(inForm, expected(lang), `${lang} form`);
+    plainLinks(w.byId("spec-F1").querySelector("p.spec-src"), lang);
+    plainLinks(
+      itemOf(form, "features", "F1").querySelector("p.spec-src"),
+      `${lang} form`,
+    );
   }
   // A language switch: the view's lines follow; so do the form's.
   const w = await openSpec(t, { bodies: [b], lang: "ru" });

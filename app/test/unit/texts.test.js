@@ -2107,3 +2107,78 @@ test("TX-15 each of the 137 keys of the interview and the ТЗ has ru, kk and en
   );
   assert.deepEqual(extra, []);
 });
+
+// ---------------------------------------------------------------------------------------------------------
+// TX-16: the static Russian text of every page (dom.js: the ru value is the text of the static page), read by the
+// reader of TX-10.
+
+/**
+ * What the static source of a page gets wrong against the texts module: each element with data-t whose key is no key
+ * of the module, or whose text (white space folded) is not the key's ru value (white space folded).
+ * @param {string} name the page's file name
+ * @param {string} src the page's source text
+ * @param {Record<string, Record<string, string>>} T the texts module
+ * @returns {string[]}
+ */
+function staticTextFindings(name, src, T) {
+  /** @type {string[]} */
+  const out = [];
+  for (const n of descendants(readHtml(src))) {
+    const key = n.attrs["data-t"];
+    if (key === undefined) continue;
+    const want = T[key]?.ru;
+    const got = textOfNode(n);
+    if (typeof want !== "string")
+      out.push(`${name}: ${key} is no key of the module`);
+    else if (got !== want.replace(/\s+/g, " ").trim())
+      out.push(`${name}: ${key} shows «${got}», not its ru value «${want}»`);
+  }
+  return out;
+}
+
+test("TX-16 in every app/public/*.html each element with data-t shows the ru value of its key as its static text (white space folded); the check is red on a planted old text and an unknown key", () => {
+  const T = /** @type {Record<string, Record<string, string>>} */ (texts.TEXTS);
+  // The oracle on planted pages: the right text with other white space passes; an old text and an unknown key fail.
+  const hint = T.spec_draft_hint.ru;
+  assert.deepEqual(
+    staticTextFindings(
+      "a.html",
+      `<p data-t="spec_draft_hint">\n   ${hint.replaceAll(" ", "\n  ")}\n</p>`,
+      T,
+    ),
+    [],
+  );
+  assert.equal(
+    staticTextFindings(
+      "a.html",
+      `<p data-t="spec_draft_hint">Черновик: ${hint}</p>`,
+      T,
+    ).length,
+    1,
+  );
+  assert.equal(
+    staticTextFindings("a.html", '<p data-t="no_such_key_tx16">x</p>', T)
+      .length,
+    1,
+  );
+
+  const dir = path.join(APP, "public");
+  const pages = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".html"))
+    .sort();
+  for (const page of ["how.html", "interview.html", "spec.html"])
+    assert.ok(pages.includes(page), page);
+  let keyed = 0;
+  /** @type {string[]} */
+  const findings = [];
+  for (const page of pages) {
+    const src = fs.readFileSync(path.join(dir, page), "utf8");
+    keyed += descendants(readHtml(src)).filter(
+      (n) => n.attrs["data-t"] !== undefined,
+    ).length;
+    findings.push(...staticTextFindings(page, src, T));
+  }
+  assert.ok(keyed > 0, "no element with data-t was read");
+  assert.deepEqual(findings, []);
+});

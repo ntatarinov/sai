@@ -243,12 +243,12 @@ function start(doc, win) {
     if (flat === "") return null;
     const chars = [...flat];
     if (chars.length <= SOURCE_TEXT_MAX) return flat;
-    const cut = chars.slice(0, SOURCE_TEXT_MAX).join("");
+    const cut = chars.slice(0, SOURCE_TEXT_MAX);
+    // The place of the last space as a code point, so it is compared with a count of code points.
     const space = cut.lastIndexOf(" ");
-    const kept =
-      space >= Math.floor((SOURCE_TEXT_MAX * 2) / 3)
-        ? cut.slice(0, space)
-        : cut;
+    const kept = (
+      space >= Math.floor((SOURCE_TEXT_MAX * 2) / 3) ? cut.slice(0, space) : cut
+    ).join("");
     return `${kept.trimEnd()}…`;
   };
 

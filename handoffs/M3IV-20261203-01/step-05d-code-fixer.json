@@ -1,0 +1,76 @@
+{
+  "handoff_id": "step05d-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "05d",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-FIXER",
+  "file": "handoffs/M3IV-20261203-01/step-05d-code-fixer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3IV-20261203-01/step-04h-reviewer.json (finding 1 Medium, 2-3 Low; the reviewer's parity script in <scratch>/../parity.mjs)",
+      "handoffs/M3IV-20261203-01/step-08g-frontend-dev-words3.json, decisions/0146 Additions 19, 20; git diff 4ea4347 ff5d530 -- app"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "app/public/spec.html (the static text of spec_draft_hint only)",
+      "app/public/js/pages/spec.js assumptionText only (finding 3)",
+      "app/test/** (SP-17 cases; one test that every static data-t text in app/public/*.html equals its ru value in texts.js, if no such test exists yet)",
+      "handoffs/M3IV-20261203-01/step-05d-code-fixer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "CI on ci/m3iv-words-6 (snapshot of ff5d530)"
+    ],
+    "orch_check": {
+      "at": "2026-12-05T03:18:44Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: 4 files all in write_set; spec.html static draft hint equals the ru value; new TX-16 scans all public html pages and was shown red on the old spec.html; SP-17 markup and code-point cases; re-reads 03h/04i decide"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 5 short fix, CODE-FIXER at HEAD: (1) the static text of spec_draft_hint in app/public/spec.html becomes the ru value now in texts.js; (2) add a unit test that every static text of an element with data-t in app/public/*.html equals its ru value (whitespace collapsed), unless one exists — then extend it to the html files it misses; (3) SP-17 gets a case with markup and «{n}» inside an assumption's text (shown as plain text); (4) assumptionText compares code points with code points in its last-third check. Nothing else. Prove on a fresh clone in your scratch: prettier, eslint, tsc, check-public, and the stand-in node:test harness on the touched tests (show your new parity test red on the old spec.html). Never run tests in the project folder. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-05T03:08:57Z",
+  "started_at": "2026-12-05T03:09:12Z",
+  "completed_at": "2026-12-05T03:18:44Z",
+  "result": {
+    "status": "COMPLETED",
+    "completed_at": "2026-12-05T03:18:10Z",
+    "summary": "Short fix of the step 04h findings 1-3 at HEAD f854247. (1) app/public/spec.html: the static text of #spec-draft-hint (data-t spec_draft_hint) is now the ru value «ТЗ ещё не утверждено, его можно изменить.». (2) No test compared the static text of every page with the module (TX-10 does it for how.html only), so the new TX-16 in texts.test.js checks every element with data-t in every app/public/*.html (23 pages) against its ru value, white space folded, with the TX-10 reader; it is red on the old spec.html and on planted old text and unknown key. (3) SP-17 gains A6 (markup `<b>`, `&amp;`, `<img>` and «{n}» in the text: the link text holds those very signs, the link holds one text node, «{n}» is not filled) and A7 (a space at the 21st code point but the 41st UTF-16 unit: the text is cut at 60 code points). (4) assumptionText takes the last space as a code-point index in the array of code points, so the last-third test compares code points with code points. Nothing else changed; finding 4 (the design line) is outside this write_set.",
+    "changes": [
+      "04h finding 1 — app/public/spec.html:88 — the static text of p#spec-draft-hint loses «Черновик: » and equals the ru value of spec_draft_hint.",
+      "task item 2 — app/test/unit/texts.test.js (end) — new staticTextFindings() and TX-16: every element with data-t in each app/public/*.html shows its key's ru value as static text (white space folded) and the key exists; the oracle is checked on planted pages (the right text with other white space passes, the old «Черновик: …» text and an unknown key fail); the three pages how, interview and spec must be among the files read, and at least one keyed element must be read.",
+      "04h finding 2 — app/test/unit/spec-page.test.js SP-17 — assumption A6 «<b>Жирно</b> &amp; {n} <img src=x>» cited from F1: the link's textContent is the label with these signs, and every link of the F1 source line (view and edit form, ru, kk, en) holds exactly one Text node; the test title names the two new cases.",
+      "04h finding 3 — app/public/js/pages/spec.js assumptionText — `cut` is the array of the first 60 code points; `space = cut.lastIndexOf(\" \")` is a code-point index compared with Math.floor(60 * 2 / 3); the kept part is joined after the cut. SP-17 gains A7 «😀×20 + space + Я×50» -> «😀×20 Я×39…» (the old code gave «😀×20…»)."
+    ],
+    "self_check": [
+      "fresh clone (git clone -c core.autocrlf=false -b m0-records) at f854247 in <scratch>/m3iv-05d, Node v22.23.4, npm ci in app: exit 0",
+      "red on the old product code (only the two changed test files copied in): stand-in node:test harness on texts.test.js and spec-page.test.js -> # harness tests 34 pass 32 fail 2: TX-16 `+ [ 'spec.html: spec_draft_hint shows «Черновик: ТЗ ещё не утверждено, его можно изменить.», not its ru value «ТЗ ещё не утверждено, его можно изменить.»' ] - []`; SP-17 `AssertionError: ru` on F1 (A7: the old cut «😀×20…» against «😀×20 Я×39…»)",
+      "green after the product files copied in: harness on texts, spec-page, interview-page, spec-render, public-pages unit files -> # harness tests 58 pass 58 fail 0",
+      "harness on all app/test/unit/*.test.js -> # harness tests 288 pass 279 fail 9; the 9 are the same as in the 08g and 06k runs of this PC (NPM-6 EPERM symlink, PO-1, PB-6, VB-3, VB-5, WG-3, WG-4, WG-7, WPA-8: Windows and harness limits), none in a touched file",
+      "app in the clone: prettier --check . -> All matched files use Prettier code style!; eslint . --max-warnings 0 -> exit 0; tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> check-public: app/public is clean",
+      "the reviewer's parity script (<scratch>/parity.mjs, spec.html and interview.html) on the fixed clone -> no line; own scan with the TX-10 reader over all 23 pages -> no line (before the fix: the one spec_draft_hint line)",
+      "grep -nE \".skip(|.only(|todo|TODO|eslint-disable|@ts-ignore||| true\" over the added lines of git diff -- app -> none; the four changed files are LF only",
+      "npm run check, node --test and the e2e tests were not run (rules of this PC); the full record comes from CI"
+    ],
+    "issues": [
+      "04h finding 4 (docs/design/M3IV-ui.md:376 still names only spec_src_assumption for the inline assumption link) is outside this write_set: for CODE-DESIGNER at the next design touch.",
+      "TX-10 (a) in texts.test.js checks how.html's static text the same way as TX-16 now does for every page; left as it is (not in the task)."
+    ],
+    "artifacts_out": [
+      "app/public/spec.html",
+      "app/public/js/pages/spec.js",
+      "app/test/unit/spec-page.test.js",
+      "app/test/unit/texts.test.js"
+    ]
+  }
+}
