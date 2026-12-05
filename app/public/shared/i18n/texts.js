@@ -2168,8 +2168,8 @@ export const TEXTS = Object.freeze({
     en: "New request",
   }),
   stage_interview: Object.freeze({
-    ru: "Интервью",
-    kk: "Сұхбат",
+    ru: "Опрос",
+    kk: "Сауалнама",
     en: "Interview",
   }),
   stage_spec: Object.freeze({
@@ -2373,8 +2373,8 @@ export const TEXTS = Object.freeze({
   }),
   spec_md_summary: Object.freeze({ ru: "Суть:", kk: "Мәні:", en: "In short:" }),
   spec_md_sources: Object.freeze({
-    ru: "Источники:",
-    kk: "Дереккөздер:",
+    ru: "Откуда взято:",
+    kk: "Қайдан алынды:",
     en: "Sources:",
   }),
   spec_md_why: Object.freeze({ ru: "Почему:", kk: "Неге:", en: "Why:" }),
@@ -2435,8 +2435,9 @@ export const TEXTS = Object.freeze({
   }),
 
   // The pages of the interview, the ТЗ and the comparison of two versions (the code design M3IV, 4.10 and 4.11; the
-  // look of the three pages, 13). {n} is a number; fld_limit shows how many signs of the 2 000 are used. The kk
-  // values are drafts for a native speaker.
+  // look of the three pages, 13). {n} is a number, in spec_item_<section> the item's title (an item is named by its
+  // section and title, never by its code); fld_limit shows how many signs of the 2 000 are used. The kk values are
+  // drafts for a native speaker.
   iv_disclosure: Object.freeze({
     ru: "Вопросы задаёт ИИ-аналитик Sai (искусственный интеллект). Ответы ИИ могут быть неточными — проверяйте ТЗ.",
     kk: "Сұрақтарды Sai ЖИ-талдаушысы (жасанды интеллект) қояды. ЖИ жауаптары дәл болмауы мүмкін — ТТ-ны тексеріңіз.",
@@ -2526,6 +2527,16 @@ export const TEXTS = Object.freeze({
     ru: "Аналитик пишет ТЗ… {n}",
     kk: "Талдаушы ТТ жазуда… {n}",
     en: "The analyst is writing the specification… {n}",
+  }),
+  iv_wait_hint: Object.freeze({
+    ru: "Обычно вопрос готов быстро. Страницу можно закрыть — ничего не потеряется.",
+    kk: "Әдетте сұрақ тез дайын болады. Бетті жабуға болады — ештеңе жоғалмайды.",
+    en: "A question is usually ready quickly. You can close the page — nothing will be lost.",
+  }),
+  iv_draft_hint: Object.freeze({
+    ru: "ТЗ обычно пишется дольше, чем вопрос. Страницу можно закрыть — ответы сохранены, а ТЗ появится в проекте.",
+    kk: "ТТ әдетте сұрақтан ұзағырақ жазылады. Бетті жабуға болады — жауаптарыңыз сақталды, ал ТТ жобада пайда болады.",
+    en: "The specification usually takes longer than a question. You can close the page — your answers are saved and the specification will appear in the project.",
   }),
   iv_draft_failed: Object.freeze({
     ru: "Аналитик не смог написать ТЗ. Ваши ответы сохранены.",
@@ -2618,44 +2629,84 @@ export const TEXTS = Object.freeze({
     en: "Add a question",
   }),
   spec_remove_goals: Object.freeze({
-    ru: "Убрать цель {n}",
-    kk: "{n} мақсатын алып тастау",
-    en: "Remove goal {n}",
+    ru: "Убрать эту цель",
+    kk: "Бұл мақсатты алып тастау",
+    en: "Remove this goal",
   }),
   spec_remove_users_roles: Object.freeze({
-    ru: "Убрать роль {n}",
-    kk: "{n} рөлін алып тастау",
-    en: "Remove role {n}",
+    ru: "Убрать эту роль",
+    kk: "Бұл рөлді алып тастау",
+    en: "Remove this role",
   }),
   spec_remove_features: Object.freeze({
-    ru: "Убрать функцию {n}",
-    kk: "{n} функциясын алып тастау",
-    en: "Remove feature {n}",
+    ru: "Убрать эту функцию",
+    kk: "Бұл функцияны алып тастау",
+    en: "Remove this feature",
   }),
   spec_remove_screens: Object.freeze({
-    ru: "Убрать экран {n}",
-    kk: "{n} экранын алып тастау",
-    en: "Remove screen {n}",
+    ru: "Убрать этот экран",
+    kk: "Бұл экранды алып тастау",
+    en: "Remove this screen",
   }),
   spec_remove_data: Object.freeze({
-    ru: "Убрать данные {n}",
-    kk: "{n} деректерін алып тастау",
-    en: "Remove data {n}",
+    ru: "Убрать эти данные",
+    kk: "Бұл деректерді алып тастау",
+    en: "Remove this data",
   }),
   spec_remove_constraints: Object.freeze({
-    ru: "Убрать ограничение {n}",
-    kk: "{n} шектеуін алып тастау",
-    en: "Remove limit {n}",
+    ru: "Убрать это ограничение",
+    kk: "Бұл шектеуді алып тастау",
+    en: "Remove this limit",
   }),
   spec_remove_assumptions: Object.freeze({
-    ru: "Убрать предположение {n}",
-    kk: "{n} болжамын алып тастау",
-    en: "Remove assumption {n}",
+    ru: "Убрать это предположение",
+    kk: "Бұл болжамды алып тастау",
+    en: "Remove this assumption",
   }),
   spec_remove_open_questions: Object.freeze({
-    ru: "Убрать вопрос {n}",
-    kk: "{n} сұрағын алып тастау",
-    en: "Remove question {n}",
+    ru: "Убрать этот вопрос",
+    kk: "Бұл сұрақты алып тастау",
+    en: "Remove this question",
+  }),
+  spec_item_goals: Object.freeze({
+    ru: "Цель «{n}»",
+    kk: "«{n}» мақсаты",
+    en: "Goal “{n}”",
+  }),
+  spec_item_users_roles: Object.freeze({
+    ru: "Роль «{n}»",
+    kk: "«{n}» рөлі",
+    en: "Role “{n}”",
+  }),
+  spec_item_features: Object.freeze({
+    ru: "Функция «{n}»",
+    kk: "«{n}» функциясы",
+    en: "Feature “{n}”",
+  }),
+  spec_item_screens: Object.freeze({
+    ru: "Экран «{n}»",
+    kk: "«{n}» экраны",
+    en: "Screen “{n}”",
+  }),
+  spec_item_data: Object.freeze({
+    ru: "Данные «{n}»",
+    kk: "«{n}» деректері",
+    en: "Data “{n}”",
+  }),
+  spec_item_constraints: Object.freeze({
+    ru: "Ограничение «{n}»",
+    kk: "«{n}» шектеуі",
+    en: "Limit “{n}”",
+  }),
+  spec_item_assumptions: Object.freeze({
+    ru: "Предположение «{n}»",
+    kk: "«{n}» болжамы",
+    en: "Assumption “{n}”",
+  }),
+  spec_item_open_questions: Object.freeze({
+    ru: "Вопрос «{n}»",
+    kk: "«{n}» сұрағы",
+    en: "Question “{n}”",
   }),
   spec_reason_empty: Object.freeze({
     ru: "Напишите, почему вы изменили ТЗ.",
@@ -2677,6 +2728,11 @@ export const TEXTS = Object.freeze({
     kk: "Осы нұсқаны бекіту",
     en: "Approve this version",
   }),
+  spec_approve_hint: Object.freeze({
+    ru: "После утверждения эту версию нельзя будет изменить. Дальше работа пойдёт по ней.",
+    kk: "Бекіткеннен кейін бұл нұсқаны өзгертуге болмайды. Әрі қарай жұмыс осы нұсқа бойынша жүреді.",
+    en: "Once approved, this version cannot be changed. The work then goes on from it.",
+  }),
   spec_confirm_blocking: Object.freeze({
     ru: "Я понимаю, что открытые вопросы ещё не решены",
     kk: "Ашық сұрақтар әлі шешілмегенін түсінемін",
@@ -2687,6 +2743,11 @@ export const TEXTS = Object.freeze({
     kk: "ТТ бекітілді. Бұл нұсқаны енді өзгертуге болмайды.",
     en: "The specification is approved. This version can no longer be changed.",
   }),
+  spec_approved_next: Object.freeze({
+    ru: "Что дальше: команда Sai посмотрит ТЗ и скажет, когда можно начать разработку.",
+    kk: "Әрі қарай: Sai командасы ТТ-ны қарап, әзірлеуді қашан бастауға болатынын айтады.",
+    en: "Next: the Sai team will look at the specification and tell you when the build can start.",
+  }),
   spec_status_proposed: Object.freeze({
     ru: "Черновик",
     kk: "Нобай",
@@ -2696,6 +2757,21 @@ export const TEXTS = Object.freeze({
     ru: "Утверждено",
     kk: "Бекітілді",
     en: "Approved",
+  }),
+  spec_status_earlier: Object.freeze({
+    ru: "Прежняя версия",
+    kk: "Алдыңғы нұсқа",
+    en: "Earlier version",
+  }),
+  spec_latest: Object.freeze({
+    ru: "последняя",
+    kk: "соңғы",
+    en: "latest",
+  }),
+  spec_draft_hint: Object.freeze({
+    ru: "Черновик: ТЗ ещё не утверждено, его можно изменить.",
+    kk: "Нобай: ТТ әлі бекітілмеген, оны өзгертуге болады.",
+    en: "Draft: the specification is not approved yet and can still be changed.",
   }),
   spec_not_blocking: Object.freeze({
     ru: "не мешает утверждению",
@@ -2780,8 +2856,8 @@ export const TEXTS = Object.freeze({
     en: "Answer options",
   }),
   spec_f_source_refs: Object.freeze({
-    ru: "Источники",
-    kk: "Дереккөздер",
+    ru: "Откуда взято",
+    kk: "Қайдан алынды",
     en: "Sources",
   }),
   diff_added: Object.freeze({

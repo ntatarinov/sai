@@ -2,9 +2,10 @@
 // pages, 7 and 10): ?id=&from=&to= → GET /api/projects/<id>/specs/<to>/diff/<from> answers the changes item by item
 // (section, then id) and the reason of version <to>; the two versions are read too (GET …/specs/<n>), so a card of
 // an added or removed item shows its main text. The page shows «Версия {from} → Версия {to}», «Почему изменено» with
-// the reason, then one card per change: the id and the section heading, the mark «Добавлено», «Удалено» or
-// «Изменено», and for a change every changed field with «было» and «стало», the sources (which an edit changes by
-// itself) after the fields the person changed; «Отличий нет» when nothing changed.
+// the reason, then one card per change: the item named by its section and title («Функция «Главная страница»»,
+// not by its code), the mark «Добавлено», «Удалено» or «Изменено», and for a change every changed field with «было»
+// and «стало», the sources («Откуда взято», which an edit changes by itself) after the fields the person changed;
+// «Отличий нет» when nothing changed.
 // The id comes from ?id=; anything but a uuid, or a version that is not a number, shows the text of not_found.
 
 import { TEXTS } from "../../shared/i18n/texts.js";
@@ -140,28 +141,48 @@ function start(doc, win) {
   ];
 
   /**
-   * One change card in the shape of the board card: the code line and the mark, then the item's text or the
-   * changed fields with «было» and «стало».
+   * The name of a changed item: «Кратко» for the title and the summary, the section heading for a list of texts,
+   * else its section and its title («Функция «Главная страница»»; the title of the earlier version, of the newer one
+   * for an added item; the section heading when the item has no title).
+   * @param {any} change
+   * @param {any} fromBody
+   * @param {any} toBody
+   * @returns {string}
+   */
+  const itemName = (change, fromBody, toBody) => {
+    const section = String(change.section);
+    const heading = t(
+      section === "$" ? "spec_sec_summary" : `spec_sec_${section}`,
+    );
+    if (section === "$" || change.id === section) return heading;
+    const title = mainText(
+      change.change === "added" ? toBody : fromBody,
+      section,
+      String(change.id),
+    )
+      .replace(/\s+/g, " ")
+      .trim();
+    return title === ""
+      ? heading
+      : fill(t(`spec_item_${section}`), { n: title });
+  };
+
+  /**
+   * One change card in the shape of the board card: the item's name and the mark, then for a change the changed
+   * fields with «было» and «стало».
    * @param {any} change
    * @param {any} fromBody
    * @param {any} toBody
    * @returns {HTMLElement}
    */
   const card = (change, fromBody, toBody) => {
-    const section = String(change.section);
-    const heading = t(
-      section === "$" ? "spec_sec_summary" : `spec_sec_${section}`,
-    );
-    const code =
-      section === "$" || change.id === section
-        ? heading
-        : `${String(change.id)} · ${heading}`;
+    const named = itemName(change, fromBody, toBody);
     const [markKey, markCls] = /** @type {Record<string, string[]>} */ (
       CHANGES
     )[String(change.change)] ?? ["diff_modified", "stat"];
     const li = el("li", { cls: "dcard" }, [
       el("div", { cls: "dcard-h" }, [
-        el("span", { cls: "sid", text: code }),
+        el("span", { cls: "dname", text: named }),
         el("span", {
           cls: markCls,
           attrs: { "data-t": markKey },
@@ -169,20 +190,7 @@ function start(doc, win) {
         }),
       ]),
     ]);
-    if (change.change === "added")
-      li.append(
-        el("p", {}, [
-          el("b", { text: mainText(toBody, section, String(change.id)) }),
-        ]),
-      );
-    else if (change.change === "removed")
-      li.append(
-        el("p", {
-          cls: "gone",
-          text: mainText(fromBody, section, String(change.id)),
-        }),
-      );
-    else
+    if (change.change !== "added" && change.change !== "removed")
       for (const f of ownFirst(
         Array.isArray(change.fields) ? change.fields : [],
       )) {

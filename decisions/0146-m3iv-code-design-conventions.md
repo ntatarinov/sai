@@ -174,3 +174,11 @@ The fresh reader (no background, the r- screens only) gave FAIL: the main path i
 ### Basis
 
 `handoffs/M3IV-20261203-01/step-08d-uat-runner-reader.json` (FAIL, 6 blockers and the minor list), `step-08c-uat-runner.json` (N-1…N-5); decisions/0139, 0140.
+
+## Addition 15 — the second words round (step 08e), 2026-12-05
+
+Taken as built: the waiting hints say what to expect without minute figures («Обычно вопрос готов быстро…», «ТЗ обычно пишется дольше, чем вопрос…»), because the public-text guard of REQ-111 criterion 3 refuses minute words and a figure the system cannot promise would not be honest either (08e I1); the late line at 120 s stays for both waits. en keeps «Sources» (08e I2). The ru Markdown render grew by 189 characters; DOC-UPDATER updates the design's figures (08e I3). The sample «Тестовый ИИ» ТЗ is now one coherent WhatsApp site; its data entity is marked «не хранится».
+
+### Basis
+
+`handoffs/M3IV-20261203-01/step-08e-frontend-dev-words2.json` (issues I1-I9).

@@ -4,9 +4,10 @@
 // shows the AI disclosure above everything, the open question with one card per option, «Свой ответ» and «Не знаю»
 // (one tap sends the answer, POST …/interview/answer, no «Далее»), the honest waiting line with the seconds since
 // the job was really queued (so a reload does not restart the count; over 60 s in minutes and seconds) and the late
-// line from 120 s on (it says the answers are saved only once there is one), the error of a failed job with
-// «Повторить», «Хватит — составьте ТЗ» while the interview runs (quieter than «Повторить» beside an error), the
-// answers given and, under «Аналитик», a plain line of what he does now. While a
+// line from 120 s on (it says the answers are saved only once there is one), under the waiting line what to expect
+// (the usual time and that the page can be closed), the counter «Вопрос N из 15» only while a question is on
+// screen, the error of a failed job with «Повторить», «Хватит — составьте ТЗ» while the interview runs (quieter
+// than «Повторить» beside an error), the answers given and, under «Аналитик», a plain line of what he does now. While a
 // job is queued or running the page reads the interview again after pollDelay (2 s, after the first 60 s of the
 // wait 5 s), never while the tab is hidden, and once at once when it is shown again. With no interview it goes to the
 // project page; once version 1 of the ТЗ exists it goes to the ТЗ page. A viewer reads and presses nothing. The id
@@ -70,6 +71,7 @@ function start(doc, win) {
   const wait = byId("iv-wait");
   const draftWait = byId("iv-draft-wait");
   const progress = byId("iv-progress");
+  const expect = byId("iv-expect");
   const late = byId("iv-late");
   const cards = byId("iv-options");
   const own = button("iv-own");
@@ -331,15 +333,19 @@ function start(doc, win) {
       "iv_draft_wait",
       !active && pending(iv.draft) ? iv.draft.waiting_since : null,
     );
-    progress.hidden = !active;
-    if (active)
+    // What to expect while a line waits: the usual time and that nothing is lost when the page is closed.
+    const hint = !wait.hidden
+      ? "iv_wait_hint"
+      : !draftWait.hidden
+        ? "iv_draft_hint"
+        : null;
+    expect.hidden = hint === null;
+    if (hint !== null) frame.say(expect, hint);
+    // The counter only while a question is on screen (none before the first question came).
+    progress.hidden = !(active && q !== undefined);
+    if (active && q !== undefined)
       frame.say(progress, "iv_progress", {
-        n: String(
-          Math.min(
-            iv.max_questions,
-            q === undefined ? iv.question_count + 1 : q.n,
-          ),
-        ),
+        n: String(Math.min(iv.max_questions, q.n)),
       });
     tick();
 

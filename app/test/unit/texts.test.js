@@ -1932,7 +1932,7 @@ test("TX-14 every wrk_ key and the two adm_act_worker_ keys have ru, kk and en v
 });
 
 /**
- * The 119 keys of REQ-122 and REQ-123 (the code design M3IV, 4.11; decisions/0146 Additions 1, 4, 5, 7 and 10): the
+ * The 134 keys of REQ-122 and REQ-123 (the code design M3IV, 4.11; decisions/0146 Additions 1, 4, 5, 7, 10 and 14): the
  * error texts, the render labels, the pages' texts and the admin names of the two audit actions.
  */
 const M3IV_KEYS = [
@@ -1991,6 +1991,8 @@ const M3IV_KEYS = [
   "iv_test_ai",
   "spec_test_ai",
   "iv_draft_wait",
+  "iv_wait_hint",
+  "iv_draft_hint",
   "iv_draft_failed",
   "iv_now_asking",
   "iv_now_writing",
@@ -2017,14 +2019,27 @@ const M3IV_KEYS = [
   "spec_remove_constraints",
   "spec_remove_assumptions",
   "spec_remove_open_questions",
+  "spec_item_goals",
+  "spec_item_users_roles",
+  "spec_item_features",
+  "spec_item_screens",
+  "spec_item_data",
+  "spec_item_constraints",
+  "spec_item_assumptions",
+  "spec_item_open_questions",
   "spec_reason_empty",
   "spec_versions",
   "spec_compare",
   "spec_approve",
+  "spec_approve_hint",
   "spec_confirm_blocking",
   "spec_approved",
+  "spec_approved_next",
   "spec_status_proposed",
   "spec_status_approved",
+  "spec_status_earlier",
+  "spec_latest",
+  "spec_draft_hint",
   "spec_not_blocking",
   "spec_hint_lines",
   "spec_f_title",
@@ -2057,9 +2072,9 @@ const M3IV_KEYS = [
   "adm_act_spec_approve",
 ];
 
-test("TX-15 each of the 119 keys of the interview and the ТЗ has ru, kk and en values; every ru value holds no Latin letter but in «Sai» once the placeholder {n} is removed; no other key of these prefixes exists outside the list", () => {
-  assert.equal(M3IV_KEYS.length, 119);
-  assert.equal(new Set(M3IV_KEYS).size, 119);
+test("TX-15 each of the 134 keys of the interview and the ТЗ has ru, kk and en values; every ru value holds no Latin letter but in «Sai» once the placeholder {n} is removed; no other key of these prefixes exists outside the list", () => {
+  assert.equal(M3IV_KEYS.length, 134);
+  assert.equal(new Set(M3IV_KEYS).size, 134);
   const T = /** @type {Record<string, Record<string, string>>} */ (texts.TEXTS);
   for (const key of M3IV_KEYS) {
     const entry = T[key];

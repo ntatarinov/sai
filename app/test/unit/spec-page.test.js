@@ -608,7 +608,7 @@ test("SP-5 a short field (the title, a role's name, a feature's or a screen's ti
   assert.deepEqual(w.sent, []);
 });
 
-test("SP-6 the ТЗ page shows the title, every item's main text and its second text with their line breaks (decisions/0146 Addition 10): #spec-h holds the stored title, each item row its main text in its own span.pre after the id and the second text (needs, description, purpose) in small.pre; spec.html gives h1#spec-h the class pre and the style sheet makes .pre pre-wrap", async (t) => {
+test("SP-6 the ТЗ page shows the title, every item's main text and its second text with their line breaks (decisions/0146 Addition 10), with no item code on screen (Addition 14): #spec-h holds the stored title, each item row (li#spec-<id>) its main text in its own span.pre as the first part of its bold line, which holds no code, and the second text (needs, description, purpose) in small.pre; spec.html gives h1#spec-h the class pre and the style sheet makes .pre pre-wrap", async (t) => {
   const b = body();
   b.goals[1].text = "вторая\nцель";
   b.screens[0].purpose = "строка 1\r\nстрока 2";
@@ -634,12 +634,12 @@ test("SP-6 the ТЗ page shows the title, every item's main text and its second 
     for (const item of b[section]) {
       const li = w.byId(`spec-${item.id}`);
       assert.equal(li.localName, "li", item.id);
-      const parts = li.querySelector("b").children;
-      assert.equal(parts[0].className, "sid", item.id);
-      assert.equal(parts[0].textContent, item.id);
-      assert.equal(parts[1].localName, "span", item.id);
-      assert.equal(parts[1].className, "pre", item.id);
-      assert.equal(parts[1].textContent, item[main], item.id);
+      const bold = li.querySelector("b");
+      const parts = bold.children;
+      assert.equal(parts[0].localName, "span", item.id);
+      assert.equal(parts[0].className, "pre", item.id);
+      assert.equal(parts[0].textContent, item[main], item.id);
+      assert.equal(bold.textContent.includes(item.id), false, item.id);
       const small = li.querySelector("small");
       if (second === null) assert.equal(small === null, true, item.id);
       else {
@@ -822,19 +822,19 @@ test("SP-8 an empty or blank reason gets its own message under the reason field 
   }
 });
 
-test("SP-9 every «Убрать» and «Добавить» of the edit form names what it removes or adds (decisions/0146 Addition 10): «Убрать цель G1» … «Убрать вопрос Q1» with the item's id and «Добавить цель» … «Добавить вопрос» in ru, kk and en, when the form is built in that language and after each switch of the language buttons, also on an item added in the form", async (t) => {
+test("SP-9 every «Убрать» and «Добавить» of the edit form names what it removes or adds (decisions/0146 Addition 10) without the item's code (Addition 14): «Убрать эту цель» … «Убрать этот вопрос» and «Добавить цель» … «Добавить вопрос» in ru, kk and en, when the form is built in that language and after each switch of the language buttons, also on an item added in the form", async (t) => {
   /** The names of the «Убрать» buttons of body() in form order, and of the eight «Добавить», per language. */
   const NAMES = {
     ru: {
       remove: [
-        "Убрать цель G1",
-        "Убрать цель G2",
-        "Убрать роль R1",
-        "Убрать функцию F1",
-        "Убрать экран S1",
-        "Убрать данные D1",
-        "Убрать предположение A1",
-        "Убрать вопрос Q1",
+        "Убрать эту цель",
+        "Убрать эту цель",
+        "Убрать эту роль",
+        "Убрать эту функцию",
+        "Убрать этот экран",
+        "Убрать эти данные",
+        "Убрать это предположение",
+        "Убрать этот вопрос",
       ],
       add: [
         "Добавить цель",
@@ -846,18 +846,18 @@ test("SP-9 every «Убрать» and «Добавить» of the edit form name
         "Добавить предположение",
         "Добавить вопрос",
       ],
-      added: "Убрать цель G3",
+      added: "Убрать эту цель",
     },
     kk: {
       remove: [
-        "G1 мақсатын алып тастау",
-        "G2 мақсатын алып тастау",
-        "R1 рөлін алып тастау",
-        "F1 функциясын алып тастау",
-        "S1 экранын алып тастау",
-        "D1 деректерін алып тастау",
-        "A1 болжамын алып тастау",
-        "Q1 сұрағын алып тастау",
+        "Бұл мақсатты алып тастау",
+        "Бұл мақсатты алып тастау",
+        "Бұл рөлді алып тастау",
+        "Бұл функцияны алып тастау",
+        "Бұл экранды алып тастау",
+        "Бұл деректерді алып тастау",
+        "Бұл болжамды алып тастау",
+        "Бұл сұрақты алып тастау",
       ],
       add: [
         "Мақсат қосу",
@@ -869,18 +869,18 @@ test("SP-9 every «Убрать» and «Добавить» of the edit form name
         "Болжам қосу",
         "Сұрақ қосу",
       ],
-      added: "G3 мақсатын алып тастау",
+      added: "Бұл мақсатты алып тастау",
     },
     en: {
       remove: [
-        "Remove goal G1",
-        "Remove goal G2",
-        "Remove role R1",
-        "Remove feature F1",
-        "Remove screen S1",
-        "Remove data D1",
-        "Remove assumption A1",
-        "Remove question Q1",
+        "Remove this goal",
+        "Remove this goal",
+        "Remove this role",
+        "Remove this feature",
+        "Remove this screen",
+        "Remove this data",
+        "Remove this assumption",
+        "Remove this question",
       ],
       add: [
         "Add a goal",
@@ -892,7 +892,7 @@ test("SP-9 every «Убрать» and «Добавить» of the edit form name
         "Add an assumption",
         "Add a question",
       ],
-      added: "Remove goal G3",
+      added: "Remove this goal",
     },
   };
   /** The names the form shows now: «Убрать» of every item, «Добавить» of every section. @param {any} form */

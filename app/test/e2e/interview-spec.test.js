@@ -665,7 +665,7 @@ test("IVS-4 the draft becomes version 1 (the eleven section headings, the label 
   const card = norm((await items.first().textContent()) ?? "");
   assert.ok(
     card.includes("Изменено") &&
-      card.includes("F1") &&
+      card.includes("Функция «Тестовый ИИ: Главная страница»") &&
       card.includes("Онлайн-меню с ценами"),
     card,
   );

@@ -1,12 +1,16 @@
 // The page script of the ТЗ (the code design M3IV, 4.10; the look of the three pages, 5, 6 and 10): GET
 // /api/projects/<id>/specs answers the stage, the approved version and every version with its status, author, reason
 // and time; GET /api/projects/<id>/specs/<v> answers one version with its body. The page shows the version asked by
-// ?v= (the newest without it): the title, the status line, the «Кратко» receipt, the ten other sections with every
-// item's id, texts and plain sources («из ответа на вопрос 3»; an assumption is a link to its item), the list of
-// versions with «Сравнить с предыдущей версией», and by the reader's role on the newest version at stage spec:
-// «Утвердить эту версию» (the org owner; POST …/specs/<v>/approve with the version's sha256, after the box about the
-// blocking open questions when one is) and «Редактировать» (a role that writes). The edit form has one fieldset per
-// item, a list as one entry per line, «Убрать <what> <id>» and «Добавить <what>», the required reason with its own
+// ?v= (the newest without it): the title, the status line («Черновик» with its plain hint on the newest version not
+// approved, «Прежняя версия» on an older one, «Утверждено»; the newest marked «последняя»), the «Кратко» receipt, the
+// ten other sections with every item's texts (the item codes stay in the data and in the anchors, not on screen) and
+// plain sources («из ответа на вопрос 3»; an assumption is a link to its item), the list of versions with «Сравнить с
+// предыдущей версией», and by the reader's role on the newest version at stage spec: «Утвердить эту версию» with the
+// line that an approved version can no longer be changed (the org owner; POST …/specs/<v>/approve with the version's
+// sha256, after the box about the blocking open questions when one is) and «Редактировать» (a role that writes);
+// after the approval what comes next. The edit form has one fieldset per item (named by its section and title for a
+// screen reader), a list as one entry per line, «Убрать эту <what>» (its accessible name with the item's title) and
+// «Добавить <what>», the required reason with its own
 // message when it is empty; a short field (a title, a name) is as many rows high as it has lines, Enter adds none,
 // a pasted line break is kept; «Сохранить новую версию» checks the body with the shared validator and sends POST
 // …/specs. The test-AI mark stands on every version that still holds a text of the test AI. With no version yet the
@@ -161,11 +165,13 @@ function start(doc, win) {
   let shown = null;
   const frame = mountFrame(doc, () => {
     if (shown !== null) render(shown);
-    // The source lines of the open form follow the language too.
+    // The source lines and the item names of the open form follow the language too.
     for (const line of form.querySelectorAll("p.spec-src[data-refs]"))
       line.replaceWith(
         sourcesLine(JSON.parse(String(line.getAttribute("data-refs")))),
       );
+    for (const set of form.querySelectorAll("fieldset.spec-item"))
+      nameItem(set);
   });
   const t = (/** @type {string} */ key) => text(TEXTS, key, frame.lang());
   const byId = (/** @type {string} */ id) =>
@@ -254,11 +260,30 @@ function start(doc, win) {
   const byline = (v) =>
     `${v.author?.ai === true ? t("role_2") : String(v.author?.name ?? "")}, ${formatDateTime(Date.parse(v.created_at))}`;
 
-  /** The status mark of a version. @param {any} v */
-  const statusMark = (v) =>
+  /**
+   * The status mark of a version: «Утверждено», «Черновик» on the newest version not approved, «Прежняя версия» on
+   * an older one.
+   * @param {any} v
+   * @param {number} newest the number of the newest version
+   */
+  const statusMark = (v, newest) =>
     v.status === "approved"
       ? keyed("spec_status_approved", "stat on")
-      : keyed("spec_status_proposed", "stat");
+      : keyed(
+          v.version === newest ? "spec_status_proposed" : "spec_status_earlier",
+          "stat",
+        );
+
+  /**
+   * The name of a version, the newest marked as the latest: «Версия 2, последняя».
+   * @param {any} v
+   * @param {number} newest the number of the newest version
+   * @returns {string}
+   */
+  const versionName = (v, newest) => {
+    const name = fill(t("prj_version"), { n: v.version });
+    return v.version === newest ? `${name}, ${t("spec_latest")}` : name;
+  };
 
   /**
    * One item of a section with ids, in the look of the result lists.
@@ -270,9 +295,8 @@ function start(doc, win) {
     const spec = /** @type {SectionSpec} */ (
       /** @type {Record<string, SectionSpec>} */ (ITEM_SECTIONS)[section]
     );
-    // The main text keeps its line breaks, as the comparison shows them.
+    // The main text keeps its line breaks, as the comparison shows them; the item's code is not shown.
     const bold = el("b", {}, [
-      el("span", { cls: "sid", text: String(item.id) }),
       el("span", {
         cls: "pre",
         text: String(
@@ -306,12 +330,8 @@ function start(doc, win) {
         el(
           "ol",
           { cls: "si-sub" },
-          item[spec.sub].map(
-            (/** @type {unknown} */ entry, /** @type {number} */ k) =>
-              el("li", {}, [
-                el("span", { cls: "sid", text: `${item.id}.${k + 1}` }),
-                String(entry),
-              ]),
+          item[spec.sub].map((/** @type {unknown} */ entry) =>
+            el("li", { text: String(entry) }),
           ),
         ),
       );
@@ -350,12 +370,7 @@ function start(doc, win) {
         : letter !== undefined
           ? items.map((/** @type {unknown} */ entry, /** @type {number} */ k) =>
               el("li", { cls: "si", id: `spec-${letter}${k + 1}` }, [
-                el("span", { cls: "rn" }, [
-                  el("b", {}, [
-                    el("span", { cls: "sid", text: `${letter}${k + 1}` }),
-                    String(entry),
-                  ]),
-                ]),
+                el("span", { cls: "rn" }, [el("b", { text: String(entry) })]),
               ]),
             )
           : items.map((/** @type {any} */ item) => itemRow(section, item));
@@ -378,6 +393,7 @@ function start(doc, win) {
     const { list, version, body } = data;
     const versions = /** @type {any[]} */ (list.versions);
     const newest = versions[versions.length - 1];
+    const newestNo = Number(newest?.version ?? 0);
     const isNewest = newest !== undefined && newest.version === version.version;
     const atSpec = list.stage === "spec";
     const owner = role === "org_owner";
@@ -388,14 +404,16 @@ function start(doc, win) {
     byId("spec-app").hidden = false;
     byId("spec-h").textContent = String(body.title ?? "");
     const label = el("span");
-    label.textContent = fill(t("prj_version"), { n: version.version });
+    label.textContent = versionName(version, newestNo);
     byId("spec-status").replaceChildren(
-      statusMark(version),
+      statusMark(version, newestNo),
       " · ",
       label,
       " · ",
       byline(version),
     );
+    // «Черновик» says plainly what it means on the version it marks.
+    byId("spec-draft-hint").hidden = !(isNewest && !approved);
     // The test-AI mark: on a version the test AI wrote, and on every later version that still holds one of its texts.
     byId("spec-test-ai").hidden = !(
       version.demo === true ||
@@ -414,9 +432,11 @@ function start(doc, win) {
     const canApprove = owner && isNewest && atSpec && !approved;
     byId("spec-confirm-row").hidden = !(canApprove && blocking);
     approve.hidden = !canApprove;
+    byId("spec-approve-hint").hidden = !canApprove;
     edit.hidden = !(writer && isNewest && atSpec && !approved);
     byId("spec-stamp").hidden = !approved;
     byId("spec-approved").hidden = !approved;
+    byId("spec-next").hidden = !approved;
     byId("spec-actions").hidden =
       editing || (approve.hidden && edit.hidden && !approved);
     byId("spec-side").hidden = false;
@@ -424,7 +444,7 @@ function start(doc, win) {
     // The versions, oldest first; the one shown is marked, every other one is a link.
     byId("spec-versions").replaceChildren(
       ...versions.map((v) => {
-        const name = fill(t("prj_version"), { n: v.version });
+        const name = versionName(v, newestNo);
         const current = v.version === version.version;
         const li = el(
           "li",
@@ -439,7 +459,7 @@ function start(doc, win) {
                     text: name,
                   }),
                 ]),
-            statusMark(v),
+            statusMark(v, newestNo),
             el("span", { cls: "fine num", text: byline(v) }),
           ],
         );
@@ -696,9 +716,13 @@ function start(doc, win) {
       /** @type {Record<string, SectionSpec>} */ (ITEM_SECTIONS)[section]
     );
     usedIds.add(`${section}:${item.id}`);
-    // «Убрать» names what it removes: «Убрать функцию F1».
-    const remove = el("button", { cls: "lnk", attrs: { type: "button" } });
-    frame.say(remove, `spec_remove_${section}`, { n: String(item.id) });
+    // «Убрать» names what it removes without the item's code: «Убрать эту функцию» (nameItem adds the title to its
+    // accessible name).
+    const remove = el("button", {
+      cls: "lnk",
+      attrs: { type: "button", "data-t": `spec_remove_${section}` },
+      text: t(`spec_remove_${section}`),
+    });
     const set = el(
       "fieldset",
       {
@@ -706,7 +730,7 @@ function start(doc, win) {
         attrs: { "data-section": section, "data-id": item.id },
       },
       [
-        el("legend", { text: String(item.id) }),
+        el("legend", { cls: "sr" }),
         el("div", { cls: "spec-item-h" }, [remove]),
         ...spec.fields.map(([field, kind]) =>
           fieldBlock(
@@ -730,7 +754,53 @@ function start(doc, win) {
       updateAdd(section, add);
       add.focus();
     });
+    // The names follow the text of the item's main field as it is typed.
+    mainControl(set)?.addEventListener("input", () => nameItem(set));
+    nameItem(set);
     return set;
+  };
+
+  /**
+   * The text area of the main field of an item of the form (the title, the name, the text), or null.
+   * @param {Element} set
+   * @returns {HTMLTextAreaElement | null}
+   */
+  const mainControl = (set) => {
+    const main = /** @type {Record<string, string>} */ (MAIN_FIELDS)[
+      String(set.getAttribute("data-section"))
+    ];
+    for (const box of set.querySelectorAll(".spec-fld"))
+      if (box.getAttribute("data-field") === main)
+        return /** @type {HTMLTextAreaElement | null} */ (
+          box.querySelector("textarea")
+        );
+    return null;
+  };
+
+  /**
+   * Names an item of the form without its code, from the text its main field holds now: the hidden legend
+   * («Функция «Главная страница»»; the section heading while the text is empty) and the accessible name of its
+   * «Убрать эту функцию» («Убрать эту функцию: Главная страница»; the visible words alone while the text is empty).
+   * @param {Element} set
+   * @returns {void}
+   */
+  const nameItem = (set) => {
+    const section = String(set.getAttribute("data-section"));
+    const title = (mainControl(set)?.value ?? "").replace(/\s+/g, " ").trim();
+    const legend = set.querySelector("legend");
+    if (legend !== null)
+      legend.textContent =
+        title === ""
+          ? t(`spec_sec_${section}`)
+          : fill(t(`spec_item_${section}`), { n: title });
+    const remove = set.querySelector(".spec-item-h button");
+    if (remove === null) return;
+    if (title === "") remove.removeAttribute("aria-label");
+    else
+      remove.setAttribute(
+        "aria-label",
+        `${t(`spec_remove_${section}`)}: ${title}`,
+      );
   };
 
   /**
@@ -848,9 +918,15 @@ function start(doc, win) {
         [heading],
       );
       if (Object.hasOwn(LIST_SECTIONS, section)) {
-        fs.append(
-          fieldBlock(`spec_sec_${section}`, "lines", body[section], section),
+        // The section heading stands once: the field's own label is kept for a screen reader only.
+        const box = fieldBlock(
+          `spec_sec_${section}`,
+          "lines",
+          body[section],
+          section,
         );
+        box.querySelector("label")?.classList.add("sr");
+        fs.append(box);
         parts.push(fs);
         continue;
       }

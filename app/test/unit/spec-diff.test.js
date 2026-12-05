@@ -131,10 +131,10 @@ async function comparison(
   const list = w.doc.getElementById("diff-list");
   return {
     w,
-    /** Each card: its code line and the names of its changed fields in the order shown. */
+    /** Each card: the name of its item and the names of its changed fields in the order shown. */
     cards: () =>
       list.children.map((/** @type {any} */ li) => [
-        li.querySelector(".sid").textContent,
+        li.querySelector(".dcard-h .dname").textContent,
         li
           .querySelectorAll(".dba")
           .map((/** @type {any} */ d) => d.children[0].textContent),
@@ -143,7 +143,7 @@ async function comparison(
   };
 }
 
-test("SD-2 the comparison page shows the change of the sources that an edit makes by itself inside the item's own card, after the fields the person changed (decisions/0146 Addition 10): an edit of F1's title gives one card «F1 · Функции» with «Название», then «Источники» (the route lists source_refs first), «было»/«стало» of the sources in words; wherever source_refs stands in the list it comes last, the other fields keep their order, a card of the sources alone shows them alone; also in en", async (t) => {
+test("SD-2 the comparison page shows the change of the sources that an edit makes by itself inside the item's own card, after the fields the person changed (decisions/0146 Addition 10), and names each item by its section and title, never by its code (Addition 14): an edit of F1's title gives one card «Функция «Меню»» (the earlier title) with «Название», then «Откуда взято» (the route lists source_refs first), «было»/«стало» of the sources in words; wherever source_refs stands in the list it comes last, the other fields keep their order, a card of the sources alone shows them alone; also in en", async (t) => {
   const from = smallBody();
   const to = smallBody();
   to.features[0].title = "Онлайн-меню";
@@ -158,7 +158,9 @@ test("SD-2 the comparison page shows the change of the sources that an edit make
     [["F1", ["source_refs", "title"]]],
   );
   const c = await comparison(t, from, to);
-  assert.deepEqual(c.cards(), [["F1 · Функции", ["Название", "Источники"]]]);
+  assert.deepEqual(c.cards(), [
+    ["Функция «Меню»", ["Название", "Откуда взято"]],
+  ]);
   const parts = c.list
     .querySelectorAll(".dba")
     .map((/** @type {any} */ d) =>
@@ -211,18 +213,18 @@ test("SD-2 the comparison page shows the change of the sources that an edit make
   ];
   const ru = await comparison(t, from, to, hand);
   assert.deepEqual(ru.cards(), [
-    ["F1 · Функции", ["Название", "Описание", "Источники"]],
-    ["F2 · Функции", ["Название", "Описание", "Источники"]],
-    ["G1 · Цели", ["Текст", "Источники"]],
-    ["S1 · Экраны", ["Источники"]],
-    ["S2 · Экраны", ["Зачем нужен", "Название"]],
+    ["Функция «Меню»", ["Название", "Описание", "Откуда взято"]],
+    ["Функция «Карта»", ["Название", "Описание", "Откуда взято"]],
+    ["Цель «Гости находят меню»", ["Текст", "Откуда взято"]],
+    ["Экран «Главная»", ["Откуда взято"]],
+    ["Экраны", ["Зачем нужен", "Название"]],
   ]);
   const en = await comparison(t, from, to, hand, "en");
   assert.deepEqual(en.cards(), [
-    ["F1 · Features", ["Title", "Description", "Sources"]],
-    ["F2 · Features", ["Title", "Description", "Sources"]],
-    ["G1 · Goals", ["Text", "Sources"]],
-    ["S1 · Screens", ["Sources"]],
-    ["S2 · Screens", ["What it is for", "Title"]],
+    ["Feature “Меню”", ["Title", "Description", "Sources"]],
+    ["Feature “Карта”", ["Title", "Description", "Sources"]],
+    ["Goal “Гости находят меню”", ["Text", "Sources"]],
+    ["Screen “Главная”", ["Sources"]],
+    ["Screens", ["What it is for", "Title"]],
   ]);
 });

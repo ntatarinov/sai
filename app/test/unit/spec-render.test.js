@@ -146,21 +146,21 @@ const HOSTILE_RU = [
   "",
   "## Цели",
   "",
-  "- **G1.** Меню с ценами (Источники: из вашей идеи, версия 1; из ответа на вопрос 2; из вашей правки, версия 3; предположение A1)",
+  "- **G1.** Меню с ценами (Откуда взято: из вашей идеи, версия 1; из ответа на вопрос 2; из вашей правки, версия 3; предположение A1)",
   "",
   "## Роли",
   "",
-  "- **R1.** Гость: \\> цитата (Источники: из вашей идеи, версия 1)",
+  "- **R1.** Гость: \\> цитата (Откуда взято: из вашей идеи, версия 1)",
   "",
   "## Функции",
   "",
-  "- **F1.** Меню (желательно). \\`код\\` \\[ссылка\\](x) \\_к\\_ \\~з\\~ a\\|b \\&amp; \\\\ (Источники: из ответа на вопрос 1)",
+  "- **F1.** Меню (желательно). \\`код\\` \\[ссылка\\](x) \\_к\\_ \\~з\\~ a\\|b \\&amp; \\\\ (Откуда взято: из ответа на вопрос 1)",
   "  - **F1.1.** Видно",
   "  - **F1.2.** 1. Список",
   "",
   "## Экраны",
   "",
-  "- **S1.** Главная. Вход (Источники: из вашей идеи, версия 1)",
+  "- **S1.** Главная. Вход (Откуда взято: из вашей идеи, версия 1)",
   "",
   "## Данные",
   "",
@@ -272,7 +272,7 @@ test("SR-1 the canonical JSON and the sha256 of the seed body equal the literals
       );
 });
 
-test("SR-2 the render bound: the enum picks equal the literals of the code design (ru could, browser, true; en should, browser, true); (a) the base body renders 15 414 (ru) / 16 829 (en), at most 40 000; (b) one more `a` in any text adds exactly one code point, the body filled to exactly 40 000 is accepted and one more `a` (40 001) is refused by the render rule", () => {
+test("SR-2 the render bound: the enum picks equal the literals of the code design (ru could, browser, true; en should, browser, true); (a) the base body renders 15 603 (ru) / 16 829 (en), at most 40 000; (b) one more `a` in any text adds exactly one code point, the body filled to exactly 40 000 is accepted and one more `a` (40 001) is refused by the render rule", () => {
   for (const lang of /** @type {const} */ (["ru", "en"])) {
     // The picks: a one-item body with each value.
     const one = (/** @type {Record<string, unknown>} */ over) => {
@@ -309,7 +309,7 @@ test("SR-2 the render bound: the enum picks equal the literals of the code desig
     assert.equal(textSlots(base).length, 532);
     assert.equal(validateSpec(base, ctx), null);
     const r0 = render(base);
-    assert.equal(r0, { ru: 15414, en: 16829 }[lang]);
+    assert.equal(r0, { ru: 15603, en: 16829 }[lang]);
     // (b) one more `a` in each text adds exactly one code point.
     textSlots(base).forEach((s, i) => {
       s.set(`${s.get()}a`);
@@ -318,7 +318,7 @@ test("SR-2 the render bound: the enum picks equal the literals of the code desig
     });
     const exact = addSigns(baseBody(lang), 40000 - r0);
     assert.equal(render(exact), 40000);
-    assert.equal(textTotal(exact), { ru: 25118, en: 23703 }[lang]);
+    assert.equal(textTotal(exact), { ru: 24929, en: 23703 }[lang]);
     assert.ok(ownBytes(exact) <= 56000);
     assert.equal(validateSpec(exact, ctx), null);
     const over = addSigns(baseBody(lang), 40001 - r0);
@@ -331,12 +331,12 @@ test("SR-2 the render bound: the enum picks equal the literals of the code desig
 test("SR-3 (c) for each of line feed, carriage return, tab, `<`, `\\` and `*`: the base body with every text `a` and then the sign to its limit, stopped before the total or the canonical size breaks, is accepted exactly when it renders at most 40 000, and a refusal names the render rule", () => {
   /** @type {Record<string, [string, Record<string, number>, boolean]>} the stop, the render ru/en, accepted */
   const expected = {
-    "\n": ["bytes", { ru: 38452, en: 39854 }, true],
-    "\r": ["bytes", { ru: 38452, en: 39854 }, true],
-    "\t": ["bytes", { ru: 38452, en: 39854 }, true],
-    "<": ["total", { ru: 94350, en: 95765 }, false],
-    "\\": ["bytes", { ru: 61490, en: 62879 }, false],
-    "*": ["total", { ru: 94350, en: 95765 }, false],
+    "\n": ["bytes", { ru: 38641, en: 39854 }, true],
+    "\r": ["bytes", { ru: 38641, en: 39854 }, true],
+    "\t": ["bytes", { ru: 38641, en: 39854 }, true],
+    "<": ["total", { ru: 94539, en: 95765 }, false],
+    "\\": ["bytes", { ru: 61679, en: 62879 }, false],
+    "*": ["total", { ru: 94539, en: 95765 }, false],
   };
   for (const lang of /** @type {const} */ (["ru", "en"]))
     for (const [ch, [stop, renders, accepted]] of Object.entries(expected)) {
