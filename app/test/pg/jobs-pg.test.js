@@ -309,7 +309,7 @@ test("JPG-4 jobs and spend_ledger have row security enabled and forced with a po
   }
 });
 
-test("JPG-5 schema_migrations names the four migrations in order", async (t) => {
+test("JPG-5 schema_migrations names the five migrations in order (0005 of the code design M3IV, guard row G13)", async (t) => {
   const { su } = await migrated(t);
   assert.deepEqual(
     (
@@ -320,6 +320,7 @@ test("JPG-5 schema_migrations names the four migrations in order", async (t) => 
       "0002_identity.sql",
       "0003_projects.sql",
       "0004_jobs.sql",
+      "0005_interview_spec.sql",
     ],
   );
 });

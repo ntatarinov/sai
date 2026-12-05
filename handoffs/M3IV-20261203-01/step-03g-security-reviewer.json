@@ -1,0 +1,70 @@
+{
+  "handoff_id": "step03g-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "03g",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M3IV-20261203-01/step-03g-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the round: git diff 4ea4347 ff5d530 -- app (interview.js, spec.js, texts.js, site.css, scripted-spec-draft.json, three unit test files)",
+      "handoffs/M3IV-20261203-01/step-08g-frontend-dev-words3.json (texts before -> after, I1), decisions/0146 Additions 19 and 20",
+      "the round before: git diff d89403e b649fe7 -- app (tests of 06k, the holdsDemoText trimStart line of Addition 17)"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-03g-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer reads the same diff; CI runs on ci/m3iv-words-6 (snapshot of ff5d530)"
+    ],
+    "orch_check": {
+      "at": "2026-12-05T03:07:33Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: reviewer confirms the five Addition 19 changes only; the assumption text goes through fill and textContent, href stays #spec-<id>; 20046 probes with no failure; check-public clean on a fresh clone at ff5d530"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 3 again, SECURITY narrow read of the third words round at ff5d530 (git diff 4ea4347 ff5d530 -- app) and of the one product line of 06k (holdsDemoText trimStart): exactly the five changes of decisions/0146 Addition 19, nothing else; the assumption's own text reaches the page only as text (never as markup) and is cut safely; test edits keep the same strength; prettier, eslint, tsc, check-public on a fresh clone. PASS or FAIL with numbered findings. Be short. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-05T03:04:02Z",
+  "started_at": "2026-12-05T03:04:05Z",
+  "completed_at": "2026-12-05T03:07:33Z",
+  "result": {
+    "status": "COMPLETED",
+    "completed_at": "2026-12-05T03:07:08Z",
+    "verdict": "PASS",
+    "summary": [
+      "Scope: git diff 4ea4347 ff5d530 -- app (8 files) and the holdsDemoText trimStart line of 06k (git diff d89403e b649fe7 -- app/public/js/pages/spec.js). The product part holds exactly the five changes of decisions/0146 Addition 19, nothing else: (1) interview.js tick hides #iv-expect while #iv-late shows; (2) texts.js spec_draft_hint and spec_draft_hint_view drop the leading «Черновик:»/«Нобай:»/«Draft:»; (3) spec.js assumptionText + new key spec_src_assumption_text (the old key kept for the Markdown export); (4) scripted-spec-draft.json D1 entity words (ru, en); (5) site.css adds `.spec-fs + .spec-fld` to the 8 px gap rule. The rest are the three unit test files.",
+      "Map of surfaces: goes to the browser - interview.js, spec.js, texts.js, site.css, scripted-spec-draft.json (test-AI ТЗ text shown on the page); comes from outside - the assumption text of a stored ТЗ body (written by the AI or by an editor) now reaches a source line; writes files, holds a secret, server goes by itself, customer data access paths, photos of people - not touched (no server, storage, query, network or file code changed). Test files - no surface (run only in tests).",
+      "Q7 applicable, met: secret search on both diffs and on app/public found nothing; check-public: app/public is clean. Q8 not applicable: no data path or server code changed; the page reads only the version already returned to it (shown.body). Q9 not applicable: no query changed. Q10 not applicable for a server path; on the page a missing/malformed body (null, non-array assumptions, non-object items, missing text) falls back to the former words, no exception (probed). Q11 not applicable: no outgoing request. R3 not applicable (decision 0033; no photos). R2 not applicable (no Pixel Office file).",
+      "Text, not markup: the assumption's own text goes fill() -> el('a', {text}) -> textContent (dom.js 66-81); fill() replaces with a function, so `$&`, `$1`, `{n}` in the text are literal; the href is the pre-existing `#spec-${id}`, not the text. No innerHTML/insertAdjacentHTML/eval in spec.js or interview.js. Cut is safe: white space collapsed by /s+/g (linear), cut by code points so no lone surrogate, result a prefix of the flattened text of 1..60 code points + «…».",
+      "Hostile probes: 20046 against the real assumptionText source text taken from spec.js, with an own property oracle (null for empty/whitespace/absent; whole when <= 60 code points; else prefix + «…», 1..60 code points, no lone surrogate): 15 hostile strings (markup, script, svg onload, $& patterns, bidi override, NUL, emoji runs, 200-char word, 100 '<'), 4 empty/odd values, 5 malformed body shapes, 20000 random strings over a 10-symbol alphabet; plus 18 fill+el probes in ru/kk/en with a stub document (text kept literally in textContent, innerHTML never set). 0 failures. Timing on ~1 MB inputs: 0.6 to 116 ms, no ReDoS.",
+      "holdsDemoText trimStart (06k): only widens the test-AI mark to texts with leading white space; read-only check over the body, no surface beyond the honest label.",
+      "Test strength: the only removed assertions are the old hint words (replaced by the new words) and the TX-15 key count 136 -> 137 (the new key added to the list); IVW-12, SP-17 and SP-18 are new. SP-17 has no markup case of its own (covered here by probes; not a security gap since textContent is the only sink).",
+      "Fresh clone at ff5d530 in <scratch>, npm ci: prettier --check clean, eslint --max-warnings 0 exit 0, tsc --noEmit exit 0, check-public clean."
+    ],
+    "findings": [],
+    "self_check": [
+      "git diff --stat 4ea4347 ff5d530 -- app: 8 files, +320 -31; git diff --stat ff5d530 -- app in the project: empty at start and at end (code unchanged during the check)",
+      "git ls-files -s app | sha256sum at start and at end: 4c477a882075865a4910bc008359fe3180879224073bbd87671ff2f2aad3fb52 (same)",
+      "secret search: git diff ... | grep -iE '(api[_-]?key|secret|token|password|sk-|PRIVATE KEY|AKIA|ghp_)' on both diffs: no match; git grep on app/public at ff5d530: no match",
+      "grep -nE 'innerHTML|outerHTML|insertAdjacentHTML|document.write|eval(|new Function' spec.js interview.js: no match",
+      "fresh clone: prettier=0 ('All matched files use Prettier code style!'), eslint=0, tsc=0, 'check-public: app/public is clean'",
+      "own probe script in <scratch>: 'probes 20046 fails 0'",
+      "cd tools && npm run -s handoffs-check: файлов проверено 1872, нарушений 0, исключений использовано 110 из 110"
+    ],
+    "issues": [],
+    "artifacts_out": []
+  }
+}
