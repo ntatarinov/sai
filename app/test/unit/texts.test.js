@@ -271,7 +271,7 @@ function filesUnder(dir) {
   return out;
 }
 
-test("TX-4 the exact values fixed by records; kk and en of the theme words; no nobuild_ key starts with order_", async () => {
+test("TX-4 the exact values fixed by records (the interview disclosure in ru and en among them); kk and en of the theme words; no nobuild_ key starts with order_", async () => {
   const T = texts.TEXTS;
   /** @type {Array<[string, string]>} */
   const ru = [
@@ -315,8 +315,17 @@ test("TX-4 the exact values fixed by records; kk and en of the theme words; no n
     ["demo_unsure", "Не знаю"],
     ["demo_back", "Назад"],
     ["demo_retry", "Повторить"],
+    // REQ-122 criterion 8 (guard row G30 of the code design M3IV): the disclosure of the interview, as written.
+    [
+      "iv_disclosure",
+      "Вопросы задаёт ИИ-аналитик Sai (искусственный интеллект). Ответы ИИ могут быть неточными — проверяйте ТЗ.",
+    ],
   ];
   for (const [key, value] of ru) assert.equal(T[key]?.ru, value, key);
+  assert.equal(
+    T.iv_disclosure.en,
+    "Questions are asked by the Sai AI analyst (artificial intelligence). AI answers may be inaccurate — check the specification.",
+  );
   // One banner key for every page but the gate (decisions/0139 item 5): the three values are pinned byte for byte.
   // The kk value is the draft taken over unchanged from the former second key; no native speaker has read it yet
   // (ISS-0127, ISS-0153 (a)), so the test pins the string and the public text rules, not a meaning.
@@ -1581,8 +1590,9 @@ test("TX-10 the static source of how.html: the status block between the intro an
 });
 
 /**
- * The 31 codes of the code designs M2AUTH 4.8 and M2PROJ 4.3.4 (AUTH_CODES): every code that a route can answer
- * (the 23 of M2AUTH and the eight of REQ-116 and REQ-117; guard row G5).
+ * The 43 codes of the code designs M2AUTH 4.8, M2PROJ 4.3.4 and M3IV 4.6.2 (AUTH_CODES): every code that a route can
+ * answer (the 23 of M2AUTH, the eight of REQ-116 and REQ-117; guard row G5 of M2PROJ; the eleven of REQ-122 and
+ * REQ-123 and draft_limit of decisions/0146 Addition 7, guard row G14 of M3IV).
  */
 const AUTH_CODES_OF_THE_DESIGN = [
   "not_found",
@@ -1616,16 +1626,46 @@ const AUTH_CODES_OF_THE_DESIGN = [
   "consent_stale",
   "account_exists",
   "bad_request",
+  "ai_not_enabled",
+  "wrong_stage",
+  "interview_closed",
+  "question_closed",
+  "bad_answer",
+  "spec_invalid",
+  "spec_unchanged",
+  "not_newest",
+  "sha_mismatch",
+  "confirm_needed",
+  "nothing_to_retry",
+  "draft_limit",
 ];
 
-test("TX-11 AUTH_CODES of errors.js and of api.js equal the 31 codes of the code designs (body_too_large and site_closed among them), and each code has an auth_err_<code> key with ru, kk and en values", async () => {
+/** The statuses of the twelve codes of M3IV (4.6.2; draft_limit of decisions/0146 Addition 7). */
+const M3IV_STATUS = Object.freeze({
+  ai_not_enabled: 403,
+  wrong_stage: 409,
+  interview_closed: 409,
+  question_closed: 409,
+  bad_answer: 422,
+  spec_invalid: 422,
+  spec_unchanged: 422,
+  not_newest: 409,
+  sha_mismatch: 409,
+  confirm_needed: 409,
+  nothing_to_retry: 409,
+  draft_limit: 409,
+});
+
+test("TX-11 AUTH_CODES of errors.js and of api.js equal the 43 codes of the code designs (body_too_large, site_closed and the twelve of M3IV among them, each with its status), and each code has an auth_err_<code> key with ru, kk and en values", async () => {
   const { AUTH_CODES, ERROR_STATUS } = await import(
     url(path.join(APP, "server", "http", "errors.js"))
   );
   const pageCodes = (
     await import(url(path.join(APP, "public", "js", "api.js")))
   ).AUTH_CODES;
-  assert.equal(AUTH_CODES_OF_THE_DESIGN.length, 31);
+  assert.equal(AUTH_CODES_OF_THE_DESIGN.length, 43);
+  for (const [code, status] of Object.entries(M3IV_STATUS))
+    assert.equal(ERROR_STATUS[code], status, code);
   assert.deepEqual(
     [...AUTH_CODES].sort(),
     [...AUTH_CODES_OF_THE_DESIGN].sort(),
@@ -1889,4 +1929,258 @@ test("TX-14 every wrk_ key and the two adm_act_worker_ keys have ru, kk and en v
     if (rel !== "public/js/admin/admin-audit.js")
       assert.ok(used.length > 5, `${rel} names ${used.length} keys`);
   }
+});
+
+/**
+ * The 139 keys of REQ-122 and REQ-123 (the code design M3IV, 4.11; decisions/0146 Additions 1, 4, 5, 7, 10, 14, 16, 19
+ * and 21): the error texts, the render labels, the pages' texts and the admin names of the two audit actions.
+ */
+const M3IV_KEYS = [
+  "auth_err_ai_not_enabled",
+  "auth_err_wrong_stage",
+  "auth_err_interview_closed",
+  "auth_err_question_closed",
+  "auth_err_bad_answer",
+  "auth_err_spec_invalid",
+  "auth_err_spec_unchanged",
+  "auth_err_not_newest",
+  "auth_err_sha_mismatch",
+  "auth_err_confirm_needed",
+  "auth_err_nothing_to_retry",
+  "auth_err_draft_limit",
+  "spec_sec_summary",
+  "spec_sec_goals",
+  "spec_sec_users_roles",
+  "spec_sec_features",
+  "spec_sec_screens",
+  "spec_sec_data",
+  "spec_sec_constraints",
+  "spec_sec_out_of_scope",
+  "spec_sec_assumptions",
+  "spec_sec_open_questions",
+  "spec_sec_acceptance_criteria",
+  "spec_md_summary",
+  "spec_md_sources",
+  "spec_md_why",
+  "spec_md_matters",
+  "spec_prio_must",
+  "spec_prio_should",
+  "spec_prio_could",
+  "spec_store_none",
+  "spec_store_browser",
+  "spec_blocking",
+  "spec_src_idea",
+  "spec_src_turn",
+  "spec_src_edit",
+  "spec_src_assumption",
+  "spec_src_assumption_text",
+  "iv_disclosure",
+  "iv_title",
+  "iv_title_page",
+  "iv_progress",
+  "iv_dont_know",
+  "iv_own",
+  "iv_own_send",
+  "iv_wait",
+  "iv_sec",
+  "iv_min",
+  "iv_late",
+  "iv_late_first",
+  "iv_draft_late",
+  "iv_failed",
+  "iv_retry",
+  "iv_finish",
+  "iv_test_ai",
+  "spec_test_ai",
+  "iv_draft_wait",
+  "iv_wait_hint",
+  "iv_draft_hint",
+  "iv_draft_hint_first",
+  "iv_draft_failed",
+  "iv_now_asking",
+  "iv_now_writing",
+  "iv_answers",
+  "fld_limit",
+  "spec_title",
+  "spec_title_page",
+  "spec_edit",
+  "spec_reason",
+  "spec_save",
+  "spec_add_goals",
+  "spec_add_users_roles",
+  "spec_add_features",
+  "spec_add_screens",
+  "spec_add_data",
+  "spec_add_constraints",
+  "spec_add_assumptions",
+  "spec_add_open_questions",
+  "spec_remove_goals",
+  "spec_remove_users_roles",
+  "spec_remove_features",
+  "spec_remove_screens",
+  "spec_remove_data",
+  "spec_remove_constraints",
+  "spec_remove_assumptions",
+  "spec_remove_open_questions",
+  "spec_item_goals",
+  "spec_item_users_roles",
+  "spec_item_features",
+  "spec_item_screens",
+  "spec_item_data",
+  "spec_item_constraints",
+  "spec_item_assumptions",
+  "spec_item_open_questions",
+  "spec_reason_empty",
+  "spec_versions",
+  "spec_compare",
+  "spec_approve",
+  "spec_approve_hint",
+  "spec_confirm_blocking",
+  "spec_approved",
+  "spec_approved_next",
+  "spec_status_proposed",
+  "spec_status_approved",
+  "spec_status_earlier",
+  "spec_latest",
+  "spec_draft_hint",
+  "spec_draft_hint_view",
+  "spec_not_blocking",
+  "spec_hint_lines",
+  "spec_f_title",
+  "spec_f_summary",
+  "spec_f_text",
+  "spec_f_name",
+  "spec_f_needs",
+  "spec_f_description",
+  "spec_f_priority",
+  "spec_f_acceptance",
+  "spec_f_purpose",
+  "spec_f_elements",
+  "spec_f_entity",
+  "spec_f_fields",
+  "spec_f_storage",
+  "spec_f_question",
+  "spec_f_blocking",
+  "spec_f_options",
+  "spec_f_source_refs",
+  "diff_added",
+  "diff_removed",
+  "diff_modified",
+  "diff_before",
+  "diff_after",
+  "diff_empty",
+  "diff_back",
+  "prj_start_interview",
+  "prj_continue_interview",
+  "prj_open_spec",
+  "adm_act_spec_version",
+  "adm_act_spec_approve",
+];
+
+test("TX-15 each of the 139 keys of the interview and the ТЗ has ru, kk and en values; every ru value holds no Latin letter but in «Sai» once the placeholder {n} is removed; no other key of these prefixes exists outside the list", () => {
+  assert.equal(M3IV_KEYS.length, 139);
+  assert.equal(new Set(M3IV_KEYS).size, 139);
+  const T = /** @type {Record<string, Record<string, string>>} */ (texts.TEXTS);
+  for (const key of M3IV_KEYS) {
+    const entry = T[key];
+    assert.ok(entry, key);
+    for (const lang of ["ru", "kk", "en"])
+      assert.ok(
+        typeof entry[lang] === "string" && entry[lang].trim() !== "",
+        `${key} ${lang}`,
+      );
+    const bare = entry.ru.replaceAll("{n}", "").replaceAll("Sai", "");
+    assert.doesNotMatch(bare, /[A-Za-z]/, `${key}: ${entry.ru}`);
+  }
+  // The seven ru values of 4.11 that carry {n} carry it (and the en and kk values too, TX-2).
+  for (const key of [
+    "iv_progress",
+    "iv_wait",
+    "iv_draft_wait",
+    "spec_src_idea",
+    "spec_src_turn",
+    "spec_src_edit",
+    "spec_src_assumption",
+  ])
+    assert.ok(T[key].ru.includes("{n}"), key);
+  // Every key of the new prefixes is on the list.
+  const extra = Object.keys(T).filter(
+    (k) => /^(iv_|spec_|diff_|fld_)/.test(k) && !M3IV_KEYS.includes(k),
+  );
+  assert.deepEqual(extra, []);
+});
+
+// ---------------------------------------------------------------------------------------------------------
+// TX-16: the static Russian text of every page (dom.js: the ru value is the text of the static page), read by the
+// reader of TX-10.
+
+/**
+ * What the static source of a page gets wrong against the texts module: each element with data-t whose key is no key
+ * of the module, or whose text (white space folded) is not the key's ru value (white space folded).
+ * @param {string} name the page's file name
+ * @param {string} src the page's source text
+ * @param {Record<string, Record<string, string>>} T the texts module
+ * @returns {string[]}
+ */
+function staticTextFindings(name, src, T) {
+  /** @type {string[]} */
+  const out = [];
+  for (const n of descendants(readHtml(src))) {
+    const key = n.attrs["data-t"];
+    if (key === undefined) continue;
+    const want = T[key]?.ru;
+    const got = textOfNode(n);
+    if (typeof want !== "string")
+      out.push(`${name}: ${key} is no key of the module`);
+    else if (got !== want.replace(/\s+/g, " ").trim())
+      out.push(`${name}: ${key} shows «${got}», not its ru value «${want}»`);
+  }
+  return out;
+}
+
+test("TX-16 in every app/public/*.html each element with data-t shows the ru value of its key as its static text (white space folded); the check is red on a planted old text and an unknown key", () => {
+  const T = /** @type {Record<string, Record<string, string>>} */ (texts.TEXTS);
+  // The oracle on planted pages: the right text with other white space passes; an old text and an unknown key fail.
+  const hint = T.spec_draft_hint.ru;
+  assert.deepEqual(
+    staticTextFindings(
+      "a.html",
+      `<p data-t="spec_draft_hint">\n   ${hint.replaceAll(" ", "\n  ")}\n</p>`,
+      T,
+    ),
+    [],
+  );
+  assert.equal(
+    staticTextFindings(
+      "a.html",
+      `<p data-t="spec_draft_hint">Черновик: ${hint}</p>`,
+      T,
+    ).length,
+    1,
+  );
+  assert.equal(
+    staticTextFindings("a.html", '<p data-t="no_such_key_tx16">x</p>', T)
+      .length,
+    1,
+  );
+
+  const dir = path.join(APP, "public");
+  const pages = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".html"))
+    .sort();
+  for (const page of ["how.html", "interview.html", "spec.html"])
+    assert.ok(pages.includes(page), page);
+  let keyed = 0;
+  /** @type {string[]} */
+  const findings = [];
+  for (const page of pages) {
+    const src = fs.readFileSync(path.join(dir, page), "utf8");
+    keyed += descendants(readHtml(src)).filter(
+      (n) => n.attrs["data-t"] !== undefined,
+    ).length;
+    findings.push(...staticTextFindings(page, src, T));
+  }
+  assert.ok(keyed > 0, "no element with data-t was read");
+  assert.deepEqual(findings, []);
 });

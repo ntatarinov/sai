@@ -1,0 +1,60 @@
+{
+  "handoff_id": "step03h-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "03h",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M3IV-20261203-01/step-03h-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the fix: git diff f854247 6d9eb8a -- app (spec.html, spec.js assumptionText, texts.test.js TX-16, spec-page.test.js SP-17)",
+      "handoffs/M3IV-20261203-01/step-05d-code-fixer.json, step-04h-reviewer.json (findings 1-3)"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-03h-security-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer reads the same diff; CI on ci/m3iv-words-7 (snapshot of 6d9eb8a)"
+    ],
+    "orch_check": {
+      "at": "2026-12-05T03:22:27Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: reviewer confirms 04h findings 1-3 closed and only 4 app files changed; TX-16 shown red on the old spec.html and on planted stale texts; assumption text only through textContent; check-public clean on a fresh clone"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 3 again, SECURITY narrow read of the short fix at 6d9eb8a (git diff f854247 6d9eb8a -- app): findings 1-3 of step 04h are closed, nothing else changed, TX-16 is a real guard (fails on a stale static text, not loosened by its whitespace rule); prettier, eslint, tsc, check-public on a fresh clone. PASS or FAIL with numbered findings. Be short. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-05T03:19:06Z",
+  "started_at": "2026-12-05T03:19:10Z",
+  "completed_at": "2026-12-05T03:22:27Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "completed_at": "2026-12-05T03:21:37Z",
+    "summary": "SECURITY narrow read of git diff f854247 6d9eb8a -- app. Changed files: app/public/spec.html, app/public/js/pages/spec.js, app/test/unit/spec-page.test.js, app/test/unit/texts.test.js (and the step-05d handoff, no surface: a record). Map: spec.html and spec.js -> 'goes to the browser' (static text of a hidden hint; the assumption text cut for a source link); the two test files -> no surface (tests, never served; check-public clean). No 'comes from outside', 'writes files', 'holds a secret', 'server goes by itself', 'customer data' or 'photos' row is touched. Step 04h findings 1-3 closed: (1) the static #spec-draft-hint text equals the module's ru value; (2) SP-17 gains A6 (<b>, &amp;, <img src=x>, {n}) asserting the link text is those signs and the link holds one Text node, in view and form, ru/kk/en; (3) assumptionText now takes lastIndexOf on the array of code points, so code points are compared with code points; SP-17 A7 pins it. Nothing else in app changed. TX-16 is a real guard: lifted out of the test file and run by an own script, it gives 0 findings on the 23 pages at HEAD, exactly 1 on the f854247 spec.html (the stale «Черновик: ...»), and is red on planted stale prefix, stale suffix, one changed word, an extra child element, an empty static text and an unknown key; only a white-space-only difference passes (folding is applied to both sides alike, so it cannot hide a different word). An independent regex oracle over the 396 leaf data-t elements agrees (0 mismatches). Items: Q7 applicable and met (secret search over the added lines and over app/public at 6d9eb8a: no match; the diff adds no key, log or response text). Q8 not applicable (no data path, server or API touched; the text read is the version already shown to the same owner). Q9 not applicable (no query touched). Q10 not applicable (no network, external call or file input touched). Q11 not applicable (no outgoing request). R3 not applicable (no photos of people, decision 0033). R2 not applicable (no Pixel Office file). Text display: the assumption text reaches the page only via el({text}) -> textContent and fill() in one pass; href is #spec-<id> from sourceParts, unchanged. Hostile input: 20000 random strings (space, tab, NBSP, Cyrillic, astral emoji, lone surrogate, <, &, {n}, length 0-119) against an own code-point oracle: 0 mismatches, never over 60 code points plus «…»; timing 1e5 chars 7.5 ms, 1e6 chars 114 ms (linear, no ReDoS). Fresh clone of 6d9eb8a in <scratch> (core.autocrlf=false, npm ci, Node 22): prettier --check, eslint --max-warnings 0, tsc --noEmit, check-public all green. No test runner, e2e or npm run check was run.",
+    "findings": [],
+    "self_check": [
+      "git diff --name-only f854247 6d9eb8a -> 4 app files + handoffs/M3IV-20261203-01/step-05d-code-fixer.json",
+      "git diff f854247 6d9eb8a | grep '^+' | grep -iE 'sk-ant|api[_-]?key|secret|token|password|PRIVATE|AKIA|ghp_' -> no match (exit 1)",
+      "git grep -nIE 'sk-ant-[A-Za-z0-9]|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20}|BEGIN [A-Z ]*PRIVATE KEY' 6d9eb8a -- app/public -> no match",
+      "<scratch> fresh clone 6d9eb8a, app: prettier --check . -> All matched files use Prettier code style!; eslint . --max-warnings 0 -> exit 0; tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> app/public is clean",
+      "own probe (<outside the project>) with the TX-16 helpers lifted from texts.test.js: pages 23, findings at HEAD []; f854247 spec.html -> 1 finding (spec_draft_hint shows «Черновик: ...»); plants stalePrefix 1, staleSuffix 1, oneWord 1, childEl 1, emptyStatic 1, unknown 1, wsOnly 0; own regex oracle 396 leaf data-t elements, 0 mismatches",
+      "own probe assumptionText vs own code-point oracle: 20000 probes, 0 mismatches; 1e5 chars 7.5 ms, 1e6 chars 114.2 ms",
+      "hashes before = after (git hash-object at start and end, HEAD 6d9eb8a3986732868d7bbaf143f66a437f8b3882): spec.js 30dbad243e80b19a2565b657b93c91479d60be1e, spec.html 2e4d685acfd34d3c89be7b2b0af1e570c7141daa, spec-page.test.js a625443de975c2fb7fa5567609b6d42afdd5dff5, texts.test.js 389066eabba09910bb8168ed3c44c49ce5ea442b; git status app clean"
+    ],
+    "issues": [],
+    "artifacts_out": []
+  }
+}

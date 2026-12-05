@@ -39,6 +39,10 @@ const CHANGED = [
   "projects.html",
   "reset.html",
   "setup.html",
+  // M3 (REQ-122, REQ-123; guard row G5 of the code design M3IV).
+  "interview.html",
+  "spec-diff.html",
+  "spec.html",
   "shared/i18n/texts.js",
 ];
 const MARK = ["pg", "marker", "Q7"].join("-");

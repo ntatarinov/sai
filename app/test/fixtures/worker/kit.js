@@ -36,6 +36,25 @@ export const payloadOf = (language = "ru", questionCount = 0) => ({
 });
 
 /**
+ * The payload of a ТЗ draft (spec_draft, the code design M3IV, 4.5.7) holding the planted idea and e-mail: idea
+ * version 1 and one answered question (turn 1), so a body citing `idea:v1` or `turn:1` has its refs.
+ */
+export const draftPayloadOf = (language = "en") => ({
+  language,
+  idea: { version: 1, text: `${PLANTED.idea} ${PLANTED.email}` },
+  quick_facts: { what: "site", whom: "customers", lang: language },
+  transcript: [
+    {
+      turn: 1,
+      question: "Who books?",
+      options: ["Regulars", "Newcomers"],
+      answer: "Regulars",
+    },
+  ],
+  build_profile: "static-web",
+});
+
+/**
  * A 200 answer of the claim with one job.
  * @param {{ id?: string, orgKind?: string, kind?: string, epoch?: number, nextPollMs?: number, payload?: object }} [o]
  */
@@ -360,7 +379,10 @@ export async function runLoop(o = {}) {
   };
 }
 
-/** The keys of a log line (4.10.9), as a closed set of the test's own. */
+/**
+ * The keys of a log line (4.10.9; `rule` of the event result_invalid, the code design M3IV, 4.9.1, guard row G31), as
+ * a closed set of the test's own.
+ */
 export const LOG_KEYS = Object.freeze([
   "ts",
   "level",
@@ -372,6 +394,7 @@ export const LOG_KEYS = Object.freeze([
   "ms",
   "next_poll_ms",
   "exit_code",
+  "rule",
 ]);
 
 /** The length of the header of V8's serializer (its version tag and version). */

@@ -204,7 +204,7 @@ test("ACC-1 setup with the token, the admin signs in, invites a new owner identi
     strip.map((s) => s.name),
     [
       "Новая заявка",
-      "Интервью",
+      "Опрос",
       "Техническое задание",
       "Утверждено",
       "Разработка запрошена",

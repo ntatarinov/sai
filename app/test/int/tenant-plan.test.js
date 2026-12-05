@@ -400,7 +400,14 @@ test("TP-4 withPlan on a row whose tenant is false throws a TypeError and keeps 
       .filter((r) => planOf(r))
       .map((r) => `${r.method} ${r.path}`)
       .sort(),
-    ["POST /api/projects", "POST /api/projects/:id/idea"],
+    [
+      "POST /api/projects",
+      "POST /api/projects/:id/idea",
+      // M3 (guard row G15 of the code design M3IV): the start of the interview, the edit and the approval of the ТЗ.
+      "POST /api/projects/:id/interview/start",
+      "POST /api/projects/:id/specs",
+      "POST /api/projects/:id/specs/:v/approve",
+    ],
   );
 });
 
