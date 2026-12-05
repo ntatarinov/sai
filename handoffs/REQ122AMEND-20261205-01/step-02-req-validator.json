@@ -1,0 +1,129 @@
+{
+  "handoff_id": "step02-REQ122AMEND-20261205-01",
+  "run_id": "REQ122AMEND-20261205-01",
+  "workflow_id": "WF-01",
+  "step": "02",
+  "from_agent": "ORCH",
+  "to_agent": "REQ-VALIDATOR",
+  "file": "handoffs/REQ122AMEND-20261205-01/step-02-req-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "git diff 1cf7d16 ba4b67f -- docs/requirements.yaml (REQ-122 title, description, criterion 7; REQ-123 description)",
+      "handoffs/REQ122AMEND-20261205-01/step-01-req-analyst.json (changes before -> after, issues I1-I4)",
+      "decisions/0146 Addition 2 I4, Addition 7 I4, Addition 11; app/public/js/pages/interview.js (clock(), pollDelay) and app/test/unit/interview-page.test.js IVW-3, IVW-4, IVW-5 at HEAD",
+      ".claude/agents/req-validator.md, docs/workflows/WF-01-requirement.md"
+    ],
+    "write_set": [
+      "handoffs/REQ122AMEND-20261205-01/step-02-req-validator.json (result only)"
+    ],
+    "parallel_work_now": [
+      "TEST-DESIGNER of run M3IV-20261203-01 step 06i writes app/test only"
+    ],
+    "orch_check": {
+      "at": "2026-12-04T23:23:45Z",
+      "by": "ORCH",
+      "verdict": "FAIL",
+      "checked": "ORCH checked: finding 1 is true — criterion 7 lists 119 s with the seconds-only line while the page shows minutes over 60 s; goes to rework 01b with finding 3; finding 2 (the 60 s boundary) is covered by TEST-DESIGNER 06i behaviour (a) now running"
+    }
+  },
+  "task": {
+    "description": "WF-01 step 2, REQ-VALIDATOR gate of the micro-amendment: (1) every change matches its decision and the built code (the seconds/minutes boundary, the draft line, the poll pace and hidden tab, the figures 8 042 and 5 593 under 65 536); (2) nothing else in the two blocks or the file changed and no criterion got weaker; (3) every criterion's test line names a real test that checks it (read IVW-3/4/5); (4) the wording is clear and checkable; the YAML parses; traces and handoffs-check 0. PASS or FAIL with numbered findings. result.status COMPLETED. Be short. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-04T23:20:22Z",
+  "started_at": "2026-12-04T23:20:23Z",
+  "completed_at": "2026-12-04T23:23:45Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": {
+      "what_changed": "git diff 1cf7d16 ba4b67f -- docs/requirements.yaml: 4 hunks, all inside REQ-122 (comment line, title, description x2, criterion 7) and REQ-123 (comment line, description figures). Own YAML parse (yaml 2) of both commits: 126 and 126 blocks; differing fields only REQ-122 title, REQ-122 description, REQ-122 criterion 7, REQ-123 description; status, depends_on, original_request and the other 14 + 14 criteria equal. No base tag; the commit pair is the before/after, so integrity rests on git, not on the author's hashes. Hash of the file at start and end 909a4e78e1d82428505e53f62a410f941994b5290f7af197d26b08ed555484f7, work file equal to HEAD, CR count 0.",
+      "a_checkability": "Criterion 7 names real tests at HEAD: IVW-3 (pollDelay table: 2000 ms up to 59 999 ms, 5000 ms from 60 000 ms, constants 2000/60/5000), IVW-4 (page script: reads at 1, 30, 61 s with planned 2000 then 5000; no planned read while hidden, one read at once when shown; at 400 s textContent «Аналитик думает… 6 мин 40 с» and the late line shown), IVW-5 (draft line at 200 s «Аналитик пишет ТЗ… 3 мин 20 с»), IVW-1 (waitingState seconds 0, 12, 119; late from 120). Every new clause is checkable by reading those asserts. Not passed: finding 1 (the criterion still writes the line «Аналитик думает… N с» with 119 among its literal inputs, which the same criterion and the built page show as minutes).",
+      "b_consistency": "Code at HEAD: interview.js clock() gives «N с» for seconds <= 60, else «M мин» plus « S с» when S > 0 — matches the description («up to 60 s … over 60 s …, on a whole minute «… M мин»»); waiting.js pollDelay < 60 s -> 2000 else 5000, visibilitychange handler — matches «every 2 s for the first 60 s, then every 5 s, not while hidden, once when shown»; texts.js iv_wait/iv_draft_wait/iv_sec/iv_min give the quoted forms. decisions/0146 Addition 7 I4 (pace, hidden tab), Addition 8 (pollDelay), Addition 11 (minutes form, «2 мин 6 с»), Addition 2 I4 (8 042 and 5 593, no criterion changes) — each change matches its decision. 8 042 and 5 593 < 65 536 and BODY_LIMIT/56 000 sentence unchanged. git grep of tools and app at HEAD for the old texts («8 035», «8 008», «polls every 2 s», «Аналитик думает… N с»): 0 hits, no guard test turns red. The only other «polls every» in the file is REQ-106 line 13905 (POLL_MS of another page), unrelated. e2e regex /^Аналитик думает… \\d+ с$/ reads a wait of about 3 s, still true.",
+      "c_dependencies": "depends_on of both blocks unchanged (REQ-117, REQ-118, REQ-119 for REQ-122).",
+      "d_size": "One wording amendment of two blocks; no new work.",
+      "e_quality_bar": "No customer data, external service or address touched; no lowering words; no criterion weakened: criterion 7 keeps 0/12/119, the late line at 120 s, the reload check, and gains IVW-3/4/5 checks; REQ-123 criteria untouched.",
+      "f_owner_words": "original_request of both blocks byte-equal before and after (own parse)."
+    },
+    "findings": [
+      {
+        "n": 1,
+        "requirement": "REQ-122",
+        "item": "а (checkability, criteria compatible within one criterion, AP-016)",
+        "blocks": true,
+        "what": "Criterion 7 still reads: «Test app/test/unit/interview-page.test.js (… the pure waiting function of the page, injected clock): «Аналитик думает… N с» with N the whole seconds from waiting_since (0, 12 and 119 on literal inputs); over 60 s the line reads in minutes and seconds …». At 119 s the line is «Аналитик думает… 1 мин 59 с» (clock() at HEAD, and the next clause of the same criterion), so a step-9 reader cannot answer «yes» to the line «… 119 с». IVW-1 asserts only waitingState().seconds (0, 12, 119), not the line text. Before the amendment this fragment was the whole rule; after it, it contradicts the added clause.",
+        "needed": "Criterion 7 says without contradiction what 0, 12 and 119 are checked on (the whole seconds of the pure waiting function, IVW-1) and that the line text is «… N с» only up to 60 s; wording by REQ-ANALYST."
+      },
+      {
+        "n": 2,
+        "requirement": "REQ-122",
+        "item": "а (note)",
+        "blocks": false,
+        "what": "The description fixes the 60 s boundary (60 s -> «60 с», 61 s -> minutes) and the whole-minute form «… M мин» without «0 с»; no criterion or test pins either (IVW-4/5 pin 400 s and 200 s only). Analyst's I1 records the same. Description statements are not criteria, so not blocking.",
+        "needed": "ORCH decides whether a test of 60/61/120 s line text is wanted (a test change, not this gate)."
+      },
+      {
+        "n": 3,
+        "requirement": "REQ-122",
+        "item": "а (note, wording)",
+        "blocks": false,
+        "what": "«reads once at once when the tab is shown again» (description and criterion 7) is awkward; meaning is clear and IVW-4 checks it (reads [.., 301] right after visibilitychange).",
+        "needed": "Optional plainer wording, e.g. «reads once, immediately»."
+      }
+    ],
+    "self_check": [
+      {
+        "command": "git diff 1cf7d16 ba4b67f --stat",
+        "output": "docs/requirements.yaml 26 ++- ; handoffs/REQ122AMEND-20261205-01/step-01-req-analyst.json 187 +; 2 files"
+      },
+      {
+        "command": "node <scratch>/rv-122/parse.mjs (yaml 2, parse git show 1cf7d16 and ba4b67f of docs/requirements.yaml, compare every field)",
+        "output": "parsed 126 126; REQ-122 title changed; REQ-122 description changed; REQ-122 criterion 7 changed; REQ-123 description changed"
+      },
+      {
+        "command": "git show HEAD:app/test/unit/interview-page.test.js (IVW-1, IVW-3, IVW-4, IVW-5 read)",
+        "output": "IVW-3 table 59999->2000, 60000->5000; IVW-4 line 287 «Аналитик думает… 6 мин 40 с» at 400 s, hidden/shown reads; IVW-5 line 373 «Аналитик пишет ТЗ… 3 мин 20 с» at 200 s; IVW-1 seconds 0/12/119, late from 120"
+      },
+      {
+        "command": "git show HEAD:app/public/js/pages/interview.js lines 128-135; HEAD:app/public/shared/interview/waiting.js pollDelay",
+        "output": "seconds <= 60 -> «N с», else «M мин»[ « S с»]; pollDelay: null or < 60 s -> 2000, else 5000"
+      },
+      {
+        "command": "git grep -n '8 035\\|8 008\\|polls every 2 s\\|Аналитик думает… N с' HEAD -- tools app",
+        "output": "(no output)"
+      },
+      {
+        "command": "cd tools && npm run -s traces",
+        "output": "traces: файлов проверено 3502, следов 0, пропущено 125 (exit 0)"
+      },
+      {
+        "command": "cd tools && npm run -s handoffs-check",
+        "output": "handoffs-check: файлов проверено 1855, нарушений 0, исключений использовано 110 из 110 (exit 0)"
+      },
+      {
+        "command": "sha256sum docs/requirements.yaml (start and end); git diff --quiet HEAD -- docs/requirements.yaml; grep -c CR",
+        "output": "909a4e78e1d82428505e53f62a410f941994b5290f7af197d26b08ed555484f7 both times; exit 0; 0"
+      }
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "No tag base/REQ122AMEND-20261205-01; the before is commit 1cf7d16 and the after ba4b67f, compared by git and by own parse (AP-023 satisfied by git history, not by the author's hashes)."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "The task framed the boundary as «from 60 s»; the code and the amended text say «over 60 s» (60 s shows «60 с»). Consistent between text and code; finding 2 covers the missing test."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

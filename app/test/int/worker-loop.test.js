@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { FINDING_RULES } from "../../public/shared/ai/limits.js";
 import { validateResult } from "../../public/shared/ai/schemas.js";
 import { WorkerError } from "../../worker/errors.js";
 import { scriptedProvider } from "../../worker/providers/scripted.js";
+import { LOG_KEYS } from "../fixtures/worker/kit.js";
 import { workerWorld } from "../fixtures/worker/world.js";
 
 // REQ-119 criteria 2 and 6 (the code design M2WORK, 4.10.4 and 7.2; decisions/0142 Additions 3, 7 and 9): the
@@ -564,4 +566,184 @@ test("WL-8 the honest crossing of the cap end to end: a job booked at 1.4 of its
     0,
     "the loop's own claims find nothing",
   );
+});
+
+/**
+ * A provider of the test serving both kinds with the shape of scripted (demo, one zero spend entry), whose result is
+ * `answer(job)`.
+ * @param {(job: any) => unknown} answer
+ */
+const resultOf = (answer) =>
+  Object.freeze({
+    ...scriptedProvider,
+    kinds: Object.freeze(["interview_turn", "spec_draft"]),
+    async run(/** @type {any} */ job) {
+      return {
+        ok: true,
+        result: answer(job),
+        demo: true,
+        spend: [
+          {
+            ref: `scripted:${job.attempt}`,
+            mode: "fake",
+            model: "scripted",
+            usd: 0,
+            accounted: "reported",
+            tokens: {},
+          },
+        ],
+      };
+    },
+  });
+
+/** The check of the lines of a run: every key one of LOG_KEYS, and no text of a planted result in any line. */
+const linesHold = (
+  /** @type {any[]} */ lines,
+  /** @type {string} */ planted,
+) => {
+  for (const l of lines) {
+    for (const k of Object.keys(l)) assert.ok(LOG_KEYS.includes(k), k);
+    assert.ok(!JSON.stringify(l).includes(planted), JSON.stringify(l));
+  }
+};
+
+test("WL-9 a result that breaks the interview_turn schema is never completed: each try writes one result_invalid line with the finding's rule (one of FINDING_RULES, no path, no text of the result) and fails the job invalid_output; after three tries the job is failed (REQ-122 criterion 6)", async (t) => {
+  const w = await workerWorld(t);
+  const p = await w.project(w.OWNER);
+  await w.job(w.OWNER, p, { key: "wl9" });
+  const wk = await w.worker("fake");
+  const planted = "Planted result text 4410";
+  const bad = [
+    { kind: "question", text: planted, options: ["Да"] },
+    { kind: "question", text: planted, options: ["Да", "Нет"], extra: planted },
+    { kind: "question", text: `${planted}\u0007`, options: ["Да", "Нет"] },
+  ];
+  const r = await w.runWorker({
+    token: wk.token,
+    provider: resultOf((job) => bad[job.attempt - 1]),
+    idle: 10,
+  });
+  assert.equal(r.code, 0);
+  assert.equal(r.n("complete"), 0);
+  assert.equal(r.n("fail"), 3);
+  for (const c of r.calls.filter((x) => x.route === "fail"))
+    assert.equal(c.sent.category, "invalid_output");
+  const invalid = r.lines.filter((l) => l.event === "result_invalid");
+  assert.deepEqual(
+    invalid.map((l) => l.rule),
+    ["count", "unknown_key", "sign"],
+  );
+  for (const l of invalid) {
+    assert.ok(FINDING_RULES.includes(l.rule), l.rule);
+    assert.equal(l.level, "warn");
+    assert.equal(l.kind, "interview_turn");
+    assert.deepEqual(Object.keys(l), [
+      "ts",
+      "level",
+      "event",
+      "job_id",
+      "kind",
+      "rule",
+    ]);
+  }
+  linesHold(r.lines, planted);
+  const row = await w.row("wl9");
+  assert.equal(row.status, "failed");
+  assert.equal(row.attempts, 3);
+  assert.equal(row.error_category, "invalid_output");
+  assert.equal(row.result, null);
+});
+
+test("WL-10 a ТЗ draft with a feature without a source, or a ref to a turn its payload does not hold, is never completed: the loop writes result_invalid with the rule source or ref and fails the job invalid_output (REQ-123 criterion 4)", async (t) => {
+  const w = await workerWorld(t);
+  const p = await w.project(w.OWNER);
+  const payload = {
+    language: "ru",
+    idea: { version: 1, text: "Planted idea of the loop" },
+    quick_facts: { what: "site", whom: "customers", lang: "ru" },
+    transcript: [
+      {
+        turn: 1,
+        question: "Кто гости?",
+        options: ["Соседи", "Туристы"],
+        answer: "Соседи",
+      },
+    ],
+    build_profile: "static-web",
+  };
+  await w.job(w.OWNER, p, { key: "wl10", kind: "spec_draft", payload });
+  const wk = await w.worker("fake");
+  const body = () => ({
+    title: "Сайт",
+    summary: "Кратко",
+    language: "ru",
+    goals: [{ id: "G1", text: "Цель", source_refs: ["idea:v1"] }],
+    users_roles: [
+      { id: "R1", name: "Гость", needs: "Меню", source_refs: ["turn:1"] },
+    ],
+    features: [
+      {
+        id: "F1",
+        title: "Меню",
+        description: "Список",
+        priority: "must",
+        acceptance: [],
+        source_refs: ["idea:v1"],
+      },
+    ],
+    screens: [
+      {
+        id: "S1",
+        title: "Главная",
+        purpose: "Вход",
+        elements: [],
+        source_refs: ["idea:v1"],
+      },
+    ],
+    data: [],
+    constraints: [],
+    out_of_scope: [],
+    assumptions: [],
+    open_questions: [],
+    acceptance_criteria: [],
+    build_profile: { kind: "static-web" },
+  });
+  const r = await w.runWorker({
+    token: wk.token,
+    provider: resultOf((job) => {
+      const b = body();
+      if (job.attempt === 1) b.features[0].source_refs = [];
+      else if (job.attempt === 2) b.goals[0].source_refs = ["turn:2"];
+      else b.screens[0].source_refs = ["idea:v2"];
+      return b;
+    }),
+    idle: 10,
+    kinds: ["interview_turn", "spec_draft"],
+  });
+  assert.equal(r.n("complete"), 0);
+  assert.equal(r.n("fail"), 3);
+  assert.deepEqual(
+    r.lines
+      .filter((l) => l.event === "result_invalid")
+      .map((l) => [l.kind, l.rule]),
+    [
+      ["spec_draft", "source"],
+      ["spec_draft", "ref"],
+      ["spec_draft", "ref"],
+    ],
+  );
+  linesHold(r.lines, "Кратко");
+  const row = await w.row("wl10");
+  assert.equal(row.status, "failed");
+  assert.equal(row.error_category, "invalid_output");
+  // The same body with its refs in the payload is completed.
+  await w.job(w.OWNER, p, { key: "wl10b", kind: "spec_draft", payload });
+  const ok = await w.runWorker({
+    token: wk.token,
+    provider: resultOf(() => body()),
+    idle: 1,
+    kinds: ["interview_turn", "spec_draft"],
+  });
+  assert.equal(ok.n("complete"), 1);
+  assert.equal((await w.row("wl10b")).status, "done");
 });
