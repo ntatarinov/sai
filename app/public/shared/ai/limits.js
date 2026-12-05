@@ -71,3 +71,35 @@ export const DEMO_LABEL = Object.freeze({
   kk: "Тест ЖИ: ",
   en: "Test AI: ",
 });
+
+/**
+ * The limits of one interview (the code design M3IV, 4.5.7): 15 questions at most, and the turns of one interview
+ * book 1.5 USD at most.
+ */
+export const INTERVIEW = Object.freeze({ maxQuestions: 15, capUsd: 1.5 });
+
+/**
+ * Every rule a finding may carry (the code design M3IV, 4.5.7): the findings of the shape walker of shape.js, of
+ * validatePayload, validateResult and resultFinding of schemas.js and of validateSpec of ../spec/schema.js. A closed,
+ * frozen list: the worker's log takes only these names as its `rule` (app/worker/log.js).
+ */
+export const FINDING_RULES = Object.freeze([
+  "type",
+  "unknown_key",
+  "missing_key",
+  "sign",
+  "length",
+  "value",
+  "range",
+  "count",
+  "distinct",
+  "form",
+  "kind",
+  "size",
+  "duplicate_id",
+  "language",
+  "source",
+  "ref",
+  "total",
+  "render",
+]);

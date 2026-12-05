@@ -47,6 +47,9 @@ export const ACTIONS = Object.freeze([
   // The worker tokens (the code design M2WORK, 4.6.1): made and revoked by the platform admin.
   "worker.create",
   "worker.revoke",
+  // The ТЗ versions and their approval (the code design M3IV, 4.12).
+  "spec.version",
+  "spec.approve",
 ]);
 
 const ACTOR_KINDS = Object.freeze(["user", "admin", "worker", "system"]);

@@ -1,0 +1,774 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  DONT_KNOW,
+  JSON_TEXT_BYTES,
+  answerFinding,
+  answerText,
+  jsonTextFits,
+} from "../../public/shared/interview/answer.js";
+import {
+  FAST_FOR_S,
+  LATE_AFTER_S,
+  POLL_MS,
+  SLOW_POLL_MS,
+  pollDelay,
+  waitingState,
+} from "../../public/shared/interview/waiting.js";
+import { pageWorld, settle } from "../fixtures/minidom.js";
+
+// REQ-122 criteria 3 and 7 (the code design M3IV, 4.5.6, C17, F33; 7.1 c3 IVW-2 and c7 IVW-1) and the waiting page of
+// decisions/0146 Addition 7 I4 and Addition 8 (pollDelay; no read while the tab is hidden). The pure functions of
+// the interview page on literal inputs with an injected clock: the expected seconds, rules and byte counts are the
+// test's own literals (the byte counts also measured here with Buffer.byteLength, an oracle that is not the code's
+// TextEncoder), never read from the code. IVW-4 runs the real page script js/pages/interview.js on the DOM model of
+// fixtures/minidom.js with a fake clock and fake timers.
+
+const SINCE = "2026-12-04T09:00:00.000Z";
+const T = Date.parse(SINCE);
+const VT = "\u000b";
+const EMOJI = "\u{1F600}";
+const HAN = "中";
+const QUESTION = Object.freeze({ options: Object.freeze(["Да", "Нет"]) });
+
+test("IVW-1 waitingState counts the whole seconds from waiting_since with the clock it is given (0, 12, 119 not late; 120 and later late), independent of when the page was opened; a time it cannot read or a clock behind the start is 0", () => {
+  /** @type {Array<[number, number, boolean]>} the ms after the start, the seconds, late */
+  const table = [
+    [0, 0, false],
+    [999, 0, false],
+    [12000, 12, false],
+    [12999, 12, false],
+    [119000, 119, false],
+    [119999, 119, false],
+    [120000, 120, true],
+    [121000, 121, true],
+    [3600000, 3600, true],
+  ];
+  for (const [ms, seconds, late] of table)
+    assert.deepEqual(waitingState(SINCE, T + ms), { seconds, late }, `${ms}`);
+  assert.equal(LATE_AFTER_S, 120);
+  // A page opened later (a reload) reads the same count: only waiting_since and the clock decide.
+  const openedAt = [T, T + 2000, T + 50000];
+  for (const opened of openedAt) {
+    void opened;
+    assert.deepEqual(waitingState(SINCE, T + 3000), {
+      seconds: 3,
+      late: false,
+    });
+  }
+  // The same moment written in another time zone is the same wait.
+  assert.deepEqual(waitingState("2026-12-04T14:00:00+05:00", T + 12000), {
+    seconds: 12,
+    late: false,
+  });
+  assert.deepEqual(waitingState("not a time", T), { seconds: 0, late: false });
+  assert.deepEqual(waitingState(SINCE, T - 5000), { seconds: 0, late: false });
+  assert.deepEqual(waitingState(SINCE, Number.NaN), {
+    seconds: 0,
+    late: false,
+  });
+});
+
+test("IVW-2 answerFinding: each rule on literal answers in its order; the free text of 1 to 2 000 code points whose JSON text is at most 8 002 bytes (8 001 and 8 002 accepted; 8 003 and 8 007 refused by `bytes`, also where the UTF-8 bytes and the UTF-16 units differ: 8 012 bytes in 7 992 units refused); answerText and the fixed «Не знаю»", () => {
+  const bytes = (/** @type {string} */ s) =>
+    Buffer.byteLength(JSON.stringify(s), "utf8");
+  // The byte classes of C17, measured here (F33): VT takes six bytes in JSON, U+1F600 four.
+  const b8001 = `a${VT.repeat(1333)}`;
+  const b8002 = `aa${VT.repeat(1333)}`;
+  const b8003 = `aaa${VT.repeat(1333)}`;
+  const b8007 = `a${VT.repeat(1334)}`;
+  const e8002 = EMOJI.repeat(2000);
+  // Mixed classes where the UTF-8 bytes and the UTF-16 units of the JSON text part (step 06b, V07): VT is six bytes
+  // and six units in JSON, U+4E2D three bytes and one unit; 1 330 VT and 10 U+4E2D are 8 012 bytes but 7 992 units.
+  const m8002 = `a${VT.repeat(1328)}${HAN.repeat(10)}a`;
+  const m8003 = `aa${VT.repeat(1328)}${HAN.repeat(10)}a`;
+  const m8012 = `${VT.repeat(1330)}${HAN.repeat(10)}`;
+  assert.deepEqual(
+    [b8001, b8002, b8003, b8007, e8002, m8002, m8003, m8012].map(bytes),
+    [8001, 8002, 8003, 8007, 8002, 8002, 8003, 8012],
+  );
+  assert.deepEqual(
+    [m8002, m8003, m8012].map((s) => JSON.stringify(s).length),
+    [7982, 7983, 7992],
+  );
+  assert.equal(JSON_TEXT_BYTES, 8002);
+  const text = (/** @type {string} */ s) => ({ kind: "text", text: s });
+  /** @type {Array<[string, unknown, string | null]>} the label, the answer, the rule or null */
+  const table = [
+    ["an option of the question", { kind: "option", option: "Да" }, null],
+    ["the other option", { kind: "option", option: "Нет" }, null],
+    ["dont_know", { kind: "dont_know" }, null],
+    ["a text of one code point", text("a"), null],
+    ["2 000 code points", text("я".repeat(2000)), null],
+    [
+      "1 999 letters and one emoji (2 001 UTF-16 units)",
+      text(`${"a".repeat(1999)}${EMOJI}`),
+      null,
+    ],
+    ["2 000 emoji (8 002 bytes)", text(e8002), null],
+    ["a + 1 333 VT (8 001 bytes)", text(b8001), null],
+    ["aa + 1 333 VT (8 002 bytes)", text(b8002), null],
+    ["a + 1 328 VT + 10 U+4E2D + a (8 002 bytes)", text(m8002), null],
+    ["a line break and a tab", text("две\nстроки\tи всё"), null],
+    ["null", null, "type"],
+    ["a text, not an object", "Да", "type"],
+    ["an array", [{ kind: "dont_know" }], "type"],
+    ["no kind", {}, "kind"],
+    ["an unknown kind", { kind: "maybe" }, "kind"],
+    ["a kind that is no text", { kind: 1 }, "kind"],
+    ["a kind of the prototype", { kind: "toString" }, "kind"],
+    [
+      "an option with a second key",
+      { kind: "option", option: "Да", x: 1 },
+      "keys",
+    ],
+    ["dont_know with a text", { kind: "dont_know", text: "x" }, "keys"],
+    ["a text answer without its text", { kind: "text" }, "keys"],
+    ["an option without its option", { kind: "option" }, "keys"],
+    [
+      "an option not of the question",
+      { kind: "option", option: "Может быть" },
+      "option",
+    ],
+    ["an option in another case", { kind: "option", option: "да" }, "option"],
+    ["an option with a space", { kind: "option", option: "Да " }, "option"],
+    ["an option that is no text", { kind: "option", option: 1 }, "option"],
+    ["a text that is no string", { kind: "text", text: 5 }, "type"],
+    ["an empty text", text(""), "length"],
+    ["2 001 code points", text("я".repeat(2001)), "length"],
+    ["2 001 emoji", text(EMOJI.repeat(2001)), "length"],
+    ["spaces only", text("   "), "empty"],
+    ["line breaks only", text("\n\n"), "empty"],
+    ["U+0007", text("a\u0007b"), "sign"],
+    ["U+200B", text("a​b"), "sign"],
+    ["U+202E", text("a‮b"), "sign"],
+    ["aaa + 1 333 VT (8 003 bytes)", text(b8003), "bytes"],
+    ["a + 1 334 VT (8 007 bytes)", text(b8007), "bytes"],
+    ["aa + 1 328 VT + 10 U+4E2D + a (8 003 bytes)", text(m8003), "bytes"],
+    [
+      "1 330 VT + 10 U+4E2D (8 012 bytes, 7 992 UTF-16 units)",
+      text(m8012),
+      "bytes",
+    ],
+  ];
+  for (const [label, answer, rule] of table)
+    assert.deepEqual(
+      answerFinding(answer, QUESTION),
+      rule === null ? null : { rule },
+      label,
+    );
+  // The one byte rule of a free text (the answer and the reason of an edit).
+  assert.equal(jsonTextFits(b8002), true);
+  assert.equal(jsonTextFits(e8002), true);
+  assert.equal(jsonTextFits(b8003), false);
+  assert.equal(jsonTextFits(b8007), false);
+  assert.equal(jsonTextFits(m8002), true);
+  assert.equal(jsonTextFits(m8003), false);
+  assert.equal(jsonTextFits(m8012), false);
+  // The text of an answer in the transcript.
+  assert.deepEqual({ ...DONT_KNOW }, { ru: "Не знаю", en: "I don't know" });
+  assert.ok(Object.isFrozen(DONT_KNOW));
+  assert.equal(answerText({ kind: "option", option: "Нет" }, "ru"), "Нет");
+  assert.equal(answerText({ kind: "dont_know" }, "ru"), "Не знаю");
+  assert.equal(answerText({ kind: "dont_know" }, "en"), "I don't know");
+  assert.equal(answerText(text("свой ответ"), "en"), "свой ответ");
+});
+
+test("IVW-3 pollDelay: 2 s for the first 60 s of a wait (and with no start or one it cannot read), then 5 s", () => {
+  assert.deepEqual([POLL_MS, FAST_FOR_S, SLOW_POLL_MS], [2000, 60, 5000]);
+  /** @type {Array<[string | null, number, number]>} */
+  const table = [
+    [SINCE, T, 2000],
+    [SINCE, T + 1000, 2000],
+    [SINCE, T + 59999, 2000],
+    [SINCE, T + 60000, 5000],
+    [SINCE, T + 120000, 5000],
+    [SINCE, T + 600000, 5000],
+    [null, T + 600000, 2000],
+    ["not a time", T + 600000, 2000],
+  ];
+  for (const [since, now, ms] of table)
+    assert.equal(pollDelay(since, now), ms, `${since} ${now - T}`);
+});
+
+test("IVW-4 the interview page waits honestly: it reads every 2 s for the first 60 s of the wait and then every 5 s, plans no read while the tab is hidden (however long), reads once, immediately, when the tab is shown again, and counts the seconds from waiting_since with the late line from 120 s", async (t) => {
+  const PID = "11111111-2222-4333-8444-555555555555";
+  /** @type {number[]} the seconds of the wait at each read */
+  const reads = [];
+  let clock = T + 1000;
+  /** @type {Promise<void> | null} a read held open until the test lets it answer */
+  let hold = null;
+  const w = await pageWorld(t, "js/pages/interview.js", {
+    search: `?id=${PID}`,
+    clock,
+    api: async (method, p) => {
+      if (method === "GET" && p === `/api/projects/${PID}/interview`) {
+        reads.push(Math.round((clock - T) / 1000));
+        if (hold !== null) await hold;
+        return {
+          ok: true,
+          status: 200,
+          body: {
+            interview: {
+              id: "iv",
+              status: "active",
+              end_reason: null,
+              question_count: 0,
+              max_questions: 15,
+              questions: [],
+              open: null,
+              job: { state: "queued", waiting_since: SINCE },
+              draft: null,
+              spec_version: null,
+            },
+          },
+        };
+      }
+      return { ok: false, status: 404, code: "not_found" };
+    },
+  });
+  const at = async (/** @type {number} */ ms) => {
+    clock = T + ms;
+    w.setClock(clock);
+  };
+  /** The pauses of the planned reads (the 50 ms timer of the waiting line left out). */
+  const planned = () =>
+    [...w.timers.values()]
+      .filter((x) => x.kind === "timeout" && x.ms !== 50)
+      .map((x) => x.ms);
+  const fireRead = () => w.fire((x) => x.kind === "timeout" && x.ms !== 50);
+  await w.fire((x) => x.kind === "timeout" && x.ms === 50);
+  assert.deepEqual(reads, [1]);
+  assert.deepEqual(planned(), [2000]);
+  await at(30000);
+  assert.equal(await fireRead(), true);
+  assert.deepEqual(planned(), [2000]);
+  await at(61000);
+  assert.equal(await fireRead(), true);
+  assert.deepEqual(reads, [1, 30, 61]);
+  assert.deepEqual(planned(), [5000]);
+  // Hidden: the planned read is dropped and nothing is read while hidden.
+  w.doc.hidden = true;
+  await w.doc.fire("visibilitychange");
+  assert.deepEqual(planned(), []);
+  await at(300000);
+  assert.equal(await fireRead(), false);
+  assert.deepEqual(reads, [1, 30, 61]);
+  // Shown again: one read at once, then the slow pace.
+  await at(301000);
+  w.doc.hidden = false;
+  await w.doc.fire("visibilitychange");
+  assert.deepEqual(reads, [1, 30, 61, 301]);
+  assert.deepEqual(planned(), [5000]);
+  // A read that answers while the tab is hidden plans no next read either; showing the tab reads once at once.
+  /** @type {() => void} */
+  let release = () => {};
+  hold = new Promise((resolve) => {
+    release = () => resolve();
+  });
+  await at(306000);
+  const pending = fireRead();
+  w.doc.hidden = true;
+  await w.doc.fire("visibilitychange");
+  hold = null;
+  release();
+  assert.equal(await pending, true);
+  assert.deepEqual(reads, [1, 30, 61, 301, 306]);
+  assert.deepEqual(planned(), []);
+  await at(400000);
+  w.doc.hidden = false;
+  await w.doc.fire("visibilitychange");
+  assert.deepEqual(reads, [1, 30, 61, 301, 306, 400]);
+  assert.deepEqual(planned(), [5000]);
+  // The seconds of the line and the late line, by the page's one-second ticker.
+  await w.fire((x) => x.kind === "interval" && x.ms === 1000);
+  const wait = w.doc.getElementById("iv-wait");
+  assert.equal(wait.hidden, false);
+  assert.equal(wait.textContent, "Аналитик думает… 6 мин 40 с");
+  assert.equal(w.doc.getElementById("iv-late").hidden, false);
+});
+
+test("IVW-5 the page waits honestly for the ТЗ draft too (decisions/0146 Addition 5): after the end of the interview it reads every 2 s for the first 60 s of the draft's wait (from the draft's waiting_since) and then every 5 s, plans no read while the tab is hidden, reads once, immediately, when it is shown again, and the line «Аналитик пишет ТЗ… N с» counts from the draft's waiting_since", async (t) => {
+  const PID = "11111111-2222-4333-8444-555555555555";
+  /** @type {number[]} the seconds of the draft's wait at each read */
+  const reads = [];
+  let clock = T + 1000;
+  const w = await pageWorld(t, "js/pages/interview.js", {
+    search: `?id=${PID}`,
+    clock,
+    api: async (method, p) => {
+      if (method === "GET" && p === `/api/projects/${PID}/interview`) {
+        reads.push(Math.round((clock - T) / 1000));
+        return {
+          ok: true,
+          status: 200,
+          body: {
+            interview: {
+              id: "iv",
+              status: "done",
+              end_reason: "user",
+              question_count: 1,
+              max_questions: 15,
+              questions: [
+                {
+                  n: 1,
+                  text: "Вопрос 1?",
+                  options: ["Да", "Нет"],
+                  demo: false,
+                  answer: { kind: "dont_know" },
+                },
+              ],
+              open: null,
+              // The question job ended long ago; only the draft's own start may set the pace.
+              job: null,
+              draft: { state: "queued", waiting_since: SINCE },
+              spec_version: null,
+            },
+          },
+        };
+      }
+      return { ok: false, status: 404, code: "not_found" };
+    },
+  });
+  const at = async (/** @type {number} */ ms) => {
+    clock = T + ms;
+    w.setClock(clock);
+  };
+  /** The pauses of the planned reads (the 50 ms timer of the waiting line left out). */
+  const planned = () =>
+    [...w.timers.values()]
+      .filter((x) => x.kind === "timeout" && x.ms !== 50)
+      .map((x) => x.ms);
+  const fireRead = () => w.fire((x) => x.kind === "timeout" && x.ms !== 50);
+  await w.fire((x) => x.kind === "timeout" && x.ms === 50);
+  assert.deepEqual(reads, [1]);
+  assert.equal(w.doc.getElementById("iv-wait").hidden, true);
+  assert.equal(
+    w.doc.getElementById("iv-draft-wait").textContent,
+    "Аналитик пишет ТЗ… 1 с",
+  );
+  assert.deepEqual(planned(), [2000]);
+  await at(59000);
+  assert.equal(await fireRead(), true);
+  assert.deepEqual(planned(), [2000]);
+  await at(60000);
+  assert.equal(await fireRead(), true);
+  assert.deepEqual(reads, [1, 59, 60]);
+  assert.deepEqual(planned(), [5000]);
+  // Hidden: the planned read is dropped and nothing is read while hidden.
+  w.doc.hidden = true;
+  await w.doc.fire("visibilitychange");
+  assert.deepEqual(planned(), []);
+  await at(200000);
+  assert.equal(await fireRead(), false);
+  assert.deepEqual(reads, [1, 59, 60]);
+  // Shown again: one read at once, then the slow pace.
+  w.doc.hidden = false;
+  await w.doc.fire("visibilitychange");
+  assert.deepEqual(reads, [1, 59, 60, 200]);
+  assert.deepEqual(planned(), [5000]);
+  await w.fire((x) => x.kind === "interval" && x.ms === 1000);
+  assert.equal(
+    w.doc.getElementById("iv-draft-wait").textContent,
+    "Аналитик пишет ТЗ… 3 мин 20 с",
+  );
+  assert.equal(w.doc.getElementById("iv-late").hidden, false);
+});
+
+// ---- the words round of decisions/0146 Additions 10 and 11 (step 06i): IVW-6…IVW-9 run the real page scripts on the
+// DOM model with the frame saying the words of the texts module (pageWorld `lang`); every expected text is this
+// test's own literal, never read from the texts module.
+
+const PID = "11111111-2222-4333-8444-555555555555";
+
+/**
+ * An interview read of the API with the fields the page reads; `over` sets the case.
+ * @param {Record<string, unknown>} over
+ */
+const read = (over) => ({
+  id: "iv",
+  status: "active",
+  end_reason: null,
+  question_count: 0,
+  max_questions: 15,
+  questions: [],
+  open: null,
+  job: null,
+  draft: null,
+  spec_version: null,
+  ...over,
+});
+
+/** A question of the read. @param {number} n @param {unknown} answer */
+const asked = (n, answer) => ({
+  n,
+  text: `Вопрос ${n}?`,
+  options: ["Да", "Нет"],
+  demo: false,
+  answer,
+});
+
+const QUEUED = Object.freeze({ state: "queued", waiting_since: SINCE });
+const FAILED = Object.freeze({ state: "failed", waiting_since: SINCE });
+
+/**
+ * The real interview page with a fake clock: every GET answers `o.state()` (the test changes it between reads),
+ * a POST …/interview/<name> answers `o.posts[name]()` and is recorded in `sent`.
+ * @param {import("node:test").TestContext} t
+ * @param {{ clock: number, state: () => any, posts?: Record<string, () => any>, lang?: string, role?: string }} o
+ */
+async function interviewPage(t, o) {
+  /** @type {string[]} */
+  const sent = [];
+  const w = await pageWorld(t, "js/pages/interview.js", {
+    search: `?id=${PID}`,
+    clock: o.clock,
+    lang: o.lang,
+    role: o.role,
+    api: async (method, p) => {
+      if (method === "GET" && p === `/api/projects/${PID}/interview`)
+        return { ok: true, status: 200, body: { interview: o.state() } };
+      const prefix = `/api/projects/${PID}/interview/`;
+      if (method === "POST" && p.startsWith(prefix)) {
+        const name = p.slice(prefix.length);
+        sent.push(name);
+        const answer = o.posts?.[name];
+        if (answer !== undefined)
+          return { ok: true, status: 200, body: answer() };
+      }
+      return { ok: false, status: 404, code: "not_found" };
+    },
+  });
+  return {
+    ...w,
+    sent,
+    /** @param {string} id */
+    byId: (id) => w.doc.getElementById(id),
+    /** The 50 ms timer that fills a waiting line that has just appeared. */
+    fillLines: () => w.fire((x) => x.kind === "timeout" && x.ms === 50),
+    /** One tick of the seconds. */
+    tick: () => w.fire((x) => x.kind === "interval" && x.ms === 1000),
+    /** The planned next read. */
+    reread: () => w.fire((x) => x.kind === "timeout" && x.ms !== 50),
+  };
+}
+
+test("IVW-6 the waiting lines count in minutes and seconds over 60 s (decisions/0146 Additions 10 and 11): 0, 59 and 60 s in seconds, 61 s «1 мин 1 с», 120 s «2 мин», 126 s «2 мин 6 с», 3 601 s «60 мин 1 с», in ru, kk and en, on the question's line #iv-wait and the draft's line #iv-draft-wait, both when the line is filled and on every tick, the count in its own .num node", async (t) => {
+  /** @type {Array<[number, string, string, string]>} the seconds, then the count in ru, kk and en */
+  const COUNTS = [
+    [0, "0 с", "0 с", "0 s"],
+    [59, "59 с", "59 с", "59 s"],
+    [60, "60 с", "60 с", "60 s"],
+    [61, "1 мин 1 с", "1 мин 1 с", "1 min 1 s"],
+    [120, "2 мин", "2 мин", "2 min"],
+    [126, "2 мин 6 с", "2 мин 6 с", "2 min 6 s"],
+    [3601, "60 мин 1 с", "60 мин 1 с", "60 min 1 s"],
+  ];
+  const LANGS = /** @type {const} */ (["ru", "kk", "en"]);
+  /** The words before the count of each line, in ru, kk and en. */
+  const LINES = {
+    "iv-wait": [
+      "Аналитик думает… ",
+      "Талдаушы ойлануда… ",
+      "The analyst is thinking… ",
+    ],
+    "iv-draft-wait": [
+      "Аналитик пишет ТЗ… ",
+      "Талдаушы ТТ жазуда… ",
+      "The analyst is writing the specification… ",
+    ],
+  };
+  /**
+   * The reads in which each line appears: first one with no job queued yet (no line), then the wait, so the line
+   * appears as on the page, empty and filled 50 ms later.
+   */
+  const appearing = (/** @type {() => any} */ waiting) => {
+    let first = true;
+    return () => {
+      if (!first) return waiting();
+      first = false;
+      return read({});
+    };
+  };
+  /** The read in which each line shows. */
+  const STATES = {
+    "iv-wait": () => read({ job: QUEUED }),
+    "iv-draft-wait": () =>
+      read({
+        status: "done",
+        end_reason: "user",
+        question_count: 1,
+        questions: [asked(1, { kind: "dont_know" })],
+        draft: QUEUED,
+      }),
+  };
+  for (const [k, lang] of LANGS.entries())
+    for (const line of /** @type {const} */ (["iv-wait", "iv-draft-wait"])) {
+      const words = LINES[line][k];
+      const other = line === "iv-wait" ? "iv-draft-wait" : "iv-wait";
+      // Filled at 0 s, then every tick.
+      const w = await interviewPage(t, {
+        clock: T,
+        lang,
+        state: appearing(STATES[line]),
+      });
+      const node = w.byId(line);
+      assert.equal(node.hidden, true, `${lang} ${line} before`);
+      assert.equal(await w.reread(), true);
+      assert.equal(node.hidden, false, `${lang} ${line}`);
+      assert.equal(node.textContent, "", `${lang} ${line} empty first`);
+      assert.equal(await w.fillLines(), true, `${lang} ${line} filled`);
+      assert.equal(w.byId(other).hidden, true, `${lang} ${line}`);
+      assert.equal(node.textContent, `${words}${COUNTS[0][k + 1]}`);
+      for (const row of COUNTS.slice(1)) {
+        w.setClock(T + row[0] * 1000);
+        assert.equal(await w.tick(), true);
+        const shown = `${lang} ${line} ${row[0]} s`;
+        assert.equal(node.textContent, `${words}${row[k + 1]}`, shown);
+        assert.equal(node.querySelector(".num").textContent, row[k + 1], shown);
+      }
+      // Filled when the wait is already over a minute (a reload 2 min 6 s into the wait).
+      const late = await interviewPage(t, {
+        clock: T + 126000,
+        lang,
+        state: appearing(STATES[line]),
+      });
+      assert.equal(await late.reread(), true);
+      assert.equal(await late.fillLines(), true);
+      assert.equal(
+        late.byId(line).textContent,
+        `${words}${COUNTS[5][k + 1]}`,
+        `${lang} ${line} filled at 126 s`,
+      );
+    }
+});
+
+test("IVW-7 the late line says the answers are saved only once there is one, and the line under «Аналитик» says what he does now (decisions/0146 Addition 10): with no answer iv_late_first, an open question with no answer yet counts none, from the first answer on iv_late; «Задаёт вопросы…» while the interview runs and «Составляет техническое задание…» after «Хватит»; in ru, kk and en and after a language switch", async (t) => {
+  const LATE_FIRST = {
+    ru: "Ответ задерживается. Можно подождать или зайти позже — ничего не потеряется.",
+    kk: "Жауап кешігіп жатыр. Күтуге немесе кейінірек кіруге болады — ештеңе жоғалмайды.",
+    en: "The answer is late. You can wait or come back later — nothing will be lost.",
+  };
+  const LATE = {
+    ru: "Ответ задерживается. Ваши ответы сохранены — можно подождать или зайти позже.",
+    kk: "Жауап кешігіп жатыр. Жауаптарыңыз сақталды — күтуге немесе кейінірек кіруге болады.",
+    en: "The answer is late. Your answers are saved — you can wait or come back later.",
+  };
+  const ASKING = {
+    ru: "Задаёт вопросы, чтобы составить техническое задание (ТЗ)",
+    kk: "Техникалық тапсырма (ТТ) жасау үшін сұрақтар қояды",
+    en: "Asks questions to write the specification",
+  };
+  const WRITING = {
+    ru: "Составляет техническое задание (ТЗ) по вашим ответам",
+    kk: "Жауаптарыңыз бойынша техникалық тапсырма (ТТ) жасап жатыр",
+    en: "Writes the specification from your answers",
+  };
+  // Late (130 s) with no answer, in each language.
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"])) {
+    const w = await interviewPage(t, {
+      clock: T + 130000,
+      lang,
+      state: () => read({ job: QUEUED }),
+    });
+    assert.equal(w.byId("iv-late").hidden, false, lang);
+    assert.equal(w.byId("iv-late").textContent, LATE_FIRST[lang], lang);
+    assert.equal(w.byId("iv-now").textContent, ASKING[lang], lang);
+  }
+  // One interview in ru: waiting with no answer, the first question open, its answer, then «Хватит».
+  let state = read({ job: QUEUED });
+  const one = [asked(1, { kind: "dont_know" })];
+  const w = await interviewPage(t, {
+    clock: T + 130000,
+    lang: "ru",
+    state: () => state,
+    posts: {
+      answer: () => read({ question_count: 1, questions: one, job: QUEUED }),
+      finish: () =>
+        read({
+          status: "done",
+          end_reason: "user",
+          question_count: 1,
+          questions: one,
+          draft: QUEUED,
+        }),
+    },
+  });
+  const late = w.byId("iv-late");
+  const now = w.byId("iv-now");
+  assert.deepEqual(
+    [late.textContent, now.textContent],
+    [LATE_FIRST.ru, ASKING.ru],
+  );
+  state = read({ question_count: 1, questions: [asked(1, null)], open: 1 });
+  assert.equal(await w.reread(), true);
+  assert.equal(w.byId("iv-question").hidden, false);
+  assert.equal(late.hidden, true);
+  assert.deepEqual(
+    [late.textContent, now.textContent],
+    [LATE_FIRST.ru, ASKING.ru],
+  );
+  await w.byId("iv-dont-know").click();
+  await settle();
+  assert.deepEqual(w.sent, ["answer"]);
+  assert.equal(late.hidden, false);
+  assert.deepEqual([late.textContent, now.textContent], [LATE.ru, ASKING.ru]);
+  await w.byId("iv-finish").click();
+  await settle();
+  assert.deepEqual(w.sent, ["answer", "finish"]);
+  assert.equal(w.byId("iv-draft-wait").hidden, false);
+  assert.equal(late.hidden, false);
+  assert.deepEqual([late.textContent, now.textContent], [LATE.ru, WRITING.ru]);
+  // The language buttons: both lines follow.
+  for (const lang of /** @type {const} */ (["en", "kk", "ru"])) {
+    await w.switchLang(lang);
+    assert.deepEqual(
+      [late.textContent, now.textContent],
+      [LATE[lang], WRITING[lang]],
+      lang,
+    );
+  }
+});
+
+test("IVW-8 «Хватит — составьте ТЗ» stands in the bar at any time while the interview runs, before the first question too (REQ-122; decisions/0146 Addition 11), and is the quieter control (class quiet) only while the error of the AI shows: on the error with no question yet and after an answer, not before it, not once «Повторить» queued the job again and not beside a question; a viewer and a finished interview have no bar", async (t) => {
+  let state = read({ job: QUEUED });
+  const one = [asked(1, { kind: "dont_know" })];
+  const w = await interviewPage(t, {
+    clock: T + 5000,
+    lang: "ru",
+    state: () => state,
+    posts: {
+      retry: () => read({ job: QUEUED }),
+      answer: () => read({ question_count: 1, questions: one, job: FAILED }),
+      finish: () =>
+        read({
+          status: "done",
+          end_reason: "user",
+          question_count: 2,
+          questions: [...one, asked(2, null)],
+          draft: QUEUED,
+        }),
+    },
+  });
+  const bar = w.byId("ticket");
+  const finish = w.byId("iv-finish");
+  const error = w.byId("iv-error");
+  /** What the bar shows now: [bar shown, «Хватит» quiet, error shown]. */
+  const seen = () => [
+    !bar.hidden,
+    finish.classList.contains("quiet"),
+    !error.hidden,
+  ];
+  // Before the first question: the bar and «Хватит» in its full weight.
+  assert.deepEqual(seen(), [true, false, false], "before the first question");
+  assert.equal(finish.hidden, false);
+  // The AI failed before any question: the error, «Повторить», and «Хватит» quiet.
+  state = read({ job: FAILED });
+  assert.equal(await w.reread(), true);
+  assert.deepEqual(seen(), [true, true, true], "error, no question yet");
+  assert.equal(w.byId("iv-retry").hidden, false);
+  // «Повторить» queues the job again: «Хватит» in its full weight again.
+  await w.byId("iv-retry").click();
+  await settle();
+  assert.deepEqual(w.sent, ["retry"]);
+  assert.deepEqual(seen(), [true, false, false], "after «Повторить»");
+  // The first question comes: no quiet beside a question.
+  state = read({ question_count: 1, questions: [asked(1, null)], open: 1 });
+  assert.equal(await w.reread(), true);
+  assert.deepEqual(seen(), [true, false, false], "a question");
+  // Its answer, then the AI fails: quiet again beside the error.
+  await w.byId("iv-dont-know").click();
+  await settle();
+  assert.deepEqual(seen(), [true, true, true], "error after an answer");
+  // «Хватит» ends the interview: no bar.
+  await finish.click();
+  await settle();
+  assert.deepEqual(w.sent, ["retry", "answer", "finish"]);
+  assert.deepEqual(seen(), [false, false, false], "done");
+  // A viewer has no bar, neither waiting nor on the error.
+  for (const job of [QUEUED, FAILED]) {
+    const v = await interviewPage(t, {
+      clock: T + 5000,
+      lang: "ru",
+      role: "viewer",
+      state: () => read({ job }),
+    });
+    assert.equal(v.byId("ticket").hidden, true, job.state);
+    assert.equal(v.byId("iv-retry").hidden, true, job.state);
+  }
+});
+
+test("IVW-9 the project page before the interview (decisions/0146 Addition 10): at stage draft the status line tells a person who may write (org_owner, org_admin, member) to start the interview, beside «Начать опрос», and keeps the line of the Sai team for a viewer, who has no «Начать опрос»; in ru, kk and en; at stage interview the line is gone and «Продолжить опрос» shows", async (t) => {
+  const START = {
+    ru: "Начните опрос: ИИ-аналитик задаст несколько вопросов по вашей идее и составит техническое задание (ТЗ).",
+    kk: "Сауалнаманы бастаңыз: ЖИ-талдаушы идеяңыз бойынша бірнеше сұрақ қойып, техникалық тапсырма (ТТ) жасайды.",
+    en: "Start the interview: the AI analyst will ask a few questions about your idea and write the specification.",
+  };
+  const TEAM = {
+    ru: "Сейчас заявка у команды Sai: она изучит идею и свяжется с вами.",
+    kk: "Қазір өтінім Sai командасында: ол идеяны зерттеп, сізбен хабарласады.",
+    en: "Your request is with the Sai team now: they will study the idea and get back to you.",
+  };
+  /** @param {string} role @param {string} lang @param {string} stage */
+  const open = (role, lang, stage) =>
+    pageWorld(t, "js/pages/project.js", {
+      search: `?id=${PID}`,
+      role,
+      lang,
+      api: async (method, p) =>
+        method === "GET" && p === `/api/projects/${PID}`
+          ? {
+              ok: true,
+              status: 200,
+              body: {
+                id: PID,
+                title: "Кофейня",
+                stage,
+                quick_facts: { what: "site", whom: "customers", lang: "ru" },
+                versions: [
+                  {
+                    version: 1,
+                    text: "Сайт кофейни",
+                    reason: null,
+                    author: { name: "U" },
+                    created_at: SINCE,
+                  },
+                ],
+              },
+            }
+          : { ok: false, status: 404, code: "not_found" },
+    });
+  /** @type {Array<[string, string, boolean]>} the role, the language, whether it may start */
+  const table = [
+    ["org_owner", "ru", true],
+    ["org_owner", "kk", true],
+    ["org_owner", "en", true],
+    ["org_admin", "ru", true],
+    ["member", "en", true],
+    ["viewer", "ru", false],
+    ["viewer", "kk", false],
+    ["viewer", "en", false],
+  ];
+  for (const [role, lang, starts] of table) {
+    const w = await open(role, lang, "draft");
+    const next = w.doc.getElementById("next");
+    assert.equal(w.doc.getElementById("app").hidden, false);
+    assert.equal(next.hidden, false, `${role} ${lang}`);
+    assert.equal(
+      next.textContent,
+      starts ? START[lang] : TEAM[lang],
+      `${role} ${lang}`,
+    );
+    assert.equal(
+      w.doc.getElementById("start-interview").hidden,
+      !starts,
+      `${role} ${lang}`,
+    );
+  }
+  for (const role of ["org_owner", "viewer"]) {
+    const w = await open(role, "ru", "interview");
+    assert.equal(w.doc.getElementById("next").hidden, true, role);
+    assert.equal(w.doc.getElementById("start-interview").hidden, true, role);
+    assert.equal(w.doc.getElementById("open-interview").hidden, false, role);
+  }
+});
