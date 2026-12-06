@@ -209,6 +209,15 @@ that names `DATABASE_URL`).
 `password = encodeURIComponent(password)`; host, port, path and the whole query stay (F10: the setter alone breaks a
 password with `%`). `LOGIN_ROLE = "sai_app_login"`.
 
+`configWarnings(env) → Array<{ variable, line }>` (AUD-002 SEC-APP-03, ISS-0135; tests DBC-6, NM-7, AE-6): with
+`NODE_ENV=production`, each of `DATABASE_URL` and `DATABASE_URL_UNPOOLED` whose host is not this machine (`localhost`,
+`127.x.x.x`, `[::1]`) and whose query has no `sslmode` of `require`, `verify-ca` or `verify-full` gives one entry; its
+line is `<variable> does not require TLS (sslmode=require); the database password and every statement may cross the
+network in clear text` (the variable, never its value). A warning, not a refusal: the local Docker set talks to its
+compose service `db` without TLS. node-main writes `sai: warning: <line>` to stderr after `readConfig`, the migration
+CLI `migrate: warning: <line>`, and the function entry one JSON line `{ts, level: "warn", route: "entry", code:
+"config_tls", variable}` when it builds its app (once per instance).
+
 `nodeFloorRefusal(version) → string | null`: `null` for `v22.23.4` and every `v22.x.y` above it; otherwise the one line
 `sai: refused: Node <version> is below the floor 22.23.4 (Node 22.x, at least 22.23.4)` (also for `v23.…`, a text that is
 not `vX.Y.Z`, and every `v21.…`). `NODE_FLOOR = "22.23.4"`. Called only by `server/node-main.js` with `NODE_ENV=production`
@@ -237,6 +246,8 @@ The plain lines of the entries (stderr, one line, no stack, no address, no user 
 | node-main | the floor line of 4.1 | 1 |
 | node-main | `sai: refused: the database role of the app is a superuser or bypasses row security` | 1 |
 | node-main | `sai: the database does not answer; the pages are served and /api/health answers 503` (a warning; it keeps running) | — |
+| node-main | `sai: warning: <line of configWarnings>` (4.1; a warning; it keeps running) | — |
+| migrate | `migrate: warning: <line of configWarnings>` (4.1; a warning; it goes on) | — |
 | migrate | `migrate: <ConfigError message>` | 2 |
 | migrate | `migrate: refused: set DATABASE_URL (or PGLITE_DIR outside production)` | 2 |
 | migrate | `migrate: refused: <name> is not a migration file name` | 1 |
@@ -301,7 +312,8 @@ dynamic imports of `./db/index.js`, `./db/migrate.js`, `./db/pg.js`, `./http/ori
 from `@hono/node-server`. Start order:
 
 1. `NODE_ENV=production` → `nodeFloorRefusal(process.version)`; a line → stderr, exit 1.
-2. `readConfig(process.env)`; `ConfigError` → `sai: refused: <message>`, exit 1.
+2. `readConfig(process.env)`; `ConfigError` → `sai: refused: <message>`, exit 1; then each line of
+   `configWarnings(process.env)` (4.1) → `sai: warning: <line>`, and the start goes on.
 3. `loadStaticSite()` (4.5) and `readMigrations(config.migrationsDir ?? defaultMigrationsDir())` (4.9).
 4. `SITE_GATE` set → no database at all (no adapter, no PGlite, no statement). Else `openRuntimeDb(config, {
    connectTimeoutMs: 4000 })` (4.8): no statement on Postgres; on PGlite the migrations and the switch.

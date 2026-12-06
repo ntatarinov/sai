@@ -162,6 +162,43 @@ export function readConfig(env) {
   };
 }
 
+// The sslmode values with which the database client always speaks TLS.
+const TLS_MODES = Object.freeze(["require", "verify-ca", "verify-full"]);
+// A host of this machine: its traffic never crosses a network.
+const LOOPBACK = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/;
+
+/**
+ * The configuration warnings of the start (ISS-0135, SEC-APP-03 of AUD-002): with NODE_ENV=production, each of
+ * DATABASE_URL and DATABASE_URL_UNPOOLED whose host is not this machine and whose query does not require TLS
+ * (sslmode require, verify-ca or verify-full) gives one line that names the variable, never its value. A warning,
+ * not a refusal: the database of the local Docker set (compose service db) has no TLS. A URL that is not one is
+ * left to readConfig, which refuses it.
+ * @param {Record<string, string | undefined>} env
+ * @returns {Array<{ variable: string, line: string }>}
+ */
+export function configWarnings(env) {
+  if (env.NODE_ENV !== "production") return [];
+  /** @type {Array<{ variable: string, line: string }>} */
+  const out = [];
+  for (const variable of ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]) {
+    const text = env[variable];
+    if (typeof text !== "string" || text === "") continue;
+    let url;
+    try {
+      url = new URL(text);
+    } catch {
+      continue;
+    }
+    if (LOOPBACK.test(url.hostname)) continue;
+    if (!TLS_MODES.includes(url.searchParams.get("sslmode") ?? ""))
+      out.push({
+        variable,
+        line: `${variable} does not require TLS (sslmode=require); the database password and every statement may cross the network in clear text`,
+      });
+  }
+  return out;
+}
+
 export const NODE_FLOOR = "22.23.4";
 
 /**

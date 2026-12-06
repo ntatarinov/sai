@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { createEntry } from "../../api/index.js";
+import { createEntry, functionApp } from "../../api/index.js";
 import { createFunctionApp } from "../../server/app.js";
 import { readConfig } from "../../server/config.js";
 import { SELFCHECK_SQL } from "../../server/db/selfcheck.js";
@@ -208,4 +208,37 @@ test("AE-5 the default export restores the rewritten path: __p=health answers as
     body: '{"error":"not_found"}',
   });
   assert.deepEqual(answers["/api/index?__p=x/y"], answers["/api/x/y"]);
+});
+
+test("AE-6 the function logs one warning line per production database URL that does not require TLS, naming the variable and no value, and none when the URL requires it (ISS-0135, SEC-APP-03)", async () => {
+  const mark = ["pw", "MARK", "ae"].join("-");
+  const env = (/** @type {string} */ query) => ({
+    NODE_ENV: "production",
+    SITE_GATE: "closed",
+    SECRET_PEPPER: Buffer.alloc(32, 7).toString("base64url"),
+    DATABASE_URL: `postgres://owner_x:${mark}@db.example.test:5432/sai${query}`,
+  });
+  /** @type {string[]} */
+  const lines = [];
+  await functionApp(env(""), (l) => lines.push(l));
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0].endsWith("\n"));
+  const entry = JSON.parse(lines[0]);
+  assert.deepEqual(Object.keys(entry), [
+    "ts",
+    "level",
+    "route",
+    "code",
+    "variable",
+  ]);
+  assert.equal(entry.level, "warn");
+  assert.equal(entry.route, "entry");
+  assert.equal(entry.code, "config_tls");
+  assert.equal(entry.variable, "DATABASE_URL");
+  for (const bad of [mark, "owner_x", "db.example.test", "postgres://"])
+    assert.ok(!lines[0].includes(bad), bad);
+  /** @type {string[]} */
+  const none = [];
+  await functionApp(env("?sslmode=require"), (l) => none.push(l));
+  assert.deepEqual(none, []);
 });

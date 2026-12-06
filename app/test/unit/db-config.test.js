@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ConfigError, readConfig } from "../../server/config.js";
+import {
+  ConfigError,
+  configWarnings,
+  readConfig,
+} from "../../server/config.js";
 
 // REQ-108 criterion 8 (decisions/0116 О17, О23). Values are built from parts at run time.
 
@@ -101,4 +105,109 @@ test("DBC-5 the defaults; PGLITE_DIR or MIGRATIONS_DIR with NODE_ENV=production 
     readConfig({ PGLITE_DIR: "a-test-folder", MIGRATIONS_DIR: "m" }).pgliteDir,
     "a-test-folder",
   );
+});
+
+test("DBC-6 a production database URL that does not require TLS is a start warning naming the variable, never a refusal (ISS-0135, SEC-APP-03); a host of this machine and outside production give none", () => {
+  const pepper = Buffer.alloc(32, 7).toString("base64url");
+  const remote = part(
+    "postgres://",
+    "owner_x",
+    ":",
+    OWNER_PW,
+    "@",
+    "db.example.test",
+    ":5432/sai_db",
+  );
+  const prod = (/** @type {Record<string, string>} */ env) => ({
+    NODE_ENV: "production",
+    SECRET_PEPPER: pepper,
+    ...env,
+  });
+  const LINE =
+    "DATABASE_URL does not require TLS (sslmode=require); the database password and every statement may cross the network in clear text";
+  for (const query of [
+    "",
+    "?sslmode=disable",
+    "?sslmode=prefer",
+    "?sslmode=allow",
+    "?application_name=sai",
+  ]) {
+    const env = prod({
+      DATABASE_URL: `${remote}${query}`,
+      APP_DB_PASSWORD: APP_PW,
+    });
+    assert.deepEqual(
+      configWarnings(env),
+      [{ variable: "DATABASE_URL", line: LINE }],
+      query,
+    );
+    // A warning, not a refusal: the configuration is read as before.
+    assert.equal(readConfig(env).migrationUrl, `${remote}${query}`, query);
+  }
+  // The compose service of the local Docker set has no TLS: warned, not refused.
+  assert.equal(
+    configWarnings(prod({ DATABASE_URL: "postgres://postgres:x@db:5432/sai" }))
+      .length,
+    1,
+  );
+  for (const query of [
+    "?sslmode=require",
+    "?sslmode=verify-ca",
+    "?sslmode=verify-full",
+    "?application_name=sai&sslmode=require",
+  ])
+    assert.deepEqual(
+      configWarnings(prod({ DATABASE_URL: `${remote}${query}` })),
+      [],
+      query,
+    );
+  for (const host of ["127.0.0.1", "127.0.0.2", "localhost", "[::1]"])
+    assert.deepEqual(
+      configWarnings(
+        prod({ DATABASE_URL: `postgres://postgres:x@${host}:5432/sai` }),
+      ),
+      [],
+      host,
+    );
+  // Outside production nothing is warned; a URL that is not one is left to readConfig.
+  for (const nodeEnv of [undefined, "test", "development"])
+    assert.deepEqual(
+      configWarnings({ NODE_ENV: nodeEnv, DATABASE_URL: remote }),
+      [],
+      String(nodeEnv),
+    );
+  assert.deepEqual(configWarnings(prod({ DATABASE_URL: "not a url" })), []);
+  // The unpooled URL is checked by its own name.
+  const both = configWarnings(
+    prod({
+      DATABASE_URL: `${remote}?sslmode=require`,
+      DATABASE_URL_UNPOOLED: remote.replace("5432", "6543"),
+    }),
+  );
+  assert.deepEqual(
+    both.map((w) => w.variable),
+    ["DATABASE_URL_UNPOOLED"],
+  );
+  assert.ok(
+    both[0].line.startsWith("DATABASE_URL_UNPOOLED does not require TLS"),
+  );
+  // No line holds a part of a value.
+  const all = configWarnings(
+    prod({
+      DATABASE_URL: remote,
+      DATABASE_URL_UNPOOLED: remote,
+      APP_DB_PASSWORD: APP_PW,
+    }),
+  );
+  assert.equal(all.length, 2);
+  for (const w of all)
+    for (const bad of [
+      OWNER_PW,
+      APP_PW,
+      "owner_x",
+      "db.example.test",
+      "5432",
+      "sai_db",
+    ])
+      assert.ok(!w.line.includes(bad), bad);
 });

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ConfigError, readConfig } from "../config.js";
+import { ConfigError, configWarnings, readConfig } from "../config.js";
 import { DbError } from "./index.js";
 
 // The migration runner (ARCH §4 «Migrations»): plain SQL in name order, one transaction each, under a
@@ -222,6 +222,7 @@ export async function runCli({
     }
     throw e;
   }
+  for (const w of configWarnings(env)) err(`migrate: warning: ${w.line}`);
   const dir = config.migrationsDir ?? defaultMigrationsDir();
   /** @type {any} */
   let timer;

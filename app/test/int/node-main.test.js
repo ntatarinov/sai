@@ -218,3 +218,37 @@ test("NM-6 the local server serves the whole source: examples.html and the texts
     assert.ok(r.body.equals(readApp(`public${p}`)), p);
   }
 });
+
+test("NM-7 production with a DATABASE_URL that does not require TLS starts with one warning line naming the variable and no value; with sslmode=require there is none (ISS-0135, SEC-APP-03)", async (t) => {
+  const mark = ["pw", "MARK", "nm"].join("-");
+  /** @param {string} query */
+  const start = (query) =>
+    startNode(t, {
+      PORT: "0",
+      NODE_ENV: "production",
+      SITE_GATE: "closed",
+      SECRET_PEPPER: Buffer.alloc(32, 7).toString("base64url"),
+      DATABASE_URL: `postgres://owner_x:${mark}@db.example.test:5432/sai${query}`,
+    });
+  for (const [query, want] of /** @type {const} */ ([
+    ["", 1],
+    ["?sslmode=require", 0],
+  ])) {
+    const s = start(query);
+    await s.ready;
+    const warnings = s
+      .err()
+      .split("\n")
+      .filter((l) => l.startsWith("sai: warning:"));
+    assert.equal(warnings.length, want, s.err());
+    if (want === 1)
+      assert.equal(
+        warnings[0],
+        "sai: warning: DATABASE_URL does not require TLS (sslmode=require); the database password and every statement may cross the network in clear text",
+      );
+    for (const bad of [mark, "owner_x", "db.example.test"])
+      assert.ok(!s.err().includes(bad), bad);
+    s.child.kill("SIGTERM");
+    await s.exited;
+  }
+});
