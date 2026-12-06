@@ -6,7 +6,7 @@ The WF-06 ("idea selection") commands: `npm run prepare-run`, `npm run validate`
 
 ## Check
 
-The one check command (quality-bar Q4) runs from the folder `tools/`; it needs a Node 22 at or above 22.23.4 (`engines` in `package.json`: `>=22.23.4 <23`); on another Node a `node <file>` script of `package.json` that is started to do its work stops at once, before it writes anything, with one line in Russian that names both versions and code 2 (`pixel-office` with code 1), while `--help` and a wrong call are answered as on any Node:
+The one check command (quality-bar Q4) runs from the folder `tools/`; it needs a Node 22 at or above 22.23.4 (`engines` in `package.json`: `>=22.23.4 <23`); on another Node a `node <file>` script of `package.json` that is started to do its work stops at once, before it writes anything, with one line in Russian that names both versions and code 2 (`pixel-office` with code 1); `--help` is answered as on any Node by every program that has a help, and a wrong call by the five programs that read their arguments before the check of the Node (`pixel-office`, `pixel-office-note`, `traces`, `handoffs-check`, `handoff`), while the other programs (the five WF-06 commands, `team`, `team-web`, `picker`, `e2e` and the office report script) check the Node first and answer a wrong call with the refusal line (decisions/0120, О5):
 
     cd tools
     npm ci
@@ -524,7 +524,7 @@ The exit codes are the same: 0 — success; 1 — a refusal (for example, `E_NOT
 
 ### A host process
 
-The one-shot structured call `runStructured` of the plan is not in V1: the barrel does not export it, and the interview and ТЗ jobs go through the worker provider instead (decisions/0136 О2).
+The one-shot structured call `runStructured` of the plan is not in V1: the barrel does not export it, and the interview and ТЗ jobs go through the worker provider instead (CORE-9 of REQ-125: decisions/0136 О2 and the «Plan amendments» row of 2026-11-23T17:13:39Z in `docs/program/public-v1/PROGRESS.md`).
 
 A program that runs the engine in its own process (the build worker of REQ-124) imports the core through one file, `tools/src/team/index.js`: `createProject`, `createEngine`, `readEvents`, `readProject`, `ROLES`, `publicRole`, `PHRASES`, `FAIL_DETAIL`, `maskSecrets` and `findSecrets`, nothing else; the import creates nothing and starts nothing. `createEngine(id, { env, mode, …, isAuthorized, onEvent })` takes two optional functions (REQ-125); without them the engine works exactly as above, and anything other than a function is an internal error. Both functions must be synchronous: the engine calls them inside its own writes and decides at once, so the promises below hold only for what a function does before it returns.
 
@@ -618,6 +618,8 @@ The output is one line per violation: `<path>:<line> — <rule code>: <field pat
 The exceptions base `tools/handoffs/exceptions.tsv` holds old violations lifted once at the commit of the base. One record is one violation: the file path, the rule code (H1–H9 or H11), the field path, the sha256 of the value, the reason (separated by a tab). A record lifts only its own violation and only while the value of the field matches the hash. Every record is compared at every run with the file in the commit of the base: a record for a new handoff or a new value is impossible. The commit of the base is given in the header `# база: <40 hex>` and is fixed by the line «База handoffs-check: <40 hex>» in the record of `decisions/` with the largest number where it is present; the base can be moved only by a new record. A record that lifted nothing is printed as the line «исключение не использовано» (the exception was not used) and does not change the exit code.
 
 Keys: `--root <folder>` (any folder inside the repository), `--emit-exceptions` (instead of the report prints the records of the base for the violations not lifted by the base; writes nothing; this is how the base was lifted in the run REQ-038), `--help`.
+
+The tests of `tools/test/handoffs-real.test.js` read the real repository and need the full git history: in a shallow clone they stop at once with the message «these tests need the full git history» (fix: `git fetch --unshallow`); the check on GitHub fetches the whole history (`fetch-depth: 0`).
 
 ## The handoff command
 

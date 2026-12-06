@@ -39,6 +39,10 @@ For each point the design names a default and its measurement on a sketch with s
 
 - **О17 (N1-N4, Low; the design is not reworked again, the points go to the next steps).** N1: TEST-DESIGNER at step 6 makes the second rows of `team` and `traces` in NF-05 commands that would write — `team new` with no arguments and `traces add` in a folder that is not a git tree (both measured by the gate to write nothing on the tag) — in place of, or beside, the read-only rows. N2: TEST-DESIGNER at step 6 adds a damaged copy with a line end inside a script to the sign ban's rows of 7.1 (npm runs the second line). N3: TEST-DESIGNER at step 6 makes the time limit of SV-39 end the test file, not only name the failure (for example, the in-process rows in a child process that is ended at the limit), or names it a limit with the reason. N4: the counts older than the text (F2 «12 rows», F4 and F7 «39 rows», «73/73» of the server file) go to the design's «As built» at step 10.
 
+## Addendum 2026-12-06 (CODE-FIXER, ISS-0140: what О5 means for a wrong call)
+
+- **О5a.** О5 holds as written for the programs that read their arguments before the help branch: `pixel-office`, `pixel-office-note`, `traces`, `handoffs-check` and `handoff` answer `--help` and a wrong call below the floor as on any Node. The programs where the guard stands before the reading of the arguments (design section 3: the five WF-06 commands of `tools/src/cli.js`, `team`, `team-web`, `e2e` and the office report script `office-report.js`, which have no help, and `picker`, whose guard stands right after its `--help` line) answer a wrong call below the floor with the refusal line and code 2. This records the behaviour of design section 3 as built; nothing is changed in the code. `tools/README.md` line 9 says the same, and NF-05 has three twin rows with a wrong call for `team`, `team-web` and the office report script that expect the refusal line.
+
 ## Why
 
 Each answer is the designer's measured default; the one change of the requirement (О2) adds measured writing options, so the criterion catches more.

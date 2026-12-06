@@ -1187,35 +1187,49 @@ test("REQ-030 AC4 PH-8: the address of the remote, the second argument, is never
 
 // ---- criterion 4 (README part) and criterion 5: the README section (RD-1 ... RD-4) ---
 
+// The protection of `main` is named as decisions/0048 records it (ISS-0057): the
+// decision, the required check, no force-push and no deletion, a direct push of the
+// administrator.
 const README_WORDS = [
   ".github/workflows/check.yml",
   "npm run check",
   "Node 22",
   "gh run list --workflow check.yml",
-  "there is no branch protection",
-  "decisions/0023",
-  "D1",
+  "`main` is protected",
+  "decisions/0048",
+  "the check `check` must pass",
+  "force-push and deletion of the branch are refused",
+  "the administrator may push directly",
   "the merge is confirmed by the owner",
   ".githooks/pre-push",
-  "about 2 minutes",
+  "about 10 minutes on GitHub",
   "git config core.hooksPath .githooks",
   "bypass",
   "working folder",
 ];
 const README_COMMAND = "git config core.hooksPath .githooks";
+// Words that contradict the protection (ISS-0057), and words about the visibility of
+// the repository, which the tests do not pin.
 const README_BANNED = [
-  "ветка защищена",
-  "защита включена",
-  "обязательная проверка",
+  "no branch protection",
+  "not protected",
+  "unprotected",
+  "no protection",
+  "защиты ветки нет",
+  "защиты нет",
   "приватн",
   "публичн",
-  "branch is protected",
-  "protection is turned on",
-  "required check",
   "private",
   "public",
   "403",
 ];
+// The paragraph of the README before ISS-0057, word for word.
+const README_OLD_PROTECTION = [
+  "On GitHub there is no branch protection: the requirement does not turn it",
+  "on, and turning it on is a separate decision on the owner's word. Why there is no protection is",
+  "written in `decisions/0023` (D1); the owner reviews this decision if the visibility of the",
+  "repository or the plan changes.",
+].join("\n");
 const HOME_IN_TEXT = new RegExp(
   String.raw`(?:^|[^A-Za-z0-9._-])/(?:${"Us"}ers|${"ho"}me)/[A-Za-z0-9._-]`,
   "u",
@@ -1282,8 +1296,8 @@ test('REQ-030 AC5 RD-1: README.md has one section after "How to open on another 
   assert.deepEqual(readmeOwn("RD-1"), []);
 });
 
-test('REQ-030 AC4 AC5 RD-2: the section has the thirteen exact words, including "there is no branch protection" in lower case', () => {
-  assert.equal(README_WORDS.length, 13);
+test("REQ-030 AC4 AC5 RD-2: the section has the fifteen exact words, including the protection of main as decisions/0048 records it (ISS-0057)", () => {
+  assert.equal(README_WORDS.length, 15);
   assert.deepEqual(readmeOwn("RD-2"), []);
 });
 
@@ -1291,8 +1305,14 @@ test("REQ-030 AC4 AC5 RD-3: git config core.hooksPath .githooks stands on a line
   assert.deepEqual(readmeOwn("RD-3"), []);
 });
 
-test("REQ-030 AC5 RD-4: the section claims no protection and says nothing about the visibility of the repository", () => {
+test("REQ-030 AC5 RD-4: the section does not say that main is unprotected and says nothing about the visibility of the repository (ISS-0057)", () => {
   assert.deepEqual(readmeOwn("RD-4"), []);
+});
+
+test("REQ-030 AC4 ISS-0101: the hook gives the time of the check as the README does, about 10 minutes on GitHub, not «около 2 минут»", () => {
+  const hook = read(HOOK_REL);
+  assert.ok(hook.includes("на GitHub — около 10 минут"), "no time on GitHub");
+  assert.ok(!hook.includes("около 2 минут"), "the old time of 2 minutes");
 });
 
 test("REQ-030 AC5 RD-1..RD-4: the rules are not blind: every damaged copy of the README has the expected violation", () => {
@@ -1336,15 +1356,25 @@ test("REQ-030 AC5 RD-1..RD-4: the rules are not blind: every damaged copy of the
       () => sectionText((s) => s.split(word).join("ZZ")),
     ]),
     [
-      '"there is no branch protection" in capitals',
+      '"`main` is protected" in capitals',
       "RD-2",
       () =>
         sectionText((s) =>
-          s
-            .split("there is no branch protection")
-            .join("There is no branch protection"),
+          s.split("`main` is protected").join("`main` Is Protected"),
         ),
     ],
+    // The paragraph of the README before ISS-0057 in the place of the new one: both
+    // the words of the protection are missing and the old words contradict it.
+    ...["RD-2", "RD-4"].map((id) => [
+      `the old paragraph "there is no branch protection" (${id})`,
+      id,
+      () =>
+        change(
+          original,
+          /On GitHub `main` is protected[\s\S]*?\n\n/u,
+          `${README_OLD_PROTECTION} A green check is provided by the process: red is not merged,\nand the merge is confirmed by the owner.\n\n`,
+        ),
+    ]),
     [
       "the command only in a paragraph",
       "RD-3",

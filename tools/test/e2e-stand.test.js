@@ -621,6 +621,11 @@ test(
       ],
       ["an env that is a list", { env: [] }, /env must be an object/u],
       [
+        "an env that is a Map",
+        { env: new Map([["SAI_FAKE_GIVEN", given]]) },
+        /^startStand: env must be an object$/u,
+      ],
+      [
         "an env name that is not a variable name",
         { env: { "1BAD": "x" } },
         /env name "1BAD" is not a variable name/u,
@@ -652,6 +657,8 @@ test(
         ["a string", "x"],
         ["null", null],
         ["a number", 5],
+        // a Map is not taken as an empty object (ISS-0111)
+        ["a Map", new Map([["SAI_FAKE_X", given]])],
       ].map(([what, stateEnv]) => [
         `a stateEnv that is ${what}`,
         { stateEnv },

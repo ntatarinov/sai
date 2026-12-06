@@ -11,6 +11,7 @@ import {
   bookedSpend,
   claimOne,
   failOverCap,
+  failQueuedAtCap,
   finishDone,
   finishFail,
   insertJob,
@@ -528,6 +529,9 @@ export async function fail(
  * not expired) they are booked and the job ends failed with category budget in the same transaction (S12), the
  * answer saying `budget: true`; any other such post (after done or failed, after a requeue, an expired lease) is
  * refused whole with 422 invalid_spend and nothing is booked, so the last epoch cannot book past the cap after done.
+ * A post that is booked and leaves a queued job (a lease the sweep requeued) at or over its cap ends that job
+ * failed with category budget in the same transaction (S13), since no claim would take it again (ISS-0154); the
+ * answer keeps its form.
  * @param {Q} q
  * @param {LiveWorker} worker
  * @param {string} jobId
@@ -544,8 +548,12 @@ export async function bookSpend(q, worker, jobId, { epoch, spend }, { now }) {
   });
   if (job === null) throw new HttpError("lease_lost");
   const cap = await spendAgainstCap(q, worker, job, jobId, spend);
-  if (!cap.over)
-    return { booked: await book(q, job, jobId, epoch, spend, now) };
+  if (!cap.over) {
+    const booked = await book(q, job, jobId, epoch, spend, now);
+    if (job.status === "queued" && cap.reached)
+      await failQueuedAtCap(q, { id: jobId, now });
+    return { booked };
+  }
   const expires = msOf(job.lease_expires_at);
   if (job.status !== "leased" || expires === null || expires <= now)
     throw new HttpError("invalid_spend");

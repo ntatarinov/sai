@@ -20,14 +20,16 @@
 //   "record_env": [name, ...]  the "start" and "version" entries get env_sha256:
 //                              { name: sha256 of its value } for the names that are
 //                              set; a value itself is never written (Q7).
-//   "version": { stdout?, bytes?, stderr?, stderr_bytes?, exit?, hang? }
+//   "version": { stdout?, stdout_hex?, bytes?, stderr?, stderr_bytes?, exit?, hang? }
 //                              the answer to a call whose first argument is
 //                              --version. Such a call logs {event:"version", pid, t,
 //                              argv, cwd, env_names} (never "start": the numbering of
 //                              the runs stays), reads no stdin and writes, in this
-//                              fixed order: `stdout` as it is on stdout, then `bytes`
-//                              times "x" on stdout, then `stderr` as it is on stderr,
-//                              then `stderr_bytes` times "x" on stderr; then it hangs
+//                              fixed order: `stdout` as it is on stdout, then the raw
+//                              bytes of `stdout_hex` (hex; any byte, also one that is
+//                              not UTF-8, ISS-0163 b2), then `bytes` times "x" on
+//                              stdout, then `stderr` as it is on stderr, then
+//                              `stderr_bytes` times "x" on stderr; then it hangs
 //                              (`hang`) or exits with `exit` (0 by default). Without
 //                              the key it prints nothing.
 import { spawn } from "node:child_process";
@@ -150,6 +152,9 @@ function answerVersion(plan) {
   });
   const v = plan.version ?? {};
   if (typeof v.stdout === "string") process.stdout.write(v.stdout);
+  if (typeof v.stdout_hex === "string") {
+    process.stdout.write(Buffer.from(v.stdout_hex, "hex"));
+  }
   if (Number.isInteger(v.bytes)) process.stdout.write("x".repeat(v.bytes));
   if (typeof v.stderr === "string") process.stderr.write(v.stderr);
   if (Number.isInteger(v.stderr_bytes)) {

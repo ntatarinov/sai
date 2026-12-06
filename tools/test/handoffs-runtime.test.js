@@ -164,7 +164,18 @@ function currentFiles() {
 
 test("HC-RT-1a the files of tools/src/handoffs/ with the word child_process are exactly [git-history.js]", () => {
   const names = moduleFiles();
-  assert.ok(names.length >= 7, names.join(","));
+  // The folder is really read: the modules of the design (section 2) are there.
+  // Named, not counted, so a merge of two other modules does not turn it red.
+  for (const m of [
+    "check.js",
+    "cli.js",
+    "exceptions.js",
+    "git-history.js",
+    "locate.js",
+    "rules.js",
+    "times.js",
+  ])
+    assert.ok(names.includes(m), `${m} in ${names.join(",")}`);
   const found = names.filter((n) => /child_process/u.test(readModule(n)));
   assert.deepEqual(found, ["git-history.js"]);
   // No folder inside hides another file.
@@ -196,6 +207,16 @@ test('HC-RT-1c every call of execFileSync starts with "git" and the lists of arg
     assert.match(args[2], /\btimeout:/u);
     assert.match(args[2], /\bcwd:\s*root/u);
   }
+});
+
+test("HC-RT-1f the header comment of git-history.js names as many calls as there are calls of execFileSync (ISS-0056)", () => {
+  const body = readModule("git-history.js");
+  const count = [...body.matchAll(/execFileSync\(/gu)].length;
+  const said = /^\/\/.*\b([a-z]+) calls with fixed arguments/mu.exec(body);
+  assert.ok(said !== null, "the header comment names the number of calls");
+  const words = ["zero", "one", "two", "three", "four", "five", "six"];
+  words.push("seven", "eight", "nine", "ten");
+  assert.equal(words.indexOf(said[1]), count, said[0]);
 });
 
 test("HC-RT-1d the check itself refuses what it is meant to refuse (the mutants of the requirement)", () => {

@@ -6,8 +6,9 @@ import { createEntry } from "../../api/index.js";
 import { PUBLIC_LANGS, SOURCE_LANGS } from "../../public/shared/i18n/lang.js";
 import { createApp, createFunctionApp } from "../../server/app.js";
 import { readConfig } from "../../server/config.js";
-import { loadIntake } from "../../server/routes/demo.js";
+import { inLanguage, loadIntake } from "../../server/routes/demo.js";
 import { loadStaticSite } from "../../server/static.js";
+import { blank } from "../fixtures/blank.js";
 import { APP, readApp, tempDir } from "../fixtures/helpers.js";
 
 // REQ-111 criterion 7: the two demo routes, GET /api/demo/questionnaire and POST /api/demo/result, through
@@ -130,9 +131,28 @@ function keysDeep(value, out = new Set()) {
 
 /**
  * One way to reach the demo routes: the app of the local server, or the function entry of the Vercel
- * function. `fetch(pathAndQuery, init)` answers with the status, the headers and the text.
- * @typedef {{ name: string, langs: readonly string[], logs: Array<Record<string, any>>, fetch: (p: string, init?: RequestInit) => Promise<{ status: number, headers: Headers, text: string }> }} Way
+ * function. `fetch(pathAndQuery, init)` answers with the status, the headers and the text; a request that is
+ * not GET or HEAD carries the Origin of the way's app and the media type application/json, as a page of the app
+ * sends them, unless `init` sets its own (ISS-0136). `raw` sends `init` as it is. `origin` is the app origin.
+ * @typedef {{ name: string, origin: string, langs: readonly string[], logs: Array<Record<string, any>>, fetch: (p: string, init?: RequestInit) => Promise<{ status: number, headers: Headers, text: string }>, raw: (p: string, init?: RequestInit) => Promise<{ status: number, headers: Headers, text: string }> }} Way
  */
+
+/**
+ * The request of a page of the app: a method other than GET and HEAD gets the Origin `origin` and the media
+ * type application/json, each unless `init` sets it.
+ * @param {string} origin
+ * @param {RequestInit} [init]
+ * @returns {RequestInit | undefined}
+ */
+function fromPage(origin, init) {
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD") return init;
+  const headers = new Headers(init?.headers);
+  if (!headers.has("origin")) headers.set("origin", origin);
+  if (!headers.has("content-type"))
+    headers.set("content-type", "application/json");
+  return { ...init, headers };
+}
 
 /**
  * @param {import("../../server/routes/demo.js").Intake} intake
@@ -151,14 +171,18 @@ function local(intake, o = {}) {
     log: (e) => logs.push(e),
     demo: { intake, langs: SOURCE_LANGS },
   });
+  /** @param {string} p @param {RequestInit} [init] */
+  const raw = async (p, init) => {
+    const r = await app.fetch(new Request(`${LOCAL}${p}`, init));
+    return { status: r.status, headers: r.headers, text: await r.text() };
+  };
   return {
     name: "createApp",
+    origin: LOCAL,
     langs: SOURCE_LANGS,
     logs,
-    async fetch(p, init) {
-      const r = await app.fetch(new Request(`${LOCAL}${p}`, init));
-      return { status: r.status, headers: r.headers, text: await r.text() };
-    },
+    fetch: (p, init) => raw(p, fromPage(LOCAL, init)),
+    raw,
   };
 }
 
@@ -179,14 +203,18 @@ function entry(intake, o = {}) {
       { intake, log: (x) => logs.push(x) },
     ),
   );
+  /** @param {string} p @param {RequestInit} [init] */
+  const raw = async (p, init) => {
+    const r = await e.fetch(new Request(`${ORIGIN}${p}`, init));
+    return { status: r.status, headers: r.headers, text: await r.text() };
+  };
   return {
     name: "createEntry",
+    origin: ORIGIN,
     langs: PUBLIC_LANGS,
     logs,
-    async fetch(p, init) {
-      const r = await e.fetch(new Request(`${ORIGIN}${p}`, init));
-      return { status: r.status, headers: r.headers, text: await r.text() };
-    },
+    fetch: (p, init) => raw(p, fromPage(ORIGIN, init)),
+    raw,
   };
 }
 
@@ -1297,4 +1325,235 @@ test("DM-7 SITE_GATE gives the gate answer with no cookie and no route runs; eve
       ["/api/demo/questionnaire", "/api/demo/result", "api_404"].sort(),
     );
   }
+});
+
+test("DM-8 POST /api/demo/result takes the same-origin rule of the other POST routes (ISS-0136, SEC-APP-01): no Origin or a foreign one answers 403 origin_refused, a media type other than application/json 415 unsupported_type, before the body is read; the next request is answered as before", async () => {
+  const body = JSON.stringify({ answers: FIXTURES[0][1] });
+  for (const way of ways(real())) {
+    const own = { Origin: way.origin, "Content-Type": "application/json" };
+    const before = await way.raw("/api/demo/result?lang=ru", {
+      method: "POST",
+      headers: own,
+      body,
+    });
+    assert.equal(before.status, 200, way.name);
+    const questions = await way.raw("/api/demo/questionnaire?lang=ru");
+    /** @type {Array<[string, Record<string, string>, BodyInit, number, string]>} */
+    const cases = [
+      [
+        "no Origin, json",
+        { "Content-Type": "application/json" },
+        body,
+        403,
+        "origin_refused",
+      ],
+      ["no Origin, a text body", {}, body, 403, "origin_refused"],
+      [
+        "a foreign Origin",
+        { ...own, Origin: "https://evil.example" },
+        body,
+        403,
+        "origin_refused",
+      ],
+      ["Origin null", { ...own, Origin: "null" }, body, 403, "origin_refused"],
+      [
+        "the origin with a path",
+        { ...own, Origin: `${way.origin}/` },
+        body,
+        403,
+        "origin_refused",
+      ],
+      [
+        "the other way's origin",
+        { ...own, Origin: way.origin === LOCAL ? ORIGIN : LOCAL },
+        body,
+        403,
+        "origin_refused",
+      ],
+      [
+        "a foreign Origin and a bad body",
+        { Origin: "https://evil.example" },
+        "not json",
+        403,
+        "origin_refused",
+      ],
+      [
+        "own Origin, no type",
+        { Origin: way.origin },
+        new Uint8Array(new TextEncoder().encode(body)),
+        415,
+        "unsupported_type",
+      ],
+      [
+        "own Origin, text/plain",
+        { ...own, "Content-Type": "text/plain" },
+        body,
+        415,
+        "unsupported_type",
+      ],
+      [
+        "own Origin, a form",
+        { ...own, "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+        415,
+        "unsupported_type",
+      ],
+      [
+        "own Origin, multipart",
+        { ...own, "Content-Type": "multipart/form-data; boundary=x" },
+        body,
+        415,
+        "unsupported_type",
+      ],
+      [
+        "own Origin, json with latin1",
+        { ...own, "Content-Type": "application/json; charset=latin1" },
+        body,
+        415,
+        "unsupported_type",
+      ],
+      [
+        "own Origin, text/plain and a bad body",
+        { ...own, "Content-Type": "text/plain" },
+        "not json",
+        415,
+        "unsupported_type",
+      ],
+    ];
+    for (const [what, headers, sent, status, code] of cases) {
+      const logged = way.logs.length;
+      const r = await way.raw("/api/demo/result?lang=ru", {
+        method: "POST",
+        headers,
+        body: sent,
+      });
+      const label = `${way.name} ${what}`;
+      assert.equal(r.status, status, label);
+      assert.equal(r.text, JSON.stringify({ error: code }), label);
+      assert.equal(r.headers.get("content-type"), JSON_TYPE, label);
+      assert.equal(r.headers.get("cache-control"), "no-store", label);
+      assert.equal(r.headers.get("set-cookie"), null, label);
+      assert.equal(way.logs.length, logged + 1, label);
+      assert.equal(way.logs[logged].code, code, label);
+      // Nothing changed: the next requests give what they gave before.
+      const next = await way.raw("/api/demo/result?lang=ru", {
+        method: "POST",
+        headers: own,
+        body,
+      });
+      assert.equal(next.status, 200, label);
+      assert.equal(next.text, before.text, label);
+      const again = await way.raw("/api/demo/questionnaire?lang=ru");
+      assert.equal(again.text, questions.text, label);
+    }
+    // The page's own forms are taken: the media type in any case, and with charset=utf-8.
+    for (const type of [
+      "application/json",
+      "Application/JSON",
+      "application/json; charset=utf-8",
+      'application/json;charset="UTF-8"',
+    ]) {
+      const r = await way.raw("/api/demo/result?lang=ru", {
+        method: "POST",
+        headers: { ...own, "Content-Type": type },
+        body,
+      });
+      assert.equal(r.status, 200, `${way.name} ${type}`);
+      assert.equal(r.text, before.text, `${way.name} ${type}`);
+    }
+    // The questionnaire is a GET and stays open to any Origin.
+    const foreignGet = await way.raw("/api/demo/questionnaire?lang=ru", {
+      headers: { Origin: "https://evil.example" },
+    });
+    assert.equal(foreignGet.status, 200, way.name);
+    assert.equal(foreignGet.text, questions.text, way.name);
+  }
+});
+
+test('DM-8b with no app origin (the function without APP_ORIGIN, the app origin "") the result skips the Origin check and keeps the media-type check: no Origin or a foreign one with JSON answers 200, a text body 415 unsupported_type (ISS-0136, ORCH: the public demo must not go down on a missing variable)', async () => {
+  const intake = real();
+  const body = JSON.stringify({ answers: FIXTURES[0][1] });
+  const fn = createEntry(() =>
+    createFunctionApp(readConfig({}), { intake, log: () => {} }),
+  );
+  const plain = createApp({
+    config: { siteGate: false, version: "dev" },
+    origins: { app: "", preview: null },
+    db: null,
+    site: null,
+    migrations: [],
+    log: () => {},
+    demo: { intake, langs: PUBLIC_LANGS },
+  });
+  const want = JSON.stringify(resultOf(FIXTURES[0][1], "ru"));
+  for (const [
+    name,
+    send,
+  ] of /** @type {Array<[string, (r: Request) => Response | Promise<Response>]>} */ ([
+    ["createEntry without APP_ORIGIN", (r) => fn.fetch(r)],
+    ['createApp with the app origin ""', (r) => plain.fetch(r)],
+  ])) {
+    for (const [
+      what,
+      headers,
+      status,
+      text,
+    ] of /** @type {Array<[string, Record<string, string>, number, string]>} */ ([
+      ["no Origin, json", { "Content-Type": "application/json" }, 200, want],
+      [
+        "a foreign Origin, json",
+        { Origin: "https://evil.example", "Content-Type": "application/json" },
+        200,
+        want,
+      ],
+      [
+        "no Origin, text/plain",
+        { "Content-Type": "text/plain" },
+        415,
+        '{"error":"unsupported_type"}',
+      ],
+      [
+        "a foreign Origin, text/plain",
+        { Origin: "https://evil.example", "Content-Type": "text/plain" },
+        415,
+        '{"error":"unsupported_type"}',
+      ],
+    ])) {
+      const r = await send(
+        new Request(`${ORIGIN}/api/demo/result?lang=ru`, {
+          method: "POST",
+          headers,
+          body,
+        }),
+      );
+      assert.equal(r.status, status, `${name} ${what}`);
+      assert.equal(await r.text(), text, `${name} ${what}`);
+      assert.equal(r.headers.get("set-cookie"), null, `${name} ${what}`);
+    }
+  }
+});
+
+test("DM-9 routes/demo.js holds no language list of its own (ISS-0136, ARCH-APP-06): it imports SOURCE_LANGS of the language module, and inLanguage reads a text object of exactly those keys", () => {
+  const code = blank(readApp("server/routes/demo.js").toString("utf8"), true);
+  assert.match(
+    code,
+    /import\s*\{[^}]*\bSOURCE_LANGS\b[^}]*\}\s*from\s*"\.\.\/\.\.\/public\/shared\/i18n\/lang\.js"/,
+  );
+  assert.doesNotMatch(code, /\[\s*"(?:ru|kk|en)"\s*,/);
+  assert.doesNotMatch(code, /\bTEXT_LANGS\b/);
+  assert.deepEqual([...SOURCE_LANGS].sort(), ["en", "kk", "ru"]);
+  const text = { ru: "р", kk: "қ", en: "e" };
+  for (const lang of SOURCE_LANGS)
+    assert.deepEqual(inLanguage({ t: text, n: 1 }, lang), {
+      t: text[/** @type {"ru" | "kk" | "en"} */ (lang)],
+      n: 1,
+    });
+  // A language outside the list gives ru; an object without one of the languages, or with one more key, is no text.
+  assert.deepEqual(inLanguage({ t: text }, "de"), { t: "р" });
+  assert.deepEqual(inLanguage({ t: { ru: "р", en: "e" } }, "en"), {
+    t: { ru: "р", en: "e" },
+  });
+  assert.deepEqual(inLanguage({ t: { ...text, de: "d" } }, "en"), {
+    t: { ...text, de: "d" },
+  });
 });

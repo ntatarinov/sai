@@ -35,10 +35,11 @@ import { workerRoutes } from "./worker.js";
  */
 
 /**
- * What a handler of the demo and health routes gets: the query of the address and the bytes of the body, as
- * before. The routes of the pipeline get PipelineRequest of server/http/auth-mw.js (the checked body as an
- * object, params, headers, clientIp, now, session, the query `q` of the request transaction, reauthId).
- * @typedef {{ query: URLSearchParams, body: Uint8Array }} RouteRequest
+ * What a handler of the demo and health routes gets: the query of the address, the bytes of the body and the
+ * request headers (the demo result route reads Origin and Content-Type, ISS-0136). The routes of the pipeline
+ * get PipelineRequest of server/http/auth-mw.js (the checked body as an object, params, headers, clientIp, now,
+ * session, the query `q` of the request transaction, reauthId).
+ * @typedef {{ query: URLSearchParams, body: Uint8Array, headers: Headers }} RouteRequest
  */
 
 /**
@@ -68,7 +69,7 @@ const PUBLIC_META = Object.freeze({
 });
 
 /**
- * @param {Parameters<typeof healthHandler>[0] & { demo?: Parameters<typeof demoRoutes>[0], auth: import("../http/auth-mw.js").AuthContext, jobs?: import("../services/jobs.js").JobsContext }} deps
+ * @param {Parameters<typeof healthHandler>[0] & { demo?: Omit<Parameters<typeof demoRoutes>[0], "appOrigin">, auth: import("../http/auth-mw.js").AuthContext, jobs?: import("../services/jobs.js").JobsContext }} deps
  *   `jobs`: the kind registry and the ALLOW_FAKE flag of the worker routes; by default the registry of
  *   public/shared/ai/schemas.js and false; the job effects of services/job-effects.js are added unless given
  * @returns {ReadonlyArray<Route>}
@@ -78,7 +79,9 @@ export function routeTable(deps) {
   const given = deps.jobs ?? { kinds: KINDS, allowFake: false };
   const jobs = { ...given, effects: given.effects ?? JOB_EFFECTS };
   return Object.freeze([
-    ...(deps.demo ? demoRoutes(deps.demo) : []),
+    ...(deps.demo
+      ? demoRoutes({ ...deps.demo, appOrigin: deps.auth.appOrigin })
+      : []),
     Object.freeze({
       method: "GET",
       path: "/api/health",

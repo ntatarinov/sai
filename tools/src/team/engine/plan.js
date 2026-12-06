@@ -12,6 +12,7 @@ import {
   parseAccepted,
 } from "../executor.js";
 import { taskIdFor } from "../reducer.js";
+import { acceptedFilesOf } from "../runner.js";
 import { SOFTWARE_ROLE_CODES } from "../role-internal.js";
 import { ROLES, ROLE_CODES, publicRole } from "../roles.js";
 import { LIMITS, TASK_STATUS_TEXT } from "../schema.js";
@@ -96,10 +97,12 @@ export const PLAN_DETAIL = Object.freeze({
 
 // ---- the accepted files of the project (design ISS-0031, sections 4.3, 4.4) --------
 
-// The only calculation of "the accepted files of the project": the files of the
-// tasks in the status "done", in the order of the number of the task and, inside a
-// task, of the number of the attempt (the order of task.files); never by the order
-// of the events. Pure, never throws, does not change the state.
+// The only calculation of "the accepted files of the project": the accepted files
+// of the tasks in the status "done" — of each task only its accepted attempt
+// (acceptedFilesOf of runner.js, the same set depsOf gives a dependent task, so the
+// planner is told of no file a new task would not receive; R149-5, ISS-0024) — in
+// the order of the number of the task and, inside a task, of task.files; never by
+// the order of the events. Pure, never throws, does not change the state.
 export function acceptedFiles(state) {
   const out = [];
   const tasks = Array.isArray(state?.tasks) ? state.tasks : [];
@@ -108,7 +111,7 @@ export function acceptedFiles(state) {
       continue;
     }
     if (!Array.isArray(task.files)) continue;
-    for (const name of task.files) {
+    for (const name of acceptedFilesOf(state, task)) {
       const parsed = parseAccepted({ task: task.id, name });
       if (parsed === null) continue;
       out.push({
@@ -134,6 +137,9 @@ function escapeRegExp(text) {
 export function namesFile(text, original) {
   if (typeof text !== "string" || typeof original !== "string") return false;
   if (original === "") return false;
+  // (ISS-0044) a text without the name cannot name it: the rule is built only
+  // when the name occurs, so a plan check over many accepted files stays fast.
+  if (!text.includes(original)) return false;
   const rule = new RegExp(
     `(?<![A-Za-z0-9._/-])${escapeRegExp(original)}(?:(?![A-Za-z0-9_.-])|\\.(?![A-Za-z0-9_-]))`,
   );

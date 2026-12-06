@@ -14,6 +14,7 @@ import {
   checkBudget,
   floor6,
   getExecutor,
+  isSoftware,
   round6,
   runCapFor,
 } from "./executor.js";
@@ -125,17 +126,59 @@ function withheldOrContent(content) {
   }
 }
 
-// The files of the tasks this one depends on, exactly as stored (the content is
-// not masked; a stored file in which findSecrets finds a secret, one of an older
-// core or one put into files/ by hand, is replaced by FILE_WITHHELD, nothing is
-// thrown). Only the tasks of task.depends_on (design REQ-013, section 7.1).
+// The accepted files of a task (ISS-0024, design REQ-013, section 7.2): the files
+// written by its last work run that ended ok — the attempt the review judged, not
+// every attempt. A run writes the files of its task only while it is open (И15),
+// and two runs of one task never overlap, so these are the files of the task
+// after the start of that run and before the start of the next work run of the
+// task. A task without such a run (files given to it by the writer itself, or a
+// state that has no runs) keeps every file, as before. The one definition of
+// "the accepted files of a task": depsOf and the accepted files of the project
+// in the note of the planner (plan.js acceptedFiles) both use it. Pure, never
+// throws on a state of another shape (task.files must be a list).
+export function acceptedFilesOf(state, task) {
+  const work = [];
+  for (const runs of [state?.runs?.closed, state?.runs?.open]) {
+    if (runs === null || typeof runs !== "object") continue;
+    for (const run of Object.values(runs)) {
+      if (run === null || typeof run !== "object") continue;
+      if (run.task === task.id && run.purpose === "work") work.push(run);
+    }
+  }
+  let ok = null;
+  for (const run of work) {
+    if (run.outcome !== "ok") continue;
+    if (ok === null || run.started_seq > ok.started_seq) ok = run;
+  }
+  if (ok === null) return [...task.files];
+  let until = Infinity;
+  for (const run of work) {
+    if (run.started_seq > ok.started_seq && run.started_seq < until) {
+      until = run.started_seq;
+    }
+  }
+  const seqOf = new Map();
+  for (const f of Array.isArray(state.files) ? state.files : []) {
+    if (f !== null && typeof f === "object") seqOf.set(f.name, f.seq);
+  }
+  return task.files.filter((name) => {
+    const seq = seqOf.get(name);
+    return seq !== undefined && seq > ok.started_seq && seq < until;
+  });
+}
+
+// The accepted files of the tasks this one depends on, exactly as stored (the
+// content is not masked; a stored file in which findSecrets finds a secret, one of
+// an older core or one put into files/ by hand, is replaced by FILE_WITHHELD,
+// nothing is thrown). Only the tasks of task.depends_on (design REQ-013, section
+// 7.1), only the accepted attempt of each (acceptedFilesOf).
 export function depsOf(writer, task) {
   const filesDir = path.join(path.dirname(writer.workDir), FILES_DIR);
   const deps = [];
   for (const depId of task.depends_on) {
     const dep = writer.state.tasks.find((t) => t.id === depId);
     if (dep === undefined) continue;
-    for (const name of dep.files) {
+    for (const name of acceptedFilesOf(writer.state, dep)) {
       let content;
       try {
         content = fs.readFileSync(path.join(filesDir, name), {
@@ -674,7 +717,7 @@ export async function runTask(writer, taskId, opts = {}) {
     // report, checked before any read, scan or removal.
     if (
       result.executor === "claude-cli" &&
-      config?.roleProfile === "software" &&
+      isSoftware(config?.roleProfile) &&
       !(
         result.files.length === 0 ||
         (result.files.length === 1 &&
