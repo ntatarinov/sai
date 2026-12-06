@@ -211,7 +211,9 @@ password with `%`). `LOGIN_ROLE = "sai_app_login"`.
 
 `configWarnings(env) → Array<{ variable, line }>` (AUD-002 SEC-APP-03, ISS-0135; tests DBC-6, NM-7, AE-6): with
 `NODE_ENV=production`, each of `DATABASE_URL` and `DATABASE_URL_UNPOOLED` whose host is not this machine (`localhost`,
-`127.x.x.x`, `[::1]`) and whose query has no `sslmode` of `require`, `verify-ca` or `verify-full` gives one entry; its
+`127.x.x.x`, `[::1]`; the host in any case) and whose query does not make the client speak TLS gives one entry —
+TLS is an `sslmode` of `require`, `verify-ca`, `verify-full` or `no-verify`, or with no `sslmode` an `ssl` of `true`, `1`
+or `no-verify`, the values in any case and `sslmode` winning over `ssl` as in the pg client (ISS-0172 R-2); its
 line is `<variable> does not require TLS (sslmode=require); the database password and every statement may cross the
 network in clear text` (the variable, never its value). A warning, not a refusal: the local Docker set talks to its
 compose service `db` without TLS. node-main writes `sai: warning: <line>` to stderr after `readConfig`, the migration
