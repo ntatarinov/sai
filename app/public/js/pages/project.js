@@ -13,7 +13,7 @@ import { TEXTS } from "../../shared/i18n/texts.js";
 import { formatDateTime } from "../../shared/format/kz.js";
 import { STAGES } from "../../shared/project/stages.js";
 import { QUICK_KEYS } from "../../shared/project/quick-facts.js";
-import { call, errorKey, me, mountFrame } from "../api.js";
+import { call, errorKey, me, mountFrame, signedOut } from "../api.js";
 import { el, text } from "../dom.js";
 
 /** The main path of a project: every stage but the two side ones. */
@@ -163,7 +163,8 @@ function start(doc, win) {
 
   me().then(async (mine) => {
     if (!mine.ok) {
-      byId("gate").hidden = false;
+      if (signedOut(mine)) byId("gate").hidden = false;
+      else frame.say(err, errorKey(mine.code));
       return;
     }
     const member = Array.isArray(mine.body.memberships)

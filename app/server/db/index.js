@@ -43,18 +43,26 @@ export class DbError extends Error {
   }
 }
 
+// The class (first two characters) of a real SQLSTATE: a digit first, or one of the four letter classes of
+// Postgres (F0, HV, P0, XX). A Node system code of five letters (EPIPE, EBUSY) is never one.
+const SQLSTATE_CLASS = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)$/;
+
 /**
- * An error with a five-character SQLSTATE outside class 08 becomes E_DB_QUERY with that state; anything
- * else (a refused, silent or broken connection) becomes E_DB_DOWN. The client's message is never kept.
+ * An error the database server sent — a five-character SQLSTATE that carries the server's `severity` (the
+ * DatabaseError of pg and of PGlite) or whose class is a real SQLSTATE class — becomes E_DB_QUERY with that
+ * state, unless its class is 08; anything else (a refused, silent or broken connection, and every Node system
+ * code such as EPIPE or EBUSY) becomes E_DB_DOWN (ARCH-APP-02 of AUD-002). The client's message is never kept.
  * @param {unknown} err
  * @returns {DbError}
  */
 export function toDbError(err) {
   if (err instanceof DbError) return err;
-  const code = /** @type {{ code?: unknown }} */ (err)?.code;
+  const { code, severity } =
+    /** @type {{ code?: unknown, severity?: unknown }} */ (err ?? {});
   if (
     typeof code === "string" &&
     /^[0-9A-Z]{5}$/.test(code) &&
+    (typeof severity === "string" || SQLSTATE_CLASS.test(code.slice(0, 2))) &&
     !code.startsWith("08")
   )
     return new DbError("E_DB_QUERY", code);

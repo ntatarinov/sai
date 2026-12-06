@@ -1,6 +1,6 @@
 # ISS-0164 — The e2e stage of `check.yml` sometimes fails on GitHub because the browser does not start in 20 s (START_TIMEOUT), before any page
 
-Серьёзность: MEDIUM. Статус: open. Найдено: TEST-RUNNER (шаг 07, `result.issues` I1, FLAKY), RELEASE-VALIDATOR (шаг 09, F6; шаг 09b, G1 и I2: «the defect should be opened with priority above Low»), прогон `M3CORE-20261130-01`; заведено DOC-UPDATER, 2026-12-03T17:33:13Z, шаг 10, под следующим свободным номером по заданию ORCH (`decisions/0144` Addition 9). Пункт планки: Q4 (одна проверка проходит целиком), Q6 (нестабильная проверка толкает к перезапуску до зелёного; `decisions/0079` п. 2 — нестабильный тест есть дефект, ORCH говорит владельцу). Требования: REQ-030 (проверка на GitHub), REQ-104 (комплект e2e `tools/test/e2e/kit/`: запуск браузера).
+Серьёзность: MEDIUM. Статус: closed, 2026-12-06T13:22:08Z. Найдено: TEST-RUNNER (шаг 07, `result.issues` I1, FLAKY), RELEASE-VALIDATOR (шаг 09, F6; шаг 09b, G1 и I2: «the defect should be opened with priority above Low»), прогон `M3CORE-20261130-01`; заведено DOC-UPDATER, 2026-12-03T17:33:13Z, шаг 10, под следующим свободным номером по заданию ORCH (`decisions/0144` Addition 9). Пункт планки: Q4 (одна проверка проходит целиком), Q6 (нестабильная проверка толкает к перезапуску до зелёного; `decisions/0079` п. 2 — нестабильный тест есть дефект, ORCH говорит владельцу). Требования: REQ-030 (проверка на GitHub), REQ-104 (комплект e2e `tools/test/e2e/kit/`: запуск браузера).
 
 ## Что не так
 
@@ -30,3 +30,10 @@ Why it matters: each time the release waited for a rerun of the whole job (about
 ## Маршрут
 
 WF-03: ISSUE-FIXER (diagnosis on GitHub records) → CODE-DESIGN-VALIDATOR → CODE-FIXER → SECURITY-REVIEWER and REVIEWER → TEST-DESIGNER → TEST-DESIGN-VALIDATOR → TEST-RUNNER (GitHub series) → RELEASE-VALIDATOR → DOC-UPDATER. Until it is fixed, a START_TIMEOUT rerun is recorded in the run's handoffs with this number, and ORCH tells the owner (`decisions/0079` item 2).
+
+## Закрыто
+
+Закрыто 2026-12-06T13:22:08Z, аудит AUD-003 (WF-03 внутри аудита, `decisions/0148`).
+
+- **Что сделано.** `launchBrowser` в `tools/test/e2e/kit/browser.js` после START_TIMEOUT один раз запускает браузер заново (новый процесс и профиль, первый убит и удалён), с записью `e2e: retry=START_TIMEOUT …`; граница 20 с прежняя. Тесты E2K-11, E2K-11b, E2K-11c; E2K-50 знает новую переменную `SAI_FAKE_CHROME_DELAY_MS`. Что повтор убирает сбой на GitHub, докажет только серия прогонов: если START_TIMEOUT появится дважды подряд, дефект открывается снова.
+- **Как проверено.** Проверено на GitHub на снимке `ci/aud003-3` (дерево `m0-records` 0e35f4a): `check.yml` 47652997969 зелёный (tools 2374 теста, traces «следов 0», handoffs-check «нарушений 0», e2e), `app.yml` 47652997999 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью исправлений PASS (`docs/audits/AUD-003/review.json`); маршрут — `decisions/0148` п. 2.
