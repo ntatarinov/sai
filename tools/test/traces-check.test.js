@@ -9,6 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { addNames } from "../src/traces/add.js";
 import { TraceError } from "../src/traces/lists.js";
+import { hasHomePath } from "../src/traces/rules.js";
 import { installFaults } from "./fault-inject.js";
 import {
   CLI,
@@ -79,6 +80,80 @@ test("TC-1 a macOS home path: code 1, file and line; tracked and untracked files
 test("TC-2 a Linux home path: code 1, file and line", (t) => {
   const { r } = checkOne(t, "b/x.txt", `a\nb\ncd ${LINUX}anna/x\n`);
   assertTrace(r, "b/x.txt:3: путь домашнего каталога");
+});
+
+// A Windows path from parts: the drive, the folder of the homes and the rest, joined
+// by `sep` (so this file holds no such path itself).
+function win(drive, sep, ...rest) {
+  return [`${drive}:`, "Us" + "ers", ...rest].join(sep);
+}
+
+test("TC-2w a Windows home path: plain, JSON-escaped, slash and Git Bash forms (ISS-0134)", (t) => {
+  for (const content of [
+    `cd ${win("C", "\\", "anna", "x")}\n`,
+    `"command": "dir ${win("C", "\\\\", "anna", "tools")}"\n`,
+    `"${win("d", "\\\\\\\\", "anna")}"\n`,
+    `node ${win("C", "/", "anna", "x.js")}\n`,
+    `file:///${win("C", "/", "anna")}\n`,
+    `${win("c", "\\", "Анна", "x")}\n`,
+    `cd ${"/c" + MAC}anna/x\n`,
+    `PATH="${"/c" + MAC}anna.b/tools:$PATH"\n`,
+  ]) {
+    const { r } = checkOne(t, "a.txt", `x\n${content}`);
+    assertTrace(r, "a.txt:2: путь домашнего каталога");
+    assert.ok(!r.stdout.includes("anna"), r.stdout);
+  }
+});
+
+test("TC-2w not a Windows home path: a placeholder, no name, prose, a pattern, the project folder", (t) => {
+  assertClean(
+    checkOne(
+      t,
+      "a.txt",
+      [
+        win("C", "\\", "<имя>", "x"),
+        win("C", "\\\\", "<user name>", "x"),
+        win("C", "\\", "%USERNAME%", "x"),
+        win("C", "\\", "*", "x"),
+        win("C", "\\\\", "...", "x"),
+        win("C", "\\", "…"),
+        win("C", "\\"),
+        `${"/c" + MAC}<имя>/x`,
+        `x${"/c" + MAC}anna`,
+        "disk C: " + "Us" + "ers anna",
+        `grep -E '[A-Za-z]:${"\\\\"}${"Us" + "ers"}${"\\\\"}[^\\\\]+'`,
+        "D:\\solution\\sai\\tools",
+        "",
+      ].join("\n"),
+    ).r,
+  );
+});
+
+test("TC-2w hasHomePath on the Windows forms; a long line is answered in linear time", () => {
+  for (const s of [
+    win("C", "\\", "anna"),
+    win("z", "\\\\", "a_b"),
+    win("C", "/\\", "anna"),
+    `${"/d" + MAC}anna`,
+  ])
+    assert.equal(hasHomePath(s), true, s);
+  for (const s of [
+    win("C", "\\", "<имя>"),
+    win("C", "\\", ".x"),
+    `C${"Us" + "ers"}\\anna`,
+    `1:\\${"Us" + "ers"}\\anna`,
+    `${"/dd" + MAC}anna`,
+  ])
+    assert.equal(hasHomePath(s), false, s);
+  const started = Date.now();
+  for (const long of [
+    `a:${"\\".repeat(200_000)}`,
+    `a:\\${"Us" + "ers"}`.repeat(50_000),
+    "a:".repeat(100_000),
+    `${"/c" + MAC}`.repeat(50_000),
+  ])
+    assert.equal(hasHomePath(long), false);
+  assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
 });
 
 test("TC-1b the encoded form of a home path", (t) => {

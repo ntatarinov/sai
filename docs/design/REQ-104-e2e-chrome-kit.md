@@ -133,7 +133,7 @@ Signatures are written as `name(args) → result`. `?` = optional. All functions
 | `CHROME_NOT_FOUND` | `findChrome` | the lookup of 4.2 fails | see 4.2 — always holds `SAI_CHROME` |
 | `START_FAILED` | `launchBrowser` | `spawn` raised an error (`ENOENT`, `EACCES`) | `could not start "<path>": <error code>` |
 | `START_EXITED` | `launchBrowser` | the process ended before the port line | `the browser exited before it was ready (exit code <n>\|signal <s>). Last line of its stderr: "<line>"`; if one of the last 20 stderr lines matches `/sandbox/i`, the sentence ` Chrome refused to start with its sandbox; the kit never turns the sandbox off (decisions/0107), so the machine has to be fixed.` is appended. `details = { pid, profileDir, exitCode, signal, stderrTail }` |
-| `START_TIMEOUT` | `launchBrowser` | no port line in `startTimeoutMs` | `the browser did not start in <ms> ms (no "DevTools listening" line on its stderr); it was killed`. `details = { pid, profileDir }` |
+| `START_TIMEOUT` | `launchBrowser` | no port line in `startTimeoutMs`, in each of two attempts (ISS-0164) | `the browser did not start in <ms> ms (no "DevTools listening" line on its stderr); it was killed`. `details = { pid, profileDir, attempts }` (`attempts` = 2) |
 | `BROWSER_CLOSED` | `Connection.send` and everything above it | the socket closed, the process ended, or a call is made after that | pending: `the browser closed during <method> (<exit info>)`; later calls: `the browser is closed (<exit info>)`; `<exit info>` = `exit code <n>`, `signal <s>`, or `connection lost` |
 | `PROTOCOL_ERROR` | `Connection.send` | the answer has an `error` object | `<method>: <message of the browser> (code <n>)` |
 | `PROTOCOL_BAD_ANSWER` | `Connection` | a text frame is not valid JSON | every pending call is rejected, each with `<its method>: the answer of the browser is not valid JSON; the connection was closed`; then the socket is closed and later calls reject as `BROWSER_CLOSED` |
@@ -207,7 +207,8 @@ The parse of an incoming text frame is inside a guard: a frame that is not JSON 
 | Option | Default | Meaning |
 |---|---|---|
 | `env` | `process.env` | passed to `findChrome` **and** as the environment of the Chrome process (the tests give the stand-in its mode through it) |
-| `startTimeoutMs` | 20000 | no port line in this time → `START_TIMEOUT`, the process group is killed |
+| `startTimeoutMs` | 20000 | no port line in this time → the process group is killed and, once, a new process with a new profile folder is started (ISS-0164: the line `e2e: retry=START_TIMEOUT: <message of START_TIMEOUT> (attempt 1 of 2); the browser is started once more` goes to `log`, `browser.startAttempts` = 2); no port line in the second attempt either → `START_TIMEOUT`. Only `START_TIMEOUT` is tried again; `START_EXITED`, `START_FAILED` and every later error are not |
+| `log` | a write to `process.stderr` | receives the retry line above (the tests capture it) |
 | `callTimeoutMs` | 20000 | for the connection |
 | `closeGraceMs` | 3000 | time between `SIGTERM` and `SIGKILL` of the group; also the wait for the group to disappear after `SIGKILL` |
 
@@ -301,6 +302,8 @@ Mode 0755, first line `#!/usr/bin/env node`, ES module (the nearest `package.jso
 | `exit-early` | writes `first line` and `fake: cannot start, boom` to stderr, exits with code 3 | E2K-10 |
 | `hang` | prints nothing, stays alive; `SIGTERM` ends it | E2K-11 |
 | `hang-ignore-term` | like `hang` but ignores `SIGTERM` (only `SIGKILL` ends it) | E2K-17 |
+| `hang-once` | the first start (no file `<log>.hung` yet) is `hang`, every later start is `ok` (ISS-0164) | E2K-11b |
+| `late` | `ok`, but the port line comes after `SAI_FAKE_CHROME_DELAY_MS` ms (ISS-0164) | E2K-11c |
 | `close-on-connect` | reports the port, destroys every socket at once | E2K-12 |
 | `port-then-close` | answers nothing, destroys the socket on the first call | E2K-12 |
 | `no-answer` | accepts, logs calls, never answers | E2K-12, E2K-15 |
@@ -441,6 +444,7 @@ Every test is a top-level `test()` (no suites: the independence loop reads top-l
 | E2K-09 | `node test/e2e/run.js` as a child with `SAI_CHROME=/no/such/chrome`: exit 1; stderr holds one `e2e: error=CHROME_NOT_FOUND:` message with `SAI_CHROME` and `/no/such/chrome`; no line `^\s+at `; stdout has no `e2e: browser=`; its last line is the record with `exit=1`; the folder list of the temporary root is the same before and after (the real tree must hold `smoke.e2e.js`, written by the same step: `listSpecs` is the first step of `runAll`, so without it the message would be `NO_SPECS`) | 2, 7 |
 | E2K-10 | stand-in `exit-early`: `launchBrowser` rejects in ≤5 s, `START_EXITED`, the message holds the exit code 3 and the line `fake: cannot start, boom`; `details.pid` gone (`ESRCH`), `details.profileDir` gone, `liveRegistrations()` empty; a start with the `ok` stand-in then succeeds in the same process | 4(a, e) |
 | E2K-11 | `hang` with `startTimeoutMs: 1000`: `START_TIMEOUT` (message holds "did not start" and `1000`); `details.pid` gone, folder gone; the next start succeeds | 4(b, e) |
+| E2K-11b, E2K-11c | ISS-0164: `hang-once` (the first start hangs) with `startTimeoutMs: 1000` starts on the second attempt, `startAttempts` 2, one retry line, the first group killed and its profile folder gone; `late` (the port line after `SAI_FAKE_CHROME_DELAY_MS`) inside the bound starts at once with no retry line, outside it gives `START_TIMEOUT` with `details.attempts` 2; `exit-early` is not tried again | 4(b, e) |
 | E2K-12 | `close-on-connect`, `port-then-close`, and a `no-answer` stand-in killed with `SIGKILL` while a call is pending: the pending call rejects in ≤5 s with `BROWSER_CLOSED`; a later call rejects the same; `close()` removes the folder; the next start succeeds | 4(c, e) |
 | E2K-13 | `bad-json`: the call rejects with `PROTOCOL_BAD_ANSWER` and **names its method**; two pending calls both reject, each naming its own method; the test process is alive; folder gone; next start succeeds | 4(d, e) |
 | E2K-14 | `error-object`: the rejection is `PROTOCOL_ERROR`, holds the method and `boom from fake`; folder gone; next start succeeds | 4(d, e) |
