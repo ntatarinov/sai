@@ -55,12 +55,21 @@ export class Browser {
   #entries = [];
   #declarations = [];
 
-  constructor({ connection, pid, profileDir, product, args, closeGraceMs }) {
+  constructor({
+    connection,
+    pid,
+    profileDir,
+    product,
+    args,
+    closeGraceMs,
+    startAttempts = 1,
+  }) {
     this.#connection = connection;
     this.pid = pid;
     this.profileDir = profileDir;
     this.product = product;
     this.args = args;
+    this.startAttempts = startAttempts;
     this.#closeGraceMs = closeGraceMs;
   }
 
@@ -170,15 +179,51 @@ async function abortStart(pgid, profileDir) {
   }
 }
 
+// A start without the port line in `startTimeoutMs` is tried once more, with a new
+// process and a new profile folder (ISS-0164: on GitHub runners Chrome twice printed
+// no port line in 20 s, and the next start of the same commit was fine). Only
+// START_TIMEOUT is tried again, never a failed test; the second attempt is logged on
+// stderr and counted in `browser.startAttempts` and in `details.attempts`.
+const START_ATTEMPTS = 2;
+
+function stderrLine(text) {
+  process.stderr.write(text);
+}
+
 export async function launchBrowser(options = {}) {
   const {
     env = process.env,
     startTimeoutMs = 20000,
     callTimeoutMs = 20000,
     closeGraceMs = 3000,
+    log = stderrLine,
   } = options;
 
   const found = findChrome({ env });
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await launchOnce(found, {
+        env,
+        startTimeoutMs,
+        callTimeoutMs,
+        closeGraceMs,
+        attempt,
+      });
+    } catch (err) {
+      if (!(err instanceof E2eError) || err.code !== "START_TIMEOUT") throw err;
+      err.details.attempts = attempt;
+      if (attempt >= START_ATTEMPTS) throw err;
+      log(
+        `e2e: retry=START_TIMEOUT: ${err.message} (attempt ${attempt} of ${START_ATTEMPTS}); the browser is started once more\n`,
+      );
+    }
+  }
+}
+
+async function launchOnce(
+  found,
+  { env, startTimeoutMs, callTimeoutMs, closeGraceMs, attempt },
+) {
   const profileDir = makeTempDir("profile");
   const args = buildArgs(profileDir);
   let child;
@@ -323,6 +368,7 @@ export async function launchBrowser(options = {}) {
       product: String(version.product ?? ""),
       args,
       closeGraceMs,
+      startAttempts: attempt,
     });
   } catch (err) {
     stopStart();
