@@ -1470,6 +1470,69 @@ test("DM-8 POST /api/demo/result takes the same-origin rule of the other POST ro
   }
 });
 
+test('DM-8b with no app origin (the function without APP_ORIGIN, the app origin "") the result skips the Origin check and keeps the media-type check: no Origin or a foreign one with JSON answers 200, a text body 415 unsupported_type (ISS-0136, ORCH: the public demo must not go down on a missing variable)', async () => {
+  const intake = real();
+  const body = JSON.stringify({ answers: FIXTURES[0][1] });
+  const fn = createEntry(() =>
+    createFunctionApp(readConfig({}), { intake, log: () => {} }),
+  );
+  const plain = createApp({
+    config: { siteGate: false, version: "dev" },
+    origins: { app: "", preview: null },
+    db: null,
+    site: null,
+    migrations: [],
+    log: () => {},
+    demo: { intake, langs: PUBLIC_LANGS },
+  });
+  const want = JSON.stringify(resultOf(FIXTURES[0][1], "ru"));
+  for (const [
+    name,
+    send,
+  ] of /** @type {Array<[string, (r: Request) => Response | Promise<Response>]>} */ ([
+    ["createEntry without APP_ORIGIN", (r) => fn.fetch(r)],
+    ['createApp with the app origin ""', (r) => plain.fetch(r)],
+  ])) {
+    for (const [
+      what,
+      headers,
+      status,
+      text,
+    ] of /** @type {Array<[string, Record<string, string>, number, string]>} */ ([
+      ["no Origin, json", { "Content-Type": "application/json" }, 200, want],
+      [
+        "a foreign Origin, json",
+        { Origin: "https://evil.example", "Content-Type": "application/json" },
+        200,
+        want,
+      ],
+      [
+        "no Origin, text/plain",
+        { "Content-Type": "text/plain" },
+        415,
+        '{"error":"unsupported_type"}',
+      ],
+      [
+        "a foreign Origin, text/plain",
+        { Origin: "https://evil.example", "Content-Type": "text/plain" },
+        415,
+        '{"error":"unsupported_type"}',
+      ],
+    ])) {
+      const r = await send(
+        new Request(`${ORIGIN}/api/demo/result?lang=ru`, {
+          method: "POST",
+          headers,
+          body,
+        }),
+      );
+      assert.equal(r.status, status, `${name} ${what}`);
+      assert.equal(await r.text(), text, `${name} ${what}`);
+      assert.equal(r.headers.get("set-cookie"), null, `${name} ${what}`);
+    }
+  }
+});
+
 test("DM-9 routes/demo.js holds no language list of its own (ISS-0136, ARCH-APP-06): it imports SOURCE_LANGS of the language module, and inLanguage reads a text object of exactly those keys", () => {
   const code = blank(readApp("server/routes/demo.js").toString("utf8"), true);
   assert.match(

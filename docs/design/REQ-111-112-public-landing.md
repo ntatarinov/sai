@@ -549,8 +549,11 @@ The words passed to the scene: `stages` = `stage_1` … `stage_4`, `roles` = `ro
 The handlers:
 
 0. Result only (ISS-0136, SEC-APP-01 of AUD-002): the same-origin rule of the other POST routes, before anything
-   else — `originAllowed(headers, appOrigin)` of `http/csrf.js` false → `HttpError("origin_refused")` (403);
-   `isJsonType(headers)` false → `HttpError("unsupported_type")` (415). Tests DM-8, CS-3, DP-2.
+   else — when `appOrigin` is not empty, `originAllowed(headers, appOrigin)` of `http/csrf.js` false →
+   `HttpError("origin_refused")` (403); `isJsonType(headers)` false → `HttpError("unsupported_type")` (415), always.
+   With no app origin (the function without APP_ORIGIN gets `""`) the Origin is not checked: the route stores nothing
+   and sets no cookie, so the check is defence in depth and must not take the public demo down on a missing
+   variable. Tests DM-8, CS-3, DP-2.
 1. `intake.ok` false → `HttpError("demo_unavailable")` (503).
 2. `lang = pickLang(query.get("lang"), null, langs)` (`public/shared/i18n/lang.js`; no header is read).
 3. Questionnaire: `{ "lang": lang, "questions": [ { "id", "title", "options": [ { "id", "label" } ] } ] }` — built field

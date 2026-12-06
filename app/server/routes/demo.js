@@ -11,7 +11,9 @@ import { computeResult } from "../vendor/picker-engine.js";
 // no cookie, and no answer in a log line (the one line of a request is written by the app's middleware,
 // with the error code only). The language comes from `?lang=` alone, never from a request header. The result
 // route takes the same-origin rule of the other POST routes (ISS-0136, SEC-APP-01 of AUD-002): an Origin equal
-// to the app origin, else 403 origin_refused, and the media type application/json, else 415 unsupported_type.
+// to the app origin, else 403 origin_refused (only when the app origin is configured: without APP_ORIGIN the
+// function has none, and the public demo must not go down for it), and the media type application/json, else 415
+// unsupported_type (always).
 
 /** The intake file, in the literal form that the function's tracer follows (the code design, 4.7). */
 export const INTAKE_FILE = new URL(
@@ -198,7 +200,10 @@ export function demoRoutes({ intake, langs, appOrigin }) {
    * @returns {import("./index.js").RouteAnswer}
    */
   const result = ({ query, body, headers }) => {
-    if (!originAllowed(headers, appOrigin))
+    // The Origin is checked only when the app origin is configured: the route stores nothing and sets no cookie,
+    // so the check is defence in depth and must not take the public demo down when APP_ORIGIN is missing (the
+    // function then has the app origin ""). The media type is always checked.
+    if (appOrigin !== "" && !originAllowed(headers, appOrigin))
       throw new HttpError("origin_refused");
     if (!isJsonType(headers)) throw new HttpError("unsupported_type");
     if (!intake.ok) throw new HttpError("demo_unavailable");
