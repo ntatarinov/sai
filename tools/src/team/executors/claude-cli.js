@@ -23,6 +23,7 @@ import {
   checkBudget,
   floor6,
   internalFor,
+  isSoftware,
   toolsForRole,
 } from "../executor.js";
 import { FAIL_DETAIL } from "../language.js";
@@ -164,7 +165,7 @@ export function checkConditions(request, io) {
   if (io.config.realRuns !== true) throw executorError("E_REAL_RUNS_OFF");
   if (!(request.project.budget_usd > 0)) throw executorError("E_NO_BUDGET");
   if (
-    io.config.roleProfile === "software" &&
+    isSoftware(io.config.roleProfile) &&
     request.role !== undefined &&
     internalFor(request.role, io.config) === null
   ) {

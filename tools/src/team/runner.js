@@ -14,6 +14,7 @@ import {
   checkBudget,
   floor6,
   getExecutor,
+  isSoftware,
   round6,
   runCapFor,
 } from "./executor.js";
@@ -708,7 +709,7 @@ export async function runTask(writer, taskId, opts = {}) {
     // report, checked before any read, scan or removal.
     if (
       result.executor === "claude-cli" &&
-      config?.roleProfile === "software" &&
+      isSoftware(config?.roleProfile) &&
       !(
         result.files.length === 0 ||
         (result.files.length === 1 &&

@@ -13,6 +13,7 @@ import {
   buildPrompt,
   checkAnswer,
   checkBudget,
+  isSoftware,
 } from "../executor.js";
 import { checkSiteList, writeSiteFiles } from "../files.js";
 import { FAIL_DETAIL } from "../language.js";
@@ -202,7 +203,7 @@ export function check(request, io) {
   }
   const scenario = readScenario(request.scenario_path);
   if (
-    io?.config?.roleProfile !== "software" &&
+    !isSoftware(io?.config?.roleProfile) &&
     scenario.runs.some((r) => has(r.result, "site"))
   ) {
     throw scenarioError();
