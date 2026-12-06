@@ -22,6 +22,8 @@ import { POLL_HEADER } from "./routes/worker.js";
 
 // The Vercel entry imports only this file and config.js (ARCH §2.2), so the address rule is re-exported here.
 export { vercelClientIp } from "./http/client-ip.js";
+// The Vercel entry may import only this module and config.js (IB-1): it builds its 503 from these.
+export { ERROR_STATUS, errorBody } from "./http/errors.js";
 
 /**
  * @typedef {object} AppDeps

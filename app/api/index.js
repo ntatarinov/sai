@@ -1,6 +1,10 @@
-import { createFunctionApp, vercelClientIp } from "../server/app.js";
+import {
+  ERROR_STATUS,
+  createFunctionApp,
+  errorBody,
+  vercelClientIp,
+} from "../server/app.js";
 import { ConfigError, configWarnings, readConfig } from "../server/config.js";
-import { ERROR_STATUS, errorBody } from "../server/http/errors.js";
 
 // The Vercel entry (decisions/0116 О4): one function behind the one rule of vercel.json that sends /api and
 // /api/<path> to /api/index?__p=<path> (an explicit `routes` table since spike S1).
