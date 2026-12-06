@@ -510,7 +510,10 @@ test("NF-04: the refusal line and the guard - one line, the versions, no stack; 
   for (const v of hostile) {
     const line = nodeFloorRefusal(v);
     oneLineWithoutControls(line);
-    assert.ok(line.includes("неизвестная версия"), JSON.stringify(v));
+    assert.ok(
+      line.includes(", а запущена неизвестная версия: "),
+      JSON.stringify(v),
+    );
     if (v !== "") assert.equal(line.includes(v), false, JSON.stringify(v));
   }
   assert.ok(nodeFloorRefusal("a".repeat(64)).includes("a".repeat(64)));
@@ -520,7 +523,10 @@ test("NF-04: the refusal line and the guard - one line, the versions, no stack; 
     },
   };
   for (const v of [undefined, null, 22.21, bomb]) {
-    assert.ok(nodeFloorRefusal(v).includes("неизвестная версия"));
+    assert.ok(
+      nodeFloorRefusal(v).includes(", а запущена неизвестная версия: "),
+      String(v),
+    );
   }
   // the guard
   const writes = [];
