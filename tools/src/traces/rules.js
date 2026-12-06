@@ -5,18 +5,36 @@
 import { posix } from "node:path";
 
 // Every rule below also accepts, in the place of the character before the path, the
-// letter of a JSON escape "\b", "\f", "\n", "\r" or "\t" (R149-1): the rules read raw
-// lines, and in a raw JSON line a path printed on a new line of a command's output
-// stands right after such a letter.
-//
+// letter of a JSON escape "\b", "\f", "\n", "\r" or "\t" (R149-1), the last hex digit of a
+// "\uXXXX" escape and the final "m" of an ANSI colour code, raw ("ESC[32m") or escaped
+// ("\u001b[32m") (R149-r2-1): the rules read raw lines, and in a raw JSON line a path
+// printed by a command stands right after such a character. The "m" is matched first and
+// only digits and ";" are read back from it, so the time stays linear. The escape
+// character is put in from its code (a control character in a pattern is refused by the
+// linter).
+const ANSI_ESC = String.fromCharCode(0x1b);
+const AFTER_ESCAPE = String.raw`(?<=\\)[bfnrt]|(?<=\\u[0-9A-Fa-f]{3})[0-9A-Fa-f]|m(?<=(?:${ANSI_ESC}|\\u001[bB])\[[0-9;]*m)`;
+
+// A rule: nothing, a character of the class `before`, or the end of an escape (above)
+// before the path `rest`.
+function homeRule(before, rest, flags) {
+  return new RegExp(String.raw`(?:^|${before}|${AFTER_ESCAPE})${rest}`, flags);
+}
+
 // (a) "/Users/<name>" or "/home/<name>": nothing or a character outside [A-Za-z0-9._-]
 // before the first "/", at least one character of [A-Za-z0-9._-] after the second.
-const HOME_PATH =
-  /(?:^|[^A-Za-z0-9._-]|(?<=\\)[bfnrt])\/(?:Users|home)\/[A-Za-z0-9._-]/u;
+const HOME_PATH = homeRule(
+  "[^A-Za-z0-9._-]",
+  String.raw`\/(?:Users|home)\/[A-Za-z0-9._-]`,
+  "u",
+);
 // (a2) "-Users-<name>-" or "-home-<name>-": nothing or a character outside [A-Za-z0-9]
 // before the first "-", a name of [A-Za-z0-9._] and a "-" right after it.
-const HOME_ENCODED =
-  /(?:^|[^A-Za-z0-9]|(?<=\\)[bfnrt])-(?:Users|home)-[A-Za-z0-9._]+-/u;
+const HOME_ENCODED = homeRule(
+  "[^A-Za-z0-9]",
+  "-(?:Users|home)-[A-Za-z0-9._]+-",
+  "u",
+);
 // (a3) A Windows home path: nothing or a character outside [A-Za-z0-9] before the drive
 // letter (so the "e:" of "file:///users/<name>" is not a drive, ISS-0172), a drive
 // letter, ":", one or more "\" or "/", "Users" in any case, one or more "\" or "/" and
@@ -24,24 +42,36 @@ const HOME_ENCODED =
 // runs of separators cover the plain form, the JSON-escaped form with doubled
 // backslashes and the form with slashes. A placeholder in the place of the name
 // ("<name>", "%USERNAME%", "*", "...") is not a trace.
-const HOME_WINDOWS =
-  /(?:^|[^A-Za-z0-9]|(?<=\\)[bfnrt])[a-z]:[\\/]+users[\\/]+[\p{L}\p{N}_-]/iu;
+const HOME_WINDOWS = homeRule(
+  "[^A-Za-z0-9]",
+  String.raw`[a-z]:[\\/]+users[\\/]+[\p{L}\p{N}_-]`,
+  "iu",
+);
 // (a4) The same path as Git Bash, WSL and Cygwin write it (ISS-0172):
 // "/<drive letter>/Users/<name>", "/mnt/<drive letter>/Users/<name>" and
 // "/cygdrive/<drive letter>/Users/<name>", with nothing or a character outside
 // [A-Za-z0-9._-] before the first "/"; the name as in (a3). "Users" in another case
 // (R149-8): the character before the first "/" may not be a "/" either, so the path of
 // an address ("https://x/users/<name>") is not read as a drive "x".
-const HOME_GIT_BASH =
-  /(?:^|[^A-Za-z0-9._-]|(?<=\\)[bfnrt])\/(?:mnt\/|cygdrive\/)?[A-Za-z]\/Users\/[\p{L}\p{N}_-]/u;
-const HOME_GIT_BASH_ANY_CASE =
-  /(?:^|[^A-Za-z0-9._/-]|(?<=\\)[bfnrt])\/(?:mnt\/|cygdrive\/)?[a-z]\/users\/[\p{L}\p{N}_-]/iu;
+const HOME_GIT_BASH = homeRule(
+  "[^A-Za-z0-9._-]",
+  String.raw`\/(?:mnt\/|cygdrive\/)?[A-Za-z]\/Users\/[\p{L}\p{N}_-]`,
+  "u",
+);
+const HOME_GIT_BASH_ANY_CASE = homeRule(
+  "[^A-Za-z0-9._/-]",
+  String.raw`\/(?:mnt\/|cygdrive\/)?[a-z]\/users\/[\p{L}\p{N}_-]`,
+  "iu",
+);
 // (a5) The encoded form of a Windows home path in the name of a Claude Code project
 // folder, in any case (ISS-0172): "<drive letter>--Users-<name>-", with nothing or a
 // character outside [A-Za-z0-9._-] before the drive letter (R149-8: so a class name of
 // CSS such as ".b--users-list-item" is not a trace); the name as in (a2).
-const HOME_ENCODED_WINDOWS =
-  /(?:^|[^A-Za-z0-9._-]|(?<=\\)[bfnrt])[a-z]--users-[A-Za-z0-9._]+-/iu;
+const HOME_ENCODED_WINDOWS = homeRule(
+  "[^A-Za-z0-9._-]",
+  "[a-z]--users-[A-Za-z0-9._]+-",
+  "iu",
+);
 
 export function hasHomePath(line) {
   return (

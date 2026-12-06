@@ -278,6 +278,51 @@ test("TC-2x R149-1 R149-8 hasHomePath: the escape letter counts as a boundary; a
   assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
 });
 
+// A home path right after a "\uXXXX" escape or an ANSI colour code (R149-r2-1), raw and
+// as JSON writes it; the escape character and the name are made from parts.
+const ESC = String.fromCharCode(27);
+const UNICODE_ANSI_TRACES = [
+  `"x": "\\u00ab${win("C", "\\\\", PERSON)}\\u00bb"`,
+  `"x": "\\u000b${win("C", "\\\\", PERSON)}"`,
+  `${ESC}[32m${win("C", "\\", PERSON)}`,
+  `${ESC}[1;32m${win("C", "\\", PERSON)}${ESC}[0m`,
+  `"x": "\\u001b[32m${win("C", "\\\\", PERSON)}\\u001b[0m"`,
+  `"x": "\\u001B[0;32m${win("D", "\\\\", PERSON)}"`,
+  `${ESC}[32m${MAC}${PERSON}`,
+  `"x": "\\u001b[32m${GIT_BASH_LOWER}${PERSON}"`,
+];
+
+test("TC-2x R149-r2-1 a home path right after a \\uXXXX escape or an ANSI colour code is a trace", (t) => {
+  for (const content of UNICODE_ANSI_TRACES) {
+    const { r } = checkOne(t, "h.json", `{\n${content}\n}\n`);
+    assertTrace(r, "h.json:2: путь домашнего каталога");
+    assert.ok(!r.stdout.includes(PERSON), r.stdout);
+  }
+});
+
+test("TC-2x R149-r2-1 hasHomePath: the last hex digit of \\uXXXX and the m of a colour code count as a boundary; a placeholder, a short escape and a word do not", () => {
+  for (const s of UNICODE_ANSI_TRACES) assert.equal(hasHomePath(s), true, s);
+  for (const s of [
+    `"x": "\\u00ab${win("C", "\\\\", "<name>")}"`,
+    `${ESC}[32m${win("C", "\\", "<name>")}`,
+    `"x": "\\u00a${win("C", "\\\\", PERSON)}"`,
+    `program${win("C", "\\", PERSON)}`,
+    `[32m${win("C", "\\", PERSON)}`,
+  ])
+    assert.equal(hasHomePath(s), false, s);
+  const started = Date.now();
+  for (const long of [
+    "1".repeat(200_000),
+    "1m".repeat(100_000),
+    `${ESC}[${"1".repeat(200_000)}m`,
+    `${ESC}[${";".repeat(1_000)}m`.repeat(200),
+    "\\u0000".repeat(33_000),
+    "m".repeat(200_000),
+  ])
+    assert.equal(hasHomePath(long), false);
+  assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
+});
+
 // A path through the Windows temporary folder from parts: the folders before the root
 // and the rest, joined by `sep`.
 function winTemp(sep, before, ...rest) {
