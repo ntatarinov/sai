@@ -654,6 +654,21 @@ test("HC-2i completed_at earlier than started_at is H8; equal times are not; an 
     [REL]: doc(REL, { started_at: T("05:10:00"), completed_at: T("05:10:00") }),
   });
   expectLines(same, []);
+  // One second earlier is already H8: no tolerance (ISS-0032).
+  const second = newSai(t);
+  const secondBody = text(
+    doc(REL, { started_at: T("05:10:00"), completed_at: T("05:09:59") }),
+  );
+  commitFiles(second, { [REL]: secondBody });
+  expectLines(second, [
+    at(
+      REL,
+      lineOf(secondBody, '"completed_at"'),
+      "H8",
+      "completed_at",
+      `${T("05:09:59")} раньше started_at ${T("05:10:00")}`,
+    ),
+  ]);
   const unknown = newSai(t);
   commitFiles(unknown, {
     [REL]: doc(REL, { started_at: "неизвестно", completed_at: T("05:00:00") }),

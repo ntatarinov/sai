@@ -619,6 +619,8 @@ The exceptions base `tools/handoffs/exceptions.tsv` holds old violations lifted 
 
 Keys: `--root <folder>` (any folder inside the repository), `--emit-exceptions` (instead of the report prints the records of the base for the violations not lifted by the base; writes nothing; this is how the base was lifted in the run REQ-038), `--help`.
 
+The tests of `tools/test/handoffs-real.test.js` read the real repository and need the full git history: in a shallow clone they stop at once with the message «these tests need the full git history» (fix: `git fetch --unshallow`); the check on GitHub fetches the whole history (`fetch-depth: 0`).
+
 ## The handoff command
 
 The command creates a handoff and closes it. The design is `docs/design/REQ-039-handoff-command.md`, the records are `decisions/0039-handoff-command-design.md` and `decisions/0040-handoffs-git-tag-lookup.md`. The code is `tools/src/handoffs/handoff.js` and the neighbouring files; the command is not part of `npm run check` (it writes files). It writes only into `handoffs/<RUN-ID>/`.
