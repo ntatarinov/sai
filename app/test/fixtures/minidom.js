@@ -381,15 +381,23 @@ const REAL_NOW = Date.now;
 
 /**
  * The stub of js/api.js in the copy: `call` answers by globalThis.__miniApi, the session is an org_owner's (or
- * globalThis.__miniRole). With no language asked (globalThis.__miniLang) the frame is ru and writes the key; with
- * one it says the words of the copy's texts module and globalThis.__miniSwitch switches the language.
+ * globalThis.__miniRole), or `me` answers by globalThis.__miniMe when a test gives one, `reauthToken` asks POST /api/auth/reauth of
+ * globalThis.__miniApi; `signedOut` is the real one
+ * (the real module stays in the copy as js/api-real.js). With no language asked (globalThis.__miniLang) the frame is
+ * ru and writes the key; with one it says the words of the copy's texts module and globalThis.__miniSwitch switches
+ * the language.
  */
 const API_STUB = `import { TEXTS } from "../shared/i18n/texts.js";
 import { applyTexts, fill, text } from "./dom.js";
+export { signedOut } from "./api-real.js";
 export const AUTH_CODES = [];
 export const errorKey = (code) => "auth_err_" + code;
-export const me = () => Promise.resolve({ ok: true, body: { memberships: [{ role: globalThis.__miniRole ?? "org_owner" }] } });
+export const me = () => globalThis.__miniMe ? globalThis.__miniMe() : Promise.resolve({ ok: true, body: { memberships: [{ role: globalThis.__miniRole ?? "org_owner" }] } });
 export const call = (method, p, body) => globalThis.__miniApi(method, p, body);
+export const reauthToken = async (password, purpose, code) => {
+  const r = await globalThis.__miniApi("POST", "/api/auth/reauth", { password, purpose, code });
+  return r.ok ? { ok: true, token: String(r.body.token) } : { ok: false, code: r.code };
+};
 export const mountFrame = (doc, onLang = () => {}) => {
   const words = typeof globalThis.__miniLang === "string";
   let lang = words ? globalThis.__miniLang : "ru";
@@ -431,11 +439,12 @@ export async function settle() {
 /**
  * The real page script of a copy of app/public on a fresh Document. `api(method, path, body)` answers every call of
  * the page; `clock` (ms) makes Date.now fake and the page's window timers fake (`timers` lists them, `fire` runs
- * one); `role` is the membership of the session; `lang` makes the frame say the words of that language (`switchLang`
- * switches it as the language buttons do).
+ * one); `role` is the membership of the session; `me` answers GET /api/auth/me in place of that session; `hidden`
+ * names the ids the page's HTML holds with the hidden attribute (made hidden before the script runs); `lang` makes the
+ * frame say the words of that language (`switchLang` switches it as the language buttons do).
  * @param {import("node:test").TestContext} t
  * @param {string} script the page script, e.g. "js/pages/spec.js"
- * @param {{ search: string, api: (method: string, p: string, body?: any) => Promise<any>, clock?: number, role?: string, lang?: string }} o
+ * @param {{ search: string, api: (method: string, p: string, body?: any) => Promise<any>, clock?: number, role?: string, lang?: string, me?: () => Promise<any>, hidden?: string[] }} o
  */
 export async function pageWorld(t, script, o) {
   const dir = tempDir(t);
@@ -444,9 +453,17 @@ export async function pageWorld(t, script, o) {
     fs.cpSync(path.join(APP, "public", part), path.join(pub, part), {
       recursive: true,
     });
+  fs.renameSync(
+    path.join(pub, "js", "api.js"),
+    path.join(pub, "js", "api-real.js"),
+  );
   fs.writeFileSync(path.join(pub, "js", "api.js"), API_STUB);
   const g = /** @type {any} */ (globalThis);
   const doc = new Document();
+  for (const id of o.hidden ?? []) {
+    const made = doc.getElementById(id);
+    made.hidden = true;
+  }
   /** @type {Map<number, { fn: Function, ms: number, kind: string }>} */
   const timers = new Map();
   let nextId = 1;
@@ -490,6 +507,7 @@ export async function pageWorld(t, script, o) {
   g.HTMLElement = Element;
   g.__miniApi = o.api;
   g.__miniRole = o.role;
+  g.__miniMe = o.me;
   // A world with no language asked writes the keys, even after a world with one in the same test.
   if (o.lang !== undefined) g.__miniLang = o.lang;
   else delete g.__miniLang;
@@ -505,6 +523,7 @@ export async function pageWorld(t, script, o) {
     Date.now = REAL_NOW;
     delete g.__miniApi;
     delete g.__miniRole;
+    delete g.__miniMe;
     delete g.__miniLang;
     delete g.__miniSwitch;
     for (const id of [...timers.keys()]) timers.delete(id);
