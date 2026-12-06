@@ -244,6 +244,13 @@ test("AE-6 the function logs one warning line per production database URL that d
   const none = [];
   await functionApp(env("?sslmode=require"), (l) => none.push(l));
   assert.deepEqual(none, []);
+  // ISS-0172 R-2: ssl=true, an sslmode in upper case and no-verify are TLS too: no line.
+  for (const query of ["?ssl=true", "?sslmode=REQUIRE", "?sslmode=no-verify"]) {
+    /** @type {string[]} */
+    const quiet = [];
+    await functionApp(env(query), (l) => quiet.push(l));
+    assert.deepEqual(quiet, [], query);
+  }
 });
 
 test('AE-7 the 503 server_config of the entry is built by the shared helper of the other errors (ISS-0136, ARCH-APP-06): api/index.js answers errorBody("server_config") with ERROR_STATUS.server_config and builds no error body by hand', () => {

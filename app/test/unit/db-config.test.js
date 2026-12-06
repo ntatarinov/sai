@@ -161,7 +161,49 @@ test("DBC-6 a production database URL that does not require TLS is a start warni
       [],
       query,
     );
-  for (const host of ["127.0.0.1", "127.0.0.2", "localhost", "[::1]"])
+  // ISS-0172 R-2: the values in any case, ssl=true and no-verify are TLS; sslmode wins over ssl, as in the client.
+  for (const query of [
+    "?sslmode=REQUIRE",
+    "?sslmode=Verify-Full",
+    "?sslmode=VERIFY-CA",
+    "?sslmode=no-verify",
+    "?sslmode=NO-VERIFY",
+    "?ssl=true",
+    "?ssl=TRUE",
+    "?ssl=1",
+    "?ssl=no-verify",
+    "?ssl=true&application_name=sai",
+  ])
+    assert.deepEqual(
+      configWarnings(prod({ DATABASE_URL: `${remote}${query}` })),
+      [],
+      query,
+    );
+  for (const query of [
+    "?ssl=false",
+    "?ssl=0",
+    "?ssl=",
+    "?sslmode=DISABLE",
+    "?sslmode=Prefer",
+    "?sslmode=disable&ssl=true",
+    "?SSLMODE=require",
+    "?SSL=true",
+  ])
+    assert.deepEqual(
+      configWarnings(prod({ DATABASE_URL: `${remote}${query}` })).map(
+        (w) => w.line,
+      ),
+      [LINE],
+      query,
+    );
+  for (const host of [
+    "127.0.0.1",
+    "127.0.0.2",
+    "localhost",
+    "[::1]",
+    "LOCALHOST",
+    "LocalHost",
+  ])
     assert.deepEqual(
       configWarnings(
         prod({ DATABASE_URL: `postgres://postgres:x@${host}:5432/sai` }),

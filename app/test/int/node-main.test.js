@@ -233,6 +233,9 @@ test("NM-7 production with a DATABASE_URL that does not require TLS starts with 
   for (const [query, want] of /** @type {const} */ ([
     ["", 1],
     ["?sslmode=require", 0],
+    // ISS-0172 R-2: ssl=true and an sslmode in another case are TLS too.
+    ["?ssl=true", 0],
+    ["?sslmode=No-Verify", 0],
   ])) {
     const s = start(query);
     await s.ready;
