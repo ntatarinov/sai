@@ -10,6 +10,7 @@ import {
   formatNumber,
   formatTime,
 } from "../../public/shared/format/kz.js";
+import { astanaDate } from "../../public/js/pages/demo.js";
 import { APP, childEnv } from "../fixtures/helpers.js";
 
 // REQ-117 criterion 7 (the Kazakhstan formats; the code design M2PROJ, 4.7): app/public/shared/format/kz.js
@@ -318,4 +319,58 @@ test("KZ-6 no script of app/public/js/pages and app/public/js/admin holds toLoca
   assert.ok(word.test("d.toLocaleString('ru')"));
   assert.ok(word.test("new Intl.NumberFormat()"));
   assert.ok(!word.test("const international = 1"));
+});
+
+test("KZ-7 astanaDate of the demo page (the date of the receipt, decision 0083 item 8) is the date in UTC+5: the UTC date line, 19:00 and 18:59 UTC, the leap days, and formatDate of kz.js for 5 000 seeded moments (ISS-0136, COV-APP-01)", () => {
+  // demo.js is imported here in Node, where its page does not start (it has no document).
+  assert.equal(typeof globalThis.document, "undefined");
+  /** @type {Array<[string, number, string]>} label, moment, want */
+  const rows = [
+    ["the UTC date line, 00:00 UTC", Date.UTC(2026, 11, 6, 0, 0), "06.12.2026"],
+    [
+      "the UTC date line, the last ms before it",
+      Date.UTC(2026, 11, 5, 23, 59, 59, 999),
+      "06.12.2026",
+    ],
+    ["19:00 UTC is the next day", Date.UTC(2026, 11, 6, 19, 0), "07.12.2026"],
+    [
+      "18:59 UTC is the same day",
+      Date.UTC(2026, 11, 6, 18, 59, 59, 999),
+      "06.12.2026",
+    ],
+    [
+      "19:00 UTC on 31.12 is the new year",
+      Date.UTC(2026, 11, 31, 19, 0),
+      "01.01.2027",
+    ],
+    ["18:59 UTC on 31.12", Date.UTC(2026, 11, 31, 18, 59), "31.12.2026"],
+    [
+      "19:00 UTC on 28.02 of a leap year",
+      Date.UTC(2028, 1, 28, 19, 0),
+      "29.02.2028",
+    ],
+    ["18:59 UTC on 29.02", Date.UTC(2028, 1, 29, 18, 59), "29.02.2028"],
+    ["19:00 UTC on 29.02", Date.UTC(2028, 1, 29, 19, 0), "01.03.2028"],
+    [
+      "19:00 UTC on 28.02 of a year that is not leap",
+      Date.UTC(2027, 1, 28, 19, 0),
+      "01.03.2027",
+    ],
+    [
+      "19:00 UTC on 28.02.2100, a century that is not leap",
+      Date.UTC(2100, 1, 28, 19, 0),
+      "01.03.2100",
+    ],
+    ["the epoch", 0, "01.01.1970"],
+  ];
+  for (const [label, ms, want] of rows)
+    assert.equal(astanaDate(ms), want, label);
+  // The same date as the formatter of the Kazakhstan formats, which KZ-1 … KZ-3 check against their own oracle.
+  const rand = seeded(20261206);
+  const from = Date.UTC(1970, 0, 1);
+  const to = Date.UTC(2128, 0, 1);
+  for (let i = 0; i < 5000; i += 1) {
+    const ms = Math.floor(from + rand() * (to - from));
+    assert.equal(astanaDate(ms), formatDate(ms), `moment ${ms}`);
+  }
 });
