@@ -2077,7 +2077,7 @@ const M3IV_KEYS = [
   "adm_act_spec_approve",
 ];
 
-test("TX-15 each of the 139 keys of the interview and the ТЗ has ru, kk and en values; every ru value holds no Latin letter but in «Sai» once the placeholder {n} is removed; no other key of these prefixes exists outside the list", () => {
+test("TX-15 each of the 139 keys of the interview and the ТЗ has ru, kk and en values; every ru value holds no Latin letter but in «Sai» once the placeholder {n} is removed, and every en value no Cyrillic letter; no other key of these prefixes exists outside the list", () => {
   assert.equal(M3IV_KEYS.length, 139);
   assert.equal(new Set(M3IV_KEYS).size, 139);
   const T = /** @type {Record<string, Record<string, string>>} */ (texts.TEXTS);
@@ -2091,6 +2091,9 @@ test("TX-15 each of the 139 keys of the interview and the ТЗ has ru, kk and en
       );
     const bare = entry.ru.replaceAll("{n}", "").replaceAll("Sai", "");
     assert.doesNotMatch(bare, /[A-Za-z]/, `${key}: ${entry.ru}`);
+    // An en value is English: no Cyrillic letter (06m F2: an en value left in Russian). Checked for all 139 values
+    // with no exception.
+    assert.doesNotMatch(entry.en, /[Ѐ-ӿ]/, `${key}: ${entry.en}`);
   }
   // The seven ru values of 4.11 that carry {n} carry it (and the en and kk values too, TX-2).
   for (const key of [

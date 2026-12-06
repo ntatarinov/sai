@@ -1104,7 +1104,7 @@ test("SP-11 the version words (decisions/0146 Addition 14): the status line and 
   ]);
 });
 
-test("SP-12 the hints of the action card (decisions/0146 Additions 14 and 16): #spec-draft-hint only on the newest version not approved, saying «…его можно изменить» to a person who may edit at stage spec and only «…ещё не утверждено» to a viewer or outside stage spec; #spec-approve-hint shown exactly when «Утвердить эту версию» is, which spec.html describes by it; #spec-next only once the version shown is approved; in ru, kk and en and after a language switch", async (t) => {
+test("SP-12 the hints of the action card (decisions/0146 Additions 14 and 16): #spec-draft-hint only on the newest version not approved, saying «…его можно изменить» to a person who may edit at stage spec and only «…ещё не утверждено» to a viewer or outside stage spec; #spec-approve-hint shown exactly when «Утвердить эту версию» is, which spec.html describes by it; #spec-next only once the version shown is approved; in ru, kk and en and after a language switch; the approval line, keyed in spec.html, says its own words of decisions/0146 Addition 21 in ru, kk and en and after a switch", async (t) => {
   // The hints do not repeat «Черновик»: the status badge says it (decisions/0146 Addition 19).
   const EDIT = {
     ru: "ТЗ ещё не утверждено, его можно изменить.",
@@ -1262,6 +1262,37 @@ test("SP-12 the hints of the action card (decisions/0146 Additions 14 and 16): #
     assert.equal(draftHint.textContent, words.en, role);
     await w.switchLang("kk");
     assert.equal(draftHint.textContent, words.kk, role);
+  }
+  // The words of the approval line (decisions/0146 Addition 21) in ru, kk and en, also after a language switch
+  // (06m F2). The line is static: spec.html marks #spec-approve-hint with its key (data-t), and the frame says that
+  // key's words. The test world does not load the markup, so the key read from spec.html is put on the world's
+  // element, and the switch must then show the words of each language.
+  const APPROVE = {
+    ru: "После утверждения эту версию нельзя будет изменить. По ней команда Sai будет делать ваш продукт.",
+    kk: "Бекіткеннен кейін бұл нұсқаны өзгертуге болмайды. Sai командасы өніміңізді осы нұсқа бойынша жасайды.",
+    en: "Once approved, this version cannot be changed. The Sai team will build your product from it.",
+  };
+  const page = readApp("public/spec.html").toString("utf8");
+  const hintTag = /<p\b([^>]*\bid="spec-approve-hint"[^>]*)>/.exec(page);
+  assert.ok(hintTag, "p#spec-approve-hint");
+  const hintKey = /\bdata-t="([^"]+)"/.exec(hintTag[1]);
+  assert.ok(hintKey, "p#spec-approve-hint has data-t");
+  const hintWords = /** @type {Record<string, Record<string, string>>} */ (
+    TEXTS
+  )[hintKey[1]];
+  assert.ok(hintWords, hintKey[1]);
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"]))
+    assert.equal(hintWords[lang], APPROVE[lang], `${hintKey[1]} ${lang}`);
+  {
+    const w = await openSpec(t, { bodies: [body()], lang: "ru" });
+    const hint = w.byId("spec-approve-hint");
+    assert.equal(hint.hidden, false);
+    hint.setAttribute("data-t", hintKey[1]);
+    for (const lang of /** @type {const} */ (["en", "kk", "ru"])) {
+      await w.switchLang(lang);
+      assert.equal(hint.textContent, APPROVE[lang], `switch ${lang}`);
+      assert.equal(hint.hidden, false, `switch ${lang}`);
+    }
   }
   // The markup: «Утвердить эту версию» is described by the one #spec-approve-hint.
   const html = readApp("public/spec.html").toString("utf8");
@@ -1554,7 +1585,7 @@ test("SP-16 the look notes of the round, pinned by the markup and the style shee
 // ---- the third words round of decisions/0146 Addition 19 (step 08g): SP-17, SP-18. The expected texts are this
 // test's own literals.
 
-test("SP-17 a source that cites an assumption names it by the assumption's own text cut short, never by its code (decisions/0146 Addition 19): white space collapsed; up to 60 code points whole; over 60 cut at the last space in the last third of the 60, else at 60 code points, and «…» added; still a link to #spec-<id>; the same words in the edit form's read-only source line; in ru, kk and en and after a language switch; a ref to an assumption the body does not hold keeps the former words; markup and «{n}» in the text are shown as those signs (one text node, «{n}» not filled); the last third is counted in code points", async (t) => {
+test("SP-17 a source that cites an assumption names it by the assumption's own text cut short, never by its code (decisions/0146 Addition 19): white space collapsed; up to 60 code points whole; over 60 cut at the last space in the last third of the 60, else at 60 code points, and «…» added; still a link to #spec-<id>; the same words in the edit form's read-only source line; in ru, kk and en and after a language switch; a ref to an assumption the body does not hold keeps the former words; markup and «{n}» in the text are shown as those signs (one text node, «{n}» not filled); the last third is counted in code points and begins at code point 41 (a space at 41 cuts there, a space at 36 or 40 does not, the last space within the 60 is taken, not a later one)", async (t) => {
   const words10 = Array.from({ length: 10 }, () => "Слово").join(" ");
   const b = body();
   b.assumptions = [
@@ -1576,6 +1607,20 @@ test("SP-17 a source that cites an assumption names it by the assumption's own t
     // The only space is the 21st code point but the 41st UTF-16 unit: before the last third of the 60 code points,
     // so the text is cut at 60 code points, not at that space.
     { id: "A7", text: `${"😀".repeat(20)} ${"Я".repeat(50)}`, why: "w" },
+    // The cut rule itself (06m F1; code points counted from 1). A10: ten words of 7 letters; the spaces stand at
+    // code points 8, 16, …, 56, 64, …; the 60th code point is the 4th letter of the 8th word and more words follow,
+    // so the text is cut at the last space within the 60 (code point 56), not at 60 and not at a later space.
+    {
+      id: "A10",
+      text: Array.from({ length: 10 }, () => "Длинное").join(" "),
+      why: "w",
+    },
+    // A11: the last space within the 60 at code point 36 (before the last third): cut at 60 code points.
+    { id: "A11", text: `${"Б".repeat(35)} ${"В".repeat(40)}`, why: "w" },
+    // A12: the last space at code point 41, the first of the last third: cut at that space.
+    { id: "A12", text: `${"Г".repeat(40)} ${"Д".repeat(30)}`, why: "w" },
+    // A13: the last space at code point 40, the last one before the last third: cut at 60 code points.
+    { id: "A13", text: `${"Г".repeat(39)} ${"Д".repeat(30)}`, why: "w" },
   ];
   b.goals[1].source_refs = [
     "idea:v1",
@@ -1590,7 +1635,13 @@ test("SP-17 a source that cites an assumption names it by the assumption's own t
     "assumption:A6",
     "assumption:A7",
   ];
-  /** The shortened texts, in the order of the refs of G2 and F1. */
+  b.screens[0].source_refs = [
+    "assumption:A10",
+    "assumption:A11",
+    "assumption:A12",
+    "assumption:A13",
+  ];
+  /** The shortened texts, in the order of the refs of G2, F1 and S1. */
   const SHORT = {
     A1: "Тексты для страниц пришлёт владелец дела.",
     A2: `${words10}!`,
@@ -1599,6 +1650,10 @@ test("SP-17 a source that cites an assumption names it by the assumption's own t
     A5: `Короткое начало ${"Я".repeat(44)}…`,
     A6: "<b>Жирно</b> &amp; {n} <img src=x>",
     A7: `${"😀".repeat(20)} ${"Я".repeat(39)}…`,
+    A10: "Длинное Длинное Длинное Длинное Длинное Длинное Длинное…",
+    A11: `${"Б".repeat(35)} ${"В".repeat(24)}…`,
+    A12: `${"Г".repeat(40)}…`,
+    A13: `${"Г".repeat(39)} ${"Д".repeat(20)}…`,
   };
   /** The words of a cited assumption in each language. */
   const LABEL = {
@@ -1635,6 +1690,12 @@ test("SP-17 a source that cites an assumption names it by the assumption's own t
       ["#spec-A6", LABEL[lang](SHORT.A6)],
       ["#spec-A7", LABEL[lang](SHORT.A7)],
     ],
+    S1: [
+      ["#spec-A10", LABEL[lang](SHORT.A10)],
+      ["#spec-A11", LABEL[lang](SHORT.A11)],
+      ["#spec-A12", LABEL[lang](SHORT.A12)],
+      ["#spec-A13", LABEL[lang](SHORT.A13)],
+    ],
   });
   /** The links of a source line hold one text node each and no element (the text of A6 is no markup). @param {any} line @param {string} what */
   const plainLinks = (line, what) => {
@@ -1649,6 +1710,7 @@ test("SP-17 a source that cites an assumption names it by the assumption's own t
   const seen = (w) => ({
     G2: links(w.byId("spec-G2").querySelector("p.spec-src")),
     F1: links(w.byId("spec-F1").querySelector("p.spec-src")),
+    S1: links(w.byId("spec-S1").querySelector("p.spec-src")),
   });
   for (const lang of /** @type {const} */ (["ru", "kk", "en"])) {
     const w = await openSpec(t, { bodies: [b], lang });
@@ -1663,6 +1725,7 @@ test("SP-17 a source that cites an assumption names it by the assumption's own t
     const inForm = {
       G2: links(itemOf(form, "goals", "G2").querySelector("p.spec-src")),
       F1: links(itemOf(form, "features", "F1").querySelector("p.spec-src")),
+      S1: links(itemOf(form, "screens", "S1").querySelector("p.spec-src")),
     };
     assert.deepEqual(inForm, expected(lang), `${lang} form`);
     plainLinks(w.byId("spec-F1").querySelector("p.spec-src"), lang);

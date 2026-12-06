@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { diffSpecs } from "../../public/shared/spec/diff.js";
+import { TEXTS } from "../../public/shared/i18n/texts.js";
+import { readApp } from "../fixtures/helpers.js";
 import { pageWorld } from "../fixtures/minidom.js";
 import { smallBody } from "../fixtures/spec.js";
 
@@ -308,5 +310,42 @@ test("SD-3 each card of the comparison names its item without its code (decision
     }
     // A modified card shows its fields.
     assert.equal(cards[2].querySelectorAll(".dba").length, 1, lang);
+  }
+});
+
+test("SD-4 the comparison page's back link says «Назад к ТЗ» in its own words in ru, kk and en and after a language switch (decisions/0146 Addition 21, 06m F2): spec-diff.html marks a#diff-to-spec with a key (data-t) whose words are «Назад к ТЗ», «ТТ-ға оралу» and «Back to the specification»; on the page the link leads to the newer version and follows the language buttons", async (t) => {
+  const BACK = {
+    ru: "Назад к ТЗ",
+    kk: "ТТ-ға оралу",
+    en: "Back to the specification",
+  };
+  const html = readApp("public/spec-diff.html").toString("utf8");
+  const tag = /<a\b([^>]*\bid="diff-to-spec"[^>]*)>/.exec(html);
+  assert.ok(tag, "a#diff-to-spec");
+  const key = /\bdata-t="([^"]+)"/.exec(tag[1]);
+  assert.ok(key, "a#diff-to-spec has data-t");
+  const words = /** @type {Record<string, Record<string, string>>} */ (TEXTS)[
+    key[1]
+  ];
+  assert.ok(words, key[1]);
+  for (const lang of /** @type {const} */ (["ru", "kk", "en"]))
+    assert.equal(words[lang], BACK[lang], `${key[1]} ${lang}`);
+  // The test world does not load the markup: the key read from spec-diff.html is put on the world's link, and each
+  // switch of the language buttons must then show that language's words; the page keeps the link's target.
+  const from = smallBody();
+  const to = smallBody();
+  to.title = "Новое название";
+  const c = await comparison(t, from, to);
+  const back = c.w.doc.getElementById("diff-to-spec");
+  assert.equal(back.href, `/spec.html?id=${encodeURIComponent(PID)}&v=2`);
+  back.setAttribute("data-t", key[1]);
+  for (const lang of /** @type {const} */ (["en", "kk", "ru"])) {
+    await c.w.switchLang(lang);
+    assert.equal(back.textContent, BACK[lang], `switch ${lang}`);
+    assert.equal(
+      back.href,
+      `/spec.html?id=${encodeURIComponent(PID)}&v=2`,
+      `switch ${lang}`,
+    );
   }
 });

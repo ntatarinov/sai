@@ -1,0 +1,262 @@
+{
+  "handoff_id": "step06n-words-final-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "06n",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGNER",
+  "file": "handoffs/M3IV-20261203-01/step-06n-test-designer-words-final.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3IV-20261203-01/step-06m-test-design-validator-words-final.json result (findings F1, F2; the surviving mutants M13-M16, M19, M28, M36; the mutant file <scratch>/../m3iv-06m/muts-06m.mjs)",
+      "app/test/unit/spec-page.test.js SP-12 and SP-17; app/test/unit/spec-diff.test.js; app/test/unit/texts.test.js TX-15 and TX-16",
+      "decisions/0146 Additions 19 and 21 (the cut rule; the approval line and «Назад к ТЗ»)"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "app/test/unit/spec-page.test.js",
+      "app/test/unit/spec-diff.test.js",
+      "app/test/unit/texts.test.js",
+      "handoffs/M3IV-20261203-01/step-06n-test-designer-words-final.json (result only)"
+    ],
+    "parallel_work_now": [
+      "none"
+    ],
+    "orch_check": {
+      "at": "2026-12-06T10:50:49Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: git diff --stat shows only the 3 write_set test files (+109/-4); the 4 removed lines are 3 test titles re-written longer and one comment; no app/src or app/public change; no machine paths; SD-4 new (unit 288->289). Mutant claims go to gate 06o."
+    }
+  },
+  "task": {
+    "description": "WF-02 step 6 rework after gate 06m FAIL. Tests only, no product change. F1 (blocking): in SP-17 add assumptions so the cut rule is really exercised: (a) one whose 60th code point falls inside a word, whose last space lies between code points 41 and 59, with more words after it — expected: cut at that space plus «…»; (b) one whose last space before 60 lies at code points 31-40 — expected: cut at 60 code points plus «…»; (c) one with the last space exactly at the boundary of the last third, so the boundary is pinned. Show that M19, M28 and M36 of muts-06m.mjs now fail. F2: check the kk and en words of #spec-approve-hint and of #diff-to-spec, also after a language switch, so that M13-M16 fail; optionally make TX-15 fail on a Cyrillic letter in any en value if that holds for all current en values (check first; add no silent exceptions). Do not weaken or remove any assertion. Run the changed files in a fresh clone under your scratch with the stand-in harness (from <scratch>/../m3iv-06m), never in the project folder; run all 36 mutants of muts-06m.mjs and report killed/survived. Commit nothing; ORCH commits. result.status COMPLETED with the list finding -> test, the new expected unit count, and the mutant table. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-06T10:34:15Z",
+  "started_at": "2026-12-06T10:34:16Z",
+  "completed_at": "2026-12-06T10:50:49Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": [
+      "Rework of gate 06m, tests only, no product change. F1 (blocking) -> SP-17; F2 -> SP-12, new SD-4, TX-15.",
+      "F1 -> SP-17: four assumptions cited by S1, expected texts as literals, in the view and the edit form's source line, ru kk en and after a switch. A10 (ten words «Длинное»: the 60th code point inside the 8th word, last space within the 60 at code point 56, more words and spaces after 60) -> cut at that space + «…»; A11 (last space at code point 36) -> cut at 60 code points + «…»; A12 (space at code point 41) -> cut at the space; A13 (space at code point 40) -> cut at 60. The boundary of the last third is pinned on both sides (40 / 41). Kills M19, M28, M36.",
+      "F2 -> SP-12: the key read from spec.html's p#spec-approve-hint (data-t) has the ru, kk and en words of decisions/0146 Addition 21 (literals); on the page, with that key on the element, each language switch (en, kk, ru) shows those words and the line stays shown. Kills M14, M16.",
+      "F2 -> SD-4 (new, spec-diff.test.js): the key read from spec-diff.html's a#diff-to-spec has the words «Назад к ТЗ» / «ТТ-ға оралу» / «Back to the specification»; on the comparison page the link leads to /spec.html?id=<id>&v=2 and each switch shows that language's words, the target kept. Kills M13, M15.",
+      "F2 optional -> TX-15: every en value of the 139 keys holds no Cyrillic letter. Checked first: all 139 en values are free of Cyrillic (the one other key of the module with Cyrillic in en is lang_kk, outside the list); no exception added. Kills M14, M15.",
+      "The test world (minidom) does not load page markup, so the static lines' kk/en words are reached through the key the page's own HTML gives the element; this is said in a comment in SP-12 and SD-4.",
+      "No weakening: test( / assert. counts vs HEAD: spec-page 18/196 -> 18/203, spec-diff 3/14 -> 4/21, texts 16/170 -> 16/171. Removed lines are only the old titles of SP-12, SP-17, TX-15 (extended) and one comment line (extended). No skip, todo or only.",
+      "New expected unit count of app: 289 (288 + SD-4); app product code unchanged since 054aad6.",
+      "Mutants (all 36 of muts-06m.mjs): 35 killed, 1 survived (M29, equivalent, as in 06m). Before: 28 killed."
+    ],
+    "changes": [
+      "app/test/unit/spec-page.test.js: SP-17 assumptions A10-A13, S1 refs, their expected literals in view, form and switch; title names the boundary (F1). SP-12 approval line words in ru kk en from the key of spec.html and after switches; title extended (F2).",
+      "app/test/unit/spec-diff.test.js: imports TEXTS and readApp; new test SD-4 (F2).",
+      "app/test/unit/texts.test.js: TX-15 asserts no Cyrillic letter in every en value of the 139 keys; title extended (F2)."
+    ],
+    "mutants": [
+      {
+        "id": "M01",
+        "killed": true,
+        "killed_by": "IVW-7, IVW-12"
+      },
+      {
+        "id": "M02",
+        "killed": true,
+        "killed_by": "IVW-7, IVW-12"
+      },
+      {
+        "id": "M03",
+        "killed": true,
+        "killed_by": "IVW-7"
+      },
+      {
+        "id": "M04",
+        "killed": true,
+        "killed_by": "IVW-7, IVW-12"
+      },
+      {
+        "id": "M05",
+        "killed": true,
+        "killed_by": "IVW-12"
+      },
+      {
+        "id": "M06",
+        "killed": true,
+        "killed_by": "IVW-12"
+      },
+      {
+        "id": "M07",
+        "killed": true,
+        "killed_by": "IVW-10, IVW-12"
+      },
+      {
+        "id": "M08",
+        "killed": true,
+        "killed_by": "IVW-11"
+      },
+      {
+        "id": "M09",
+        "killed": true,
+        "killed_by": "IVW-11"
+      },
+      {
+        "id": "M10",
+        "killed": true,
+        "killed_by": "TX-16"
+      },
+      {
+        "id": "M11",
+        "killed": true,
+        "killed_by": "TX-16"
+      },
+      {
+        "id": "M12",
+        "killed": true,
+        "killed_by": "TX-16"
+      },
+      {
+        "id": "M13",
+        "killed": true,
+        "killed_by": "SD-4"
+      },
+      {
+        "id": "M14",
+        "killed": true,
+        "killed_by": "SP-12, TX-15"
+      },
+      {
+        "id": "M15",
+        "killed": true,
+        "killed_by": "TX-15, SD-4"
+      },
+      {
+        "id": "M16",
+        "killed": true,
+        "killed_by": "SP-12"
+      },
+      {
+        "id": "M17",
+        "killed": true,
+        "killed_by": "SP-17"
+      },
+      {
+        "id": "M18",
+        "killed": true,
+        "killed_by": "SP-17"
+      },
+      {
+        "id": "M19",
+        "killed": true,
+        "killed_by": "SP-17"
+      },
+      {
+        "id": "M20",
+        "killed": true,
+        "killed_by": "SP-17"
+      },
+      {
+        "id": "M21",
+        "killed": true,
+        "killed_by": "SP-17"
+      },
+      {
+        "id": "M22",
+        "killed": true,
+        "killed_by": "SP-17"
+      },
+      {
+        "id": "M23",
+        "killed": true,
+        "killed_by": "SP-17"
+      },
+      {
+        "id": "M24",
+        "killed": true,
+        "killed_by": "SP-17"
+      },
+      {
+        "id": "M25",
+        "killed": true,
+        "killed_by": "SP-16, SP-17"
+      },
+      {
+        "id": "M26",
+        "killed": true,
+        "killed_by": "SP-17"
+      },
+      {
+        "id": "M27",
+        "killed": true,
+        "killed_by": "SP-17"
+      },
+      {
+        "id": "M28",
+        "killed": true,
+        "killed_by": "SP-17"
+      },
+      {
+        "id": "M29",
+        "killed": false,
+        "killed_by": "- (equivalent: trimEnd removes the kept space; as in 06m)"
+      },
+      {
+        "id": "M30",
+        "killed": true,
+        "killed_by": "SP-18"
+      },
+      {
+        "id": "M31",
+        "killed": true,
+        "killed_by": "SP-18"
+      },
+      {
+        "id": "M32",
+        "killed": true,
+        "killed_by": "WPC-6"
+      },
+      {
+        "id": "M33",
+        "killed": true,
+        "killed_by": "WPC-6"
+      },
+      {
+        "id": "M34",
+        "killed": true,
+        "killed_by": "TX-16"
+      },
+      {
+        "id": "M35",
+        "killed": true,
+        "killed_by": "IVW-7, IVW-12"
+      },
+      {
+        "id": "M36",
+        "killed": true,
+        "killed_by": "SP-17"
+      }
+    ],
+    "self_check": [
+      "Fresh clone (git clone -c core.autocrlf=false) of the project at 511eb1f in <scratch>, npm ci --ignore-scripts in app; the three edited files copied in (cmp equal to the project's). Stand-in harness and mutrun.mjs copied from the 06m folder. Never npm run check, node --test, app/tools test scripts or e2e.",
+      "Harness run of spec-page, spec-diff, texts, interview-page, worker-provider-contract: # harness tests 56 pass 56 fail 0 (55 before + SD-4).",
+      "In the clone: prettier --check of the three files: all use Prettier code style; eslint --max-warnings 0 of the three: exit 0; tsc --noEmit -p jsconfig.json: exit 0.",
+      "mutrun.mjs muts-06m.mjs: # mutants 36 killed 35 survived M29 errors (none). Each mutant restored by sha256; clone git status the same before and after (only the three copied test files).",
+      "After the mutants: the same five files 56 pass 0 fail.",
+      "Project: only the three test files and this result changed; nothing run in the project folder but handoffs-check.",
+      "Result written at 2026-12-06T10:50:20Z."
+    ],
+    "issues": [],
+    "artifacts_out": [
+      "app/test/unit/spec-page.test.js",
+      "app/test/unit/spec-diff.test.js",
+      "app/test/unit/texts.test.js"
+    ]
+  }
+}
