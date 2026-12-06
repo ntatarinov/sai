@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { pickLang } from "../../public/shared/i18n/lang.js";
+import { isJsonType, originAllowed } from "../http/csrf.js";
 import { HttpError } from "../http/errors.js";
 import { computeResult } from "../vendor/picker-engine.js";
 
@@ -8,7 +9,9 @@ import { computeResult } from "../vendor/picker-engine.js";
 // language, and POST /api/demo/result the result of the byte copy of the picker engine for the answers of
 // a page. The intake is read once, when the app is made, and the routes store nothing: no database call,
 // no cookie, and no answer in a log line (the one line of a request is written by the app's middleware,
-// with the error code only). The language comes from `?lang=` alone, never from a request header.
+// with the error code only). The language comes from `?lang=` alone, never from a request header. The result
+// route takes the same-origin rule of the other POST routes (ISS-0136, SEC-APP-01 of AUD-002): an Origin equal
+// to the app origin, else 403 origin_refused, and the media type application/json, else 415 unsupported_type.
 
 /** The intake file, in the literal form that the function's tracer follows (the code design, 4.7). */
 export const INTAKE_FILE = new URL(
@@ -154,11 +157,12 @@ function texts(value) {
 
 /**
  * The two rows of the route table. `langs` is the frozen list of the languages the app answers in: the
- * local set on the local server and in Docker, the public languages in the function.
- * @param {{ intake: Intake, langs: readonly string[] }} demo
+ * local set on the local server and in Docker, the public languages in the function. `appOrigin` is the
+ * origin of the app (APP_ORIGIN, or the local host of the Node server), the one Origin the result route takes.
+ * @param {{ intake: Intake, langs: readonly string[], appOrigin: string }} demo
  * @returns {ReadonlyArray<import("./index.js").Route>}
  */
-export function demoRoutes({ intake, langs }) {
+export function demoRoutes({ intake, langs, appOrigin }) {
   /**
    * The questionnaire, built field by field: no help text, rule, point, condition or solution text, and
    * no field that a file adds. An intake that loadIntake accepted but that this projection cannot read
@@ -190,11 +194,15 @@ export function demoRoutes({ intake, langs }) {
 
   /**
    * The result of the engine for `{"answers": {…}}`, built field by field: never the ranking, a score,
-   * the rules, a price, a term, what is needed, the next steps or the hypotheses.
+   * the rules, a price, a term, what is needed, the next steps or the hypotheses. The Origin and the media
+   * type are checked first, as the request pipeline checks them (server/http/auth-mw.js, steps 3 and 4).
    * @param {import("./index.js").RouteRequest} req
    * @returns {import("./index.js").RouteAnswer}
    */
-  const result = ({ query, body }) => {
+  const result = ({ query, body, headers }) => {
+    if (!originAllowed(headers, appOrigin))
+      throw new HttpError("origin_refused");
+    if (!isJsonType(headers)) throw new HttpError("unsupported_type");
     if (!intake.ok) throw new HttpError("demo_unavailable");
     const lang = pickLang(query.get("lang"), null, langs);
     /** @type {unknown} */

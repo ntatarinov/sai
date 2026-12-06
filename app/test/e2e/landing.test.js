@@ -1837,6 +1837,8 @@ test(
         const answer = await (
           await fetch(`${origin}/api/demo/result?lang=${lang}`, {
             method: "POST",
+            // The headers of the page's own request: the route takes only them (ISS-0136).
+            headers: { origin, "content-type": "application/json" },
             body: JSON.stringify({ answers: chosen }),
           })
         ).json();

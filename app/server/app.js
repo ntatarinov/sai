@@ -288,6 +288,7 @@ export function createApp(deps) {
         out = await r.handler({
           query: new URL(c.req.url).searchParams,
           body: c.get("body"),
+          headers: c.req.raw.headers,
         });
       } catch (err) {
         // A refusal of the handler: its status and its stable code, as the body limit answers above;
