@@ -2225,6 +2225,42 @@ test("RB-03 criterion 2 (d): the file of an older core with the label of a secre
   );
 });
 
+// ISS-0029: an accepted file in files/ that cannot be read (a folder in its place,
+// or a link, which the read does not follow) is a refusal of depsOf - the TeamError
+// E_DISK of a read with the code of the system - not a task with a missing file;
+// nothing is written and the state does not change.
+for (const [kind, os, put] of [
+  ["a folder", "EISDIR", (file) => fs.mkdirSync(file)],
+  [
+    "a link to a readable file",
+    "ELOOP",
+    (file, dir) => {
+      const target = path.join(dir, "outside.md");
+      fs.writeFileSync(target, "outside");
+      fs.symlinkSync(target, file);
+    },
+  ],
+]) {
+  test(`RB-03 ISS-0029: ${kind} in place of an accepted file makes depsOf refuse with E_DISK (${os}), nothing written, the state unchanged`, (t) => {
+    const p = depsProject(t, ["a.md", "b.md"]);
+    const file = path.join(p.files, "b.md");
+    fs.rmSync(file);
+    put(file, p.dir);
+    const before = snapshot(p.home);
+    const state = structuredClone(p.writer.state);
+    assert.throws(
+      () => depsOf(p.writer, DEP_TASK),
+      (err) =>
+        err instanceof TeamError &&
+        err.code === "E_DISK" &&
+        err.details?.os_code === os &&
+        err.message === `Не удалось прочитать данные проекта (${os})`,
+    );
+    assert.deepEqual(snapshot(p.home), before, "nothing is written");
+    assert.deepEqual(p.writer.state, state, "the state does not change");
+  });
+}
+
 // ---- RB-05: criterion 2 (c), the limit of a request -----------------------------------------
 
 const LONG = `${keepText("O1#0")}\n`.repeat(5100);
