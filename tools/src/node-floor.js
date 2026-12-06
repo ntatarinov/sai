@@ -42,7 +42,7 @@ export function meetsNodeFloor(version) {
 
 // The refusal line without its line end; the floor and its major come from NODE_FLOOR.
 export function nodeFloorRefusal(version) {
-  // the verb agrees with what is shown: «запущен 22.21.1», «запущена неизвестная
+  // the verb agrees with what is shown: «запущен <версия>», «запущена неизвестная
   // версия» (ISS-0142)
   const shown =
     typeof version === "string" && SHOWN_SHAPE.test(version)

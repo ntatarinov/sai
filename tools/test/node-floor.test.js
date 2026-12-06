@@ -525,7 +525,7 @@ test("NF-04: the refusal line and the guard - one line, the versions, no stack; 
   for (const v of [undefined, null, 22.21, bomb]) {
     assert.ok(
       nodeFloorRefusal(v).includes(", а запущена неизвестная версия: "),
-      String(v),
+      typeof v,
     );
   }
   // the guard
