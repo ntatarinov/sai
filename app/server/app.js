@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { KINDS } from "../public/shared/ai/schemas.js";
 import { PUBLIC_LANGS } from "../public/shared/i18n/lang.js";
-import { DbError } from "./db/index.js";
+import { DbError, SELFCHECK_DEADLINE_MS } from "./db/index.js";
 import { authContext, runPipeline, takesPipeline } from "./http/auth-mw.js";
 import { readBody } from "./http/body.js";
 import { normalise } from "./http/client-ip.js";
@@ -22,6 +22,8 @@ import { POLL_HEADER } from "./routes/worker.js";
 
 // The Vercel entry imports only this file and config.js (ARCH §2.2), so the address rule is re-exported here.
 export { vercelClientIp } from "./http/client-ip.js";
+// The Vercel entry may import only this module and config.js (IB-1): it builds its 503 from these.
+export { ERROR_STATUS, errorBody } from "./http/errors.js";
 
 /**
  * @typedef {object} AppDeps
@@ -288,6 +290,7 @@ export function createApp(deps) {
         out = await r.handler({
           query: new URL(c.req.url).searchParams,
           body: c.get("body"),
+          headers: c.req.raw.headers,
         });
       } catch (err) {
         // A refusal of the handler: its status and its stable code, as the body limit answers above;
@@ -345,7 +348,9 @@ export async function createFunctionApp(config, inject = {}) {
     else if (config.databaseUrl) {
       const { createPgAdapter } = await import("./db/pg.js");
       db = createDb(
-        createPgAdapter(config.databaseUrl, { connectTimeoutMs: 4000 }),
+        createPgAdapter(config.databaseUrl, {
+          connectTimeoutMs: SELFCHECK_DEADLINE_MS,
+        }),
       );
     }
   }

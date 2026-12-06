@@ -907,3 +907,64 @@ test("IV-17 the items of decisions/0146 Addition 6: with ai_allowed switched off
     actor_id: w.admin.id,
   });
 });
+
+test("IV-18 the try of a question job is read past 99 (LOGIC-APP-01): after try 99 of question 1 failed, the retry makes try 100, whose completed question is stored and open; when try 100 fails, the retry makes try 101 and no other job", async (t) => {
+  const w = await ivWorld(t);
+  const fake = await w.addWorker("fake");
+  /** Starts the interview of a new project and plants its first job as try 99, failed. @returns {Promise<[string, string]>} */
+  const atTry99 = async () => {
+    const p = await w.project(w.a, w.a.member);
+    const iv = (await w.start(p, w.a.member)).json.id;
+    const [first] = await w.jobsOf(p, "interview_turn");
+    await w.h.sql(
+      "update jobs set status = 'failed', attempts = 3, error_category = 'refused', finished_at = created_at, idempotency_key = $1 where id = $2",
+      [`turn:${iv}:1:99`, first.id],
+    );
+    return [p, iv];
+  };
+  /** @param {string} p */
+  const keysOf = async (p) =>
+    (await w.jobsOf(p, "interview_turn"))
+      .map((/** @type {any} */ j) => j.idempotency_key)
+      .sort();
+  // Try 100 completes: its question is stored and open.
+  const [p, iv] = await atTry99();
+  const r = await w.retry(p, w.a.member);
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.job.state, "queued");
+  assert.deepEqual(await keysOf(p), [`turn:${iv}:1:100`, `turn:${iv}:1:99`]);
+  await completeNext(w, fake, question(1));
+  assert.equal(
+    await w.count("interview_turns where interview_id = $1", [iv]),
+    1,
+  );
+  assert.equal((await w.interviewOf(p)).question_count, 1);
+  const shown = await w.read(p, w.a.member);
+  assert.equal(shown.open, 1);
+  assert.equal(shown.questions[0].text, "Вопрос номер 1?");
+  // Try 100 fails: the next retry is try 101, queued, and no other job is made.
+  const [q, iq] = await atTry99();
+  assert.equal((await w.retry(q, w.a.member)).status, 200);
+  const cl = await w.claim(fake, ["interview_turn"]);
+  assert.ok(cl);
+  assert.equal(
+    (await w.fail(fake, cl, "refused", [spendEntry("r:100", 0, "fake")]))
+      .status,
+    200,
+  );
+  const again = await w.retry(q, w.a.member);
+  assert.equal(again.status, 200, again.text);
+  assert.equal(again.json.job.state, "queued");
+  assert.deepEqual(await keysOf(q), [
+    `turn:${iq}:1:100`,
+    `turn:${iq}:1:101`,
+    `turn:${iq}:1:99`,
+  ]);
+  const jobs = await w.jobsOf(q, "interview_turn");
+  assert.deepEqual(
+    jobs
+      .filter((/** @type {any} */ j) => j.status === "queued")
+      .map((/** @type {any} */ j) => j.idempotency_key),
+    [`turn:${iq}:1:101`],
+  );
+});

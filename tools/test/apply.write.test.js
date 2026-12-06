@@ -1,4 +1,4 @@
-// W01-W61 and W13b (design REQ-002 §9.4, §13.5, ISS-0002): the write phase of apply-verdict is
+// W01-W63 and W13b (design REQ-002 §9.4, §13.5, ISS-0002): the write phase of apply-verdict is
 // all or nothing. Every row builds its own fixture (a state of §9.2 in a temporary
 // folder, never the real project), puts one obstacle or one injected failure in the way,
 // runs the real CLI as a separate process with a time limit and checks A1-A6 of §9.3;
@@ -1264,6 +1264,43 @@ test("W61 RR: a program error with a code but no syscall when the hard link .STA
           },
         ],
       }),
+    converge: () => assertApplyConverges(fx, cleanTargets("RF")),
+  });
+});
+
+// W62-W63 (ISS-0039): the two cells of the matrix «target × kind of failure» that had no
+// row: proposed-actions.json as a link, STATE.md as not a regular file.
+
+test("W62 RF: proposed-actions.json is a dangling symbolic link", () => {
+  const fx = stateRF();
+  refusal({
+    root: fx.root,
+    setup: () => linkAt(fx.proposed, "missing/x"),
+    run: () => runApplyCli(fx.root, fx.runDir),
+    lines: [writeLine(PA, `is a symbolic link (ELOOP); ${NOTHING}`)],
+    converge: () => assertApplyConverges(fx, cleanTargets("RF")),
+  });
+});
+
+test("W63 RR: STATE.md is a pipe: refused before the write phase with E_STATE_ANCHOR, the command does not hang on reading it", () => {
+  const fx = stateRR();
+  const kept = path.join(fx.root, "docs", "STATE-kept.md");
+  refusal({
+    root: fx.root,
+    // a pipe is in the root: a hanging listing must fail this row, not freeze the file
+    list: listingInChild,
+    setup: () => {
+      fs.renameSync(fx.state, kept);
+      const drop = makeFifo(fx.state);
+      return () => {
+        drop();
+        fs.renameSync(kept, fx.state);
+      };
+    },
+    run: () => runApplyCli(fx.root, fx.runDir),
+    lines: [
+      "E_STATE_ANCHOR STATE.md: STATE.md missing, not a file or unreadable",
+    ],
     converge: () => assertApplyConverges(fx, cleanTargets("RF")),
   });
 });

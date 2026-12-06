@@ -22,7 +22,10 @@ export const FAIL_DETAIL = Object.freeze({
   too_big: "Ответ исполнителя слишком большой",
   network: "Нет доступа к сети",
   budget: "Потолок расходов исчерпан: повтор не начат",
-  not_found: "Исполнитель не найден: проверьте SAI_TEAM_CLAUDE_BIN",
+  // (ISS-0014) plain words for the chat: the name of the variable stays only in
+  // the error line of the command (E_EXECUTOR_NOT_FOUND) and in the README.
+  not_found:
+    "Не найдена программа Claude. Проверьте установку или обратитесь к тому, кто настраивал Sai Team",
   result_file: "Файл результата не найден в рабочей папке или недопустим",
   result_disk: "Не удалось записать файл результата на диск",
   // (REQ-102) a result file in which the check of secrets found one: the start of

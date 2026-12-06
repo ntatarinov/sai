@@ -1,13 +1,12 @@
 // Stable error codes of the JSON API (ARCH §13): the body is always {"error": "<code>"}.
 
-/** @typedef {"not_found" | "bad_request" | "body_too_large" | "bad_encoding" | "site_closed" | "server_error" | "server_config" | "bad_json" | "bad_body" | "bad_answers" | "unknown_question" | "unknown_option" | "wrong_kind" | "demo_unavailable" | "auth_required" | "invalid_credentials" | "totp_required" | "totp_invalid" | "origin_refused" | "csrf_refused" | "reauth_required" | "unsupported_type" | "password_rules" | "unknown_purpose" | "reset_invalid" | "totp_state" | "locked" | "reauth_locked" | "rate_limited" | "db_unavailable" | "personal_data_gate" | "registration_closed" | "forbidden" | "owner_identity_required" | "consent_required" | "consent_stale" | "account_exists" | "lease_lost" | "invalid_output" | "invalid_spend" | "invalid_category" | "ai_not_enabled" | "wrong_stage" | "interview_closed" | "question_closed" | "bad_answer" | "spec_invalid" | "spec_unchanged" | "not_newest" | "sha_mismatch" | "confirm_needed" | "nothing_to_retry" | "draft_limit"} ErrorCode */
+/** @typedef {"not_found" | "bad_request" | "body_too_large" | "site_closed" | "server_error" | "server_config" | "bad_json" | "bad_body" | "bad_answers" | "unknown_question" | "unknown_option" | "wrong_kind" | "demo_unavailable" | "auth_required" | "invalid_credentials" | "totp_required" | "totp_invalid" | "origin_refused" | "csrf_refused" | "reauth_required" | "unsupported_type" | "password_rules" | "unknown_purpose" | "reset_invalid" | "totp_state" | "locked" | "reauth_locked" | "rate_limited" | "db_unavailable" | "personal_data_gate" | "registration_closed" | "forbidden" | "owner_identity_required" | "consent_required" | "consent_stale" | "account_exists" | "lease_lost" | "invalid_output" | "invalid_spend" | "invalid_category" | "ai_not_enabled" | "wrong_stage" | "interview_closed" | "question_closed" | "bad_answer" | "spec_invalid" | "spec_unchanged" | "not_newest" | "sha_mismatch" | "confirm_needed" | "nothing_to_retry" | "draft_limit"} ErrorCode */
 
 /** @type {Readonly<Record<ErrorCode, number>>} */
 export const ERROR_STATUS = Object.freeze({
   not_found: 404,
   bad_request: 400,
   body_too_large: 413,
-  bad_encoding: 400,
   site_closed: 503,
   server_error: 500,
   server_config: 503,

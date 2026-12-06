@@ -19,6 +19,11 @@ import { counting, migratedPglite, migrationList } from "../fixtures/db.js";
 // requests come.
 
 const LOCAL = "http://127.0.0.1:1";
+/** The headers a page of the app sends with the result request: its Origin and the JSON media type (ISS-0136). */
+const PAGE = Object.freeze({
+  Origin: LOCAL,
+  "Content-Type": "application/json",
+});
 const ANSWERS_DIR = path.join(APP, "content", "sai-intake.answers");
 /** @type {Array<[string, Record<string, string>]>} */
 const FIXTURES = fs
@@ -95,6 +100,7 @@ test("DP-1 for every fixture in ru, en and kk the answer of the route is the ans
       const r = await app.fetch(
         new Request(`${LOCAL}/api/demo/result?lang=${lang}`, {
           method: "POST",
+          headers: PAGE,
           body: JSON.stringify({ answers }),
         }),
       );
@@ -115,6 +121,7 @@ test("DP-1 for every fixture in ru, en and kk the answer of the route is the ans
     const r = await app.fetch(
       new Request(`${LOCAL}/api/demo/result`, {
         method: "POST",
+        headers: PAGE,
         body: JSON.stringify({ answers }),
       }),
     );
@@ -160,25 +167,42 @@ test("DP-2 after 100 requests to both routes, valid and refused, the database ad
         () =>
           new Request(`${LOCAL}/api/demo/result?lang=en`, {
             method: "POST",
+            headers: PAGE,
             body: JSON.stringify({ answers }),
           }),
     ),
     () =>
       new Request(`${LOCAL}/api/demo/result`, {
         method: "POST",
+        headers: PAGE,
         body: '{"answers":{"goal":"zzz"}}',
       }),
     () =>
       new Request(`${LOCAL}/api/demo/result`, {
         method: "POST",
+        headers: PAGE,
         body: "not json",
       }),
     () =>
       new Request(`${LOCAL}/api/demo/result`, {
         method: "POST",
+        headers: PAGE,
         body: new Uint8Array(70000),
       }),
     () => new Request(`${LOCAL}/api/demo/result`),
+    // The same-origin rule of the result route (ISS-0136): a foreign Origin and a text body are refused too.
+    () =>
+      new Request(`${LOCAL}/api/demo/result`, {
+        method: "POST",
+        headers: { ...PAGE, Origin: "https://evil.example" },
+        body: '{"answers":{}}',
+      }),
+    () =>
+      new Request(`${LOCAL}/api/demo/result`, {
+        method: "POST",
+        headers: { Origin: LOCAL, "Content-Type": "text/plain" },
+        body: '{"answers":{}}',
+      }),
     () =>
       new Request(`${LOCAL}/api/demo/questionnaire`, {
         method: "POST",
@@ -197,7 +221,7 @@ test("DP-2 after 100 requests to both routes, valid and refused, the database ad
     Object.values(statuses).reduce((a, b) => a + b, 0),
     100,
   );
-  for (const status of [200, 400, 404, 413])
+  for (const status of [200, 400, 403, 404, 413, 415])
     assert.ok(statuses[status] > 0, String(status));
   assert.deepEqual(c.texts, [], "the adapter was called");
   assert.deepEqual(await state(), before);

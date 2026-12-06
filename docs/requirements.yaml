@@ -2514,8 +2514,12 @@ requirements:
 
       Команда проверки следов `cd tools && npm run traces` (имя скрипта может уточнить
       проект) проверяет все файлы, которые отслеживает git, и неигнорируемые новые
-      файлы: (а) абсолютные пути домашних каталогов пользователей macOS и Linux —
-      корень домашних каталогов macOS или Linux, за которым идёт имя пользователя;
+      файлы: (а) абсолютные пути домашних каталогов пользователей macOS, Linux и
+      Windows — корень домашних каталогов macOS или Linux, или буква диска Windows с
+      каталогом Users (также в формах Git Bash «/c/Users/», WSL «/mnt/c/Users/», Cygwin
+      «/cygdrive/c/Users/» и закодированной «c--Users-<имя>-», в любом регистре; адрес
+      «file:///users/…» без буквы диска — не след), за которым идёт имя
+      пользователя;
       следом не считается путь, где на месте имени стоит пометка в угловых скобках
       (например, «<имя>»), и строка из списка исключений (ниже); к таким путям
       относится и их закодированная запись, какой она бывает в имени папки проекта
@@ -2606,7 +2610,10 @@ requirements:
     acceptance_criteria:
       - "Команда находит следы. Тест tools/test/traces-check.test.js на временном
         git-репозитории: файл с абсолютным путём домашнего каталога macOS, файл с
-        путём домашнего каталога Linux, файл с выдуманным названием «Zqxwvorg» после
+        путём домашнего каталога Linux, файлы с путём домашнего каталога Windows (буква
+        диска, папка Users и имя: с обратными косыми чертами, с удвоенными обратными
+        косыми чертами, как в JSON, с прямыми косыми чертами и в записи Git Bash
+        «/c/Users/<имя>»; тест собирает строку из частей), файл с выдуманным названием «Zqxwvorg» после
         его добавления в список временного репозитория командой пополнения (название
         подаётся на стандартный ввод), то же название в другом регистре, ссылка
         Markdown на файл за корнем репозитория, строка «a/Zqxwvorg/b» и строка
@@ -2624,7 +2631,7 @@ requirements:
         '<k>p'`, тест её выполняет и сверяет результат); чистый репозиторий — код 0; файл списка после пополнения
         не содержит строки «zqxwvorg» ни в каком регистре (тест читает файл), и вывод
         команды её тоже не содержит, в том числе в случае с именем файла. Не следы: путь домашнего каталога с пометкой
-        «<имя>» на месте имени, в том числе в закодированной записи, — код 0; строка с путём домашнего каталога, внесённая в
+        «<имя>» на месте имени, в том числе в закодированной записи и в путях Windows, — код 0; строка с путём домашнего каталога, внесённая в
         список исключений (файл + хеш строки + причина), — код 0, а та же строка в
         другом файле и та же строка с одним изменённым знаком в том же файле — код не 0.
         Открытый список: с SAI_TRACE_LIST, указывающей на файл во временной папке вне
@@ -2669,6 +2676,7 @@ requirements:
       - "Сбои (Q10). Тест: двоичный файл и файл без прав на чтение в репозитории — команда
         не падает, называет файл пропущенным и проверяет остальные; вне git-репозитория
         — понятный текст и код не 0; неотслеживаемый файл размером 16 МиБ + 1 байт (разреженный) и файл, чей путь — символическая ссылка за корень репозитория, — пропущены с пометкой («больше 16 МиБ», «вне корня репозитория»), остальные проверены, след в другом файле находится; строка .md длиннее 100 000 знаков — пометка «ссылки не разобраны», код выхода не меняется, путь домашнего каталога в такой строке всё равно найден"
+  # 2026-12-06T17:33:45Z, round decisions/0149 (ORCH, ISS-0172 R-1, review point R149-6): micro-amendment (WF-01) of the description, rule (а): the check also finds a Windows home path in the WSL, Cygwin, lower-case Git Bash and lower-case encoded forms and right after a JSON escape; a file URL without a drive is not a trace. Status unchanged.
 
   - id: REQ-015
     title: Sai Team, часть 5 — результаты проекта — хранение, список, открыть, скачать, версия и происхождение каждого документа, таблицы и отчёта
@@ -4086,8 +4094,12 @@ requirements:
         `|| true`; запуск хука на копии с падающим тестом — код не 0; README.md описывает
         `git config core.hooksPath .githooks` и что мерж подтверждает владелец"
       - "Документация и проверка (Q4). README.md: раздел о проверке на GitHub — что
-        запускается и почему защиты ветки нет (решение 0023, D1); `npm run check`
+        запускается и как защищена ветка main: раздел называет решение 0048 и защиту
+        так, как она там записана (обязательна проверка check, force-push и удаление
+        ветки запрещены, администратор может отправлять напрямую), и не содержит слов,
+        которые ей противоречат, и слов о видимости репозитория; `npm run check`
         локально — код 0; вывод приложен"
+  # 2026-12-06T17:33:45Z, round decisions/0149 (ORCH, ISS-0057, review point R149-6): micro-amendment (WF-01) of criterion 5: the README section names the protection of main as decisions/0048 records it and says nothing that contradicts it or about the visibility of the repository (it pinned the wrong words «защиты ветки нет»). Status unchanged.
   - id: REQ-031
     title: Тесты свойств — для журнала, правила «готово только после проверки» и маскирования секретов, внутри одной команды проверки
     owner: TEST-DESIGNER   # тесты и помощник случайных входов
@@ -5178,7 +5190,10 @@ requirements:
         для каждого handoff-а ответ H10 совпадает с ответом traces; в этой команде H10 —
         только для того, чтобы автор шага видел все ошибки учёта одним запуском.
       - H11 Путь временной папки машины: /private/tmp/<…>, /private/var/folders/<…>,
-        /var/folders/<…>, /tmp/<…>. Правило устроено как hasHomePath: перед первой «/» —
+        /var/folders/<…>, /tmp/<…>, а также папка Windows AppData\Local\Temp\<…> в любом
+        регистре, с разделителями «\», удвоенными «\\» (JSON) или «/» (так и в форме Git
+        Bash), где перед «AppData» может стоять любое имя домашней папки, а заглушка в
+        угловых скобках перед ней, как ниже, — не нарушение. Правило устроено как hasHomePath: перед первой «/» —
         начало строки или знак вне [A-Za-z0-9._-], после корня — хотя бы один знак
         [A-Za-z0-9._-]. Не нарушение — путь сразу после заглушки в угловых скобках: перед
         первой «/» стоит «<», один или больше любых знаков кроме «<» и «>» (пробелы внутри
@@ -5334,6 +5349,7 @@ requirements:
       - "Документы. docs/workflows/handoffs.md: в разделе «## Bookkeeping check» есть `cd tools && npm run handoffs-check` (`awk '/^## Bookkeeping check/{f=1;next} /^## /{f=0} f' docs/workflows/handoffs.md | grep -c 'handoffs-check'` не меньше 1, сейчас 0), правило поправки ORCH с by (`… | grep -c 'orch_correction'` не меньше 1) и правило путей через заглушку (`… | grep -c '<scratch>/'` не меньше 1); в разделе «## Time» — правило at_note и полей was и previous (`awk '/^## Time/{f=1;next} /^## /{f=0} f' docs/workflows/handoffs.md | grep -c 'at_note'` и `… | grep -c 'previous'` — каждое не меньше 1, сейчас 0). tools/README.md описывает команду, правила H1–H11, базу исключений с записью на нарушение и сверкой с коммитом базы и коды выхода: `grep -c 'handoffs-check' tools/README.md` не меньше 2, `grep -c 'База handoffs-check' tools/README.md` не меньше 1"
       - "Место записи и границы. База — метка `base/<RUN-ID>` (decisions/0031). `git diff --name-only base/<RUN-ID>` плюс `git status --porcelain` перечисляют только файлы закрытого перечня описания; `git diff --name-only base/<RUN-ID> -- handoffs/ | grep -v '^handoffs/<RUN-ID>/'` пусто (старые handoff-ы не тронуты). Проверка целиком (Q4, Q6): `cd tools && npm run check` — код 0; на копии Sai без node_modules во временной папке `cd tools && npm ci && npm run check` — код 0, вывод приложен; `cd tools && npm run traces` — код 0; в изменении нет skip, todo и отключённых правил линтера; в тексте нет путей компьютера и названий других проектов"
   # 2026-10-25T14:30:39Z, run TRANSL-20261025-01, WF-02 step 08 (DOC-UPDATER), micro-amendment (WF-01) under decisions/0080: quoted headings and phrases of the translated instruction files changed to the English ones that now exist, same fact - was -> now: `<МЕТКА>-<ГГГГММДД>-<NN>` -> `<LABEL>-<YYYYMMDD>-<NN>`; (разделы «Время» и «Кто что пишет» -> (разделы «Time» и «Who writes what»; «Как работает получатель» -> «How the recipient works»; status and the meaning of the criteria are not changed (the "before" copy - handoffs/TRANSL-20261025-01/step-08-doc-updater.json, result.before_copy)
+  # 2026-12-06T17:33:45Z, round decisions/0149 (ORCH, ISS-0172 R-1, review point R149-6): micro-amendment (WF-01) of rule H11: the Windows temporary folder (AppData Local Temp) in its plain, escaped, slash, Git Bash and lower-case forms is a temp path. Status unchanged.
   - id: REQ-039
     title: Заготовка handoff-а командой — `npm run handoff -- new` создаёт файл по docs/workflows/handoffs.md со временем с часов и меткой base/<RUN-ID>, `npm run handoff -- close` ставит статус и completed_at с часов; ничего не перезаписывает и пишет только в handoffs/
     owner: BACKEND-DEV   # команда и тесты в tools/; строки в docs/workflows/handoffs.md, .claude/agents/orchestrator.md и tools/README.md — в том же прогоне

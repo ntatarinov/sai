@@ -693,8 +693,8 @@ replay of its `complete` finds no lease (409 `lease_lost`) and never gets `after
 same deadline; a failure there is the usual `db_unavailable` / `server_error` answer, and the worker retries
 `complete` (5xx, while contact is fresh), whose replay runs T3 again.
 
-**INTERVIEW_EFFECT.** Key `^turn:(<uuid>):([1-9][0-9]?):([1-9][0-9]?)$`; `lock`: `lockInterviewForJob` of that id
-with the job's `org_id` and `project_id` (`for update`, before the job lock); anything else (F20: `wl7a`, a key
+**INTERVIEW_EFFECT.** Key `^turn:(<uuid>):([1-9][0-9]?):([1-9][0-9]{0,14})$` (the try up to 15 digits: `runRetry`
+sets no top, so every try it makes is read; AUD-003 LOGIC-APP-01); `lock`: `lockInterviewForJob` of that id with the job's `org_id` and `project_id` (`for update`, before the job lock); anything else (F20: `wl7a`, a key
 naming another organisation's or project's interview) → null and no effect. Both effects stand in
 `app/server/services/job-effects.js` and call `endInterview` (interview.js), `contextOf` and `applyDraft`
 (specs.js). `check`: none beyond the registry. `store`: interview `active` and no turn at `seq 2n − 1` → a

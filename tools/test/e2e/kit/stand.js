@@ -16,6 +16,7 @@ import {
   assertLoopbackUrl,
   assertOutsideRepo,
   assertUnderTempRoot,
+  isInsideRepo,
   repoRoot,
   tempRoot,
 } from "./guards.js";
@@ -23,9 +24,9 @@ import {
 // Starts a server process of Sai for a page spec as its own process group, reads
 // its link from stdout, and stops it (docs/design/REQ-105-e2e-picker.md, section
 // 4.1). Clean-up is registered at spawn, before the first wait. Every stand gets a
-// home folder of its own, and every absolute path it is given is checked before
-// anything is made or started (docs/design/REQ-106-e2e-pixel-office.md, section
-// 4.1; decisions/0112, О1).
+// home folder of its own, and every absolute path in stateEnv, in env and in the
+// arguments is checked before anything is made or started; cwd is not
+// (docs/design/REQ-106-e2e-pixel-office.md, section 4.1; decisions/0112, О1).
 
 const KEPT_CHARS = 65536;
 const NAME = /^[a-z0-9-]{1,24}$/;
@@ -35,7 +36,6 @@ const DRAIN_WAIT_MS = 1000;
 const MAX_TIMER_MS = 2147483647; // Node fires a longer timer after 1 ms
 // the two names of the home folder: the starter sets them, a caller cannot
 const HOME_NAMES = ["HOME", "USERPROFILE"];
-const REPO_REASON = ": inside the repository";
 
 // The only variables of the spec process that the starter passes to the server,
 // each read by name: no token or switch of the developer's shell, and not the home
@@ -74,8 +74,12 @@ function usage(message) {
   return new E2eError("USAGE", `startStand: ${message}`);
 }
 
+// An object literal or an object without a prototype: a Map, a class instance or a
+// list is not taken as an empty object (ISS-0111).
 function isPlainObject(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+  if (value === null || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 function checkOptions(options) {
@@ -208,19 +212,10 @@ function checkedValue(value) {
 
 // The first argument is the script: an absolute path inside the repository is kept
 // as it is (a script is run, not written); any other value goes by rule P. Inside
-// is decided by assertOutsideRepo of guards.js, the same test as step 3 of rule P;
-// its other refusal (a path that cannot be used) is thrown as it is.
+// is decided by isInsideRepo of guards.js, the same test as step 3 of rule P; its
+// refusal of a path that cannot be used is thrown as it is.
 function checkedScript(value) {
-  if (path.isAbsolute(value)) {
-    try {
-      assertOutsideRepo(value);
-    } catch (err) {
-      if (err instanceof E2eError && err.message.endsWith(REPO_REASON)) {
-        return value;
-      }
-      throw err;
-    }
-  }
+  if (path.isAbsolute(value) && isInsideRepo(value)) return value;
   return checkedValue(value);
 }
 

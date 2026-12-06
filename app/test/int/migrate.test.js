@@ -5,7 +5,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { migrate } from "../../server/db/migrate.js";
+import {
+  migrate,
+  runCli,
+  START_LIMIT_MS,
+  STATEMENT_LIMIT_MS,
+} from "../../server/db/migrate.js";
 import { openPglite } from "../../server/db/pglite.js";
 import { APP, childEnv, tempDir } from "../fixtures/helpers.js";
 
@@ -650,4 +655,142 @@ test("MG-7 the file rules of app/db/grants.sql: each block names a table of a mi
     const found = grantsFindings(text, files);
     assert.ok(found.includes(label), `${label}: ${JSON.stringify(found)}`);
   }
+});
+
+/**
+ * A clock of the test: a timer runs only when the test moves the time on, in time order, and each run lets the
+ * promises it settles go on before the next.
+ */
+function fakeClock() {
+  let now = 0;
+  let next = 1;
+  /** @type {Map<number, { at: number, fn: () => void }>} */
+  const timers = new Map();
+  const settle = () => new Promise((r) => setImmediate(r));
+  return {
+    setTimeout: (/** @type {() => void} */ fn, /** @type {number} */ ms) => {
+      const id = next;
+      next += 1;
+      timers.set(id, { at: now + ms, fn });
+      return id;
+    },
+    clearTimeout: (/** @type {number} */ id) => {
+      timers.delete(id);
+    },
+    pending: () => timers.size,
+    /** @param {number} ms */
+    async tick(ms) {
+      const end = now + ms;
+      await settle();
+      for (;;) {
+        const due = [...timers]
+          .filter(([, x]) => x.at <= end)
+          .sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        timers.delete(due[0]);
+        now = due[1].at;
+        due[1].fn();
+        await settle();
+      }
+      now = end;
+    },
+  };
+}
+
+/**
+ * The CLI on a fake adapter and the fake clock: `hold(text)` gives the milliseconds a statement takes on that clock
+ * (Infinity: it never answers). Records the statements, exits and lines.
+ * @param {import("node:test").TestContext} t
+ * @param {{ hold?: (text: string) => number, opens?: boolean }} o
+ */
+function cliRun(t, { hold = () => 0, opens = true }) {
+  const m = path.join(tempDir(t), "m");
+  fs.mkdirSync(m);
+  fs.writeFileSync(path.join(m, "0001_slow.sql"), "select pg_sleep(15);\n");
+  const clock = fakeClock();
+  /** @type {string[]} */
+  const seen = [];
+  /** @type {number[]} */
+  const exits = [];
+  /** @type {string[]} */
+  const out = [];
+  /** @type {string[]} */
+  const err = [];
+  /** @param {string} text */
+  const answer = (text) => {
+    seen.push(text);
+    const ms = hold(text);
+    if (ms === Infinity) return new Promise(() => {});
+    return new Promise((r) => clock.setTimeout(() => r(null), ms));
+  };
+  const adapter = {
+    query: async (/** @type {string} */ text) => {
+      await answer(text);
+      return {
+        rows: text.startsWith("select to_regclass") ? [{ present: false }] : [],
+      };
+    },
+    exec: async (/** @type {string} */ text) => {
+      await answer(text);
+    },
+    close: async () => {},
+  };
+  const done = runCli({
+    env: { PGLITE_DIR: "not-opened", MIGRATIONS_DIR: m },
+    open: () => (opens ? Promise.resolve(adapter) : new Promise(() => {})),
+    timers: clock,
+    exit: (code) => exits.push(code),
+    out: (line) => out.push(line),
+    err: (line) => err.push(line),
+  });
+  return { clock, seen, exits, out, err, done };
+}
+
+test("MG-8 the guards of the CLI (ISS-0135, ARCH-APP-01): the 12 s start guard covers only the connection and the lock, so a migration of 15 s on a fake clock is not ended; a statement after the lock has its own limit of 600 s", async (t) => {
+  assert.equal(START_LIMIT_MS, 12000);
+  assert.equal(STATEMENT_LIMIT_MS, 600000);
+  // A migration file that takes 15 s: applied, exit 0, no line on stderr, no guard left.
+  const slow = cliRun(t, {
+    hold: (text) => (text.startsWith("select pg_sleep") ? 15000 : 0),
+  });
+  await slow.clock.tick(15000);
+  assert.equal(await slow.done, 0);
+  assert.deepEqual(slow.exits, []);
+  assert.deepEqual(slow.err, []);
+  assert.ok(
+    slow.out.includes("migrate: applied 0001_slow.sql"),
+    slow.out.join("|"),
+  );
+  assert.ok(slow.seen.includes("commit"));
+  assert.equal(slow.clock.pending(), 0);
+  // No connection, and a lock that never answers: one line and exit 2 at 12 s, not before; no file was run.
+  for (const run of [
+    cliRun(t, { opens: false }),
+    cliRun(t, {
+      hold: (text) =>
+        text.startsWith("select pg_advisory_lock") ? Infinity : 0,
+    }),
+  ]) {
+    await run.clock.tick(START_LIMIT_MS - 1);
+    assert.deepEqual(run.exits, []);
+    await run.clock.tick(1);
+    assert.deepEqual(run.exits, [2]);
+    assert.deepEqual(run.err, [
+      "migrate: refused: no answer from the database",
+    ]);
+    assert.ok(!run.seen.includes("select pg_sleep(15);\n"));
+  }
+  // A migration statement that never ends: exit 2 with its own line at 600 s, not at 12 s; nothing was committed.
+  const stuck = cliRun(t, {
+    hold: (text) => (text.startsWith("select pg_sleep") ? Infinity : 0),
+  });
+  await stuck.clock.tick(STATEMENT_LIMIT_MS - 1);
+  assert.deepEqual(stuck.exits, []);
+  assert.deepEqual(stuck.err, []);
+  await stuck.clock.tick(1);
+  assert.deepEqual(stuck.exits, [2]);
+  assert.deepEqual(stuck.err, [
+    "migrate: refused: a statement did not end within 600 s",
+  ]);
+  assert.ok(!stuck.seen.includes("commit"));
 });

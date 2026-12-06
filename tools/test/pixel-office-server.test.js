@@ -2286,7 +2286,7 @@ function folderListing(dir) {
     .join("\n");
 }
 
-test("SV-68: the header count is Node's default - 2 500 header lines get 431 and a closed connection, 1 000 get the status of a normal request, and the state folder is unchanged", async (t) => {
+test("SV-71: the header count is Node's default - 2 500 header lines get 431 and a closed connection, 1 000 get the status of a normal request, and the state folder is unchanged", async (t) => {
   const srv = await startServer(t);
   const before = folderListing(srv.dir);
   const first = await rawHeadStatus(srv.port, 2);
