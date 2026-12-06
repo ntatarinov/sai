@@ -1160,3 +1160,47 @@ test("WEB-P16 (R1, ISS-0011, 8.1a) the project answers 200 but the chat refuses 
   assert.ok(page.byId("chat-list").textContent.includes("Сообщение 9"));
   assert.equal(page.timers.size, 1, "the polling goes on");
 });
+
+test("WEB-P17 (ISS-0016, 8.1a) the project answers 200, the first poll of the chat has no connection and the next one is refused with a text: the chat goes from «Нет связи…» to «Чат недоступен» without the form", async () => {
+  let chatOnline = false;
+  const routes = router({
+    [API]: () => ({ status: 200, body: projectBody() }),
+    [`${API}/chat`]: () => ({
+      status: 500,
+      body: {
+        error_text: "Чат проекта повреждён",
+        field: null,
+        reload: false,
+      },
+    }),
+  });
+  const page = loadPage({
+    publicDir: PUBLIC_DIR,
+    hash: `#/projects/${ID}`,
+    fetch: (p, init) => {
+      if (p === `${API}/chat` && !chatOnline)
+        throw new TypeError("Failed to fetch");
+      return routes(p, init);
+    },
+  });
+  await page.settle();
+  let v = projectView(page);
+  assert.equal(v.frameShown, 3);
+  assert.equal(
+    v.chatDown,
+    true,
+    "the first poll of the chat had no connection",
+  );
+  assert.equal(v.chatOff, false);
+
+  chatOnline = true;
+  await page.advance(5000);
+  v = projectView(page);
+  assert.equal(v.chatDown, false, "the server answered: no «Нет связи» stays");
+  assert.equal(v.chatOff, true);
+  assert.equal(page.byId("chat-off").textContent.trim(), "Чат недоступен");
+  assert.equal(v.chatForm, false, "no field to type into an unavailable chat");
+  assert.equal(v.loadingShown, 0, "no «Загрузка…» stays");
+  assert.equal(v.frameShown, 3, "the project stays shown");
+  assert.equal(page.timers.size, 1, "the polling goes on");
+});

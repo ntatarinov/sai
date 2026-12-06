@@ -594,7 +594,9 @@ async function refreshProject(gen, route, outcome) {
     renderChat(false);
   } else if (chatKind === "error" && app.chat === null) {
     // the project is loaded, the chat refused with a text: «unavailable», not the
-    // loading caption for ever (description 8.1a).
+    // loading caption for ever (description 8.1a). The chat answered, so an
+    // earlier «no connection» goes away (ISS-0016).
+    app.chatDown = false;
     app.chatOff = true;
     renderChat(false);
   }
