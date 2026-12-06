@@ -22,3 +22,7 @@ WF-03 (a small dependency change; RELEASE-VALIDATOR re-reads `npm audit` on GitH
 ## Добавлено 2026-11-23
 
 Dependabot (switched on by decisions/0132) opened pull request #1 «Bump minimatch and eslint in /tools» on the same advisory for the tools folder. It is NOT merged: it is made against `main` (the old tools) and would conflict with the work line; the pins must also be at least 14 days old (REQ-108 criterion 1). Handle both folders (app and tools) in one WF-03 run after the records are on `main` (M0.13), then close the pull request.
+
+## Добавлено 2026-12-06 (AUD-003)
+
+The audit AUD-003 found a second advisory on the same path: `cross-spawn` 7.0.6 through eslint 10.11.0, in both `app/` and `tools/` (GHSA-ghv9-86vm-4v8m critical, GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f high; all Windows only; eslint calls cross-spawn only for `--init`, `--inspect-config` and `--env-info`, Sai runs only `eslint . --max-warnings 0`; `npm audit --omit=dev` is 0 in both folders). Finding TOOLS-CI-01 in `docs/audits/AUD-003/ci/tools-ci-dependencies.json`. Dependabot opened pull request #3 for `app/` only. The first fixed version 7.1.1 is of 2026-11-28, so by the 14-day rule of REQ-108 criterion 1 the run is done on or after 2026-12-12 for both folders and both advisories at once (`decisions/0148` item 4); pull requests #1-#3 are then closed (ISS-0170).

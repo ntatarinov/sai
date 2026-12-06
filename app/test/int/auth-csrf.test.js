@@ -540,7 +540,7 @@ test("CS-2 every non-GET route with session false is POST /api/demo/result or a 
     assert.ok(covered.includes(p), p);
 });
 
-test("CS-3 POST /api/demo/result without Origin, with a text body or a foreign Origin answers 200 and the same answer as the app without accounts", async (t) => {
+test("CS-3 POST /api/demo/result is outside the session pipeline and takes its Origin and media-type rule (ISS-0136, SEC-APP-01): no Origin or a foreign one answers 403 origin_refused, a text body or no type 415 unsupported_type, the own Origin with JSON 200 and the same answer as the app without accounts; no cookie and no row changes", async (t) => {
   const h = await authHarness(t, { demo: demo() });
   const plain = createApp({
     config: { siteGate: false, version: "dev" },
@@ -555,16 +555,25 @@ test("CS-3 POST /api/demo/result without Origin, with a text body or a foreign O
   for (const [
     label,
     headers,
-  ] of /** @type {Array<[string, Record<string, string>]>} */ ([
-    ["no Origin, text/plain", { "Content-Type": "text/plain" }],
-    ["no Origin, no type", {}],
+    status,
+  ] of /** @type {Array<[string, Record<string, string>, number]>} */ ([
+    ["no Origin, text/plain", { "Content-Type": "text/plain" }, 403],
+    ["no Origin, json", { "Content-Type": "application/json" }, 403],
+    ["no Origin, no type", {}, 403],
     [
       "foreign Origin",
-      { Origin: "https://evil.example", "Content-Type": "text/plain" },
+      { Origin: "https://evil.example", "Content-Type": "application/json" },
+      403,
+    ],
+    [
+      "own Origin, text/plain",
+      { Origin: h.origin, "Content-Type": "text/plain" },
+      415,
     ],
     [
       "own Origin, json",
       { Origin: h.origin, "Content-Type": "application/json" },
+      200,
     ],
   ])) {
     const before = await h.digest();
@@ -578,10 +587,18 @@ test("CS-3 POST /api/demo/result without Origin, with a text body or a foreign O
       headers,
       body,
     });
-    assert.equal(a.status, 200, label);
+    assert.equal(a.status, status, label);
+    assert.equal(b.status, status, label);
     const text = await a.text();
     assert.equal(text, await b.text(), label);
-    assert.ok(Array.isArray(JSON.parse(text).recommended), label);
+    if (status === 200)
+      assert.ok(Array.isArray(JSON.parse(text).recommended), label);
+    else
+      assert.deepEqual(
+        JSON.parse(text),
+        { error: status === 403 ? "origin_refused" : "unsupported_type" },
+        label,
+      );
     assert.deepEqual(a.headers.getSetCookie(), []);
     assert.deepEqual(await h.digest(), before, `${label}: no row changes`);
   }

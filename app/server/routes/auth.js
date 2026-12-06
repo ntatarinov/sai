@@ -549,7 +549,8 @@ export function authRoutes(ctx) {
       lockedUntil: null,
     });
     await deleteOtherSessions(req.q, row.id, session.id);
-    // An unused reset link of the admin no longer sets a password (decisions/0137 Addition 4, SEC F5).
+    // The unused reset links of the user who changes his own password no longer set a password
+    // (decisions/0137 Addition 4, SEC F5).
     await deleteUnusedResets(req.q, row.id);
     await audit(ctx, req, {
       action: "auth.password_change",

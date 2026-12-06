@@ -187,7 +187,8 @@ The grid of V1 7.10 [S site.css «.cards», «.card»]: `repeat(auto-fit, minmax
 columns, gap 12. Order in the DOM and on the screen: the option cards in the AI's order, then «Свой ответ», then
 «Не знаю» [M app.js:194-200: the own form stands before «Не знаю»].
 
-- **Option card** `button.card.iv-option`: `--card` with the pixel frame, min-height 104 (94 below 760), padding
+- **Option card** `button.card.iv-option`: `--card` with the pixel frame, min-height 104 (94 below 760; 88 below 760
+  when the window is also at most 640 px high [S site.css «@media (max-height: 640px) and (max-width: 759px)»]), padding
   8 × 10 × 10 (4 × 6 × 8 below 760), a column centred both ways; one `span.cl` with the option text, 17 / 900 (15 below
   760, 14 at 360 and below), balanced, wrapped at spaces and, for a word longer than the card, inside the word (9.2
   N5); never cut. An option of 85 signs takes 7 lines at 1470 and 6 at 390 [T]; the cards of a row take the
@@ -342,7 +343,8 @@ below 760), a column with gap 6]. Shown when one of its parts is shown; its part
   letter-spacing .06em, `--err` text, a 3 px inset edge in `--err`, padding 4 × 12, turned −3°, the sample's stamp
   still) then `p.msg-title#spec-approved` = `spec_approved` «ТЗ утверждено. Эту версию больше нельзя изменить.»
   (18 / 800); no edit and no approve control anywhere.
-- A viewer, a member on a version that is not the newest, and every reader at another stage see no action card.
+- A viewer, a member on a version that is not the newest, and every reader at another stage see no write control
+  (ISS-0166).
 
 **The versions** `section.info` [S site.css «.info»: `--card`, pixel frame, padding 20 × 22] holding `ul.rows#spec-versions`
 [S site.css «.rows»: rows with a 2 px `--ink2` top rule, padding 10 × 0, wrapping, gap 2 × 12]. One `li` per version,
@@ -448,11 +450,13 @@ judged «похоже» (screen 2 of `docs/uat/M2PROJ-20261124-01-g21/`), with f
 The request card of the sample's board [M shots agency-1470-dark-12-board, agency-320-dark-12-board; styles.css:224-244]:
 `--card` fill, the pixel frame with its drop, padding 12 × 16 × 14, wrapped inside long words.
 
-- Head row `div.dcard-h` (wrapping, space between, gap 6 × 12, margin-bottom 8): left `span.sid` «{id} · {section
-  heading}» (13 / 800 mono, letter-spacing .06em, `--acct`; the title and summary read «Кратко»); right the change mark
-  `span.stat`: `diff_added` «Добавлено» `.stat.on`, `diff_removed` «Удалено» `.stat.warn`, `diff_modified` «Изменено»
-  plain outline.
-- Added: the item's main text in bold under the head. Removed: the item's main text in `--ink2`.
+- Head row `div.dcard-h` (wrapping, space between, centred, gap 6 × 12, margin-bottom 8): left `span.dname`, the item
+  named by its section and title (`decisions/0146` Addition 14: no bare item codes) — `spec_item_{section}` with the
+  item's main text («Функция «…»», «Вопрос «…»»), or the section heading alone for the summary and for an item that is
+  a whole section; in the text font, 800, `--ink`, with no line under the head; right the change mark `span.stat`:
+  `diff_added` «Добавлено» `.stat.on`, `diff_removed` «Удалено» `.stat.warn` (`--err`), `diff_modified` «Изменено»
+  plain outline (ISS-0166).
+- Added and removed: the head alone; the name already holds the item's main text, so nothing stands under it.
 - Modified: one block `div.dba` per changed field [R design 4.5.5, 4.10]: a 2 px dashed rule on top, padding-top 8;
   the field name «‹field label›» (800) [Q 1]; then two cells: `span.lbl` `diff_before` «было» with the old value
   (`p.pre`, `--ink2`) and `span.lbl` `diff_after` «стало» with the new value (`p.pre`, `--ink`) — side by side
@@ -497,7 +501,7 @@ receipt head [S tokens.css]. Spacing named in each section above; the gutter and
 | N11 | the stamp `.stamp` | inline block, max-width 100 %, padding 4 × 12, 20 / 900, upper case, letter-spacing .06em, `--err`, inset 3 px `--err`, turned −3°, margin 6 × 4 |
 | N12 | the viewed version `.rows > li[aria-current="true"] > b` | underline 3 px `--acc2`, offset 4 |
 | N13 | the edit form `.spec-fs`, `.spec-item` | section fieldset: no border, no padding, min-width 0, legend 18 / 900 with margin 6 × 0 × 8; item fieldset: 2 px `--ink2` edge, `--card`, padding 10 × 12 × 12, margin-bottom 12, legend 14 / 900 mono `--acct`; labels block 14 / 800 with margin-bottom 4; text areas min-height 96 |
-| N14 | the change card `.dlist`, `.dcard`, `.dcard-h`, `.dba` | list: column, gap 18, margin-top 18; card: `--card`, pixel frame and drop, padding 12 × 16 × 14, wraps inside words; head: wrap, space between, gap 6 × 12, margin-bottom 8, its code 13 / 800 mono `--acct`; field block: two equal columns, gap 8 × 22, dashed top rule, padding-top 8, its name over both columns 800, the old value `--ink2`; below 760 one column |
+| N14 | the change card `.dlist`, `.dcard`, `.dcard-h`, `.dba` | list: column, gap 18, margin-top 18; card: `--card`, pixel frame and drop, padding 12 × 16 × 14, wraps inside words; head: wrap, space between, centred, gap 6 × 12, margin-bottom 8, the item name (section and title, no code) 800 in the text font, `--ink`, no line under it, the mark «Удалено» in `--err`; field block: two equal columns, gap 8 × 22, dashed top rule, padding-top 8, its name over both columns 800, the old value `--ink2`; below 760 one column |
 
 No size depends on the window except through a media query, as the header of `site.css` asks [S site.css].
 

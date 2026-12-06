@@ -1,6 +1,6 @@
 # ISS-0163 — The software-profile test is still written inline in four places outside `isSoftware`, and the small points the gates of the team core changes left
 
-Серьёзность: LOW. Статус: open. Найдено: CODE-FIXER (шаг 05a, `result.issues` I1), REVIEWER (шаг 04, F3), TEST-DESIGN-VALIDATOR (шаг 06d, I1), TEST-DESIGNER (шаг 06c, I2), RELEASE-VALIDATOR (шаг 09b, G2), прогон `M3CORE-20261130-01`; принято ORCH (`decisions/0144` Addition 6, «(fixer 05a) I1»: «using `isSoftware` there joins the Low test defect»); заведено DOC-UPDATER, 2026-12-03T17:33:13Z, шаг 10, под следующим свободным номером по заданию ORCH. Пункт планки: Q5 (тест держит правило), AP-014 (одно правило — в одном месте). Требования: REQ-125 (все 15 критериев выполнены по записи RELEASE-VALIDATOR, шаги 09, 09b, 09c); ничего из этого не ломает критерий.
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: CODE-FIXER (шаг 05a, `result.issues` I1), REVIEWER (шаг 04, F3), TEST-DESIGN-VALIDATOR (шаг 06d, I1), TEST-DESIGNER (шаг 06c, I2), RELEASE-VALIDATOR (шаг 09b, G2), прогон `M3CORE-20261130-01`; принято ORCH (`decisions/0144` Addition 6, «(fixer 05a) I1»: «using `isSoftware` there joins the Low test defect»); заведено DOC-UPDATER, 2026-12-03T17:33:13Z, шаг 10, под следующим свободным номером по заданию ORCH. Пункт планки: Q5 (тест держит правило), AP-014 (одно правило — в одном месте). Требования: REQ-125 (все 15 критериев выполнены по записи RELEASE-VALIDATOR, шаги 09, 09b, 09c); ничего из этого не ломает критерий.
 
 ## Что не так
 
@@ -33,3 +33,10 @@ Behaviour is the same today (readConfig gives only `business` or `software`), bu
 ## Маршрут
 
 With the next WF-02 run that touches `tools/src/team` (the build handler, REQ-124, imports the core through the barrel and may be the place): CODE-FIXER → SECURITY-REVIEWER and REVIEWER → TEST-DESIGNER → TEST-DESIGN-VALIDATOR → TEST-RUNNER (GitHub) → RELEASE-VALIDATOR → DOC-UPDATER. LOW: nothing behaves differently today.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** (a) `schedule.js`, `claude-cli.js`, `scripted.js`, `runner.js` зовут `isSoftware`; тест SP-14 ищет литерал. (b1) SP-9 проверяет `transient === false`. (b2) фейковый claude получил ключ `stdout_hex`, строка BA-3 «версия и байт не UTF-8». (c) ссылка в `tools/README.md` называет CORE-9 и строку «Plan amendments».
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

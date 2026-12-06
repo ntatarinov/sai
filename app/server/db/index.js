@@ -43,19 +43,40 @@ export class DbError extends Error {
   }
 }
 
+// The class (first two characters) of a real SQLSTATE: a digit first, or one of the four letter classes of
+// Postgres (F0, HV, P0, XX). A Node system code of five letters (EPIPE, EBUSY) is never one.
+const SQLSTATE_CLASS = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)$/;
+
+// The states of a server that ends the session or cannot take it (ISS-0172): 57P01 admin_shutdown, 57P02
+// crash_shutdown, 57P03 cannot_connect_now, 57P05 idle_session_timeout and 25P03
+// idle_in_transaction_session_timeout (R149-7). They are a lost connection, as the class 08, not a failed statement.
+const LOST_STATES = Object.freeze([
+  "57P01",
+  "57P02",
+  "57P03",
+  "57P05",
+  "25P03",
+]);
+
 /**
- * An error with a five-character SQLSTATE outside class 08 becomes E_DB_QUERY with that state; anything
- * else (a refused, silent or broken connection) becomes E_DB_DOWN. The client's message is never kept.
+ * An error the database server sent — a five-character SQLSTATE that carries the server's `severity` (the
+ * DatabaseError of pg and of PGlite) or whose class is a real SQLSTATE class — becomes E_DB_QUERY with that
+ * state, unless its class is 08 or it is one of LOST_STATES (the server shuts down or does not take a session
+ * yet); anything else (a refused, silent or broken connection, and every Node system code such as EPIPE or EBUSY)
+ * becomes E_DB_DOWN (ARCH-APP-02 of AUD-002). The client's message is never kept.
  * @param {unknown} err
  * @returns {DbError}
  */
 export function toDbError(err) {
   if (err instanceof DbError) return err;
-  const code = /** @type {{ code?: unknown }} */ (err)?.code;
+  const { code, severity } =
+    /** @type {{ code?: unknown, severity?: unknown }} */ (err ?? {});
   if (
     typeof code === "string" &&
     /^[0-9A-Z]{5}$/.test(code) &&
-    !code.startsWith("08")
+    (typeof severity === "string" || SQLSTATE_CLASS.test(code.slice(0, 2))) &&
+    !code.startsWith("08") &&
+    !LOST_STATES.includes(code)
   )
     return new DbError("E_DB_QUERY", code);
   return new DbError("E_DB_DOWN");
@@ -63,10 +84,12 @@ export function toDbError(err) {
 
 /** @typedef {"unchecked" | "ok" | "unsafe"} RoleState */
 
-// The deadline of one selfcheck (the 4000 ms of /api/health and of node-main's start). A selfcheck that
-// has no answer by then counts as a down database: its callers get E_DB_DOWN, the state stays
-// "unchecked", and the next use runs a new selfcheck, so one statement that never ends cannot keep every
-// later use waiting on it. A late answer of the earlier one still sets the state: it reads the same role.
+// The deadline of one selfcheck (the 4000 ms of /api/health and of node-main's start). It is the one constant of
+// that deadline: health.js, node-main.js and app.js import it, the last two also as the connect timeout of the
+// runtime pool (ISS-0136). A selfcheck that has no answer by then counts as a down database: its callers get
+// E_DB_DOWN, the state stays "unchecked", and the next use runs a new selfcheck, so one statement that never ends
+// cannot keep every later use waiting on it. A late answer of the earlier one still sets the state: it reads the
+// same role.
 export const SELFCHECK_DEADLINE_MS = 4000;
 
 // The deadline of one request transaction (the code design M2AUTH, 4.5.2): the pipeline sets it once per

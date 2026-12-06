@@ -1,0 +1,60 @@
+{
+  "reviewed_range": "97081a3..5afdbe8ab1278617ad90ca0a332b7b915cbdfd93",
+  "date": "2026-12-06",
+  "verdict": "PASS",
+  "closed": [
+    {
+      "id": "R149-1",
+      "how": "Commit 5afdbe8: every home rule (a)-(a5) of tools/src/traces/rules.js accepts a JSON escape letter b, f, n, r, t right after a backslash as the left boundary (fixed-length lookbehind). Own probe (throw-away script outside the repo importing the rules.js of 4bf2000, 97081a3 and HEAD): raw JSON lines with a made-up name after the escapes newline, carriage return plus newline and tab, in 11 forms each (Windows with doubled backslashes, with slashes, lower case; /Users/, /home/, /c/Users/, lower-case Git Bash, /mnt/c/Users/, /cygdrive/c/users/, -Users-<name>-, lower-case encoded drive form) - all 33 are traces at HEAD; 97081a3 missed every backslash Windows row (and 4bf2000 and 97081a3 missed all non-Windows rows, so the older gap is closed too). Placeholders <name>, %USERNAME%, * and ... after the escapes in the backslash and Git Bash forms are not traces; the file URL of users/<name> (file scheme, three slashes) (plain and after an escape), a letter right before the drive, an https URL with the path x/users/<name> and .b--users-list-item are not traces. Hostile 200 000-character lines (repeated escape-n, escape-n plus drive and colon, with doubled backslashes, with /, /mnt/, /c/users, c--users-, -Users-, a run of backslashes, a drive with 200 000 separators) answer in 4-6 ms each. A scan of all 3787 tracked files with the HEAD and the 97081a3 rules differs only on two lines that lose the CSS false positive (R149-8): no new false positive in the tree. TC-2x R149-1 (10 rows through checkOne on a .json file), the hasHomePath row set and HC-4a5 (H10 on raw lines, three forms) fail on the rules of 97081a3 (it answers false for those lines). The design REQ-014 3.2 now describes the escape boundary. One narrower remainder is R149-r2-1."
+    },
+    {
+      "id": "R149-2",
+      "how": "Commit ecf8d09: requiresTls reads sslmode and ssl by their last value (getAll(name).at(-1)), which matches pg-connection-string, which copies the query entries in order so the last one wins; an empty last sslmode still falls back to ssl, as in the client (an empty sslmode is falsy there). DBC-6 gains sslmode=require&sslmode=disable and ssl=true&ssl=0 (must warn) and the reverse orders (must not warn); each of the four rows fails on the URLSearchParams.get code of 97081a3. The skeleton design REQ-108-109 says so."
+    },
+    {
+      "id": "R149-3",
+      "how": "decisions/0149 Addition 1 records the choice (Origin checked only when APP_ORIGIN is set, media type always), the reason (the route stores nothing and sets no cookie; a missing variable must not take the public demo down) and the guard (docs/runbooks/release.md line 16 asks to read APP_ORIGIN of Production before each deploy). Q12 is met. Nit, not a finding: the REQ-111 design and the DM-8b title still do not cite decisions/0149 Addition 1 (DM-8b still names only ORCH)."
+    },
+    {
+      "id": "R149-4",
+      "how": "decisions/0150 item 3 (commit 682b2ab) and REQ-011 design 4.3 (commit b50a34b) now say that a cookie separates hosts, not ports, so any other server on 127.0.0.1 (or localhost) that this browser opens gets sai_team_web and can use it until the command restarts, and that HttpOnly and SameSite=Strict do not prevent it. That is the residual risk the finding asked to name; no code change was asked."
+    },
+    {
+      "id": "R149-5",
+      "how": "Commit a1d63a6: plan.js acceptedFiles now takes the names of a done task through acceptedFilesOf of runner.js, the one definition depsOf uses, so the planner note and the depends_on completion by file name never name a file of a rejected attempt. acceptedFilesOf was hardened (state, runs, run and file entries of another shape are skipped) so acceptedFiles keeps its never-throws promise; acceptedFiles still checks Array.isArray(task.files) before the call. No import cycle: runner.js and its imports do not import engine/plan.js. SF-02b (a rejected first attempt old.md, an accepted second, a review run in between, a second task without runs) fails on 97081a3 (old.md was listed and would have become a dependency). Designs ISS-0031 4.3 and REQ-013 7.2 updated."
+    },
+    {
+      "id": "R149-6",
+      "how": "pending bookkeeping: the status comments of REQ-014, REQ-030 and REQ-038 in docs/requirements.yaml are not changed in this range (the file is not in the diff); ORCH/DOC-UPDATER still has to add the dated micro-amendment notes (ISS-0057, ISS-0172, decisions/0149). Not counted as a failure of this pass."
+    },
+    {
+      "id": "R149-7",
+      "how": "Commit a80aba7: LOST_STATES now holds 57P05 idle_session_timeout and 25P03 idle_in_transaction_session_timeout, both server-side session ends; toDbError maps them to E_DB_DOWN (503 through the existing pipeline; no retry path re-runs a statement on E_DB_DOWN). HL-5 rows for both fail on 97081a3 (it gave E_DB_QUERY); the contrast row 25P02 stays E_DB_QUERY. The skeleton design names them."
+    },
+    {
+      "id": "R149-8",
+      "how": "Commit 5afdbe8: the any-case Git Bash/WSL/Cygwin rule is split; the any-case copy does not accept / before the first / (so an https URL with the path x/users/<name> is no trace), the exact-case /Users/ copy keeps its 4bf2000 behaviour (documented in REQ-014 3.2 a4); the encoded Windows rule (a5) needs a boundary outside [A-Za-z0-9._-] (so .b--users-list-item is no trace; the same class at the start of a line stays a known false positive, named in the design). Probed: both false positives are gone at HEAD and were traces at 97081a3; the probes of R149-1 show no lost true trace."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R149-r2-1",
+      "severity": "Minor",
+      "file": "tools/src/traces/rules.js:28 (HOME_WINDOWS, rule a3)",
+      "what": "The left boundary of (a3) still misses a Windows home path in the backslash form right after a JSON unicode escape or an ANSI colour code, which 4bf2000 found (it had no left boundary). Measured with the probe: a raw line with backslash-u00ab (what an ensure_ascii writer such as Python json.dumps makes of a Russian opening quote) or backslash-u000b directly before '<drive>:' plus doubled backslashes plus 'Users' plus a name, and a line with ESC[32m (plain or as backslash-u001b[32m) before the same path: 4bf2000 true, 97081a3 false, HEAD false. The slash form is still caught by rule (a). Rare in this repo (Node writes the JSON files and JSON.stringify escapes only control characters; no file of the tree has such an escape before a drive), so not a blocker, but it is the same regression class as R149-1 and REQ-014 3.2 now says the escape boundary covers 'a JSON escape'.",
+      "fix": "Also accept the last hex digit of a unicode escape as the boundary: add the alternative '(?<=\\\\u[0-9A-Fa-f]{3})[0-9A-Fa-f]' to the boundary group of (a3) (and, for symmetry, of the other rules). Checked on a probe: the two unicode rows become traces, the file URL of users/<name> (file scheme, three slashes), a letter before the drive and a placeholder after an escape stay clean, 200 000-character hostile lines answer in about 6 ms. Either also accept the final letter of an ANSI SGR sequence (ESC [ digits ; m) or name the ANSI case in REQ-014 3.2 as a known gap; add TC-2x rows for both."
+    }
+  ],
+  "checked": [
+    "NF-01/NF-04 (commit 437ac9a): the node-floor comment has no version example any more (NF-01 forbids one); NF-04 builds its assertion message with typeof v instead of String(v), which threw for the hostile object; the assertion itself (the refusal names an unknown version) is unchanged. Not a weakening.",
+    "IB-1 (commit 521a2c5): app/api/index.js now imports only ../server/app.js and ../server/config.js; server/app.js re-exports ERROR_STATUS and errorBody from http/errors.js; the 503 body of the entry is built the same way as before.",
+    "ISS-0163 c/b2 (commit 90516ff): the README pointer names CORE-9 of REQ-125 and the PROGRESS.md row; fake-claude.js writes raw bytes from stdout_hex after stdout; the new VERSION_REFUSALS row (the pin line then byte ff) is a test of existing code: checkVersion decodes stdout with a fatal UTF-8 decoder (claude-cli.js:190, 274), so a non-fatal decoder would accept the pin and both BA-3 tests would fail; the tests assert exit 2 / E_CONFIG, one version call, no task call, events.jsonl unchanged.",
+    "Decisions 0149 Additions 1-2 and 0150 item 3 (commit 682b2ab) are appended, nothing removed from the earlier text of the records.",
+    "No PC path, user name or e-mail other than the noreply author in the added lines; all 9 commits use the noreply author. No skip, no turned-off rule, no '|| true' in the diff."
+  ],
+  "r2_1_fix": {
+    "commit": "15476bc",
+    "verdict": "PASS",
+    "how": "Re-probed with the rules.js of 4bf2000, 5afdbe8 and 15476bc (throw-away scripts outside the repo). Found again at 15476bc, missed at 5afdbe8: a Windows home path (backslash form, plain and JSON-escaped) right after a unicode escape (u00ab, u000b) and after an ANSI SGR code, raw ESC[32m, ESC[1;32m and escaped u001b[32m / u001B[0;32m; also the /Users/ and lower-case Git Bash forms after a colour code. Not traces: a placeholder after the escape or the colour code, a short escape (u00a plus the path), a word or a letter before the drive, [32m without ESC, ESC[32m plus a letter before the drive. A raw doubled backslash before u00ab plus the path is reported (safe side, like the R149-1 doubled-backslash case). Nothing of R149-1/R149-8 is lost: all 33 escape rows stay traces, the placeholders, the file URL, the https URL path and the CSS class stay clean; the only rows that differ from the expected answer are the same older, pre-existing ones as in every version. A scan of all 3790 tracked files gives the same answer per line at 5afdbe8 and 15476bc (0 differences). Time: the m alternative reads back only over digits and semicolons, and each digit run belongs to one m, so the time is linear; 200 000-character hostile lines (ESC[ plus a 200 000-digit run plus m, repeated ESC[ runs of 1000 digits with m and without ESC, escaped colour codes with 990 semicolons, 33 000 unicode escapes, ESC[m plus drive repeats, m repeated) answer in 9-21 ms. Both new TC-2x R149-r2-1 tests fail on 5afdbe8: its hasHomePath answers false for all 8 rows of UNICODE_ANSI_TRACES, which the first test needs as a trace through the command and the second asserts true. REQ-014 3.2 describes the new boundary."
+  }
+}

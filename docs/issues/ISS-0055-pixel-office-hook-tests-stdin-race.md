@@ -1,6 +1,6 @@
 # ISS-0055 — Тесты HK-12b и HK-31 пишут в ввод hook.sh без обработчика ошибки записи: тот же класс гонки, что ISS-0053
 
-Серьёзность: LOW. Статус: open. Найдено: ISSUE-FIXER (место того же рода, `step-01-issue-fixer.json`), прогон `ISS-0053-20261013-01`, 2026-10-13; REVIEWER (I4), RELEASE-VALIDATOR (R4, I5). Пункт планки: Q4, Q6. Требования: REQ-001 (хук Pixel Office), REQ-030 (критерий 2).
+Серьёзность: LOW. Статус: closed, 2026-12-06T16:51:48Z. Найдено: ISSUE-FIXER (место того же рода, `step-01-issue-fixer.json`), прогон `ISS-0053-20261013-01`, 2026-10-13; REVIEWER (I4), RELEASE-VALIDATOR (R4, I5). Пункт планки: Q4, Q6. Требования: REQ-001 (хук Pixel Office), REQ-030 (критерий 2).
 
 ## Что не так
 
@@ -19,3 +19,10 @@ WF-03 с шага 1. Сначала воспроизвести гонку (ху�
 ## Маршрут
 
 ISSUE-FIXER → CODE-DESIGNER → CODE-DESIGN-VALIDATOR → TEST-DESIGNER → TEST-DESIGN-VALIDATOR → TEST-RUNNER → RELEASE-VALIDATOR → DOC-UPDATER → RELEASE-FINALIZER.
+
+## Закрыто
+
+Закрыто 2026-12-06T16:51:48Z, won't fix (decisions/0140); разбор открытых дефектов по `decisions/0149` п. 1.
+
+- **Почему.** Предмет дефекта — только тесты хука Pixel Office (`tools/test/pixel-office-hook.test.js`, HK-12b и HK-31). По `decisions/0140` п. 5 локальный инструмент Pixel Office больше не развивается, а его дефекты, касающиеся только его, закрываются как «won't fix»; этот файл тогда не был закрыт.
+- **Как проверено.** ORCH прочитал названные строки и коммиты в текущем дереве `m0-records` (2026-12-06).

@@ -1,6 +1,6 @@
 # ISS-0136 — app/ demo route and page: POST /api/demo/result checks neither Content-Type nor Origin, the date helper astanaDate has no test, dead code and repeated constants
 
-Серьёзность: MEDIUM. Статус: open. Найдено: AUD-002, COVERAGE-AUDITOR (app), SECURITY-AUDITOR (app), ARCHITECTURE-AUDITOR (app), 2026-11-22 (находки COV-APP-01 (Medium), SEC-APP-01 (Low), ARCH-APP-05 (Low), ARCH-APP-06 (Low), ARCH-APP-03 (Low)); заведено ORCH, 2026-11-22T19:32:14Z. Пункт планки: Q5/Q6 (a test for each part), Q10.
+Серьёзность: MEDIUM. Статус: closed, 2026-12-06T18:04:21Z. Найдено: AUD-002, COVERAGE-AUDITOR (app), SECURITY-AUDITOR (app), ARCHITECTURE-AUDITOR (app), 2026-11-22 (находки COV-APP-01 (Medium), SEC-APP-01 (Low), ARCH-APP-05 (Low), ARCH-APP-06 (Low), ARCH-APP-03 (Low)); заведено ORCH, 2026-11-22T19:32:14Z. Пункт планки: Q5/Q6 (a test for each part), Q10.
 Требования: REQ-111 (the demo), REQ-108; REQ-113 criterion 13 names the two test files this round may touch.
 
 ## Что не так
@@ -21,3 +21,10 @@ docs/audits/AUD-002/app/coverage.json (COV-APP-01), docs/audits/AUD-002/app/secu
 ## Маршрут
 
 WF-03 after REQ-113 is released.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** Тест KZ-7 для `astanaDate`; `POST /api/demo/result` отвечает 415 на не-JSON и 403 на чужой `Origin`, когда `APP_ORIGIN` задан (без него проверка `Origin` пропускается — `decisions/0149` Дополнение 1, строка в `docs/runbooks/release.md`); удалены `readText` и код `bad_encoding` (`withPlatform` и `bad_request` теперь вызываются); одна постоянная `SELFCHECK_DEADLINE_MS`, список языков `SOURCE_LANGS`, ответ 503 через `errorBody` (через `server/app.js`, правило IB-1). Тесты DM-8, DM-8b, DM-9, HL-6, AE-7, BODY-2, RT-6, CS-3, DP-2. Разделение `mountSurvey` вынесено в ISS-0173.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

@@ -203,6 +203,58 @@ test("SF-02 acceptedFiles: a name not by the pattern of the core is skipped, the
   assert.deepEqual(plan.acceptedFiles(stateOf([stTask(1, "done", [])])), []);
 });
 
+test("SF-02b (R149-5, ISS-0024) acceptedFiles: of a task with runs only the attempt of its last work run that ended ok, the set depsOf gives; a file of a rejected attempt is neither shown nor made a dependency", () => {
+  const tasks = [
+    stTask(1, "done", ["old.md", "a.md"]),
+    stTask(2, "done", ["b.md"]),
+  ];
+  // t-0001: attempt 1 (old.md) was checked and did not pass, attempt 2 (a.md)
+  // is the accepted one; t-0002 has no run in the state and keeps its file.
+  const state = stateOf(tasks, {
+    seqOf: (name) => (name === "t-0001-1-old.md" ? 11 : 21),
+  });
+  state.runs = {
+    open: {},
+    closed: {
+      "r-00001": {
+        purpose: "work",
+        task: "t-0001",
+        outcome: "ok",
+        started_seq: 10,
+      },
+      "r-00002": {
+        purpose: "review",
+        task: "t-0001",
+        outcome: "ok",
+        started_seq: 15,
+      },
+      "r-00003": {
+        purpose: "work",
+        task: "t-0001",
+        outcome: "ok",
+        started_seq: 20,
+      },
+    },
+  };
+  deepFreeze(state);
+  assert.deepEqual(
+    plan.acceptedFiles(state).map((a) => [a.task, a.name, a.attempt]),
+    [
+      ["t-0001", "t-0001-2-a.md", 2],
+      ["t-0002", "t-0002-1-b.md", 1],
+    ],
+  );
+  const note = planNote(state, FACTS);
+  assert.equal(note.includes("old.md"), false, "no file of a rejected attempt");
+  assert.ok(note.includes("— a.md (задача t-0001, принят как t-0001-2-a.md)"));
+  const r = validatePlan(
+    { tasks: [item("n", { text: "Поправить old.md" })] },
+    state,
+  );
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(dependsOf(r), [["t-0003", []]], "old.md gives none");
+});
+
 // ---- SF-03: validatePlan completes depends_on ----------------------------------------
 
 const withOne = () => stateOf([stTask(1, "done", [ONE])]);
@@ -658,4 +710,54 @@ test("SF-09 Q7: a file name that looks like a key is shown masked in the note, a
   );
   assert.equal(r.ok, true);
   assert.deepEqual(dependsOf(r), [["t-0002", ["t-0001"]]]);
+});
+
+// ---- SF-10: the rule is built only for a name that occurs in the text (ISS-0044) ----
+
+test("SF-10 ISS-0044: 40 tasks and 8000 accepted files - the same depends_on, and a rule is built only for a name that occurs in the text", () => {
+  const PER_TASK = 200;
+  const originalOf = (n, k) => `n${n}-f${k}.md`;
+  const tasks = [];
+  for (let n = 1; n <= 40; n += 1) {
+    const originals = Array.from({ length: PER_TASK }, (_, k) =>
+      originalOf(n, k),
+    );
+    tasks.push(stTask(n, "done", originals));
+  }
+  const state = deepFreeze(stateOf(tasks));
+  assert.equal(state.files.length, 8000);
+  // Each task of the plan names one file of its own source; the text of the 40th
+  // also holds a name inside a longer word, which the rule must not take.
+  const items = Array.from({ length: 40 }, (_, i) =>
+    item(`k${i + 1}`, {
+      text:
+        i === 39
+          ? `правь ${originalOf(40, 7)} и my_${originalOf(1, 3)}`
+          : `правь ${originalOf(i + 1, 7)}`,
+    }),
+  );
+  const RealRegExp = globalThis.RegExp;
+  const built = [];
+  globalThis.RegExp = new Proxy(RealRegExp, {
+    construct(target, args) {
+      built.push(String(args[0]));
+      return Reflect.construct(target, args);
+    },
+  });
+  let r;
+  try {
+    r = validatePlan({ tasks: items }, state);
+  } finally {
+    globalThis.RegExp = RealRegExp;
+  }
+  assert.equal(r.ok, true);
+  assert.deepEqual(
+    r.tasks.map((t) => t.depends_on),
+    Array.from({ length: 40 }, (_, i) => [idOf(i + 1)]),
+  );
+  // One rule per task of the plan for its own file, and one more for the name
+  // inside "my_...": every other name does not occur, so no rule is built for it.
+  assert.equal(built.length, 41);
+  // the escaped name of a file of the state, n<task>-f<k>\.md, in every rule
+  assert.ok(built.every((source) => /n[0-9]+-f[0-9]+\\\.md/u.test(source)));
 });

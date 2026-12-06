@@ -1,6 +1,6 @@
 # ISS-0158 — While spend is pending, the worker logs `stop_file` only after the pending entry ends
 
-Серьёзность: LOW. Статус: open. Найдено: TEST-DESIGNER, дорожка «worker» (шаг 06, `result.issues` I1, DISCREPANCY), прогон `M2WORK-20261129-01`; принято ORCH как Low (`decisions/0142` Addition 12 I1); заведено DOC-UPDATER, 2026-11-30T02:37:23Z, под номером ORCH (`decisions/0142` Addition 16, пункт (e)), шаг 10. Пункт планки: Q12 (код и проект согласованы). Требования: REQ-119 (критерий 3; выполнен по записи RELEASE-VALIDATOR, шаг 9).
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: TEST-DESIGNER, дорожка «worker» (шаг 06, `result.issues` I1, DISCREPANCY), прогон `M2WORK-20261129-01`; принято ORCH как Low (`decisions/0142` Addition 12 I1); заведено DOC-UPDATER, 2026-11-30T02:37:23Z, под номером ORCH (`decisions/0142` Addition 16, пункт (e)), шаг 10. Пункт планки: Q12 (код и проект согласованы). Требования: REQ-119 (критерий 3; выполнен по записи RELEASE-VALIDATOR, шаг 9).
 
 ## Что не так
 
@@ -20,3 +20,10 @@ The behaviour is safe: no claim is sent and the post goes on. Only the log line 
 ## Маршрут
 
 WF-03 with the next change of `app/worker/loop.js`, at the latest with the worker guide of M3.4.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** Шаг ожидания трат проверяет файл STOP и пишет `stop_file` один раз. WLS-8 изменён; дизайн M2WORK.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

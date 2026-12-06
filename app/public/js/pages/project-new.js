@@ -5,7 +5,7 @@
 
 import { OPTIONS, QUICK_KEYS } from "../../shared/project/quick-facts.js";
 import { TEXTS } from "../../shared/i18n/texts.js";
-import { call, errorKey, me, mountFrame } from "../api.js";
+import { call, errorKey, me, mountFrame, signedOut } from "../api.js";
 import { el, text } from "../dom.js";
 
 /**
@@ -67,7 +67,8 @@ function start(doc, win) {
 
   me().then((mine) => {
     if (!mine.ok) {
-      byId("gate").hidden = false;
+      if (signedOut(mine)) byId("gate").hidden = false;
+      else frame.say(err, errorKey(mine.code));
       return;
     }
     byId("app").hidden = false;

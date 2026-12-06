@@ -20,6 +20,26 @@ function records() {
     .map((l) => l.split("\t"));
 }
 
+// The tests of the real repository compare the handoffs with the git history: in a
+// shallow clone they stop here with a clear message instead of a red test about
+// times or the base (ISS-0032).
+function requireFullHistory() {
+  const r = spawnSync(
+    "git",
+    ["-C", SAI, "rev-parse", "--is-shallow-repository"],
+    {
+      encoding: "utf8",
+      timeout: 60_000,
+    },
+  );
+  assert.equal(r.status, 0, describe(r));
+  assert.equal(
+    r.stdout.trim(),
+    "false",
+    "these tests need the full git history; the clone is shallow: run git fetch --unshallow",
+  );
+}
+
 function header() {
   const hits = fs
     .readFileSync(BASE, "utf8")
@@ -53,6 +73,7 @@ function decisionCommit() {
 }
 
 test("HC-7a the real repository: code 0, 'нарушений 0, исключений использовано K из L' with K = L = the records of the base", () => {
+  requireFullHistory();
   const started = Date.now();
   const r = spawnSync(process.execPath, [CLI], {
     cwd: TOOLS,
@@ -81,6 +102,7 @@ test("HC-7b the line 'База handoffs-check:' of the record of decisions/ with
 });
 
 test("HC-7c the base holds the records of the requirement and none that it excludes", () => {
+  requireFullHistory();
   const rows = records();
   assert.equal(rows.length, 110);
   const has = (file, rule, field) =>
@@ -148,6 +170,7 @@ test("HC-7c the base holds the records of the requirement and none that it exclu
 });
 
 test("HC-5b npm run traces on the real repository: code 0 and no trace", () => {
+  requireFullHistory();
   const r = spawnSync(
     process.execPath,
     [path.join(TOOLS, "src", "traces", "cli.js")],

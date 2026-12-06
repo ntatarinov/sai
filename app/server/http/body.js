@@ -34,17 +34,3 @@ export async function readBody(request, limit = BODY_LIMIT) {
   }
   return out;
 }
-
-/**
- * @param {Request} request
- * @param {number} [limit]
- * @returns {Promise<string>}
- */
-export async function readText(request, limit = BODY_LIMIT) {
-  const bytes = await readBody(request, limit);
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    throw new HttpError("bad_encoding");
-  }
-}

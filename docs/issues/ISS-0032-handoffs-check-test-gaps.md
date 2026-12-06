@@ -1,6 +1,6 @@
 # ISS-0032 — Пробелы тестов handoffs-check: выживший мутант H8, хрупкие пороги и числа, тесты читают живое рабочее дерево
 
-Серьёзность: LOW. Статус: open. Найдено: TEST-DESIGN-VALIDATOR (`handoffs/REQ038-20261011-01/step-05b-test-design-validator.json`, F3; `step-05b-test-design-validator-r1.json`, мутант H8 и F3/F4) и RELEASE-VALIDATOR (`step-09-release-validator.json`, остаточные риски). Пункт планки: Q5 (тесты закрывают критерии и ловят мутанты). Требования: REQ-038 (критерии 2, 7).
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: TEST-DESIGN-VALIDATOR (`handoffs/REQ038-20261011-01/step-05b-test-design-validator.json`, F3; `step-05b-test-design-validator-r1.json`, мутант H8 и F3/F4) и RELEASE-VALIDATOR (`step-09-release-validator.json`, остаточные риски). Пункт планки: Q5 (тесты закрывают критерии и ловят мутанты). Требования: REQ-038 (критерии 2, 7).
 
 ## Что не так
 
@@ -15,3 +15,10 @@ WF-03 с шага 6: добавить в `HC-2i` случай «на 1 секу�
 ## Доказательство
 
 `handoffs/REQ038-20261011-01/step-05b-test-design-validator-r1.json` (мутант «допуск в 1 секунду» — 0 упавших; F3, F4), `step-05b-test-design-validator.json` (F3), `step-09-release-validator.json` (остаточные риски).
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** HC-2i — случай «на секунду раньше», HC-RT-1a сверяет 7 имён модулей, `handoffs-real.test.js` останавливает HC-7a/7c/5b понятным текстом в неполной истории.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

@@ -71,9 +71,13 @@ const turnKey = (
   /** @type {number} */ attempt,
 ) => `${turnPrefix(interviewId)}${n}:${attempt}`;
 
-/** The form of a key of turnKey. */
+/**
+ * The form of a key of turnKey. runRetry raises the try by one and sets no top, so the try takes up to 15 digits
+ * (LOGIC-APP-01: with a top of 99, try 100 got a key that no reader knew); up to 15 digits Number reads it exactly,
+ * and every try needs a request of its own, so a longer one is never made.
+ */
 const TURN_KEY = new RegExp(
-  `^turn:(${UUID_TEXT}):([1-9][0-9]?):([1-9][0-9]?)$`,
+  `^turn:(${UUID_TEXT}):([1-9][0-9]?):([1-9][0-9]{0,14})$`,
 );
 
 /**

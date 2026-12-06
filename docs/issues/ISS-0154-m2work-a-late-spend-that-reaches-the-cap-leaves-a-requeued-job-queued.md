@@ -1,6 +1,6 @@
 # ISS-0154 — A late `/spend` that takes a requeued job exactly to its cap leaves the job queued forever
 
-Серьёзность: LOW. Статус: open. Найдено: CODE-FIXER (шаг 05b, `result.issues`, RESIDUAL), прогон `M2WORK-20261129-01`; принято ORCH как Low (`decisions/0142` Addition 10); заведено DOC-UPDATER, 2026-11-30T02:37:23Z, под номером ORCH (`decisions/0142` Addition 16, пункт (a)), шаг 10. Пункт планки: Q10 (задача не должна висеть без конца). Требования: REQ-118 (все критерии выполнены по записи RELEASE-VALIDATOR, шаг 9).
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: CODE-FIXER (шаг 05b, `result.issues`, RESIDUAL), прогон `M2WORK-20261129-01`; принято ORCH как Low (`decisions/0142` Addition 10); заведено DOC-UPDATER, 2026-11-30T02:37:23Z, под номером ORCH (`decisions/0142` Addition 16, пункт (a)), шаг 10. Пункт планки: Q10 (задача не должна висеть без конца). Требования: REQ-118 (все критерии выполнены по записи RELEASE-VALIDATOR, шаг 9).
 
 ## Что не так
 
@@ -20,3 +20,10 @@ Nothing is lost and nothing is paid twice: the spend is booked once, no provider
 ## Маршрут
 
 WF-03 with the spend caps of M5 or before the first paid run (G2), whichever comes first. LOW: no real model call is made before G2 and G6, so the stuck job cannot cost money now.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** Оператор S13 `failQueuedAtCap` в `bookSpend`: поставленная обратно задача, дошедшая до потолка трат, завершается с `budget` в той же транзакции; повтор ничего не меняет. Тест JOB-31; дизайн M2WORK.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

@@ -544,10 +544,16 @@ The words passed to the scene: `stages` = `stage_1` … `stage_4`, `roles` = `ro
 | `INTAKE_FILE` | `new URL("../../content/sai-intake.json", import.meta.url)` | the literal form the function's tracer follows (F14) |
 | `loadIntake(file = INTAKE_FILE) → { ok: true, tenant } \| { ok: false }` | | read, parse; ok only for an object with `schema` `sai-picker-tenant/2`, `id` `sai-intake`, five questions each `type` `single` with an `options` array, arrays `solutions` and `rules`, an object `result`; never throws |
 | `inLanguage(tenant, lang) → tenant` | | a new copy in which every object with exactly the keys `ru`, `kk`, `en` is its value in `lang`; the input unchanged — the rule of `tools/src/picker/view.js` `tenantInLanguage`, written again here because the server imports nothing of `tools/` (DP-1 proves the equality) |
-| `demoRoutes({ intake, langs }) → Route[]` | `langs` a frozen list | two rows of the route table: `GET /api/demo/questionnaire` and `POST /api/demo/result`, `meta { tenant: false }`; their handlers take `{ query: URLSearchParams, body: Uint8Array }` and return `{ status, body }` or throw `HttpError` |
+| `demoRoutes({ intake, langs, appOrigin }) → Route[]` | `langs` a frozen list; `appOrigin` the app origin of `authContext` (ISS-0136) | two rows of the route table: `GET /api/demo/questionnaire` and `POST /api/demo/result`, `meta { tenant: false }`; their handlers take `{ query: URLSearchParams, body: Uint8Array, headers: Headers }` and return `{ status, body }` or throw `HttpError` |
 
 The handlers:
 
+0. Result only (ISS-0136, SEC-APP-01 of AUD-002): the same-origin rule of the other POST routes, before anything
+   else — when `appOrigin` is not empty, `originAllowed(headers, appOrigin)` of `http/csrf.js` false →
+   `HttpError("origin_refused")` (403); `isJsonType(headers)` false → `HttpError("unsupported_type")` (415), always.
+   With no app origin (the function without APP_ORIGIN gets `""`) the Origin is not checked: the route stores nothing
+   and sets no cookie, so the check is defence in depth and must not take the public demo down on a missing
+   variable. Tests DM-8, CS-3, DP-2.
 1. `intake.ok` false → `HttpError("demo_unavailable")` (503).
 2. `lang = pickLang(query.get("lang"), null, langs)` (`public/shared/i18n/lang.js`; no header is read).
 3. Questionnaire: `{ "lang": lang, "questions": [ { "id", "title", "options": [ { "id", "label" } ] } ] }` — built field
@@ -572,7 +578,8 @@ design names»].
 health row; the rows' `meta` stay `{ tenant: false }`.
 
 **`app.js`**: `AppDeps` gains `demo?: { intake, langs }`; the route loop passes `{ query: new
-URL(c.req.url).searchParams, body: c.get("body") }` to the handler, answers its `{status, body}` as JSON, and turns an
+URL(c.req.url).searchParams, body: c.get("body"), headers: c.req.raw.headers }` to the handler (the headers since
+ISS-0136; `routeTable` gives the demo the app origin of `authContext`), answers its `{status, body}` as JSON, and turns an
 `HttpError` thrown by a handler into its status with `errorBody(code)` and `tag.code = code` (as the body middleware
 does); any other exception goes to `onError` (500). The order of the middlewares (gate, body limit, preview host,
 routes, fallback) is unchanged, so the gate answers first and a body over 65 536 bytes is a 413. Other methods on the

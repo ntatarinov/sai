@@ -1,6 +1,6 @@
 # ISS-0140 — A wrong call of a program without a help, below the Node floor: README line 9 says it is answered as on any Node, the design puts the guard before the parse of the arguments
 
-Серьёзность: LOW. Статус: open. Найдено: TEST-DESIGN-VALIDATOR (шаг 07, находка F2, прогон `ISS-0092-20261117-01`) и REVIEWER (шаг 05b, вопрос I3); заведено ORCH, 2026-11-22T20:50:00Z. Пункт планки: Q12 (документы и код согласованы).
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: TEST-DESIGN-VALIDATOR (шаг 07, находка F2, прогон `ISS-0092-20261117-01`) и REVIEWER (шаг 05b, вопрос I3); заведено ORCH, 2026-11-22T20:50:00Z. Пункт планки: Q12 (документы и код согласованы).
 Требования: REQ-110 (the Node floor of the tools); decisions/0120 О5.
 
 ## Что не так
@@ -20,3 +20,10 @@ handoffs/ISS-0092-20261117-01/step-07-test-design-validator.json (finding F2), s
 ## Маршрут
 
 DOC-UPDATER for the texts after the ISS-0092 run is released, then TEST-DESIGNER for the rows (WF-03, tests only). Low: nothing is written or exposed by the wrong ordering.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** Строка 9 `tools/README.md` называет, какие программы отвечают на неверный вызов строкой отказа; Дополнение О5a к `decisions/0120`; строки NF-05 (26).
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

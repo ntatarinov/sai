@@ -1,6 +1,6 @@
 # ISS-0111 — The server starter of the e2e kit and the Pixel Office spec: seven Low items left for the next change of the kit (the script exemption by a reason text, a `Map` taken as empty, a comment that says more than the code, a red output that prints `HOME`, links one level deep, no check against a reload, the hash of a throwaway secret)
 
-Серьёзность: LOW. Статус: open. Найдено: REVIEWER (шаг 04, L1, L2, L5), TEST-DESIGN-VALIDATOR (шаг 05f, G1, G2, issue I2), RELEASE-VALIDATOR (шаг 09, F1, мутант RV10), прогон `E2E106-20261115-01`, 2026-11-15…2026-11-16; заведено DOC-UPDATER (шаг 10), 2026-11-16T01:08:00Z. Пункт планки: Q5 (тест держит правило и ловит поломку), Q7 (значение процесса не попадает в журнал красного прогона), R2 (папки стенда проверены). Требования: REQ-106 (сделано; `tools/test/e2e/kit/stand.js`, `tools/test/e2e/pixel-office.e2e.js`), REQ-105 (сделано; запускатель). Решение: `decisions/0112`, О20 и О25 (пункты отложены на следующее изменение набора); `docs/quality-bar.md`, раздел 6, п. 6.
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: REVIEWER (шаг 04, L1, L2, L5), TEST-DESIGN-VALIDATOR (шаг 05f, G1, G2, issue I2), RELEASE-VALIDATOR (шаг 09, F1, мутант RV10), прогон `E2E106-20261115-01`, 2026-11-15…2026-11-16; заведено DOC-UPDATER (шаг 10), 2026-11-16T01:08:00Z. Пункт планки: Q5 (тест держит правило и ловит поломку), Q7 (значение процесса не попадает в журнал красного прогона), R2 (папки стенда проверены). Требования: REQ-106 (сделано; `tools/test/e2e/kit/stand.js`, `tools/test/e2e/pixel-office.e2e.js`), REQ-105 (сделано; запускатель). Решение: `decisions/0112`, О20 и О25 (пункты отложены на следующее изменение набора); `docs/quality-bar.md`, раздел 6, п. 6.
 
 ## Что не так
 
@@ -40,3 +40,10 @@ A weaker test, a skip or a removed assertion is not a fix (Q6).
 ## Маршрут
 
 WF-03 for BACKEND-DEV (items 1–3) and TEST-DESIGNER (items 2, 4–7), with SECURITY-REVIEWER and REVIEWER, then TEST-DESIGN-VALIDATOR; best together with the next change of `tools/test/e2e/kit/stand.js` (REQ-107) or with ISS-0110 (the same kit). On ORCH's order.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** П. 1-3: `isInsideRepo` в `guards.js`, `isPlainObject` отказывает `Map`, комментарий `stand.js`; строки E2S-02, E2K-22. П. 4-7 касаются только Pixel Office и закрыты как «won't fix» по `decisions/0140` п. 5.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.
