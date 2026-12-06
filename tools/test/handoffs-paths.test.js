@@ -99,6 +99,32 @@ test("HC-4a3 paths in two fields on two lines are two violations", (t) => {
   ]);
 });
 
+test("HC-4a5 R149-1: a path printed on a new line of a command's output (after \\r\\n or \\t in the raw JSON line) is H10", (t) => {
+  const sai = newSai(t);
+  const users = "Us" + "ers";
+  const notes = [
+    `where node\r\n${["C:", users, NAME, "node.exe"].join("\\")}`,
+    `ls\n${MAC}${NAME}/zq-mark-m`,
+    `pwd\t/c/${users}/${NAME}/zq-mark-g`,
+  ];
+  const body = text(doc(REL, { task: { notes } }));
+  sai.write(REL, body);
+  sai.commit("2025-03-01T06:00:00Z");
+  const r = expectLines(
+    sai,
+    ["node.exe", "zq-mark-m", "zq-mark-g"].map((mark, i) =>
+      line(
+        REL,
+        lineOf(body, mark),
+        "H10",
+        `task.notes[${i}]`,
+        "путь домашнего каталога",
+      ),
+    ),
+  );
+  assert.ok(!r.stdout.includes(NAME), r.stdout);
+});
+
 test("HC-4a4 two lines that belong to one field (the key on one line, the value on the next) are one violation, on the first line", (t) => {
   const sai = newSai(t);
   const plain = text(

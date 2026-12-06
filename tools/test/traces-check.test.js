@@ -228,6 +228,56 @@ test("TC-2x hasHomePath on the new forms; a long line is answered in linear time
   assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
 });
 
+// A raw JSON line of a command's output with a home path on its second line (R149-1):
+// the escape letter before the path, a made-up name from parts.
+const PERSON = "an" + "na";
+const ESCAPED_TRACES = [
+  `"output": "where node\\r\\n${win("C", "\\\\", PERSON, "node.exe")}"`,
+  `"output": "\\t${win("C", "\\\\", PERSON)}"`,
+  `"output": "dir\\n${win("D", "/", PERSON).toLowerCase()}/x"`,
+  `"output": "ls\\n${MAC}${PERSON}/x"`,
+  `"output": "ls\\n${LINUX}${PERSON}/x"`,
+  `"output": "pwd\\n/c${MAC}${PERSON}/x"`,
+  `"output": "pwd\\r\\n${WSL}${PERSON}"`,
+  `"output": "pwd\\n${GIT_BASH_LOWER}${PERSON}"`,
+  `"output": "ls\\n${ENCODED_LOWER}${PERSON}-work"`,
+  `"output": "ls\\n${MAC_ENC}${PERSON}-work"`,
+];
+
+test("TC-2x R149-1 a home path right after a JSON escape (\\n, \\r\\n, \\t) in a raw .json line is a trace", (t) => {
+  for (const content of ESCAPED_TRACES) {
+    const { r } = checkOne(t, "h.json", `{\n${content}\n}\n`);
+    assertTrace(r, "h.json:2: путь домашнего каталога");
+    assert.ok(!r.stdout.includes(PERSON), r.stdout);
+  }
+});
+
+test("TC-2x R149-1 R149-8 hasHomePath: the escape letter counts as a boundary; a placeholder after it, a file URL, a URL path and a CSS class are not traces", () => {
+  for (const s of ESCAPED_TRACES) assert.equal(hasHomePath(s), true, s);
+  for (const s of [
+    `"output": "where node\\r\\n${win("C", "\\\\", "<name>", "node.exe")}"`,
+    `"output": "pwd\\n${GIT_BASH_LOWER}<name>"`,
+    `file:///${LOWER_USERS}/${PERSON}`,
+    `x${win("C", "\\", PERSON)}`,
+    `https://x/${LOWER_USERS}/${PERSON}`,
+    `https://x.example/a/${LOWER_USERS}/${PERSON}`,
+    `.b--${LOWER_USERS}-list-item`,
+    `__b--${LOWER_USERS}-list-item`,
+  ])
+    assert.equal(hasHomePath(s), false, s);
+  // The forms that keep the case of "Users" stay as before R149-8.
+  for (const s of [
+    `https://x${MAC}${PERSON}`,
+    `file:///c${MAC}${PERSON}`,
+    `${GIT_BASH_LOWER.toUpperCase()}${PERSON}`,
+  ])
+    assert.equal(hasHomePath(s), true, s);
+  const started = Date.now();
+  for (const long of ["\\n".repeat(100_000), "\\nC:".repeat(60_000)])
+    assert.equal(hasHomePath(long), false);
+  assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
+});
+
 // A path through the Windows temporary folder from parts: the folders before the root
 // and the rest, joined by `sep`.
 function winTemp(sep, before, ...rest) {

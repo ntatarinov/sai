@@ -4,12 +4,19 @@
 // not on the normalized one (3.1, step 0).
 import { posix } from "node:path";
 
+// Every rule below also accepts, in the place of the character before the path, the
+// letter of a JSON escape "\b", "\f", "\n", "\r" or "\t" (R149-1): the rules read raw
+// lines, and in a raw JSON line a path printed on a new line of a command's output
+// stands right after such a letter.
+//
 // (a) "/Users/<name>" or "/home/<name>": nothing or a character outside [A-Za-z0-9._-]
 // before the first "/", at least one character of [A-Za-z0-9._-] after the second.
-const HOME_PATH = /(?:^|[^A-Za-z0-9._-])\/(?:Users|home)\/[A-Za-z0-9._-]/u;
+const HOME_PATH =
+  /(?:^|[^A-Za-z0-9._-]|(?<=\\)[bfnrt])\/(?:Users|home)\/[A-Za-z0-9._-]/u;
 // (a2) "-Users-<name>-" or "-home-<name>-": nothing or a character outside [A-Za-z0-9]
 // before the first "-", a name of [A-Za-z0-9._] and a "-" right after it.
-const HOME_ENCODED = /(?:^|[^A-Za-z0-9])-(?:Users|home)-[A-Za-z0-9._]+-/u;
+const HOME_ENCODED =
+  /(?:^|[^A-Za-z0-9]|(?<=\\)[bfnrt])-(?:Users|home)-[A-Za-z0-9._]+-/u;
 // (a3) A Windows home path: nothing or a character outside [A-Za-z0-9] before the drive
 // letter (so the "e:" of "file:///users/<name>" is not a drive, ISS-0172), a drive
 // letter, ":", one or more "\" or "/", "Users" in any case, one or more "\" or "/" and
@@ -18,17 +25,23 @@ const HOME_ENCODED = /(?:^|[^A-Za-z0-9])-(?:Users|home)-[A-Za-z0-9._]+-/u;
 // backslashes and the form with slashes. A placeholder in the place of the name
 // ("<name>", "%USERNAME%", "*", "...") is not a trace.
 const HOME_WINDOWS =
-  /(?:^|[^A-Za-z0-9])[a-z]:[\\/]+users[\\/]+[\p{L}\p{N}_-]/iu;
-// (a4) The same path as Git Bash, WSL and Cygwin write it, in any case (ISS-0172):
+  /(?:^|[^A-Za-z0-9]|(?<=\\)[bfnrt])[a-z]:[\\/]+users[\\/]+[\p{L}\p{N}_-]/iu;
+// (a4) The same path as Git Bash, WSL and Cygwin write it (ISS-0172):
 // "/<drive letter>/Users/<name>", "/mnt/<drive letter>/Users/<name>" and
 // "/cygdrive/<drive letter>/Users/<name>", with nothing or a character outside
-// [A-Za-z0-9._-] before the first "/"; the name as in (a3).
+// [A-Za-z0-9._-] before the first "/"; the name as in (a3). "Users" in another case
+// (R149-8): the character before the first "/" may not be a "/" either, so the path of
+// an address ("https://x/users/<name>") is not read as a drive "x".
 const HOME_GIT_BASH =
-  /(?:^|[^A-Za-z0-9._-])\/(?:mnt\/|cygdrive\/)?[a-z]\/users\/[\p{L}\p{N}_-]/iu;
+  /(?:^|[^A-Za-z0-9._-]|(?<=\\)[bfnrt])\/(?:mnt\/|cygdrive\/)?[A-Za-z]\/Users\/[\p{L}\p{N}_-]/u;
+const HOME_GIT_BASH_ANY_CASE =
+  /(?:^|[^A-Za-z0-9._/-]|(?<=\\)[bfnrt])\/(?:mnt\/|cygdrive\/)?[a-z]\/users\/[\p{L}\p{N}_-]/iu;
 // (a5) The encoded form of a Windows home path in the name of a Claude Code project
 // folder, in any case (ISS-0172): "<drive letter>--Users-<name>-", with nothing or a
-// character outside [A-Za-z0-9] before the drive letter; the name as in (a2).
-const HOME_ENCODED_WINDOWS = /(?:^|[^A-Za-z0-9])[a-z]--users-[A-Za-z0-9._]+-/iu;
+// character outside [A-Za-z0-9._-] before the drive letter (R149-8: so a class name of
+// CSS such as ".b--users-list-item" is not a trace); the name as in (a2).
+const HOME_ENCODED_WINDOWS =
+  /(?:^|[^A-Za-z0-9._-]|(?<=\\)[bfnrt])[a-z]--users-[A-Za-z0-9._]+-/iu;
 
 export function hasHomePath(line) {
   return (
@@ -36,6 +49,7 @@ export function hasHomePath(line) {
     HOME_ENCODED.test(line) ||
     HOME_WINDOWS.test(line) ||
     HOME_GIT_BASH.test(line) ||
+    HOME_GIT_BASH_ANY_CASE.test(line) ||
     HOME_ENCODED_WINDOWS.test(line)
   );
 }
