@@ -71,11 +71,12 @@ export function toDbError(err) {
 
 /** @typedef {"unchecked" | "ok" | "unsafe"} RoleState */
 
-// The deadline of one selfcheck (the 4000 ms of /api/health and of node-main's start; the one constant of that
-// deadline, also the connect timeout of the runtime pool in node-main.js and in the function, ISS-0136). A selfcheck that
-// has no answer by then counts as a down database: its callers get E_DB_DOWN, the state stays
-// "unchecked", and the next use runs a new selfcheck, so one statement that never ends cannot keep every
-// later use waiting on it. A late answer of the earlier one still sets the state: it reads the same role.
+// The deadline of one selfcheck (the 4000 ms of /api/health and of node-main's start). It is the one constant of
+// that deadline: health.js, node-main.js and app.js import it, the last two also as the connect timeout of the
+// runtime pool (ISS-0136). A selfcheck that has no answer by then counts as a down database: its callers get
+// E_DB_DOWN, the state stays "unchecked", and the next use runs a new selfcheck, so one statement that never ends
+// cannot keep every later use waiting on it. A late answer of the earlier one still sets the state: it reads the
+// same role.
 export const SELFCHECK_DEADLINE_MS = 4000;
 
 // The deadline of one request transaction (the code design M2AUTH, 4.5.2): the pipeline sets it once per
