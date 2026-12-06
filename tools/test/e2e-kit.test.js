@@ -40,6 +40,7 @@ import {
   assertOutsideRepo,
   assertShotPath,
   assertUnderTempRoot,
+  isInsideRepo,
   repoRoot,
   tempRoot,
 } from "./e2e/kit/guards.js";
@@ -1671,6 +1672,14 @@ test(
         (err) => err.code === "PATH_REFUSED",
       );
       assert.equal(assertOutsideRepo(dir), dir);
+      // the same test as a predicate, used by the starter for its script (ISS-0111)
+      assert.equal(isInsideRepo(TOOLS), true);
+      assert.equal(isInsideRepo(path.join(link, "x")), true);
+      assert.equal(isInsideRepo(dir), false);
+      assert.throws(
+        () => isInsideRepo("relative/x"),
+        (err) => err.code === "PATH_REFUSED",
+      );
       assert.equal(assertUnderTempRoot(good), good);
       for (const outside of [
         path.parse(MY_TMP).root,
