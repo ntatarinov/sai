@@ -706,5 +706,6 @@ test("SF-10 ISS-0044: 40 tasks and 8000 accepted files - the same depends_on, an
   // One rule per task of the plan for its own file, and one more for the name
   // inside "my_...": every other name does not occur, so no rule is built for it.
   assert.equal(built.length, 41);
-  assert.ok(built.every((source) => /n[0-9]+-f[0-9]+\\.md/u.test(source)));
+  // the escaped name of a file of the state, n<task>-f<k>\.md, in every rule
+  assert.ok(built.every((source) => /n[0-9]+-f[0-9]+\\\.md/u.test(source)));
 });
