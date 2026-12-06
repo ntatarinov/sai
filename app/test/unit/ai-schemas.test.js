@@ -4,11 +4,13 @@ import { KIND_NAMES } from "../../public/shared/ai/limits.js";
 import {
   KINDS,
   apiSchema,
+  resultFinding,
   isKind,
   validatePayload,
   validateResult,
 } from "../../public/shared/ai/schemas.js";
 import { spendEntryRule } from "../../public/shared/ai/spend.js";
+import { smallBody } from "../fixtures/spec.js";
 
 // REQ-118 criterion 8 (the code design M2WORK, 4.7, F14; 7.1 c8 AIS-1…AIS-3) and the one spend-entry rule of
 // public/shared/ai/spend.js (the row REVIEWER 5 of «Changes after the reviews (step 05a)» and the row «the storable
@@ -31,30 +33,32 @@ const good = () => ({
   question_count: 1,
 });
 
-test("AIS-1 KINDS holds exactly interview_turn, frozen, with a lease of 60 s, 3 attempts and a cap of 1.5; every kind name is one of KIND_NAMES", () => {
-  assert.deepEqual(Object.keys(KINDS), ["interview_turn"]);
+test("AIS-1 KINDS holds exactly interview_turn and spec_draft, frozen, interview_turn with a lease of 60 s, 3 attempts and a cap of 1.5 and spec_draft with a lease of 60 s, 3 attempts and a cap of 1; every kind name is one of KIND_NAMES", () => {
+  assert.deepEqual(Object.keys(KINDS), ["interview_turn", "spec_draft"]);
   assert.ok(Object.isFrozen(KINDS));
   assert.ok(Object.isFrozen(KINDS.interview_turn));
+  assert.ok(Object.isFrozen(KINDS.spec_draft));
   assert.equal(KINDS.interview_turn.leaseMs, 60000);
   assert.equal(KINDS.interview_turn.maxAttempts, 3);
   assert.equal(KINDS.interview_turn.capUsd, 1.5);
+  assert.equal(KINDS.spec_draft.leaseMs, 60000);
+  assert.equal(KINDS.spec_draft.maxAttempts, 3);
+  assert.equal(KINDS.spec_draft.capUsd, 1);
   for (const k of Object.keys(KINDS)) assert.ok(KIND_NAMES.includes(k), k);
   assert.deepEqual(
     [...KIND_NAMES],
     ["interview_turn", "spec_draft", "spec_revise", "build"],
   );
-  for (const k of [
-    "spec_draft",
-    "spec_revise",
-    "build",
-    "",
-    "toString",
-    "__proto__",
-  ])
+  for (const k of ["spec_revise", "build", "", "toString", "__proto__"])
     assert.equal(isKind(k), false, k);
   assert.equal(isKind("interview_turn"), true);
+  assert.equal(isKind("spec_draft"), true);
   // A kind outside the registry is refused by both validators as a kind.
   assert.deepEqual(validatePayload("build", {}), { path: "$", rule: "kind" });
+  assert.deepEqual(validatePayload("spec_revise", {}), {
+    path: "$",
+    rule: "kind",
+  });
   assert.deepEqual(validateResult("toString", {}), { path: "$", rule: "kind" });
 });
 
@@ -270,6 +274,31 @@ test("AIS-3 apiSchema has additionalProperties false on every object, requires e
   };
   walk(schema, "$");
   assert.ok(objects >= 2, `${objects} objects`);
+  // The ТЗ body of spec_draft is walked by the same rules (its bool is a JSON boolean).
+  const before = objects;
+  const spec = apiSchema("spec_draft");
+  walk(spec, "spec_draft");
+  assert.ok(objects - before >= 10, `${objects - before} objects`);
+  assert.deepEqual(spec.properties.open_questions.items.properties.blocking, {
+    type: "boolean",
+  });
+  assert.deepEqual(Object.keys(spec.properties), [
+    "title",
+    "summary",
+    "language",
+    "goals",
+    "users_roles",
+    "features",
+    "screens",
+    "data",
+    "constraints",
+    "out_of_scope",
+    "assumptions",
+    "open_questions",
+    "acceptance_criteria",
+    "build_profile",
+  ]);
+  assert.ok(!/https?:|\$schema|\$id/.test(JSON.stringify(spec)));
   // The two variants of the result: a question and done, each naming its kind.
   assert.deepEqual(
     schema.anyOf.map((/** @type {any} */ v) => v.properties.kind.enum),
@@ -277,7 +306,7 @@ test("AIS-3 apiSchema has additionalProperties false on every object, requires e
   );
   // No address and no schema identifier in the schema (check-public reads the served file).
   assert.ok(!/https?:|\$schema|\$id/.test(JSON.stringify(schema)));
-  for (const k of ["build", "spec_draft", "nonsense"])
+  for (const k of ["build", "spec_revise", "nonsense"])
     assert.throws(() => apiSchema(k), RangeError, k);
 });
 
@@ -377,4 +406,77 @@ test("AIS-4 spendEntryRule on a literal table of good and bad entries: the rule 
         : value;
     assert.equal(spendEntryRule(v, mode), rule, label);
   }
+});
+
+test("AIS-5 resultFinding (the code design M3IV, 4.5.7; decisions/0146 Addition 4): interview_turn by validateResult only; spec_draft by the shape, then the payload's own finding for a payload the registry refuses, then validateSpec with the refs of its payload", () => {
+  const draftPayload = {
+    language: "ru",
+    idea: { version: 1, text: "Сайт кофейни" },
+    quick_facts: { what: "site", whom: "customers", lang: "ru" },
+    transcript: [
+      {
+        turn: 1,
+        question: "Кто гости?",
+        options: ["Соседи", "Туристы"],
+        answer: "Соседи",
+      },
+      {
+        turn: 2,
+        question: "Нужна карта?",
+        options: ["Да", "Нет"],
+        answer: "Не знаю",
+      },
+      { turn: 3, question: "Цены?", options: ["Да", "Нет"], answer: "Да" },
+    ],
+    build_profile: "static-web",
+  };
+  const body = smallBody();
+  assert.equal(validatePayload("spec_draft", draftPayload), null);
+  assert.equal(resultFinding("spec_draft", body, draftPayload), null);
+  // The refs of the payload: idea:v2 is not in it (only idea version 1).
+  const v2 = smallBody();
+  v2.goals[0].source_refs = ["idea:v2"];
+  assert.deepEqual(resultFinding("spec_draft", v2, draftPayload), {
+    path: "$.goals[0].source_refs[0]",
+    rule: "ref",
+  });
+  // ...while the registry's shape alone (no context) accepts it.
+  assert.equal(validateResult("spec_draft", v2), null);
+  const t4 = smallBody();
+  t4.features[1].source_refs = ["turn:4"];
+  assert.deepEqual(resultFinding("spec_draft", t4, draftPayload), {
+    path: "$.features[1].source_refs[0]",
+    rule: "ref",
+  });
+  const noSource = smallBody();
+  noSource.features[0].source_refs = [];
+  assert.deepEqual(resultFinding("spec_draft", noSource, draftPayload), {
+    path: "$.features[0].source_refs",
+    rule: "source",
+  });
+  // The shape first: an unknown key under the result's path.
+  assert.deepEqual(
+    resultFinding("spec_draft", { ...body, colour: 1 }, draftPayload),
+    { path: "$.colour", rule: "unknown_key" },
+  );
+  // A payload the registry refuses: its own finding, no throw.
+  assert.deepEqual(
+    resultFinding("spec_draft", body, { ...draftPayload, language: "kk" }),
+    { path: "$.language", rule: "value" },
+  );
+  assert.deepEqual(resultFinding("spec_draft", body, null), {
+    path: "$",
+    rule: "type",
+  });
+  // interview_turn: the payload plays no part.
+  const question = { kind: "question", text: "Кто?", options: ["А", "Б"] };
+  assert.equal(resultFinding("interview_turn", question, null), null);
+  assert.deepEqual(
+    resultFinding("interview_turn", { ...question, options: ["А"] }, null),
+    validateResult("interview_turn", { ...question, options: ["А"] }),
+  );
+  assert.deepEqual(resultFinding("spec_revise", body, draftPayload), {
+    path: "$",
+    rule: "kind",
+  });
 });

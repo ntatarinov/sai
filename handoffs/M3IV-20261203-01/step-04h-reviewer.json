@@ -1,0 +1,97 @@
+{
+  "handoff_id": "step04h-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "04h",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M3IV-20261203-01/step-04h-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the round: git diff 4ea4347 ff5d530 -- app (interview.js, spec.js, texts.js, site.css, scripted-spec-draft.json, three unit test files)",
+      "handoffs/M3IV-20261203-01/step-08g-frontend-dev-words3.json (texts before -> after, I1), decisions/0146 Additions 19 and 20",
+      "the round before: git diff d89403e b649fe7 -- app (tests of 06k, the holdsDemoText trimStart line of Addition 17)"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-04h-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer reads the same diff; CI runs on ci/m3iv-words-6 (snapshot of ff5d530)"
+    ],
+    "orch_check": {
+      "at": "2026-12-05T03:08:56Z",
+      "by": "ORCH",
+      "verdict": "FAIL",
+      "checked": "ORCH checked: spec.html line 88 still holds the old static «Черновик: ТЗ ещё не утверждено…» while texts.js ru dropped the prefix; a missed place of the 08g change, hidden until the script fills it; Lows 2-4 recorded; short fix 05d ordered"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 4 again, CODE narrow read of the third words round at ff5d530 (git diff 4ea4347 ff5d530 -- app) and of the one product line of 06k (holdsDemoText trimStart): exactly the five changes of decisions/0146 Addition 19, nothing else; the assumption's own text reaches the page only as text (never as markup) and is cut safely; test edits keep the same strength; prettier, eslint, tsc, check-public on a fresh clone. PASS or FAIL with numbered findings. Be short. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-05T03:04:04Z",
+  "started_at": "2026-12-05T03:04:05Z",
+  "completed_at": "2026-12-05T03:08:56Z",
+  "result": {
+    "status": "COMPLETED",
+    "completed_at": "2026-12-05T03:08:26Z",
+    "verdict": "FAIL",
+    "summary": "CODE narrow read of git diff 4ea4347 ff5d530 -- app and of the 06k product line (holdsDemoText trimStart). (1) Cause: each of the five changes of decisions/0146 Addition 19 is fixed at its cause: tick() hides #iv-expect whenever the late line shows, and render() calls tick() synchronously after setting the hint, so a poll never flashes the hint back; the draft hint keys lose «Черновик:»/«Нобай:»/«Draft:» in ru, kk and en; a cited assumption is named by its own text (new key spec_src_assumption_text, the old key kept for render.js and the Markdown export, which is unchanged); the sample data entity names WhatsApp and that the site keeps nothing (same shape, storage none); `.spec-fs + .spec-fld` joins the 8 px gap rule. (2) Records: matches Additions 19 and 20 (60 code points, link to #spec-<id>, fallback to the former words for an unknown id); no new layer or setting; the files are within the 08g write_set. Safety of the assumption text: it reaches the page only through el({text}) -> textContent, and fill() replaces in one pass (a «{n}» inside the text is not expanded again); cut by code points, so no surrogate pair is split. (3) Nothing beyond Addition 19 in the product code. (4) Quality bar: no skip, todo, eslint-disable, `|| true` or loosened check in the changed files; the test edits are the same assertions with the new values (SP-12 EDIT/VIEW literals, TX-15 136 -> 137 with the new key listed) plus new IVW-12, SP-17, SP-18. (5) Idioms as in the neighbouring code. 06k: holdsDemoText is the only DEMO_LABEL prefix check in app (the worker only writes the label), so trimStart is consistent. One place of the same change was missed: app/public/spec.html still carries the old static text of spec_draft_hint (finding 1, Medium, blocking) -> FAIL. Fresh clone at ff5d530: prettier, eslint, tsc, check-public green; the stand-in harness ran the five affected unit files 57/57. For TEST-DESIGNER: the late-hide on a page opened late and after a language switch (IVW-12), an assumption text holding markup or «{n}», and the static source of spec.html once fixed.",
+    "findings": [
+      {
+        "id": 1,
+        "place": "app/public/spec.html:88",
+        "severity": "Medium",
+        "blocking": true,
+        "what": "The static text of #spec-draft-hint (data-t=\"spec_draft_hint\") is still «Черновик: ТЗ ещё не утверждено, его можно изменить.», while the module's ru value is now «ТЗ ещё не утверждено, его можно изменить.» (Addition 19: «Черновик» is not said twice). It is the only static text of spec.html and interview.html that differs from its ru value (own parity script over data-t elements); the convention (dom.js: the ru value is the text of the static page) is broken and the change missed a neighbouring place of the same text (AP-014). The element is hidden until the script fills it, so no person sees it now, which is why no test caught it. spec.html was not in the 08g write_set.",
+        "fix": "Set the static text at app/public/spec.html:88 to «ТЗ ещё не утверждено, его можно изменить.» (ORCH adds spec.html to the write_set of the fixer); then steps 3 and 4 again."
+      },
+      {
+        "id": 2,
+        "place": "app/test/unit/spec-page.test.js (SP-17)",
+        "severity": "Low",
+        "blocking": false,
+        "what": "No case plants markup (`<b>`, `&amp;`) or «{n}» in an assumption's text; the text-only path holds by construction (textContent, one-pass fill), but nothing pins it.",
+        "fix": "TEST-DESIGNER may add one such assumption to SP-17 and assert the link's textContent holds the signs as text and the link has no element child."
+      },
+      {
+        "id": 3,
+        "place": "app/public/js/pages/spec.js:247-251 (assumptionText)",
+        "severity": "Low",
+        "blocking": false,
+        "what": "The last-third test compares a UTF-16 index (lastIndexOf on the cut string) with a code-point count (SOURCE_TEXT_MAX * 2 / 3); with astral characters before the space, a space slightly before the 40th code point is accepted. Cosmetic only; the result is always at most 60 code points plus «…».",
+        "fix": "Optional: take the space position as [...cut.slice(0, space)].length before comparing."
+      },
+      {
+        "id": 4,
+        "place": "docs/design/M3IV-ui.md:376",
+        "severity": "Low",
+        "blocking": false,
+        "what": "The design line still names only spec_src_assumption for the inline assumption link (decisions/0146 Addition 20 is the record in force).",
+        "fix": "Bring the design line in step with Addition 20 at the next design touch."
+      }
+    ],
+    "self_check": [
+      "git diff --stat 4ea4347 ff5d530 -- app: 8 files (site.css, interview.js, spec.js, texts.js, scripted-spec-draft.json, interview-page/spec-page/texts tests); git diff d89403e b649fe7 -- app/public: only the holdsDemoText trimStart line",
+      "git grep old texts (Черновик: ТЗ | Draft: the specification | Нобай: ТТ | Сообщения посетителей | Visitors' messages) -- . ':!handoffs' ':!decisions' -> app/public/spec.html:88 plus docs/uat run records (history, not changed)",
+      "own parity script (data-t static text vs TEXTS ru) over spec.html and interview.html -> one line: spec.html spec_draft_hint «Черновик: ТЗ ещё не утверждено, его можно изменить.» != «ТЗ ещё не утверждено, его можно изменить.»",
+      "git grep -n DEMO_LABEL -- app/public app/worker app/server -> spec.js holdsDemoText (the only prefix check), worker/providers/scripted.js (writes it)",
+      "grep -nE \"\\.skip\\(|\\.only\\(|todo|TODO|eslint-disable|@ts-ignore|\\|\\| true\" over the diff's added lines -> none",
+      "fresh clone (core.autocrlf=false) at ff5d530 in <scratch>/m3iv-04h, Node v22.23.4, npm ci: prettier --check . -> All matched files use Prettier code style!; eslint . --max-warnings 0 -> exit 0; tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> check-public: app/public is clean",
+      "stand-in node:test harness (<scratch>/m3iv-08g/harness) on spec-page, interview-page, texts, spec-render, public-pages unit files in the clone -> # harness tests 57 pass 57 fail 0 (IVW-12, SP-17, SP-18, TX-15 among them)",
+      "gh run list --branch ci/m3iv-words-6 -> check 47471117533 and app 47471117611 in_progress at the time of this review"
+    ],
+    "issues": [
+      "ORCH: finding 1 needs app/public/spec.html in the fixer's write_set (it was outside 08g's)."
+    ],
+    "artifacts_out": []
+  }
+}

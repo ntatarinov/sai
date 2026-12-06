@@ -1,0 +1,82 @@
+{
+  "handoff_id": "step04i-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "04i",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M3IV-20261203-01/step-04i-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-122",
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the fix: git diff f854247 6d9eb8a -- app (spec.html, spec.js assumptionText, texts.test.js TX-16, spec-page.test.js SP-17)",
+      "handoffs/M3IV-20261203-01/step-05d-code-fixer.json, step-04h-reviewer.json (findings 1-3)"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "write_set": [
+      "handoffs/M3IV-20261203-01/step-04i-reviewer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "the other reviewer reads the same diff; CI on ci/m3iv-words-7 (snapshot of 6d9eb8a)"
+    ],
+    "orch_check": {
+      "at": "2026-12-05T03:22:55Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: 04h findings 1-3 closed, only 4 files changed; TX-16 red on the old spec.html and on a changed word; two Lows (entity decoding false red, design line 376) go to DOC-UPDATER and the release report"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 4 again, CODE narrow read of the short fix at 6d9eb8a (git diff f854247 6d9eb8a -- app): findings 1-3 of step 04h are closed, nothing else changed, TX-16 is a real guard (fails on a stale static text, not loosened by its whitespace rule); prettier, eslint, tsc, check-public on a fresh clone. PASS or FAIL with numbered findings. Be short. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-05T03:19:09Z",
+  "started_at": "2026-12-05T03:19:10Z",
+  "completed_at": "2026-12-05T03:22:55Z",
+  "result": {
+    "status": "COMPLETED",
+    "completed_at": "2026-12-05T03:22:31Z",
+    "verdict": "PASS",
+    "summary": "Narrow re-read of the short fix (git diff f854247 6d9eb8a -- app, four files). Step 04h findings 1-3 are closed: (1) app/public/spec.html:88 static text of #spec-draft-hint now equals the ru value of spec_draft_hint; (2) SP-17 gains A6 (markup, &amp; and {n} in the text: the link text holds those signs, every link of the F1 source line holds exactly one Text node, view and form, ru/kk/en); (3) assumptionText keeps `cut` as an array of code points, so lastIndexOf gives a code-point index compared with floor(60*2/3), and joins after the cut; A7 pins it. Nothing else changed: the diff touches only spec.html, spec.js (assumptionText only), texts.test.js (TX-16 appended) and spec-page.test.js (SP-17 only), all in the fixer's artifacts_out. TX-16 is a real guard: on a fresh clone it is red on the old spec.html (the exact «Черновик: …» line) and on a one-word change of the static text, green on a whitespace-only change; its whitespace rule folds s+ on both sides, and no ru value of the texts module holds a no-break, thin or doubled space, so the rule loosens nothing today (and applyTexts replaces the static text by textContent anyway). Five questions: cause fixed, not hidden; agrees with dom.js convention and decisions/0146 Addition 19; no extra work; no erosion; idioms as in neighbouring tests (TX-10 reader reused). For TEST-DESIGNER/CI: read the record of ci/m3iv-words-7 (in progress at the time of the review) for the full app check and e2e.",
+    "findings": [
+      {
+        "id": 1,
+        "place": "app/test/unit/texts.test.js staticTextFindings (TX-16)",
+        "severity": "Low",
+        "blocking": false,
+        "what": "textOfNode does not decode character references: a static text written with &nbsp; or &laquo; would be reported as a mismatch although the shown text is the same. Strict, not loose (it can only go red), and no page uses one today.",
+        "fix": "None needed now; if a page ever needs an entity, decode the few named ones in the reader."
+      },
+      {
+        "id": 2,
+        "place": "docs/design/M3IV-ui.md:376",
+        "severity": "Low",
+        "blocking": false,
+        "what": "Step 04h finding 4 stays open (outside this write_set): the design line names only spec_src_assumption for the inline assumption link, while decisions/0146 Addition 20 is in force.",
+        "fix": "CODE-DESIGNER at the next design touch."
+      }
+    ],
+    "self_check": [
+      "git diff --stat f854247 6d9eb8a -> app/public/js/pages/spec.js 10, app/public/spec.html 2, app/test/unit/spec-page.test.js 32, app/test/unit/texts.test.js 75, handoffs/.../step-05d-code-fixer.json 76",
+      "fresh clone (git clone -c core.autocrlf=false -b m0-records, at 6d9eb8a) in <scratch>/m3iv-04i, Node v22.23.4, npm ci in app -> exit 0",
+      "app: prettier --check . -> All matched files use Prettier code style!; eslint . --max-warnings 0 -> exit 0; tsc --noEmit -p jsconfig.json -> exit 0; node scripts/check-public.js -> check-public: app/public is clean",
+      "stand-in node:test harness on texts.test.js and spec-page.test.js -> # harness tests 34 pass 34 fail 0",
+      "mutation, old spec.html (git show f854247) -> texts: 16 pass 15 fail 1, finding «spec.html: spec_draft_hint shows «Черновик: ТЗ ещё не утверждено, его можно изменить.», not its ru value …»",
+      "mutation, «ещё» -> «уже» in the static hint -> 16 pass 15 fail 1; whitespace-only change (spaces and a tab) -> 16 pass 16 fail 0; spec.html restored, clone clean",
+      "ru values of public/shared/i18n/texts.js with no-break/thin/doubled/leading/trailing space -> 0",
+      "grep -nE \".skip(|.only(|todo|TODO|eslint-disable|@ts-ignore|@ts-nocheck||| true\" over the added lines of the app diff -> no match (rc 1); CR in the diff -> 0",
+      "gh run list --branch ci/m3iv-words-7 -> app and check runs of «CI snapshot of m0-records 6d9eb8a (fix 05d)» in_progress at the time of the review",
+      "npm run check, node --test and the e2e tests were not run in the project (rules of this PC)"
+    ],
+    "issues": [
+      "CI on ci/m3iv-words-7 was still in progress when this review closed; ORCH reads its record before the next step."
+    ],
+    "artifacts_out": []
+  }
+}

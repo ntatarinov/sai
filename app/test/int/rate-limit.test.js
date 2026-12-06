@@ -4,6 +4,8 @@ import { test } from "node:test";
 import { createEntry } from "../../api/index.js";
 import { createFunctionApp } from "../../server/app.js";
 import { readConfig } from "../../server/config.js";
+import { createDb } from "../../server/db/index.js";
+import { withPlatform } from "../../server/db/tx.js";
 import { ADMIN, authDb, authHarness } from "../fixtures/auth.js";
 import { request, startNode } from "../fixtures/helpers.js";
 import { acceptBody, acceptInvite, plantInvite } from "../fixtures/m23.js";
@@ -25,6 +27,8 @@ const WINDOWS = {
   invite: 60 * MIN,
   invite_view: 60 * MIN,
   project: 24 * 60 * MIN,
+  // The answers of the AI interview (the code design M3IV, 4.13; guard row G24): 60 per user in one hour.
+  answer: 60 * MIN,
 };
 
 /** @param {Buffer} pepper @param {string} label @param {string} text */
@@ -235,7 +239,7 @@ test("RL-3 the Vercel entry reads only x-forwarded-for: a planted x-real-ip chan
   ]);
 });
 
-test("RL-4 the first call over each limit (setup 5 per hour, login and reset 10 per 15 minutes per address, accepting an invite 10 and viewing one 60 per hour per address, 20 projects per user in 24 hours, 600 per 10 minutes per session) answers 429 with Retry-After and the count stays at the limit", async (t) => {
+test("RL-4 the first call over each limit (setup 5 per hour, login and reset 10 per 15 minutes per address, accepting an invite 10 and viewing one 60 per hour per address, 20 projects per user in 24 hours, 600 per 10 minutes per session, 60 interview answers per user in an hour) answers 429 with Retry-After and the count stays at the limit", async (t) => {
   const h = await authHarness(t);
   h.setNow(Date.UTC(2026, 10, 24, 9, 3, 17, 250));
   // A session by the login alone: GET /api/auth/me of signIn would be the first count of the user window.
@@ -345,10 +349,36 @@ test("RL-4 the first call over each limit (setup 5 per hour, login and reset 10 
     );
     assert.ok(!/minut|секунд|минут/i.test(r.text), "no duration in the answer");
   }
+  // The answer limit (REQ-122 criterion 3, guard row G24): it is counted by the answer route after its content
+  // checks (int/interview.test.js IV-5 runs it end to end); here the limit itself: 60 answers of one user in its
+  // hour pass, the 61st is 429 with the Retry-After of its window, and the count stays at 60 (the refusal rolls back).
+  const { LIMITS, countRequest } =
+    await import("../../server/http/rate-limit.js");
+  assert.deepEqual(LIMITS.answer, { windowMs: 60 * MIN, max: 60 });
+  const db = createDb(/** @type {any} */ (h.raw));
+  const answer = () =>
+    withPlatform(db, (q) =>
+      countRequest(
+        q,
+        (label, text) => mac(h.pepper, label, text),
+        "answer",
+        member.id,
+        h.now(),
+      ),
+    );
+  for (let i = 0; i < 60; i++) await answer();
+  h.tick(1000);
+  await assert.rejects(answer(), (/** @type {any} */ e) => {
+    const w = WINDOWS.answer;
+    const ws = Math.floor(h.now() / w) * w;
+    assert.equal(e.code, "rate_limited");
+    assert.equal(e.retryAfter, Math.ceil((ws + w - h.now()) / 1000));
+    return true;
+  });
   const counts = (
     await h.sql("select count from rate_limits order by count")
   ).map((r) => r.count);
-  for (const max of [5, 10, 10, 60, 20, 600])
+  for (const max of [5, 10, 10, 60, 20, 600, 60])
     assert.ok(counts.includes(max), `a window at its limit ${max}: ${counts}`);
   assert.ok(!counts.some((c) => c > 600));
 });
