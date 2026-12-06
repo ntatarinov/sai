@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readBody, readText } from "../../server/http/body.js";
-import { errorBody, HttpError } from "../../server/http/errors.js";
+import * as body from "../../server/http/body.js";
+import {
+  ERROR_STATUS,
+  errorBody,
+  HttpError,
+} from "../../server/http/errors.js";
 import { parseBody } from "../../server/http/schema.js";
 
 // REQ-108 criterion 10 (body limits).
@@ -16,6 +20,8 @@ const req = (
     headers: declare ? { "content-length": String(bytes.byteLength) } : {},
   });
 
+const { readBody } = body;
+
 test("BODY-1 65 536 bytes are accepted, 65 537 refused with 413 in the error shape", async () => {
   assert.equal((await readBody(req(new Uint8Array(65536)))).byteLength, 65536);
   for (const declare of [true, false]) {
@@ -29,15 +35,23 @@ test("BODY-1 65 536 bytes are accepted, 65 537 refused with 413 in the error sha
   }
 });
 
-test("BODY-2 bytes that are not UTF-8 are refused with 400", async () => {
-  await assert.rejects(
-    readText(req(new Uint8Array([0x61, 0xff, 0x62]))),
+test("BODY-2 bytes that are not UTF-8 are refused with 400 bad_json by parseBody, the one reader of a body as text; readText and the code bad_encoding, which no route answered, are gone (ISS-0136, ARCH-APP-05)", async () => {
+  const bytes = await readBody(req(new Uint8Array([0x7b, 0xff, 0x7d])));
+  assert.throws(
+    () => parseBody(bytes, {}),
     (e) =>
       e instanceof HttpError &&
       e.status === 400 &&
-      errorBody(e.code) === '{"error":"bad_encoding"}',
+      errorBody(e.code) === '{"error":"bad_json"}',
   );
-  assert.equal(await readText(req(new TextEncoder().encode("ok ü"))), "ok ü");
+  assert.deepEqual(
+    parseBody(new TextEncoder().encode('{"v":"ok ü"}'), {
+      v: { kind: "text", min: 1, max: 9 },
+    }),
+    { v: "ok ü" },
+  );
+  assert.deepEqual(Object.keys(body).sort(), ["BODY_LIMIT", "readBody"]);
+  assert.ok(!Object.hasOwn(ERROR_STATUS, "bad_encoding"));
 });
 
 // REQ-118 (the code design M2WORK, 4.1; guard row G24): the three body kinds of the worker routes check the shape

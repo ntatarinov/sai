@@ -139,7 +139,7 @@ app/
     node-main.js                      the Node and Docker entry
     static.js                         loadStaticSite(dir): app/public in memory
     http/errors.js                    error codes, HttpError, errorBody(), UNIFORM_404
-    http/body.js                      readBody(), readText(), BODY_LIMIT
+    http/body.js                      readBody(), BODY_LIMIT
     http/request-id.js                newRequestId()
     http/origin.js                    parseOrigin(), originsFor(), isPreviewHost()
     http/site-gate.js                 gateClosed(value)
@@ -231,9 +231,8 @@ The JSON body of every error is `{"error":"<code>"}` (one key, no other text). `
 | Code | Status | When |
 |---|---|---|
 | `not_found` | 404 | every unknown `/api` address, `/api/p/*` in M1 on both hosts, a refused `__p` of the function entry — the uniform 404 |
-| `bad_request` | 400 | reserved for M2 input checks (not answered in M1) |
+| `bad_request` | 400 | reserved for M2 input checks (not answered in M1; since M2.3 answered by `services/projects.js`) |
 | `body_too_large` | 413 | a body above 65 536 bytes, by `Content-Length` or by counting |
-| `bad_encoding` | 400 | `readText` on bytes that are not UTF-8 |
 | `site_closed` | 503 | every `/api` address while `SITE_GATE` is set (the gate answer) |
 | `server_error` | 500 | an exception in a handler (`app.onError`); no text, no stack |
 | `server_config` | 503 | the function entry when `readConfig` throws (Vercel cannot exit) |
@@ -342,8 +341,9 @@ joined to a folder. `PUBLIC_DIR = new URL("../public/", import.meta.url)`.
   `API_CACHE = ["Cache-Control", "no-store"]`.
 - `http/body.js`: `BODY_LIMIT = 65536`; `readBody(request, limit?) → Promise<Uint8Array>` (a `Content-Length` above the
   limit → `HttpError("body_too_large")` before reading; else the stream is counted chunk by chunk and its reader
-  cancelled, not awaited through a tee, when the count passes the limit); `readText(request, limit?) → Promise<string>`
-  (`TextDecoder("utf-8", { fatal: true })`; a decoding error → `HttpError("bad_encoding")`).
+  cancelled, not awaited through a tee, when the count passes the limit). The body is read as text only by its
+  route: `parseBody` of `http/schema.js` and the demo result route answer bytes that are not UTF-8 with `bad_json`
+  (`readText` and the code `bad_encoding`, which no route answered, were removed by ISS-0136).
 - `http/request-id.js`: `newRequestId() → string` = `crypto.randomUUID()`.
 - `http/origin.js`: `parseOrigin(text) → string | null`; `originsFor(config, port | null) → { app, preview }`;
   `isPreviewHost(url, origins) → boolean` (the URL's `host`, lower case, equals the host of `origins.preview`).
@@ -796,7 +796,7 @@ measured (F16).
 | E7 | the password step fails | `migrate: refused: the password step of sai_app_login failed`, exit 1 | the earlier password; no value in any error | MG-3, MG-4, MP-1 |
 | E8 | the migration database is unreachable or silent | one line within 12 s, exit 2; no address, user or password | nothing | DD-1 |
 | E9 | two migrate processes at once | both exit 0 | one row per file | MP-2 |
-| E10 | a body above 65 536 bytes; bytes that are not UTF-8 | 413 `body_too_large`; 400 `bad_encoding` | nothing stored (M1 stores nothing) | BODY-1, BODY-2, HD-2 |
+| E10 | a body above 65 536 bytes; bytes that are not UTF-8 | 413 `body_too_large`; 400 `bad_json` (since ISS-0136) | nothing stored (M1 stores nothing) | BODY-1, BODY-2, HD-2 |
 | E11 | an unknown `/api` address; a path outside `app/public` | the uniform 404; the 404 page | the server answers the next request | NM-3 |
 | E12 | a bad `__p` | the uniform 404 | the app saw only `/api/index` | AE-1, AE-3 |
 | E13 | `SITE_GATE` set (Node, Docker) | 503 and the gate page on every path; 503 `site_closed` for `/api` | no database call from the start | SG-1, SG-3 |
@@ -915,7 +915,7 @@ error message holds either password. DBC-5 ◦ defaults `host` `127.0.0.1`, `por
 `MIGRATIONS_DIR` with `NODE_ENV=production` (and a `DATABASE_URL`) → `E_CONFIG_TEST_ONLY`.
 
 **`unit/body.test.js`** — BODY-1 ✓ 65 536 bytes accepted; 65 537 refused 413 with and without `Content-Length`, the body
-`{"error":"body_too_large"}`. BODY-2 ✓ `61 ff 62` → 400 `{"error":"bad_encoding"}`; valid UTF-8 read.
+`{"error":"body_too_large"}`. BODY-2 ✓ (since ISS-0136) `7b ff 7d` → 400 `{"error":"bad_json"}` by `parseBody`; valid UTF-8 read; `body.js` exports `BODY_LIMIT` and `readBody` only and no code is `bad_encoding`.
 
 **`unit/ci-workflow.test.js`** — CIW-1 ✓ the real `app.yml` keeps every rule of 4.17 (trigger, branches, the six paths
 in order, permissions, no job permissions, banned texts, `uses:` by 40 hex, images by digest, the three jobs, timeouts,

@@ -51,24 +51,6 @@ const WORKER_FILES = Object.freeze([
   "server/services/job-effects.js",
 ]);
 
-/** Every .js file of server/ and api/, by its path from app/. */
-function codeFiles() {
-  /** @param {string} rel @returns {string[]} */
-  const walk = (rel) =>
-    fs
-      .readdirSync(path.join(APP, rel), { withFileTypes: true })
-      .flatMap((d) =>
-        d.isDirectory()
-          ? d.name === "vendor"
-            ? []
-            : walk(`${rel}/${d.name}`)
-          : d.name.endsWith(".js")
-            ? [`${rel}/${d.name}`]
-            : [],
-      );
-  return [...walk("server"), ...walk("api")];
-}
-
 /** The forms of an answered code: a thrown HttpError, an `error:` literal, a returned refusal, an error body. */
 const FORMS = [
   /\bnew\s+HttpError\(\s*"([a-z_]+)"/g,
@@ -80,50 +62,19 @@ const FORMS = [
 ];
 
 /**
- * The span of `function <name>` … its closing brace in a text whose comments and strings are blanked.
- * @param {string} code
- * @param {string} name
- * @returns {[number, number] | null}
- */
-function functionSpan(code, name) {
-  const m = new RegExp(`\\bfunction\\s+${name}\\s*\\(`).exec(code);
-  if (!m) return null;
-  const open = code.indexOf("{", m.index);
-  let depth = 0;
-  for (let i = open; i < code.length; i++) {
-    if (code[i] === "{") depth += 1;
-    else if (code[i] === "}" && --depth === 0) return [m.index, i];
-  }
-  return null;
-}
-
-/**
- * The codes of the scanned texts, by code and the places it stands. The one exception: the code of
- * `readText` in http/body.js (the body as text, `bad_encoding`) when no file of server/ or api/ imports
- * readText, because then no route answers it.
+ * The codes of the scanned texts, by code and the places it stands. There is no exception: readText of
+ * http/body.js and its code bad_encoding, which no route answered, are removed (ISS-0136, ARCH-APP-05 of AUD-002).
  * @param {Record<string, string>} texts path from app/ → source
- * @param {Record<string, string>} all every code file of server/ and api/ → source
  * @returns {Map<string, string[]>}
  */
-function answeredCodes(texts, all) {
+function answeredCodes(texts) {
   /** @type {Map<string, string[]>} */
   const out = new Map();
-  const importers = Object.entries(all)
-    .filter(([f]) => f !== "server/http/body.js")
-    .filter(([, src]) =>
-      /\bimport\s*\{[^}]*\breadText\b[^}]*\}\s*from/.test(blank(src, true)),
-    )
-    .map(([f]) => f);
   for (const [file, src] of Object.entries(texts)) {
     const kept = blank(src, true);
-    const span =
-      file === "server/http/body.js" && importers.length === 0
-        ? functionSpan(blank(src), "readText")
-        : null;
     for (const re of FORMS)
       for (const m of kept.matchAll(re)) {
         const at = /** @type {number} */ (m.index);
-        if (span && at > span[0] && at < span[1]) continue;
         const line = kept.slice(0, at).split("\n").length;
         out.set(m[1], [...(out.get(m[1]) ?? []), `${file}:${line}`]);
       }
@@ -141,8 +92,7 @@ test("RT-6 every code literal of new HttpError(…), { error: … }, refusal(…
     files.join(),
   );
   const texts = Object.fromEntries(files.map((f) => [f, read(f)]));
-  const all = Object.fromEntries(codeFiles().map((f) => [f, read(f)]));
-  const codes = answeredCodes(texts, all);
+  const codes = answeredCodes(texts);
   const outside = [...codes].filter(
     ([c]) => !AUTH_CODES.includes(/** @type {any} */ (c)),
   );
@@ -198,7 +148,7 @@ test("RT-6 every code literal of new HttpError(…), { error: … }, refusal(…
         `export function authRoutes(ctx) {\n  if (ctx === null) ${plant}`,
       ),
     };
-    const found = [...answeredCodes(copy, all)].filter(
+    const found = [...answeredCodes(copy)].filter(
       ([c]) => !AUTH_CODES.includes(/** @type {any} */ (c)),
     );
     assert.equal(found.length, 1, plant);
@@ -210,22 +160,23 @@ test("RT-6 every code literal of new HttpError(…), { error: … }, refusal(…
     "server/routes/auth.js": `// new HttpError("bad_unplanned")\n${texts["server/routes/auth.js"]}`,
   };
   assert.deepEqual(
-    [...answeredCodes(commented, all)].filter(
+    [...answeredCodes(commented)].filter(
       ([c]) => !AUTH_CODES.includes(/** @type {any} */ (c)),
     ),
     [],
   );
-  // The exception holds only while no file imports readText: an importer makes its code count.
-  const withImporter = {
-    ...all,
-    "server/routes/auth.js": `import { readText } from "../http/body.js";\n${all["server/routes/auth.js"]}`,
-  };
-  const counted = [...answeredCodes(texts, withImporter)].filter(
-    ([c]) => !AUTH_CODES.includes(/** @type {any} */ (c)),
-  );
+  // http/body.js answers only body_too_large, and no part of any scanned file is left out (ISS-0136): a code
+  // planted into body.js counts.
+  const bodyOnly = { "server/http/body.js": texts["server/http/body.js"] };
   assert.deepEqual(
-    counted.map(([c]) => c),
-    ["bad_encoding"],
+    [...answeredCodes(bodyOnly)].map(([c]) => c),
+    ["body_too_large"],
+  );
+  bodyOnly["server/http/body.js"] +=
+    '\nexport function planted() {\n  throw new HttpError("bad_encoding");\n}\n';
+  assert.deepEqual(
+    [...answeredCodes(bodyOnly)].map(([c]) => c),
+    ["body_too_large", "bad_encoding"],
   );
   // M2.4 (guard row G4): every code literal of the worker route file and the two services is a code a worker
   // can be answered (WORKER_CODES) or a page code (AUTH_CODES); the scan finds the four new codes, and a planted
@@ -234,7 +185,7 @@ test("RT-6 every code literal of new HttpError(…), { error: … }, refusal(…
   const known = (/** @type {string} */ c) =>
     WORKER_CODES.includes(/** @type {any} */ (c)) ||
     AUTH_CODES.includes(/** @type {any} */ (c));
-  const workerCodes = answeredCodes(workerTexts, all);
+  const workerCodes = answeredCodes(workerTexts);
   assert.deepEqual(
     [...workerCodes].filter(([c]) => !known(c)),
     [],
@@ -255,7 +206,7 @@ test("RT-6 every code literal of new HttpError(…), { error: … }, refusal(…
       'export function workerRoutes(ctx) {\n  if (ctx === null) throw new HttpError("nonsense");',
     ),
   };
-  const foundWorker = [...answeredCodes(plantedWorker, all)].filter(
+  const foundWorker = [...answeredCodes(plantedWorker)].filter(
     ([c]) => !known(c),
   );
   assert.deepEqual(

@@ -506,8 +506,8 @@ every route 4–15 through its refusals in the int suites and checks that each `
 | locked, reauth_locked, rate_limited | 429 | yes |
 | db_unavailable | 503 | yes |
 
-`AUTH_CODES` has these 23 codes (`bad_request`, `bad_encoding` and the demo codes are answered by no route 4–15:
-schema.js answers a body that is not UTF-8 with bad_json). No answer text names a duration (REQ-114, word lists В and Ц).
+`AUTH_CODES` has these 23 codes (`bad_request` and the demo codes are answered by no route 4–15: schema.js answers
+a body that is not UTF-8 with bad_json; `bad_encoding` was removed by ISS-0136). No answer text names a duration (REQ-114, word lists В and Ц).
 
 ### 4.9 Auth primitives (`app/server/auth/*.js`; statements in `app/server/db/auth-store.js`)
 
