@@ -1,0 +1,42 @@
+{
+  "verdict": "PASS",
+  "subject": "git diff ff4a2e9..d012993 (9 commits), read-only clone aud003/review",
+  "findings": [
+    {
+      "id": "R-1",
+      "severity": "Minor",
+      "where": "tools/src/traces/rules.js HOME_WINDOWS / HOME_GIT_BASH (lines 18, 22)",
+      "evidence": "work-review/traces.mjs: hasHomePath('/mnt/c/Users/anna/x') = false (WSL), '/cygdrive/c/Users/anna' = false, '/c/users/anna' = false (a4 is case-exact), 'c--users-anna-proj' = false (a2 is case-sensitive); and 'file:///users/bob' or 'gs://users/x' = true (a scheme letter + ':' reads as a drive letter). Plain, JSON-escaped (2x and 4x), slash, Git Bash and Cyrillic forms are all found; placeholders <name>, %USERNAME%, *, ... are not.",
+      "why": "Other common shell spellings of the same Windows home path still pass the check; the URL case is a harmless false positive (no hit in the repo today).",
+      "fix": "Optional: allow any prefix before '/<drive>/Users/' when it is '/mnt' or '/cygdrive', make a4 case-insensitive for 'Users'; record the URL false positive in design 3.2 (a3)."
+    },
+    {
+      "id": "R-2",
+      "severity": "Minor",
+      "where": "app/server/config.js configWarnings (TLS_MODES, LOOPBACK)",
+      "evidence": "work-review/cfg.mjs: warning for '?sslmode=no-verify' and '?ssl=true' (node-pg speaks TLS for both), for 'sslmode=REQUIRE' and for host 'LOCALHOST' (a postgres: URL keeps the host case). The line never holds the URL, password or host (checked).",
+      "why": "False-positive warnings only; no refusal, no leak.",
+      "fix": "Optional: accept ssl=true/1 and sslmode=no-verify as TLS (or name them in the line), compare sslmode and host case-insensitively."
+    },
+    {
+      "id": "R-3",
+      "severity": "Minor",
+      "where": "app/server/db/migrate.js comment above START_LIMIT_MS; docs/design/REQ-108-109-app-skeleton.md 4.9",
+      "evidence": "Text: 'the server rolls back the open transaction and frees the session lock when the session ends'. When the CLI exits during a running statement, Postgres notices the closed socket only when it next writes to the client (or with client_connection_check_interval), so the backend keeps the statement, its transaction and the advisory lock until the statement ends.",
+      "why": "All-or-nothing still holds (no commit is sent), but the lock is not freed at the CLI exit as the text says; a second migrate in that window gets the 12 s 'no answer' line.",
+      "fix": "Reword ('when the server sees the session end'), or send 'set statement_timeout' / client_connection_check_interval on the migration session."
+    }
+  ],
+  "checked": [
+    "ISS-0135 migrate: start guard armed before open, kept for open + pg_advisory_lock (watch() does not arm while !locked), cleared by onLocked; every later query/exec (files, insert, commit, rollback, grants, password, unlock) goes through watch() with a 600 s guard; close() unguarded as before; timer disarmed in runCli finally on every path; lock released in migrate finally (unlock is guarded); a failed or killed file never reaches commit, so all-or-nothing holds; MG-8 on a fake clock would fail on the old code (15 s file killed at 12 s).",
+    "ISS-0135 toDbError (work-review/db.mjs): 23505, 40001, 57014, 42P01, 22P02, 0A000, XX000, P0001, F0000, HV000, 2BP01, 3D000, 0LP01, 57P01 stay E_DB_QUERY with their state; 08006/08P01 -> E_DB_DOWN; EPIPE, EBUSY, EPERM, EINTR, E2BIG, ECONNRESET, ETIMEDOUT, null/undefined/string -> E_DB_DOWN; message never the client's. A real SQLSTATE cannot be misread as connection loss (every Postgres class is digit-first or F0/HV/P0/XX).",
+    "ISS-0135 TLS warning: names only the variable (checked a URL with a password), production only, after readConfig in node-main, migrate CLI and the Vercel entry (once per instance unless makeApp fails); compose 'db' host warns as designed.",
+    "ISS-0169: TURN_KEY try {1,15} digits; key length stays far under the 200-char check; newestJobOfInterview compares key parts numerically (try 100 > 99), so retry 99 -> 100 -> 101 is correct; job-effects turnOfKey reads try 100; IV-18 fails on the old regex.",
+    "ISS-0168: signedOut() true only for auth_required; all 13 scripts show the error via frame.say on their err line (showBox opens its .msg parent; on interview/projects/etc. that parent is not inside a hidden block; spec/spec-diff open their app part); admin pages: auth_required and a non-admin session still get the gate / not_found text; other codes (db_unavailable, rate_limited, server_error) come from the generic /api/auth/me and the admin HTML is public, so no new existence leak; text is set by textContent. M2P-6..8 fail on the old code (gate unhidden).",
+    "ISS-0134 traces: ReDoS probes 180k-600k chars (separator runs, 'a:' repeats, 'a:/' repeats, Git Bash repeats, mixed) all < 4 ms; no new hit in any tracked file of the repo compared with the old rule (work-review/cmp.mjs); the same hasHomePath serves H10 of the handoffs check.",
+    "ISS-0164 e2e kit: only START_TIMEOUT is retried, max 2 attempts; the first attempt's catch kills the process group (SIGKILL + wait), unregisters it and removes its profile folder before the retry; new profile folder per attempt; E2K-11/11b/11c check every logged pid gone and no kit folder left; START_EXITED not retried.",
+    "First commit (fc6839b) claims checked against code: app.yml runs on push only; cross-spawn 7.0.6 and eslint 10.11.0 in both lock files; routes list, config variables, worker secrets files, refused ANTHROPIC_* / CLAUDE_CODE_OAUTH_TOKEN, compose worker profile, SELFCHECK_SQL text, grants of 0001, REQ-103 in_progress — all true.",
+    "No skip, no disabled lint rule, no '|| true', no secret in the diff."
+  ],
+  "not_run": "No tests, no servers, no browser (PC rules); only small scripts in aud003/work-review importing pure modules."
+}

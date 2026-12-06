@@ -691,7 +691,7 @@ test(
 // ---------------------------------------------------------------- criterion 4
 
 // A started browser that failed to start leaves nothing: used by E2K-10 ... E2K-14.
-async function failedStart(mode, options, check) {
+async function failedStart(mode, options, check, extraEnv = {}) {
   const dir = scratch(`fail-${mode}`);
   const log = path.join(dir, "log.jsonl");
   try {
@@ -699,7 +699,7 @@ async function failedStart(mode, options, check) {
     let error = null;
     try {
       await launchBrowser({
-        env: fakeEnv(mode, { SAI_FAKE_CHROME_LOG: log }),
+        env: fakeEnv(mode, { SAI_FAKE_CHROME_LOG: log, ...extraEnv }),
         ...options,
       });
     } catch (err) {
@@ -749,19 +749,124 @@ test(
 );
 
 test(
-  "E2K-11 the browser never says it is ready: START_TIMEOUT, the process is killed",
+  "E2K-11 the browser never says it is ready: one more start (ISS-0164), then START_TIMEOUT, the processes are killed",
   LIMIT,
   async () => {
     for (const mode of ["hang", "hang-ignore-term"]) {
-      const error = await failedStart(mode, { startTimeoutMs: 1000 }, (err) => {
-        assert.equal(err.code, "START_TIMEOUT");
-        assert.ok(err.message.includes("did not start"), err.message);
-        assert.ok(err.message.includes("1000"), err.message);
-      });
+      const logged = [];
+      const error = await failedStart(
+        mode,
+        { startTimeoutMs: 1000, log: (line) => logged.push(line) },
+        (err, elapsed) => {
+          assert.equal(err.code, "START_TIMEOUT");
+          assert.equal(
+            err.message,
+            'the browser did not start in 1000 ms (no "DevTools listening" line on its stderr); it was killed',
+          );
+          // ISS-0164: one more start, then the error; two bounds, not more
+          assert.equal(err.details.attempts, 2);
+          assert.ok(elapsed >= 2000 && elapsed < 12000, `${elapsed} ms`);
+        },
+      );
+      assert.deepEqual(logged, [
+        'e2e: retry=START_TIMEOUT: the browser did not start in 1000 ms (no "DevTools listening" line on its stderr); it was killed (attempt 1 of 2); the browser is started once more\n',
+      ]);
       assert.ok(pidGone(error.details.pid) && groupGone(error.details.pid));
       assert.equal(fs.existsSync(error.details.profileDir), false);
     }
     await assertNextStartWorks();
+  },
+);
+
+// ISS-0164: the second start attempt, with a log file in its own folder.
+async function startWithRetry(mode, extra, options) {
+  const dir = scratch(`retry-${mode}`);
+  const log = path.join(dir, "log.jsonl");
+  const logged = [];
+  const browser = await launchBrowser({
+    env: fakeEnv(mode, { SAI_FAKE_CHROME_LOG: log, ...extra }),
+    log: (line) => logged.push(line),
+    ...options,
+  });
+  return { browser, dir, log, logged };
+}
+
+test(
+  "E2K-11b a start that hangs once is started once more: the browser works, the retry is logged and counted (ISS-0164)",
+  LIMIT,
+  async () => {
+    const { browser, dir, log, logged } = await startWithRetry(
+      "hang-once",
+      {},
+      { startTimeoutMs: 1000 },
+    );
+    try {
+      assert.equal(browser.product, "FakeChrome/1.2.3");
+      assert.equal(browser.startAttempts, 2);
+      assert.equal(logged.length, 1);
+      assert.match(
+        logged[0],
+        /^e2e: retry=START_TIMEOUT: the browser did not start in 1000 ms .*\(attempt 1 of 2\); the browser is started once more\n$/u,
+      );
+      const [first, second] = logPids(log);
+      assert.ok(pidGone(first) && groupGone(first), "the hung start is killed");
+      assert.equal(browser.pid, second);
+      const profiles = readLog(log)
+        .filter((event) => event.event === "start")
+        .map((event) =>
+          event.argv.find((arg) => arg.startsWith("--user-data-dir=")),
+        );
+      assert.equal(profiles.length, 2);
+      assert.notEqual(profiles[0], profiles[1], "a new profile folder");
+      assert.equal(fs.existsSync(profiles[0].split("=")[1]), false);
+    } finally {
+      await browser.close();
+      drop(dir);
+    }
+    assertNothingRegistered();
+    assert.deepEqual(kitFolders(), []);
+  },
+);
+
+test(
+  "E2K-11c a late port line: inside the bound one start, outside it START_TIMEOUT after two attempts (ISS-0164)",
+  LIMIT,
+  async () => {
+    const inside = await startWithRetry(
+      "late",
+      { SAI_FAKE_CHROME_DELAY_MS: "500" },
+      { startTimeoutMs: 3000 },
+    );
+    try {
+      assert.equal(inside.browser.startAttempts, 1);
+      assert.deepEqual(inside.logged, []);
+      assert.equal(logPids(inside.log).length, 1);
+    } finally {
+      await inside.browser.close();
+      drop(inside.dir);
+    }
+
+    const logged = [];
+    const error = await failedStart(
+      "late",
+      { startTimeoutMs: 1000, log: (line) => logged.push(line) },
+      (err) => {
+        assert.equal(err.code, "START_TIMEOUT");
+        assert.equal(err.details.attempts, 2);
+      },
+      { SAI_FAKE_CHROME_DELAY_MS: "5000" },
+    );
+    assert.equal(logged.length, 1);
+    assert.equal(fs.existsSync(error.details.profileDir), false);
+    // the error of another kind is not tried again: a browser that exits at once
+    const exited = [];
+    const early = await failedStart(
+      "exit-early",
+      { startTimeoutMs: 1000, log: (line) => exited.push(line) },
+      (err) => assert.equal(err.code, "START_EXITED"),
+    );
+    assert.deepEqual(exited, []);
+    assert.equal(early.details.attempts, undefined);
   },
 );
 
@@ -3837,6 +3942,7 @@ test(
       "SystemRoot",
       "SAI_FAKE_CHROME_MODE",
       "SAI_FAKE_CHROME_LOG",
+      "SAI_FAKE_CHROME_DELAY_MS",
       "SAI_FIXTURE_PIDFILE",
     ]);
     const bare = new RegExp(
