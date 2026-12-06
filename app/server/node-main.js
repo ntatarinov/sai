@@ -8,7 +8,7 @@ import {
   nodeFloorRefusal,
   readConfig,
 } from "./config.js";
-import { openRuntimeDb } from "./db/index.js";
+import { SELFCHECK_DEADLINE_MS, openRuntimeDb } from "./db/index.js";
 import { defaultMigrationsDir, readMigrations } from "./db/migrate.js";
 import { originsFor } from "./http/origin.js";
 import { loadIntake } from "./routes/demo.js";
@@ -19,7 +19,6 @@ import { loadStaticSite } from "./static.js";
 // when the demo intake is missing or broken (both demo routes then answer 503). It serves the local set:
 // the demo answers in every language of the source.
 
-const SELFCHECK_DEADLINE_MS = 4000;
 const STOP_LIMIT_MS = 3000;
 
 /** @param {string} line */

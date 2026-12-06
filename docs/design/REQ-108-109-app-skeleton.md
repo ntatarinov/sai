@@ -145,7 +145,7 @@ app/
     http/site-gate.js                 gateClosed(value)
     http/headers.js★                  securityHeaders({ https }), API_CACHE
     routes/index.js                   routeTable(deps)
-    routes/health.js★                 healthHandler(deps), HEALTH_DEADLINE_MS
+    routes/health.js★                 healthHandler(deps)
     db/index.js                       createDb(adapter), openRuntimeDb(config, o), DbError, toDbError()
     db/pg.js                          createPgAdapter(url, o), connectPgSession(url, o)  — the only importer of pg
     db/pglite.js                      openPglite(dir)  — the only importer of @electric-sql/pglite
@@ -288,7 +288,7 @@ Middleware order (each in the same request, protection before the action, sectio
 7. `app.onError` → 500 `{"error":"server_error"}`, `code` in the log line.
 
 `createFunctionApp(config, inject = {}) → Promise<Hono>`: the app of the function: `db` = `createDb(inject.adapter)`
-or `createDb(createPgAdapter(config.databaseUrl, { connectTimeoutMs: 4000 }))` (null with `siteGate` or without a URL),
+or `createDb(createPgAdapter(config.databaseUrl, { connectTimeoutMs: SELFCHECK_DEADLINE_MS }))` (4000 ms; null with `siteGate` or without a URL),
 `site` null, `migrations` from `readMigrations(defaultMigrationsDir())`, origins from `originsFor(config, null)`. The
 dynamic imports of `./db/index.js`, `./db/migrate.js`, `./db/pg.js`, `./http/origin.js` are literal (criterion 3).
 
@@ -315,7 +315,7 @@ from `@hono/node-server`. Start order:
    `configWarnings(process.env)` (4.1) → `sai: warning: <line>`, and the start goes on.
 3. `loadStaticSite()` (4.5) and `readMigrations(config.migrationsDir ?? defaultMigrationsDir())` (4.9).
 4. `SITE_GATE` set → no database at all (no adapter, no PGlite, no statement). Else `openRuntimeDb(config, {
-   connectTimeoutMs: 4000 })` (4.8): no statement on Postgres; on PGlite the migrations and the switch.
+   connectTimeoutMs: SELFCHECK_DEADLINE_MS })` (4000 ms, 4.8): no statement on Postgres; on PGlite the migrations and the switch.
 5. With a database: `db.ensureSafe()` raced with a 4000 ms timer → `unsafe` → the role line, exit 1; `down` (refused,
    timeout or silent) → the warning line, the server starts.
 6. `createServer()`, `listen(config.port, config.host)`; in the listen callback: `originsFor(config, port)`,
@@ -354,8 +354,9 @@ joined to a folder. `PUBLIC_DIR = new URL("../public/", import.meta.url)`.
 `routeTable(deps) → ReadonlyArray<{ method, path, meta, handler }>`, frozen; M1 holds one row: `GET /api/health`,
 `meta { tenant: false }`. The isolation enumeration of M2 reads this table.
 
-`healthHandler({ db, migrations, version, deadlineMs = 4000 }) → () => Promise<{ status, body }>`. `HEALTH_DEADLINE_MS
-= 4000` (the criterion bound is 5000 ms, decisions/0116 О11; the border is kept away from it, AP-084). One statement:
+`healthHandler({ db, migrations, version, deadlineMs = SELFCHECK_DEADLINE_MS }) → () => Promise<{ status, body }>`.
+`SELFCHECK_DEADLINE_MS = 4000` of `db/index.js` is the one constant of this deadline, imported by `health.js`,
+`node-main.js` and `app.js` (ISS-0136; test HL-6) (the criterion bound is 5000 ms, decisions/0116 О11; the border is kept away from it, AP-084). One statement:
 `select name, sha256 from schema_migrations` through `db.query` (so the selfcheck runs first when it has not passed).
 The statement stays one per call, with `Cache-Control: no-store` and no rate limit of the route's own: the cap is the
 platform's — the Vercel function limit (its concurrency and duration), and in each instance the pool of 3

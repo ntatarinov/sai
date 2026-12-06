@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import net from "node:net";
+import path from "node:path";
 import { test } from "node:test";
 import { createFunctionApp } from "../../server/app.js";
 import { readConfig } from "../../server/config.js";
-import { DbError, toDbError } from "../../server/db/index.js";
+import {
+  DbError,
+  SELFCHECK_DEADLINE_MS,
+  toDbError,
+} from "../../server/db/index.js";
 import { SELFCHECK_SQL } from "../../server/db/selfcheck.js";
-import { standIn } from "../fixtures/helpers.js";
+import { blank } from "../fixtures/blank.js";
+import { APP, standIn } from "../fixtures/helpers.js";
 import { appWith, migratedPglite, migrationList } from "../fixtures/db.js";
 
 // REQ-109 criterion 3 (PGlite after the migration).
@@ -251,4 +258,59 @@ test("HL-5 a Node system code is a lost connection, not a statement error (ARCH-
   assert.equal(body.ok, false);
   assert.equal(body.db, "down");
   assert.equal(body.migrations_pending, null);
+});
+
+test("HL-6 the 4000 ms deadline of the health check is one constant, SELFCHECK_DEADLINE_MS of db/index.js (ISS-0136, ARCH-APP-06): health.js, node-main.js and app.js import it, and no other code of server/ or api/ holds the number", () => {
+  assert.equal(SELFCHECK_DEADLINE_MS, 4000);
+  /** @param {string} rel @returns {string[]} */
+  const walk = (rel) =>
+    fs
+      .readdirSync(path.join(APP, rel), { withFileTypes: true })
+      .flatMap((d) =>
+        d.isDirectory()
+          ? d.name === "vendor"
+            ? []
+            : walk(`${rel}/${d.name}`)
+          : d.name.endsWith(".js")
+            ? [`${rel}/${d.name}`]
+            : [],
+      );
+  const read = (/** @type {string} */ rel) =>
+    fs.readFileSync(path.join(APP, rel), "utf8");
+  const files = [...walk("server"), ...walk("api")];
+  assert.ok(
+    files.includes("server/node-main.js") && files.includes("api/index.js"),
+  );
+  /** @type {string[]} */
+  const found = [];
+  for (const f of files) {
+    // Comments and strings are blanked: a comment that names the number is not a second constant.
+    const code = blank(read(f));
+    for (const m of code.matchAll(/\b4_?000\b/g))
+      found.push(`${f}:${code.slice(0, m.index).split("\n").length}`);
+  }
+  // The two constants of db/index.js: SELFCHECK_DEADLINE_MS and TX_DEADLINE_MS (the request transaction of the
+  // code design M2AUTH, 4.5.2, another deadline); nothing else.
+  assert.deepEqual(
+    found.map((p) => p.split(":")[0]),
+    ["server/db/index.js", "server/db/index.js"],
+    found.join(", "),
+  );
+  for (const f of [
+    "server/routes/health.js",
+    "server/node-main.js",
+    "server/app.js",
+  ]) {
+    const code = blank(read(f), true);
+    assert.match(
+      code,
+      /import\s*\{[^}]*\bSELFCHECK_DEADLINE_MS\b[^}]*\}\s*from\s*"(?:\.\.?\/)+db\/index\.js"/,
+      f,
+    );
+    assert.ok(
+      (code.match(/\bSELFCHECK_DEADLINE_MS\b/g) ?? []).length >= 2,
+      `${f} uses the constant`,
+    );
+    assert.doesNotMatch(code, /\bHEALTH_DEADLINE_MS\b/, f);
+  }
 });

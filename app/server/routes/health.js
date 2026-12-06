@@ -1,9 +1,8 @@
 import { readAppliedMigrations } from "../db/health-read.js";
-import { DbError } from "../db/index.js";
+import { DbError, SELFCHECK_DEADLINE_MS } from "../db/index.js";
 
-// GET /api/health (ARCH §13, decisions/0116 О5): exactly ok, db, role, migrations_pending, version, node.
-
-export const HEALTH_DEADLINE_MS = 4000;
+// GET /api/health (ARCH §13, decisions/0116 О5): exactly ok, db, role, migrations_pending, version, node. Its
+// deadline is SELFCHECK_DEADLINE_MS of db/index.js, the one 4000 ms of the health check (ISS-0136).
 
 /**
  * @template T
@@ -29,7 +28,7 @@ export function healthHandler({
   db,
   migrations,
   version,
-  deadlineMs = HEALTH_DEADLINE_MS,
+  deadlineMs = SELFCHECK_DEADLINE_MS,
 }) {
   return async () => {
     /** @type {{ ok: boolean, db: "ok" | "down", role: "ok" | "unsafe" | "unknown", migrations_pending: number | null, version: string, node: string }} */

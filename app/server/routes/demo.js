@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { pickLang } from "../../public/shared/i18n/lang.js";
+import { SOURCE_LANGS, pickLang } from "../../public/shared/i18n/lang.js";
 import { isJsonType, originAllowed } from "../http/csrf.js";
 import { HttpError } from "../http/errors.js";
 import { computeResult } from "../vendor/picker-engine.js";
@@ -18,9 +18,6 @@ export const INTAKE_FILE = new URL(
   "../../content/sai-intake.json",
   import.meta.url,
 );
-
-/** The keys of a text of the intake format sai-picker-tenant/2: an object with exactly these keys. */
-const TEXT_LANGS = Object.freeze(["ru", "kk", "en"]);
 
 /** @typedef {{ ok: true, tenant: Record<string, any> } | { ok: false }} Intake */
 
@@ -65,7 +62,8 @@ export function loadIntake(file = INTAKE_FILE) {
 
 /**
  * A new copy of the value in which every object with exactly the keys ru, kk and en is its value in
- * `lang`; the order of keys and items stays, and numbers and booleans are copied.
+ * `lang`; the order of keys and items stays, and numbers and booleans are copied. The keys are SOURCE_LANGS of
+ * the language module, the one list of the languages (ISS-0136).
  * @param {unknown} value
  * @param {string} lang
  * @returns {unknown}
@@ -76,8 +74,8 @@ function pick(value, lang) {
   const source = /** @type {Record<string, unknown>} */ (value);
   const keys = Object.keys(source);
   if (
-    keys.length === TEXT_LANGS.length &&
-    TEXT_LANGS.every((l) => keys.includes(l))
+    keys.length === SOURCE_LANGS.length &&
+    SOURCE_LANGS.every((l) => keys.includes(l))
   )
     return source[lang];
   const copy = Object.create(Object.getPrototypeOf(source));
@@ -102,7 +100,7 @@ function pick(value, lang) {
  * @returns {any}
  */
 export function inLanguage(tenant, lang) {
-  return pick(tenant, TEXT_LANGS.includes(lang) ? lang : "ru");
+  return pick(tenant, SOURCE_LANGS.includes(lang) ? lang : "ru");
 }
 
 /**

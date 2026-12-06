@@ -6,8 +6,9 @@ import { createEntry } from "../../api/index.js";
 import { PUBLIC_LANGS, SOURCE_LANGS } from "../../public/shared/i18n/lang.js";
 import { createApp, createFunctionApp } from "../../server/app.js";
 import { readConfig } from "../../server/config.js";
-import { loadIntake } from "../../server/routes/demo.js";
+import { inLanguage, loadIntake } from "../../server/routes/demo.js";
 import { loadStaticSite } from "../../server/static.js";
+import { blank } from "../fixtures/blank.js";
 import { APP, readApp, tempDir } from "../fixtures/helpers.js";
 
 // REQ-111 criterion 7: the two demo routes, GET /api/demo/questionnaire and POST /api/demo/result, through
@@ -1467,4 +1468,29 @@ test("DM-8 POST /api/demo/result takes the same-origin rule of the other POST ro
     assert.equal(foreignGet.status, 200, way.name);
     assert.equal(foreignGet.text, questions.text, way.name);
   }
+});
+
+test("DM-9 routes/demo.js holds no language list of its own (ISS-0136, ARCH-APP-06): it imports SOURCE_LANGS of the language module, and inLanguage reads a text object of exactly those keys", () => {
+  const code = blank(readApp("server/routes/demo.js").toString("utf8"), true);
+  assert.match(
+    code,
+    /import\s*\{[^}]*\bSOURCE_LANGS\b[^}]*\}\s*from\s*"\.\.\/\.\.\/public\/shared\/i18n\/lang\.js"/,
+  );
+  assert.doesNotMatch(code, /\[\s*"(?:ru|kk|en)"\s*,/);
+  assert.doesNotMatch(code, /\bTEXT_LANGS\b/);
+  assert.deepEqual([...SOURCE_LANGS].sort(), ["en", "kk", "ru"]);
+  const text = { ru: "р", kk: "қ", en: "e" };
+  for (const lang of SOURCE_LANGS)
+    assert.deepEqual(inLanguage({ t: text, n: 1 }, lang), {
+      t: text[/** @type {"ru" | "kk" | "en"} */ (lang)],
+      n: 1,
+    });
+  // A language outside the list gives ru; an object without one of the languages, or with one more key, is no text.
+  assert.deepEqual(inLanguage({ t: text }, "de"), { t: "р" });
+  assert.deepEqual(inLanguage({ t: { ru: "р", en: "e" } }, "en"), {
+    t: { ru: "р", en: "e" },
+  });
+  assert.deepEqual(inLanguage({ t: { ...text, de: "d" } }, "en"), {
+    t: { ...text, de: "d" },
+  });
 });

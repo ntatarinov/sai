@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import { createEntry, functionApp } from "../../api/index.js";
 import { createFunctionApp } from "../../server/app.js";
 import { readConfig } from "../../server/config.js";
 import { SELFCHECK_SQL } from "../../server/db/selfcheck.js";
+import { blank } from "../fixtures/blank.js";
 import { APP, childEnv } from "../fixtures/helpers.js";
 import { counting, migratedPglite } from "../fixtures/db.js";
 
@@ -241,4 +244,20 @@ test("AE-6 the function logs one warning line per production database URL that d
   const none = [];
   await functionApp(env("?sslmode=require"), (l) => none.push(l));
   assert.deepEqual(none, []);
+});
+
+test('AE-7 the 503 server_config of the entry is built by the shared helper of the other errors (ISS-0136, ARCH-APP-06): api/index.js answers errorBody("server_config") with ERROR_STATUS.server_config and builds no error body by hand', () => {
+  const src = fs.readFileSync(path.join(APP, "api", "index.js"), "utf8");
+  const kept = blank(src, true);
+  assert.match(
+    kept,
+    /import\s*\{[^}]*\bERROR_STATUS\b[^}]*\berrorBody\b[^}]*\}\s*from\s*"\.\.\/server\/http\/errors\.js"/,
+  );
+  assert.match(kept, /\berrorBody\(\s*"server_config"\s*\)/);
+  assert.match(kept, /\bstatus:\s*ERROR_STATUS\.server_config\b/);
+  // Strings blanked: no object with an error key is written to text by hand, and no status is a number literal.
+  const code = blank(src);
+  assert.doesNotMatch(code, /JSON\.stringify\(\s*\{\s*error\s*:/);
+  assert.doesNotMatch(code, /\bstatus:\s*\d/);
+  // The answer itself (its status, type, no-store and body) is the one AE-4 reads through the entry.
 });

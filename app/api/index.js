@@ -1,5 +1,6 @@
 import { createFunctionApp, vercelClientIp } from "../server/app.js";
 import { ConfigError, configWarnings, readConfig } from "../server/config.js";
+import { ERROR_STATUS, errorBody } from "../server/http/errors.js";
 
 // The Vercel entry (decisions/0116 О4): one function behind the one rule of vercel.json that sends /api and
 // /api/<path> to /api/index?__p=<path> (an explicit `routes` table since spike S1).
@@ -44,10 +45,10 @@ export function createEntry(makeApp) {
         appPromise = null;
         if (!(err instanceof ConfigError)) throw err;
         process.stdout.write(
-          `${JSON.stringify({ ts: new Date().toISOString(), level: "error", route: "entry", status: 503, code: err.code })}\n`,
+          `${JSON.stringify({ ts: new Date().toISOString(), level: "error", route: "entry", status: ERROR_STATUS.server_config, code: err.code })}\n`,
         );
-        return new Response(JSON.stringify({ error: "server_config" }), {
-          status: 503,
+        return new Response(errorBody("server_config"), {
+          status: ERROR_STATUS.server_config,
           headers: {
             "Content-Type": "application/json; charset=utf-8",
             "Cache-Control": "no-store",
