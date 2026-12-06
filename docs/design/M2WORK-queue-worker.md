@@ -600,6 +600,7 @@ logged; the audit `details` hold `mode` and `reauth_id` only (the new details ke
 | S8 | `readLastEpoch(q, {id, workerId, epoch})` | SELECT org, project, `cap_usd` where id, `lease_worker_id` = worker, `lease_epoch` = epoch, with no status predicate (rules (a), (d)) [history: since step 05a S8 takes the row lock (`for update`), the section «Changes after the reviews (step 05a)», SECURITY I2] |
 | S9 | `insertJob(q, {orgId, projectId, kind, payload, key, now, maxAttempts, capUsd})` | INSERT … SELECT from `orgs` where id = orgId and `ai_allowed` … `on conflict (org_id, idempotency_key) do nothing returning id`; then, with no row, a SELECT of the id by `(org_id, idempotency_key)`, or null when the organisation is not allowed |
 | S10 | `pollFacts(q, {kinds, mode, isolation, fakeAllowed, now})` | one SELECT: `busy` = a job of the S2 filter (without `run_after`) with status `queued` or `leased`; `last_done` = the newest `finished_at` of a job of the same filter |
+| S13 | `failQueuedAtCap(q, {id, now})` | (round 0149, ISS-0154) UPDATE to `failed`, `error_category` `budget`, `finished_at` = now where id and `status = 'queued'`; after the row lock of S8 in the same transaction; whether one row changed. S11 `bookedSpend` and S12 `failOverCap` are in the sections «Changes after the reviews (step 05a)» and «Changes after the re-checks (step 05b)» |
 
 `nextPollMs` = `busy` → 3 000; else idle since = max(`last_done`, `worker.created_at`); now − idle since ≥ 600 000 →
 60 000, else 30 000 (C13). Every claim answer, 200 or 204, carries it (REQ-118 c9).
@@ -617,6 +618,14 @@ at most once, and an epoch may book any number of entries (the per-entry cap is 
 A consequence named as a residual: the spend of a lease that another worker re-claims before the post arrives can never
 be booked (rule (d)); the worker keeps it in its file of unbooked entries (4.10.4). It costs nothing while no real model
 call is made (G2, G6) and is revisited with the caps of M5, with the residuals of decisions/0142 Addition 1.
+
+**A late post that takes a requeued job to its cap (round 0149, ISS-0154).** The sweep requeues an expired text lease
+below its cap; a later `/spend` of the last epoch (rule (d)) that is not over the cap is booked, and it may take the
+total exactly to the cap. S2 never claims a job at its cap and S1 reads only leases, so that job would stay `queued`
+forever. `bookSpend` therefore runs S13 after booking such a post when the job read by S8 is `queued` and its total is
+then at or over the cap (`capStanding` → `reached`): the job ends `failed` with `budget` in the same transaction, as the
+claim and the sweep treat a job at its cap (decisions/0142 Addition 9). The answer keeps its form `{"booked":n}`, with no
+`budget` key: the poster no longer holds the job. JOB-31 checks it.
 
 #### 4.6.3 The worker statements (`db/worker-store.js`)
 
@@ -806,7 +815,9 @@ the provider registry, the config, the log, the signal source, the random source
 - **Each turn of the loop, in this order, also while spend is pending (pass 3, decisions/0142 Addition 3):** (1)
   `verifyGuard` fails → log `guard_tampered`, exit 3; (2) idle for `SAI_WORKER_IDLE_EXIT_MIN` minutes without a job →
   exit 0; (3) no successful contact for `CONTACT_PAUSE_MS` [history: since step 05a counted from the first failing request since the last answer that was not a failure, the STOP file and an idle wait never lose contact, the section «Changes after the reviews (step 05a)», REVIEWER 2] → no claim and no spend post, a `health()` probe at the backoff
-  interval (C18); (4) spend pending → its post (above); (5) the STOP file `$SAI_WORKER_HOME/STOP` exists → the log
+  interval (C18); (4) spend pending → its post (above), then, in the same turn and before its wait, the STOP check of
+  step (5) without a claim: the line `stop_file` once when the file appears, so a STOP planted while the post keeps
+  failing is logged at once (round 0149, ISS-0158; WLS-8); (5) the STOP file `$SAI_WORKER_HOME/STOP` exists → the log
   line `stop_file` when it appears, no claim, wait the poll (a pending post is not a claim, so step (4) still books spend
   while STOP is present); (6) the claim, only when step (4) left no spend pending and step (5) found no file; otherwise
   the turn waits the backoff of the failed post or the poll. A pending entry therefore never stops the guard check, the
@@ -832,7 +843,11 @@ the provider registry, the config, the log, the signal source, the random source
 - **Backoff:** on 5xx, a timeout or a network error the wait is 2 000, 4 000, 8 000 … ms, at most `BACKOFF_MAX_MS`;
   any success resets it.
 - **SIGINT, SIGTERM:** no further claim; a running text job finishes and is completed (or failed as retryable when the
-  provider is aborted by the grace), then exit 0; compose gives `stop_grace_period: 120s`.
+  provider is aborted by the grace), then exit 0; compose gives `stop_grace_period: 120s`. A stop that comes before
+  the first turn, while the job of the first claim of the start checks (`firstClaim`, 4.10.3) is still held, hands that
+  job back at once by the same path as a job a claim answers after the stop began (`fail` with category `timeout`, no
+  spend, no provider call), then exit 0; it does not keep its lease until the sweep (round 0149, ISS-0155; WL-11). The
+  hand-back still uses one attempt of the job (ISS-0156).
 - **401 after the start:** exit 4 with one line (the token was revoked).
 - **Answers of the app (pass 3, decisions/0142 Addition 3, finding 2; fail closed).** The client returns the status and,
   for an error, the `error` code of the body (checked against `WORKER_CODES`, else `other`). One closed table in
