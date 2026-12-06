@@ -34,3 +34,18 @@ Status: **accepted** (the owner's words, 2026-12-06, chat; ORCH's reading below)
 
 The owner's chat message of 2026-12-06 quoted above; `decisions/0130`, `0134`, `0140` item 3 («дальше
 сам делай»), `0148`; the open defects in `docs/issues/`.
+
+## Addition 1 (2026-12-06, ORCH, after the independent review of the round)
+
+The demo result route `POST /api/demo/result` checks the `Origin` only when `APP_ORIGIN` is set; the
+media type is checked always (ISS-0136). The other POST routes refuse when the app origin is missing.
+The difference is deliberate: the demo route stores nothing and sets no cookie, so the `Origin` check is
+defence in depth, and a missing variable on production must not take the public demo down. The release
+runbook (`docs/runbooks/release.md` section 1) asks to read `APP_ORIGIN` of Production before each
+deploy. Review point R149-3 (`docs/audits/AUD-003/review-0149.json`).
+
+## Addition 2 (2026-12-06, ORCH)
+
+ISS-0025 leaves the round after the fixer's diagnosis: the smallest safe fix (a subfolder of `work/`
+per run) changes REQ-010 criterion (а), «the process folder equals `work/` of the project», so it needs
+a requirement change first (WF-01). The diagnosis is written in the defect file.

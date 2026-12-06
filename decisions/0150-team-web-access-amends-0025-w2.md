@@ -15,9 +15,10 @@ fix of ISS-0122 (commit 8d8b59b) this is no longer so:
    as written).
 3. **The residual risk is narrower.** A process of this computer that does not see the printed link
    (the terminal of the start, the history of that terminal) cannot read the page key or the data. A
-   process that runs as the same user and reads that terminal or the browser's cookies still can; the
-   trust boundary is the user of this computer, as for Pixel Office. Accounts stay a separate
-   requirement (REQ-018).
+   process that runs as the same user and reads that terminal or the browser's cookies still can. A
+   cookie is not tied to a port, so any other server on 127.0.0.1 that this browser opens receives the
+   access cookie too and can use it while this start runs. The trust boundary stays the user of this
+   computer, as for Pixel Office. Accounts stay a separate requirement (REQ-018).
 
 The rest of `decisions/0025` stands. The header comment of `tools/src/web/server.js` and the design
 `docs/design/REQ-011-team-web.md` (sections 2, 4.1-4.3 and 5.1) are brought to this text in the same
