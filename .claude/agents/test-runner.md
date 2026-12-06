@@ -45,8 +45,9 @@ regression test is the job of TEST-DESIGNER; TEST-RUNNER runs what is written.
    own turn, not in the background (handoffs.md, "How the recipient works", item 6). Save the
    output outside the project, to attach it without retelling.
 3. **Stages.** `npm run check` = `format:check` (prettier), `lint` (eslint,
-   `--max-warnings 0`), `traces` (check of traces), `handoffs-check` (check of bookkeeping) and
-   `test` (`node --test`); the composition is in `tools/package.json` and `tools/README.md` and
+   `--max-warnings 0`), `traces` (check of traces), `handoffs-check` (check of bookkeeping),
+   `test` (`node --test`) and `e2e` (`node test/e2e/run.js`, the page specs in real Chrome);
+   the composition is in `tools/package.json` and `tools/README.md` and
    is not copied here. Record at which stage the command stopped and with which exit code. If
    it stopped at an early stage, the rest can be run separately (`npm run lint`,
    `npm run test`) — so that TEST-FIXER knows everything at once — but the verdict is given

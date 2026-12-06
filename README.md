@@ -315,7 +315,8 @@ so no pull request is needed. A green check is also kept by the process: red is 
 and the merge is confirmed by the owner.
 
 Before a push the check is run by the hook `.githooks/pre-push`: it runs
-`cd tools && npm run check` (about 2 minutes), and if the exit code is not 0,
+`cd tools && npm run check` (several minutes; a whole run takes about 10 minutes on GitHub),
+and if the exit code is not 0,
 the push does not go. A push that only deletes branches or tags carries no code, and the check
 is not run for it. The hook is turned on once for each clone:
 

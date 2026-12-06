@@ -1202,7 +1202,7 @@ const README_WORDS = [
   "the administrator may push directly",
   "the merge is confirmed by the owner",
   ".githooks/pre-push",
-  "about 2 minutes",
+  "about 10 minutes on GitHub",
   "git config core.hooksPath .githooks",
   "bypass",
   "working folder",
@@ -1307,6 +1307,12 @@ test("REQ-030 AC4 AC5 RD-3: git config core.hooksPath .githooks stands on a line
 
 test("REQ-030 AC5 RD-4: the section does not say that main is unprotected and says nothing about the visibility of the repository (ISS-0057)", () => {
   assert.deepEqual(readmeOwn("RD-4"), []);
+});
+
+test("REQ-030 AC4 ISS-0101: the hook gives the time of the check as the README does, about 10 minutes on GitHub, not «около 2 минут»", () => {
+  const hook = read(HOOK_REL);
+  assert.ok(hook.includes("на GitHub — около 10 минут"), "no time on GitHub");
+  assert.ok(!hook.includes("около 2 минут"), "the old time of 2 minutes");
 });
 
 test("REQ-030 AC5 RD-1..RD-4: the rules are not blind: every damaged copy of the README has the expected violation", () => {
