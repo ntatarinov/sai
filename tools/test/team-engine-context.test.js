@@ -1,10 +1,11 @@
 // Sai Team engine: the input of a task (design REQ-013, section 7; criterion 4:
-// EN-25, EN-26). Only the scripted executor is started, after assertSafeEnv.
+// EN-25, EN-26; only the accepted attempt, ISS-0024: EN-25b). Only the scripted
+// executor is started, after assertSafeEnv.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { journal } from "./exec-helpers.js";
+import { journal, waitUntil } from "./exec-helpers.js";
 import {
   GOAL,
   ok,
@@ -16,6 +17,9 @@ import {
   item,
   engineProject,
   runToEnd,
+  startEngine,
+  pauseAndExit,
+  inputs,
 } from "./team-engine-helpers.js";
 
 const withFile = (task, name, content, memory = []) =>
@@ -120,5 +124,40 @@ test(
         assert.equal(input.includes(bad), false, `${name}: ${bad}`);
       }
     }
+  },
+);
+
+// ---- EN-25b (ISS-0024) -----------------------------------------------------------
+
+test(
+  "EN-25b (ISS-0024) after a check that did not pass, the check of the next attempt reads only the accepted files of that attempt, not the file of the same name of the attempt before; both files stay stored",
+  { timeout: 60_000 },
+  async (t) => {
+    const p = engineProject(t, [
+      planRun([item("a")]),
+      withFile("t-0001", "memo.md", "ИТОГ-ПОПЫТКИ"),
+      scenarioRun({ purpose: "review" }, ok({ passed: false, notes: "Мало" }), [
+        { record_input: "review.md" },
+      ]),
+    ]);
+    const e = startEngine(t, p);
+    const twice = await waitUntil(
+      () => journal(p).filter((x) => x.type === "REVIEW_RESULT").length >= 2,
+      20_000,
+    );
+    await pauseAndExit(e);
+    assert.ok(twice, "two checks did not come");
+    const stored = journal(p)
+      .filter((x) => x.type === "RESULT_FILE" && x.task === "t-0001")
+      .map((x) => x.data.name);
+    assert.deepEqual(stored.slice(0, 2), [
+      "t-0001-1-memo.md",
+      "t-0001-2-memo.md",
+    ]);
+    const [first, second] = inputs(p, "-review.md");
+    assert.ok(first.includes("### t-0001-1-memo.md\nИТОГ-ПОПЫТКИ"));
+    assert.ok(second.includes("### t-0001-2-memo.md\nИТОГ-ПОПЫТКИ"));
+    assert.equal(second.includes("t-0001-1-memo.md"), false, "the old attempt");
+    assert.equal(second.split("### t-0001-").length, 2, "one accepted file");
   },
 );

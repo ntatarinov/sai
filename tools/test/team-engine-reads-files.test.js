@@ -17,6 +17,7 @@ import path from "node:path";
 import { test } from "node:test";
 import * as executor from "../src/team/executor.js";
 import * as review from "../src/team/engine/review.js";
+import { acceptedFilesOf, depsOf } from "../src/team/runner.js";
 import {
   assertSafeEnv,
   execEnv,
@@ -333,18 +334,82 @@ test("RF-05 acceptedFilesText: the explanation, the heading and exactly one line
   );
 });
 
-test("RF-05b two attempts of one name give two lines in the order of the acceptance; two tasks keep their own ids", () => {
-  const text = executor.acceptedFilesText([
-    dep("t-0001", 1, MEMO),
-    dep("t-0001", 2, MEMO),
-    dep("t-0002", 1, "prices.csv"),
+// A writer whose state holds the runs and the files of a few tasks, as the core
+// records them (RUN_STARTED gives started_seq, RESULT_FILE the seq of a file);
+// the files lie in files/ with their name as content.
+function runsWriter(root, history) {
+  const workDir = path.join(root, "work");
+  fs.mkdirSync(workDir, { recursive: true });
+  fs.mkdirSync(path.join(root, "files"));
+  const state = {
+    goal: GOAL_PLAIN,
+    memory: [],
+    tasks: [],
+    files: [],
+    runs: { open: {}, closed: {} },
+  };
+  let seq = 10;
+  history.forEach(([task, purpose, outcome, names], i) => {
+    let t = state.tasks.find((x) => x.id === task);
+    if (t === undefined) {
+      t = { id: task, depends_on: [], files: [] };
+      state.tasks.push(t);
+    }
+    seq += 1;
+    const id = `r-${String(i + 1).padStart(5, "0")}`;
+    state.runs.closed[id] = { purpose, task, outcome, started_seq: seq };
+    for (const name of names) {
+      seq += 1;
+      state.files.push({ seq, name, task });
+      t.files.push(name);
+      fs.writeFileSync(path.join(root, "files", name), `СОДЕРЖИМОЕ ${name}`);
+    }
+  });
+  return { workDir, state };
+}
+
+test("RF-05b (ISS-0024) two attempts of one name: depsOf gives only the files of the accepted attempt (the last work run that ended ok), so the map has one line for it; a later failed attempt adds nothing; two tasks keep their own ids", (t) => {
+  const sb = makeSandbox(t);
+  const root = path.join(sb.root, "proj");
+  const writer = runsWriter(root, [
+    ["t-0001", "work", "ok", [`t-0001-1-${MEMO}`]],
+    ["t-0001", "review", "ok", []],
+    ["t-0001", "work", "ok", [`t-0001-2-${MEMO}`, "t-0001-2-notes.md"]],
+    ["t-0001", "review", "ok", []],
+    ["t-0001", "work", "failed", [`t-0001-3-${MEMO}`]],
+    ["t-0002", "work", "ok", ["t-0002-1-prices.csv"]],
   ]);
+  const before = fs.readdirSync(path.join(root, "files")).sort();
+  const deps = depsOf(writer, { depends_on: ["t-0001", "t-0002"] });
+  assert.deepEqual(
+    deps.map((d) => [d.task, d.name, d.content]),
+    [
+      ["t-0001", `t-0001-2-${MEMO}`, `СОДЕРЖИМОЕ t-0001-2-${MEMO}`],
+      ["t-0001", "t-0001-2-notes.md", "СОДЕРЖИМОЕ t-0001-2-notes.md"],
+      ["t-0002", "t-0002-1-prices.csv", "СОДЕРЖИМОЕ t-0002-1-prices.csv"],
+    ],
+  );
+  const text = executor.acceptedFilesText(deps);
   const lines = text.split("\n").filter((l) => l.startsWith("— "));
   assert.deepEqual(lines, [
-    "— memo_research.md → t-0001-1-memo_research.md (задача t-0001, попытка 1)",
     "— memo_research.md → t-0001-2-memo_research.md (задача t-0001, попытка 2)",
+    "— notes.md → t-0001-2-notes.md (задача t-0001, попытка 2)",
     "— prices.csv → t-0002-1-prices.csv (задача t-0002, попытка 1)",
   ]);
+  // The check of t-0001 itself reads the same accepted attempt only.
+  const own = review
+    .reviewContext(writer, writer.state.tasks[0])
+    .deps.map((d) => d.name);
+  assert.deepEqual(own, [`t-0001-2-${MEMO}`, "t-0001-2-notes.md"]);
+  // A task with files but no work run that ended ok keeps every file.
+  assert.deepEqual(
+    acceptedFilesOf(
+      { files: [], runs: { open: {}, closed: {} } },
+      { id: "t-0003", files: ["a.md", "b.md"] },
+    ),
+    ["a.md", "b.md"],
+  );
+  assert.deepEqual(fs.readdirSync(path.join(root, "files")).sort(), before);
 });
 
 test("RF-05c the map stands before the first accepted file and the contents are kept as they were", () => {
