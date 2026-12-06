@@ -392,6 +392,143 @@ test("EX-54 (b) ENOSPC on the write of the event RESULT_FILE: E_DISK with a roll
   assertRecoveredBySay(sb, p, r.pid, lines + events.length);
 });
 
+// ---- EX-54 (c), (d): the second file of a result set (ISS-0138, decision 0105 item 7) ----
+
+const REPORT_TEXT = "Итог работы\n";
+const PLAN_TWO = {
+  default: {
+    stream: "stream-ok.jsonl",
+    set_cost: 0.05,
+    work_files: [
+      { path: "report.md", content: REPORT_TEXT },
+      { path: "notes.md", content: "Заметки\n" },
+    ],
+    answer_files: ["report.md", "notes.md"],
+  },
+};
+
+// After a refusal on the second file of PLAN_TWO: the first file stays exactly,
+// the journal says which file was stored and why the task failed, the writer is
+// whole; a retry stores both files under the names of the next attempt.
+async function assertSecondFileRefused(t, sb, p, env, config, writer, opts) {
+  const { lines, detail } = opts;
+  const added = journal(p).slice(lines);
+  assert.deepStrictEqual(
+    types(added).filter((x) => x !== "AGENT_ACTIVITY"),
+    [
+      "TASK_STARTED",
+      "RUN_STARTED",
+      "RESULT_FILE",
+      "RUN_FINISHED",
+      "BUDGET_SPENT",
+      "TASK_FAILED",
+    ],
+  );
+  const stored = ofType(added, "RESULT_FILE")[0];
+  assert.equal(stored.task, "t-0001");
+  assert.equal(stored.data.name, "t-0001-1-report.md");
+  const finished = ofType(added, "RUN_FINISHED")[0];
+  assert.equal(finished.data.outcome, "failed");
+  assert.equal(finished.data.cost_usd, 0.05);
+  assert.deepStrictEqual(finished.data.files, ["t-0001-1-report.md"]);
+  assert.deepStrictEqual(ofType(added, "TASK_FAILED")[0].data, {
+    reason: "result_file",
+    detail,
+  });
+  assert.equal(
+    fs.readFileSync(path.join(p.files, "t-0001-1-report.md"), "utf8"),
+    REPORT_TEXT,
+    "the first file stays, byte for byte",
+  );
+  assert.equal(
+    fs.readdirSync(p.files).some((name) => name.startsWith(".partial-")),
+    false,
+    "no partial file is left",
+  );
+  assert.equal(writer.broken, false);
+  const state = stateOf(sb, p.id);
+  assert.deepStrictEqual(state.runs.open, {});
+  assert.equal(state.tasks[0].status, "failed");
+  assert.deepStrictEqual(state.tasks[0].files, ["t-0001-1-report.md"]);
+  assert.equal(state.spent_usd, 0.05);
+
+  // The retry: the next attempt has its own names, nothing clashes.
+  const again = await withLimit(runTask(writer, "t-0001", { env, config }));
+  assert.equal(again.status, "review", String(again.error));
+  const second = ofType(journal(p).slice(lines + added.length), "RUN_FINISHED");
+  assert.equal(second.length, 1);
+  assert.equal(second[0].data.outcome, "ok");
+  assert.deepStrictEqual(second[0].data.files, [
+    "t-0001-2-report.md",
+    "t-0001-2-notes.md",
+  ]);
+  assert.deepStrictEqual(stateOf(sb, p.id).tasks[0].files, [
+    "t-0001-1-report.md",
+    "t-0001-2-report.md",
+    "t-0001-2-notes.md",
+  ]);
+  assert.equal(fakeStarts(sb).length, 2);
+  await assertNoFakeProcess(t, sb);
+  assertCleanAfterClose(sb, p, writer, [
+    finished.data.run_id,
+    second[0].data.run_id,
+  ]);
+}
+
+test("EX-54 (c) (ISS-0138) ENOSPC on the write of the second file of a result set: the first file stays with its RESULT_FILE and in the RUN_FINISHED files, TASK_FAILED result_file with the detail result_disk, the writer is whole; a retry stores both files under the next attempt", async (t) => {
+  const { sb, p, env, config } = setup(t, PLAN_TWO);
+  const writer = openWriter(p.id, { home: sb.home });
+  t.after(() => writer.close());
+  const lines = journal(p).length;
+  const fault = installFaults([
+    {
+      fn: "writeFileSync",
+      paths: [path.join(p.files, ".partial-t-0001-1-notes.md")],
+      effect: "throw",
+      code: "ENOSPC",
+    },
+  ]);
+  let result;
+  try {
+    result = await withLimit(runTask(writer, "t-0001", { env, config }));
+  } finally {
+    fault.restore();
+  }
+  assert.deepStrictEqual(fault.fired(), [true], "the fault must fire");
+  assert.equal(result.status, "failed");
+  assert.ok(result.error instanceof TeamError, "a refusal, not a throw");
+  assert.equal(result.error.code, "E_DISK");
+  assert.equal(result.error.details?.rollback, undefined);
+  assert.deepStrictEqual(fs.readdirSync(p.files), ["t-0001-1-report.md"]);
+  await assertSecondFileRefused(t, sb, p, env, config, writer, {
+    lines,
+    detail: DETAIL_DISK,
+  });
+});
+
+test("EX-54 (d) (ISS-0138) the name of the second file of a result set is taken in files/: the first file stays with its RESULT_FILE and in the RUN_FINISHED files, TASK_FAILED result_file, the file in the way is untouched; a retry stores both files under the next attempt", async (t) => {
+  const { sb, p, env, config } = setup(t, PLAN_TWO);
+  const inTheWay = path.join(p.files, "t-0001-1-notes.md");
+  fs.writeFileSync(inTheWay, "Чужой файл\n", { mode: 0o600 });
+  const writer = openWriter(p.id, { home: sb.home });
+  t.after(() => writer.close());
+  const lines = journal(p).length;
+  const result = await withLimit(runTask(writer, "t-0001", { env, config }));
+  assert.equal(result.status, "failed");
+  assert.ok(result.error instanceof TeamError, "a refusal, not a throw");
+  assert.equal(result.error.code, "E_TASK_FAILED");
+  assert.deepStrictEqual(fs.readdirSync(p.files).sort(), [
+    "t-0001-1-notes.md",
+    "t-0001-1-report.md",
+  ]);
+  assert.equal(fs.readFileSync(inTheWay, "utf8"), "Чужой файл\n");
+  await assertSecondFileRefused(t, sb, p, env, config, writer, {
+    lines,
+    detail: DETAIL_FILE,
+  });
+  assert.equal(fs.readFileSync(inTheWay, "utf8"), "Чужой файл\n");
+});
+
 // ---- EX-53 -----------------------------------------------------------------------------
 
 // What the next writer does after a command that left the lock: the stale lock is
