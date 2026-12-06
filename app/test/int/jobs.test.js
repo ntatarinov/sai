@@ -1607,3 +1607,52 @@ test("JOB-30 a crossing post that is not from the current live lease is refused 
   );
   assert.equal((await w.ledger(j)).n, 1);
 });
+
+test("JOB-31 a late spend post of the last epoch that takes a requeued job exactly to its cap ends it failed with budget in the same request; below the cap it stays queued; the ledger keeps each booking once and the next claim answers 204 (ISS-0154)", async (t) => {
+  const w = await jobsWorld(t);
+  const a = await w.addWorker("api");
+  const b = await w.addWorker("api");
+  const j = await w.addJob({ cap: 1.5 });
+  await w.seedSpend(j, "msg:earlier", 1.0);
+  const c = await w.claim(a);
+  assert.equal(c.id, j);
+  const epoch = c.r.json.epoch;
+  w.h.tick(LEASE_MS + 1);
+  assert.equal((await w.claim(b)).r.status, 204);
+  assert.equal((await w.job(j)).status, "queued");
+  // Below the cap (1.4 of 1.5) the job stays queued, its category unchanged.
+  let r = await spend(w, j, epoch, [entry("msg:late1", 0.4)], a);
+  assert.equal(r.text, '{"booked":1}');
+  let row = await w.job(j);
+  assert.equal(row.status, "queued");
+  assert.equal(row.error_category, null);
+  assert.equal(row.finished_at, null);
+  // Exactly at the cap: booked, and the job ends failed with budget; the answer keeps its form.
+  w.h.tick(1000);
+  r = await spend(w, j, epoch, [entry("msg:late2", 0.1)], a);
+  assert.equal(r.text, '{"booked":1}');
+  row = await w.job(j);
+  assert.equal(row.status, "failed");
+  assert.equal(row.error_category, "budget");
+  assert.equal(ms(row.finished_at), w.h.now());
+  assert.equal(row.attempts, 1);
+  const led = await w.ledger(j);
+  assert.equal(led.n, 3);
+  assert.equal(led.total, "1.500000");
+  assert.deepEqual(
+    led.rows.map((x) => [x.ref, x.epoch, x.usd]),
+    [
+      ["msg:earlier", 1, "1.000000"],
+      ["msg:late1", 1, "0.400000"],
+      ["msg:late2", 1, "0.100000"],
+    ],
+  );
+  // A replay of the last entry books nothing new and leaves the job as it is; no claim takes the job again.
+  r = await spend(w, j, epoch, [entry("msg:late2", 0.1)], a);
+  assert.equal(r.text, '{"booked":0}');
+  assert.deepEqual(await w.job(j), row);
+  assert.deepEqual(await w.ledger(j), led);
+  w.h.tick(3600 * 1000);
+  assert.equal((await w.claim(b)).r.status, 204);
+  assert.equal((await w.job(j)).status, "failed");
+});

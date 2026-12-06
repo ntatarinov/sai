@@ -265,6 +265,23 @@ export async function failOverCap(q, f) {
 }
 
 /**
+ * S13: a queued job (a lease the sweep requeued) ends failed with category budget when a late spend post of its
+ * last epoch took its total to its cap: no claim takes a job at its cap, so it would stay queued forever (the
+ * claim and the sweep treat a job at its cap the same way, decisions/0142 Addition 9; ISS-0154). After the row
+ * lock of S8 in the same transaction. Whether one row changed.
+ * @param {Q} q
+ * @param {{ id: string, now: number }} f
+ * @returns {Promise<boolean>}
+ */
+export async function failQueuedAtCap(q, f) {
+  const r = await q.query(
+    "update jobs set status = 'failed', error_category = 'budget', finished_at = $2::timestamptz where id = $1 and status = 'queued' returning id",
+    [f.id, iso(f.now)],
+  );
+  return r.rows.length === 1;
+}
+
+/**
  * S9: a new queued job, inserted only when the organisation has ai_allowed (read in the insert itself), or the
  * existing job of the same organisation and key. The id and whether it is new, or null when the organisation is
  * not allowed (or unknown).
