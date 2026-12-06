@@ -747,3 +747,44 @@ test("WL-10 a ТЗ draft with a feature without a source, or a ref to a turn its
   assert.equal(ok.n("complete"), 1);
   assert.equal((await w.row("wl10b")).status, "done");
 });
+
+test("WL-11 a stop before the first turn hands back the job the first claim of the start checks holds: one fail of category timeout with no spend, no provider run, exit 0, and the job is queued again at once (ISS-0155)", async (t) => {
+  const w = await workerWorld(t);
+  const p = await w.project(w.OWNER);
+  await w.job(w.OWNER, p, { key: "wl11" });
+  const wk = await w.worker("fake");
+  let runs = 0;
+  const r = await w.runWorker({
+    token: wk.token,
+    idle: 10,
+    provider: around(async () => {
+      runs += 1;
+      throw new Error("no run after the stop");
+    }),
+    onStart: (x) => x.stop(),
+  });
+  assert.equal(r.code, 0);
+  assert.equal(r.first.status, 200);
+  assert.equal(runs, 0);
+  assert.equal(r.n("claim"), 0, "no claim after the stop");
+  const fails = r.calls.filter((c) => c.route === "fail");
+  assert.equal(fails.length, 1);
+  assert.equal(fails[0].status, 200);
+  assert.deepEqual(
+    { category: fails[0].sent.category, spend: fails[0].sent.spend },
+    { category: "timeout", spend: [] },
+  );
+  assert.deepEqual(r.events, [
+    "stopping",
+    "start",
+    "claimed",
+    "failed:timeout",
+    "exit",
+  ]);
+  assert.equal(r.unbooked.length, 0);
+  const row = await w.row("wl11");
+  assert.equal(row.status, "queued");
+  assert.equal(row.attempts, 1);
+  assert.equal(row.error_category, "timeout");
+  assert.deepEqual(await w.ledger("wl11"), []);
+});

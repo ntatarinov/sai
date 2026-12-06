@@ -988,7 +988,17 @@ export function createWorker(deps) {
         log.line({ level: "error", event: "guard_tampered" });
         return finish(3);
       }
-      if (stopping) return quietExit();
+      if (stopping) {
+        // A job the first claim of the start checks holds goes back at once, by the stop branch of runJob, not at
+        // the end of its lease (ISS-0155).
+        if (nextAnswer !== null) {
+          const a = nextAnswer;
+          nextAnswer = null;
+          const out = await onClaim(a);
+          if (out.exit !== undefined) return out.exit;
+        }
+        return quietExit();
+      }
       // (2) the idle exit.
       if (nextAnswer === null && clock() - idleSince >= idleMs) {
         log.line({ event: "idle_exit" });
