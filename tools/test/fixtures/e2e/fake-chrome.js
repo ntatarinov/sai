@@ -2,7 +2,8 @@
 // A stand-in for Chrome that speaks just enough of the DevTools protocol for the
 // end-to-end kit (docs/design/REQ-104-e2e-chrome-kit.md, section 5). Node
 // built-ins only. It never reads stdin. Variables: SAI_FAKE_CHROME_MODE (default
-// "ok") and SAI_FAKE_CHROME_LOG (a file; one JSON line per event). The mode
+// "ok"), SAI_FAKE_CHROME_LOG (a file; one JSON line per event) and
+// SAI_FAKE_CHROME_DELAY_MS (the wait of the mode "late"). The mode
 // "ok-ignore-term" is "ok" that ignores SIGTERM (only SIGKILL ends it), so that
 // a started browser can be closed the hard way. The mode "no-upgrade" prints the
 // port line and accepts the connection, but never answers the WebSocket upgrade.

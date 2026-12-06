@@ -3942,6 +3942,7 @@ test(
       "SystemRoot",
       "SAI_FAKE_CHROME_MODE",
       "SAI_FAKE_CHROME_LOG",
+      "SAI_FAKE_CHROME_DELAY_MS",
       "SAI_FIXTURE_PIDFILE",
     ]);
     const bare = new RegExp(
