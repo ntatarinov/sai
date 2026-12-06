@@ -1,7 +1,9 @@
 // The HTTP server of the business interface of Sai Team (design REQ-011, sections
-// 4, 5 and 12; decisions/0024, 0025). 127.0.0.1 only; the checks of Host, Origin
-// and the key of the page before any read of data; the files of the page from
-// memory. node:http only, no dependencies (decisions/0002).
+// 4, 5 and 12; decisions/0024, 0025). 127.0.0.1 only; Host is checked first on
+// every request. The page and every read of data need the access cookie of this
+// start, which only the printed link /?k=<access key> sets (ISS-0122); a write
+// needs Origin, the JSON type and the key of the page instead. The files of the
+// page from memory. node:http only, no dependencies (decisions/0002).
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
