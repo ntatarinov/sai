@@ -344,6 +344,10 @@ joined to a folder. `PUBLIC_DIR = new URL("../public/", import.meta.url)`.
 `healthHandler({ db, migrations, version, deadlineMs = 4000 }) → () => Promise<{ status, body }>`. `HEALTH_DEADLINE_MS
 = 4000` (the criterion bound is 5000 ms, decisions/0116 О11; the border is kept away from it, AP-084). One statement:
 `select name, sha256 from schema_migrations` through `db.query` (so the selfcheck runs first when it has not passed).
+The statement stays one per call, with `Cache-Control: no-store` and no rate limit of the route's own: the cap is the
+platform's — the Vercel function limit (its concurrency and duration), and in each instance the pool of 3
+connections with the 4000 ms deadline per call — so a flood waits or gets 503 and never changes a row (AUD-002
+SEC-APP-02, Low).
 The body has exactly `ok, db, role, migrations_pending, version, node`, in this order:
 
 | Situation | Status | ok | db | role | migrations_pending |
@@ -351,7 +355,7 @@ The body has exactly `ok, db, role, migrations_pending, version, node`, in this 
 | answered, role safe, every file applied with its sha256 | 200 | true | `"ok"` | `"ok"` | 0 |
 | answered, a file not applied (or applied with another sha256) | 503 | false | `"ok"` | `"ok"` | n ≥ 1 |
 | the selfcheck refused (rolsuper or rolbypassrls true) | 503 | false | `"ok"` | `"unsafe"` | `null` |
-| refused, timed out (4000 ms) or silent | 503 | false | `"down"` | `"unknown"` | `null` |
+| refused, timed out (4000 ms), silent or broken (a Node system code such as `EPIPE`) | 503 | false | `"down"` | `"unknown"` | `null` |
 | `db` null (no URL in the function) | 503 | false | `"down"` | `"unknown"` | `null` |
 
 `version` is `APP_VERSION` or `dev`; `node` is `process.version`. No other key, no text of an error.
@@ -366,7 +370,10 @@ migration files and constant statements). Every error is a `DbError`.
 - `db/index.js`: `class DbError { code: "E_DB_DOWN" | "E_DB_ROLE" | "E_DB_QUERY", sqlstate: string | null }` with the
   fixed messages `the database does not answer`, `the database role is unsafe`, `a database statement failed`;
   `toDbError(err)` — an error with a five-character SQLSTATE outside class `08` → `E_DB_QUERY` with that state;
-  anything else → `E_DB_DOWN`; the client's message is never kept (F11).
+  anything else → `E_DB_DOWN`; the client's message is never kept (F11). A code is an SQLSTATE only when the error
+  carries the server's `severity` (the `DatabaseError` of `pg` and of PGlite) or its class is a real SQLSTATE class
+  (a digit first, or `F0`, `HV`, `P0`, `XX`), so a Node system code such as `EPIPE` or `EBUSY` is a lost connection
+  (`E_DB_DOWN`) and `/api/health` answers `db: "down"` for it (AUD-002 ARCH-APP-02; test HL-5).
   `createDb(adapter) → Db { ensureSafe(), roleState() → "unchecked" | "ok" | "unsafe", query(text, params), close() }`:
   `query` awaits `ensureSafe()` first; `ensureSafe` runs `runSelfcheck(adapter)` once (one promise shared by parallel
   callers), keeps `ok` or `unsafe` for the life of the object, stays `unchecked` after a `DbError` of the selfcheck
@@ -381,9 +388,17 @@ migration files and constant statements). Every error is a `DbError`.
 - `db/pglite.js`: `openPglite(dir | null)` → the adapter plus `switchToLoginRole()`, which runs the one constant
   statement `set session authorization sai_app_login`. It is the PGlite reading of decisions/0116 О10 and runs only
   here (criterion 8: never with a `DATABASE_URL`).
-- `db/selfcheck.js`: `SELFCHECK_SQL = "select rolsuper, rolbypassrls from pg_roles where rolname = session_user"`;
-  `judgeRole(row) → "ok" | "unsafe"` (`ok` only when both are exactly `false`; no row → unsafe); `runSelfcheck(adapter)`.
-  `session_user`, not `current_user`: a superuser that ran `set role sai_app_login` can reset it.
+- `db/selfcheck.js`: `SELFCHECK_SQL = "select coalesce(bool_or(rolsuper), true) as rolsuper,
+  coalesce(bool_or(rolbypassrls), true) as rolbypassrls from pg_roles where pg_has_role(session_user, oid, 'MEMBER')"`
+  (as built in M1; M2 folds table ownership into `rolbypassrls`, docs/design/M2AUTH-accounts-tenancy-backup.md 4.6,
+  which holds the text of today); `judgeRole(row) → "ok" | "unsafe"` (`ok` only when both are exactly `false`; no row
+  → unsafe); `runSelfcheck(adapter)`. `session_user`, not `current_user`: a superuser that ran `set role
+  sai_app_login` can reset it. The statement folds every role the session user is a member of, itself included, into
+  one reading: a role it can become with `set role` counts as its own. 0001 keeps a role that already exists as it
+  is and grants `sai_app` and `sai_preview` to `sai_app_login`, and the tenant statements run under `set local role
+  sai_app`, so a `sai_app` with BYPASSRLS or SUPERUSER, made before 0001 or changed after it, refuses the connection
+  too (SC-6). The first text of this design (`… where rolname = session_user`, one role) was replaced by this one
+  when M1 was built, with no record; this paragraph records it (AUD-002 ARCH-APP-04).
 - `db/tx.js`: `withPlatform(db, fn)` — M1: `fn` gets `db.query`; the body of M2 (`begin`, `set local role sai_app`,
   `set_config('app.role', 'platform', true)`, `commit` on one connection) needs a `transaction` method of the adapter,
   which is not in this contract yet (О14).
