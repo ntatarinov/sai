@@ -180,16 +180,19 @@ const LOOPBACK = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/;
 /**
  * Whether the query of a database URL makes the client speak TLS: an sslmode of TLS_MODES, or with no sslmode an
  * ssl of TLS_ON; the values in any case, the names as the client reads them (lower case). sslmode wins over ssl, as
- * in the client: sslmode=disable&ssl=true is no TLS. prefer and allow stay warned (they may fall back to clear text
- * by their meaning in libpq).
+ * in the client: sslmode=disable&ssl=true is no TLS. A repeated name counts by its last value, as the client copies
+ * the query entries in order (R149-2): sslmode=require&sslmode=disable is no TLS. prefer and allow stay warned (they
+ * may fall back to clear text by their meaning in libpq).
  * @param {URLSearchParams} query
  * @returns {boolean}
  */
 function requiresTls(query) {
-  const mode = query.get("sslmode");
+  const last = (/** @type {string} */ name) =>
+    query.getAll(name).at(-1) ?? null;
+  const mode = last("sslmode");
   if (mode !== null && mode !== "")
     return TLS_MODES.includes(mode.toLowerCase());
-  return TLS_ON.includes((query.get("ssl") ?? "").toLowerCase());
+  return TLS_ON.includes((last("ssl") ?? "").toLowerCase());
 }
 
 /**

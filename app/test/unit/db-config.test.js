@@ -173,6 +173,8 @@ test("DBC-6 a production database URL that does not require TLS is a start warni
     "?ssl=1",
     "?ssl=no-verify",
     "?ssl=true&application_name=sai",
+    "?sslmode=disable&sslmode=require",
+    "?ssl=0&ssl=true",
   ])
     assert.deepEqual(
       configWarnings(prod({ DATABASE_URL: `${remote}${query}` })),
@@ -186,6 +188,9 @@ test("DBC-6 a production database URL that does not require TLS is a start warni
     "?sslmode=DISABLE",
     "?sslmode=Prefer",
     "?sslmode=disable&ssl=true",
+    // R149-2: a repeated name counts by its last value, as in the client.
+    "?sslmode=require&sslmode=disable",
+    "?ssl=true&ssl=0",
     "?SSLMODE=require",
     "?SSL=true",
   ])
