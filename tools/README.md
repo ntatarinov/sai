@@ -6,7 +6,7 @@ The WF-06 ("idea selection") commands: `npm run prepare-run`, `npm run validate`
 
 ## Check
 
-The one check command (quality-bar Q4) runs from the folder `tools/`; it needs a Node 22 at or above 22.23.4 (`engines` in `package.json`: `>=22.23.4 <23`); on another Node a `node <file>` script of `package.json` that is started to do its work stops at once, before it writes anything, with one line in Russian that names both versions and code 2 (`pixel-office` with code 1), while `--help` and a wrong call are answered as on any Node:
+The one check command (quality-bar Q4) runs from the folder `tools/`; it needs a Node 22 at or above 22.23.4 (`engines` in `package.json`: `>=22.23.4 <23`); on another Node a `node <file>` script of `package.json` that is started to do its work stops at once, before it writes anything, with one line in Russian that names both versions and code 2 (`pixel-office` with code 1); `--help` is answered as on any Node by every program that has a help, and a wrong call by the five programs that read their arguments before the check of the Node (`pixel-office`, `pixel-office-note`, `traces`, `handoffs-check`, `handoff`), while the other programs (the five WF-06 commands, `team`, `team-web`, `picker`, `e2e` and the office report script) check the Node first and answer a wrong call with the refusal line (decisions/0120, О5):
 
     cd tools
     npm ci

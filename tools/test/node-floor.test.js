@@ -902,6 +902,28 @@ const ROWS = [
     env: { SAI_TEAM_TASK_TIMEOUT_MS: "abc" },
     server: false,
   },
+  // Twins with a wrong call for the programs whose guard stands before the reading of
+  // the arguments (design section 3; decisions/0120, О5a): a guard moved behind the
+  // reading would answer with the usage line instead of the refusal line (ISS-0140).
+  {
+    key: "team, a wrong call",
+    variant: true,
+    file: "src/team/cli.js",
+    args: () => ["--no-such-flag"],
+  },
+  {
+    key: "team-web, a wrong call",
+    variant: true,
+    file: "src/web/main.js",
+    args: () => ["--no-such-flag"],
+    server: false,
+  },
+  {
+    key: "office-report, a wrong call",
+    variant: true,
+    file: "src/pixel-office/public/office-report.js",
+    args: () => ["--no-such-flag"],
+  },
 ];
 
 function nodeFileScripts() {
@@ -955,7 +977,7 @@ test("NF-05a: every node <file> script has a row, every row's script exists and 
     ),
     ["office-report"],
   );
-  assert.equal(ROWS.length, 23);
+  assert.equal(ROWS.length, 26);
   for (const r of ROWS)
     assert.ok(
       fs.existsSync(path.join(TOOLS, r.file)),
