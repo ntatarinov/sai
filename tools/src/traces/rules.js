@@ -4,15 +4,84 @@
 // not on the normalized one (3.1, step 0).
 import { posix } from "node:path";
 
+// Every rule below also accepts, in the place of the character before the path, the
+// letter of a JSON escape "\b", "\f", "\n", "\r" or "\t" (R149-1), the last hex digit of a
+// "\uXXXX" escape and the final "m" of an ANSI colour code, raw ("ESC[32m") or escaped
+// ("\u001b[32m") (R149-r2-1): the rules read raw lines, and in a raw JSON line a path
+// printed by a command stands right after such a character. The "m" is matched first and
+// only digits and ";" are read back from it, so the time stays linear. The escape
+// character is put in from its code (a control character in a pattern is refused by the
+// linter).
+const ANSI_ESC = String.fromCharCode(0x1b);
+const AFTER_ESCAPE = String.raw`(?<=\\)[bfnrt]|(?<=\\u[0-9A-Fa-f]{3})[0-9A-Fa-f]|m(?<=(?:${ANSI_ESC}|\\u001[bB])\[[0-9;]*m)`;
+
+// A rule: nothing, a character of the class `before`, or the end of an escape (above)
+// before the path `rest`.
+function homeRule(before, rest, flags) {
+  return new RegExp(String.raw`(?:^|${before}|${AFTER_ESCAPE})${rest}`, flags);
+}
+
 // (a) "/Users/<name>" or "/home/<name>": nothing or a character outside [A-Za-z0-9._-]
 // before the first "/", at least one character of [A-Za-z0-9._-] after the second.
-const HOME_PATH = /(?:^|[^A-Za-z0-9._-])\/(?:Users|home)\/[A-Za-z0-9._-]/u;
+const HOME_PATH = homeRule(
+  "[^A-Za-z0-9._-]",
+  String.raw`\/(?:Users|home)\/[A-Za-z0-9._-]`,
+  "u",
+);
 // (a2) "-Users-<name>-" or "-home-<name>-": nothing or a character outside [A-Za-z0-9]
 // before the first "-", a name of [A-Za-z0-9._] and a "-" right after it.
-const HOME_ENCODED = /(?:^|[^A-Za-z0-9])-(?:Users|home)-[A-Za-z0-9._]+-/u;
+const HOME_ENCODED = homeRule(
+  "[^A-Za-z0-9]",
+  "-(?:Users|home)-[A-Za-z0-9._]+-",
+  "u",
+);
+// (a3) A Windows home path: nothing or a character outside [A-Za-z0-9] before the drive
+// letter (so the "e:" of "file:///users/<name>" is not a drive, ISS-0172), a drive
+// letter, ":", one or more "\" or "/", "Users" in any case, one or more "\" or "/" and
+// the first character of the name: a letter or a digit of any script, "_" or "-". The
+// runs of separators cover the plain form, the JSON-escaped form with doubled
+// backslashes and the form with slashes. A placeholder in the place of the name
+// ("<name>", "%USERNAME%", "*", "...") is not a trace.
+const HOME_WINDOWS = homeRule(
+  "[^A-Za-z0-9]",
+  String.raw`[a-z]:[\\/]+users[\\/]+[\p{L}\p{N}_-]`,
+  "iu",
+);
+// (a4) The same path as Git Bash, WSL and Cygwin write it (ISS-0172):
+// "/<drive letter>/Users/<name>", "/mnt/<drive letter>/Users/<name>" and
+// "/cygdrive/<drive letter>/Users/<name>", with nothing or a character outside
+// [A-Za-z0-9._-] before the first "/"; the name as in (a3). "Users" in another case
+// (R149-8): the character before the first "/" may not be a "/" either, so the path of
+// an address ("https://x/users/<name>") is not read as a drive "x".
+const HOME_GIT_BASH = homeRule(
+  "[^A-Za-z0-9._-]",
+  String.raw`\/(?:mnt\/|cygdrive\/)?[A-Za-z]\/Users\/[\p{L}\p{N}_-]`,
+  "u",
+);
+const HOME_GIT_BASH_ANY_CASE = homeRule(
+  "[^A-Za-z0-9._/-]",
+  String.raw`\/(?:mnt\/|cygdrive\/)?[a-z]\/users\/[\p{L}\p{N}_-]`,
+  "iu",
+);
+// (a5) The encoded form of a Windows home path in the name of a Claude Code project
+// folder, in any case (ISS-0172): "<drive letter>--Users-<name>-", with nothing or a
+// character outside [A-Za-z0-9._-] before the drive letter (R149-8: so a class name of
+// CSS such as ".b--users-list-item" is not a trace); the name as in (a2).
+const HOME_ENCODED_WINDOWS = homeRule(
+  "[^A-Za-z0-9._-]",
+  "[a-z]--users-[A-Za-z0-9._]+-",
+  "iu",
+);
 
 export function hasHomePath(line) {
-  return HOME_PATH.test(line) || HOME_ENCODED.test(line);
+  return (
+    HOME_PATH.test(line) ||
+    HOME_ENCODED.test(line) ||
+    HOME_WINDOWS.test(line) ||
+    HOME_GIT_BASH.test(line) ||
+    HOME_GIT_BASH_ANY_CASE.test(line) ||
+    HOME_ENCODED_WINDOWS.test(line)
+  );
 }
 
 // (b) A root of a temporary folder with a name after it (design REQ-038, 5.5): the
@@ -20,18 +89,28 @@ export function hasHomePath(line) {
 // [A-Za-z0-9._-], and at least one character of [A-Za-z0-9._-] follows the root and "/".
 const TEMP_ROOT =
   /\/(?:private\/tmp|private\/var\/folders|var\/folders|tmp)\/(?=[A-Za-z0-9._-])/gu;
+// (b2) The temporary folder of a Windows user (ISS-0172): "AppData", "Local" and "Temp"
+// in any case, each after a run of "\" or "/" (the plain, JSON-escaped, slash and Git
+// Bash forms; "AppData" may also start the text), and at least one character of
+// [A-Za-z0-9._-] after the root and its separators. The home folder before the root may
+// have any name. The run before "AppData" is matched only from its first separator, so
+// a long run of separators is not scanned again from each of its characters.
+const TEMP_ROOT_WINDOWS =
+  /(?:^|(?<![\\/])[\\/]+)appdata[\\/]+local[\\/]+temp[\\/]+(?=[A-Za-z0-9._-])/giu;
 
-// Not a trace: the root stands right after a placeholder in angle brackets. One pass:
-// the last "<" and the last ">" before the closing ">" are remembered while the matches
-// are walked in order, so the time is linear in the length of the text.
-export function hasTempPath(text) {
+// Whether a match of `root` in `text` is a trace. `inName`: a character of
+// [A-Za-z0-9._-] right before the match makes it a part of a longer path, not a root
+// (b). Not a trace: the root stands right after a placeholder in angle brackets. One
+// pass: the last "<" and the last ">" before the closing ">" are remembered while the
+// matches are walked in order, so the time is linear in the length of the text.
+function hasRoot(text, root, inName) {
   let scanned = 0;
   let lastLt = -1;
   let lastGt = -1;
-  for (const m of text.matchAll(TEMP_ROOT)) {
+  for (const m of text.matchAll(root)) {
     if (m.index === 0) return true;
     const before = text[m.index - 1];
-    if (/[A-Za-z0-9._-]/u.test(before)) continue;
+    if (inName && /[A-Za-z0-9._-]/u.test(before)) continue;
     if (before === ">") {
       for (; scanned < m.index - 1; scanned += 1) {
         if (text[scanned] === "<") lastLt = scanned;
@@ -42,6 +121,13 @@ export function hasTempPath(text) {
     return true;
   }
   return false;
+}
+
+// (b) and (b2): a path of a temporary folder of macOS, Linux or Windows.
+export function hasTempPath(text) {
+  return (
+    hasRoot(text, TEMP_ROOT, true) || hasRoot(text, TEMP_ROOT_WINDOWS, false)
+  );
 }
 
 export function isMarkdown(rel) {

@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
-import { createEntry } from "../../api/index.js";
+import { createEntry, functionApp } from "../../api/index.js";
 import { createFunctionApp } from "../../server/app.js";
 import { readConfig } from "../../server/config.js";
 import { SELFCHECK_SQL } from "../../server/db/selfcheck.js";
+import { blank } from "../fixtures/blank.js";
 import { APP, childEnv } from "../fixtures/helpers.js";
 import { counting, migratedPglite } from "../fixtures/db.js";
 
@@ -208,4 +211,70 @@ test("AE-5 the default export restores the rewritten path: __p=health answers as
     body: '{"error":"not_found"}',
   });
   assert.deepEqual(answers["/api/index?__p=x/y"], answers["/api/x/y"]);
+});
+
+test("AE-6 the function logs one warning line per production database URL that does not require TLS, naming the variable and no value, and none when the URL requires it (ISS-0135, SEC-APP-03)", async () => {
+  const mark = ["pw", "MARK", "ae"].join("-");
+  const env = (/** @type {string} */ query) => ({
+    NODE_ENV: "production",
+    SITE_GATE: "closed",
+    SECRET_PEPPER: Buffer.alloc(32, 7).toString("base64url"),
+    DATABASE_URL: `postgres://owner_x:${mark}@db.example.test:5432/sai${query}`,
+  });
+  /** @type {string[]} */
+  const lines = [];
+  await functionApp(env(""), (l) => lines.push(l));
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0].endsWith("\n"));
+  const entry = JSON.parse(lines[0]);
+  assert.deepEqual(Object.keys(entry), [
+    "ts",
+    "level",
+    "route",
+    "code",
+    "variable",
+  ]);
+  assert.equal(entry.level, "warn");
+  assert.equal(entry.route, "entry");
+  assert.equal(entry.code, "config_tls");
+  assert.equal(entry.variable, "DATABASE_URL");
+  for (const bad of [mark, "owner_x", "db.example.test", "postgres://"])
+    assert.ok(!lines[0].includes(bad), bad);
+  /** @type {string[]} */
+  const none = [];
+  await functionApp(env("?sslmode=require"), (l) => none.push(l));
+  assert.deepEqual(none, []);
+  // ISS-0172 R-2: ssl=true, an sslmode in upper case and no-verify are TLS too: no line.
+  for (const query of ["?ssl=true", "?sslmode=REQUIRE", "?sslmode=no-verify"]) {
+    /** @type {string[]} */
+    const quiet = [];
+    await functionApp(env(query), (l) => quiet.push(l));
+    assert.deepEqual(quiet, [], query);
+  }
+});
+
+test('AE-7 the 503 server_config of the entry is built by the shared helper of the other errors (ISS-0136, ARCH-APP-06): api/index.js answers errorBody("server_config") with ERROR_STATUS.server_config and builds no error body by hand', () => {
+  const src = fs.readFileSync(path.join(APP, "api", "index.js"), "utf8");
+  const kept = blank(src, true);
+  assert.match(
+    kept,
+    /import\s*\{[^}]*\bERROR_STATUS\b[^}]*\berrorBody\b[^}]*\}\s*from\s*"\.\.\/server\/app\.js"/,
+  );
+  // The entry may import only server/app.js and server/config.js (IB-1), so app.js passes the two names on
+  // from the one error module.
+  const appSrc = blank(
+    fs.readFileSync(path.join(APP, "server", "app.js"), "utf8"),
+    true,
+  );
+  assert.match(
+    appSrc,
+    /export\s*\{\s*ERROR_STATUS\s*,\s*errorBody\s*\}\s*from\s*"\.\/http\/errors\.js"/,
+  );
+  assert.match(kept, /\berrorBody\(\s*"server_config"\s*\)/);
+  assert.match(kept, /\bstatus:\s*ERROR_STATUS\.server_config\b/);
+  // Strings blanked: no object with an error key is written to text by hand, and no status is a number literal.
+  const code = blank(src);
+  assert.doesNotMatch(code, /JSON\.stringify\(\s*\{\s*error\s*:/);
+  assert.doesNotMatch(code, /\bstatus:\s*\d/);
+  // The answer itself (its status, type, no-store and body) is the one AE-4 reads through the entry.
 });

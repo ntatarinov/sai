@@ -1,5 +1,6 @@
 import fs from "node:fs";
-import { pickLang } from "../../public/shared/i18n/lang.js";
+import { SOURCE_LANGS, pickLang } from "../../public/shared/i18n/lang.js";
+import { isJsonType, originAllowed } from "../http/csrf.js";
 import { HttpError } from "../http/errors.js";
 import { computeResult } from "../vendor/picker-engine.js";
 
@@ -8,16 +9,17 @@ import { computeResult } from "../vendor/picker-engine.js";
 // language, and POST /api/demo/result the result of the byte copy of the picker engine for the answers of
 // a page. The intake is read once, when the app is made, and the routes store nothing: no database call,
 // no cookie, and no answer in a log line (the one line of a request is written by the app's middleware,
-// with the error code only). The language comes from `?lang=` alone, never from a request header.
+// with the error code only). The language comes from `?lang=` alone, never from a request header. The result
+// route takes the same-origin rule of the other POST routes (ISS-0136, SEC-APP-01 of AUD-002): an Origin equal
+// to the app origin, else 403 origin_refused (only when the app origin is configured: without APP_ORIGIN the
+// function has none, and the public demo must not go down for it), and the media type application/json, else 415
+// unsupported_type (always).
 
 /** The intake file, in the literal form that the function's tracer follows (the code design, 4.7). */
 export const INTAKE_FILE = new URL(
   "../../content/sai-intake.json",
   import.meta.url,
 );
-
-/** The keys of a text of the intake format sai-picker-tenant/2: an object with exactly these keys. */
-const TEXT_LANGS = Object.freeze(["ru", "kk", "en"]);
 
 /** @typedef {{ ok: true, tenant: Record<string, any> } | { ok: false }} Intake */
 
@@ -62,7 +64,8 @@ export function loadIntake(file = INTAKE_FILE) {
 
 /**
  * A new copy of the value in which every object with exactly the keys ru, kk and en is its value in
- * `lang`; the order of keys and items stays, and numbers and booleans are copied.
+ * `lang`; the order of keys and items stays, and numbers and booleans are copied. The keys are SOURCE_LANGS of
+ * the language module, the one list of the languages (ISS-0136).
  * @param {unknown} value
  * @param {string} lang
  * @returns {unknown}
@@ -73,8 +76,8 @@ function pick(value, lang) {
   const source = /** @type {Record<string, unknown>} */ (value);
   const keys = Object.keys(source);
   if (
-    keys.length === TEXT_LANGS.length &&
-    TEXT_LANGS.every((l) => keys.includes(l))
+    keys.length === SOURCE_LANGS.length &&
+    SOURCE_LANGS.every((l) => keys.includes(l))
   )
     return source[lang];
   const copy = Object.create(Object.getPrototypeOf(source));
@@ -99,7 +102,7 @@ function pick(value, lang) {
  * @returns {any}
  */
 export function inLanguage(tenant, lang) {
-  return pick(tenant, TEXT_LANGS.includes(lang) ? lang : "ru");
+  return pick(tenant, SOURCE_LANGS.includes(lang) ? lang : "ru");
 }
 
 /**
@@ -154,11 +157,12 @@ function texts(value) {
 
 /**
  * The two rows of the route table. `langs` is the frozen list of the languages the app answers in: the
- * local set on the local server and in Docker, the public languages in the function.
- * @param {{ intake: Intake, langs: readonly string[] }} demo
+ * local set on the local server and in Docker, the public languages in the function. `appOrigin` is the
+ * origin of the app (APP_ORIGIN, or the local host of the Node server), the one Origin the result route takes.
+ * @param {{ intake: Intake, langs: readonly string[], appOrigin: string }} demo
  * @returns {ReadonlyArray<import("./index.js").Route>}
  */
-export function demoRoutes({ intake, langs }) {
+export function demoRoutes({ intake, langs, appOrigin }) {
   /**
    * The questionnaire, built field by field: no help text, rule, point, condition or solution text, and
    * no field that a file adds. An intake that loadIntake accepted but that this projection cannot read
@@ -190,11 +194,18 @@ export function demoRoutes({ intake, langs }) {
 
   /**
    * The result of the engine for `{"answers": {…}}`, built field by field: never the ranking, a score,
-   * the rules, a price, a term, what is needed, the next steps or the hypotheses.
+   * the rules, a price, a term, what is needed, the next steps or the hypotheses. The Origin and the media
+   * type are checked first, as the request pipeline checks them (server/http/auth-mw.js, steps 3 and 4).
    * @param {import("./index.js").RouteRequest} req
    * @returns {import("./index.js").RouteAnswer}
    */
-  const result = ({ query, body }) => {
+  const result = ({ query, body, headers }) => {
+    // The Origin is checked only when the app origin is configured: the route stores nothing and sets no cookie,
+    // so the check is defence in depth and must not take the public demo down when APP_ORIGIN is missing (the
+    // function then has the app origin ""). The media type is always checked.
+    if (appOrigin !== "" && !originAllowed(headers, appOrigin))
+      throw new HttpError("origin_refused");
+    if (!isJsonType(headers)) throw new HttpError("unsupported_type");
     if (!intake.ok) throw new HttpError("demo_unavailable");
     const lang = pickLang(query.get("lang"), null, langs);
     /** @type {unknown} */

@@ -9,6 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { addNames } from "../src/traces/add.js";
 import { TraceError } from "../src/traces/lists.js";
+import { hasHomePath, hasTempPath } from "../src/traces/rules.js";
 import { installFaults } from "./fault-inject.js";
 import {
   CLI,
@@ -81,6 +82,286 @@ test("TC-2 a Linux home path: code 1, file and line", (t) => {
   assertTrace(r, "b/x.txt:3: путь домашнего каталога");
 });
 
+// A Windows path from parts: the drive, the folder of the homes and the rest, joined
+// by `sep` (so this file holds no such path itself).
+function win(drive, sep, ...rest) {
+  return [`${drive}:`, "Us" + "ers", ...rest].join(sep);
+}
+
+test("TC-2w a Windows home path: plain, JSON-escaped, slash and Git Bash forms (ISS-0134)", (t) => {
+  for (const content of [
+    `cd ${win("C", "\\", "anna", "x")}\n`,
+    `"command": "dir ${win("C", "\\\\", "anna", "tools")}"\n`,
+    `"${win("d", "\\\\\\\\", "anna")}"\n`,
+    `node ${win("C", "/", "anna", "x.js")}\n`,
+    `file:///${win("C", "/", "anna")}\n`,
+    `${win("c", "\\", "Анна", "x")}\n`,
+    `cd ${"/c" + MAC}anna/x\n`,
+    `PATH="${"/c" + MAC}anna.b/tools:$PATH"\n`,
+  ]) {
+    const { r } = checkOne(t, "a.txt", `x\n${content}`);
+    assertTrace(r, "a.txt:2: путь домашнего каталога");
+    assert.ok(!r.stdout.includes("anna"), r.stdout);
+  }
+});
+
+test("TC-2w not a Windows home path: a placeholder, no name, prose, a pattern, the project folder", (t) => {
+  assertClean(
+    checkOne(
+      t,
+      "a.txt",
+      [
+        win("C", "\\", "<имя>", "x"),
+        win("C", "\\\\", "<user name>", "x"),
+        win("C", "\\", "%USERNAME%", "x"),
+        win("C", "\\", "*", "x"),
+        win("C", "\\\\", "...", "x"),
+        win("C", "\\", "…"),
+        win("C", "\\"),
+        `${"/c" + MAC}<имя>/x`,
+        `x${"/c" + MAC}anna`,
+        "disk C: " + "Us" + "ers anna",
+        `grep -E '[A-Za-z]:${"\\\\"}${"Us" + "ers"}${"\\\\"}[^\\\\]+'`,
+        "D:\\solution\\sai\\tools",
+        "",
+      ].join("\n"),
+    ).r,
+  );
+});
+
+test("TC-2w hasHomePath on the Windows forms; a long line is answered in linear time", () => {
+  for (const s of [
+    win("C", "\\", "anna"),
+    win("z", "\\\\", "a_b"),
+    win("C", "/\\", "anna"),
+    `${"/d" + MAC}anna`,
+  ])
+    assert.equal(hasHomePath(s), true, s);
+  for (const s of [
+    win("C", "\\", "<имя>"),
+    win("C", "\\", ".x"),
+    `C${"Us" + "ers"}\\anna`,
+    `1:\\${"Us" + "ers"}\\anna`,
+    `${"/dd" + MAC}anna`,
+  ])
+    assert.equal(hasHomePath(s), false, s);
+  const started = Date.now();
+  for (const long of [
+    `a:${"\\".repeat(200_000)}`,
+    `a:\\${"Us" + "ers"}`.repeat(50_000),
+    "a:".repeat(100_000),
+    `${"/c" + MAC}`.repeat(50_000),
+  ])
+    assert.equal(hasHomePath(long), false);
+  assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
+});
+
+// The WSL, Cygwin, lower-case Git Bash and lower-case encoded forms (ISS-0172, R-1),
+// from parts like `win`.
+const LOWER_USERS = "us" + "ers";
+const WSL = `/mnt/c${MAC}`;
+const CYGWIN = `/cygdrive/d${MAC}`;
+const GIT_BASH_LOWER = `/c/${LOWER_USERS}/`;
+const ENCODED_LOWER = `c--${LOWER_USERS}-`;
+
+test("TC-2x the WSL, Cygwin, lower-case Git Bash and lower-case encoded forms of a Windows home path (ISS-0172)", (t) => {
+  for (const content of [
+    `cd ${WSL}anna/x\n`,
+    `"cwd": "${CYGWIN}anna"\n`,
+    `PATH="${GIT_BASH_LOWER}anna/tools:$PATH"\n`,
+    `${"/C/" + LOWER_USERS.toUpperCase()}/anna\n`,
+    `.claude/projects/${ENCODED_LOWER}anna-work/x.jsonl\n`,
+  ]) {
+    const { r } = checkOne(t, "a.txt", `x\n${content}`);
+    assertTrace(r, "a.txt:2: путь домашнего каталога");
+    assert.ok(!r.stdout.includes("anna"), r.stdout);
+  }
+});
+
+test("TC-2x not a trace: a placeholder in those forms, and a file URL without a drive (ISS-0172)", (t) => {
+  assertClean(
+    checkOne(
+      t,
+      "a.txt",
+      [
+        `${WSL}<name>/x`,
+        `${CYGWIN}<user name>`,
+        `${GIT_BASH_LOWER}<name>/x`,
+        `.claude/projects/${ENCODED_LOWER}<name>-work`,
+        `file:///${LOWER_USERS}/<name>`,
+        `file:///${LOWER_USERS}/anna`,
+        `x${WSL}anna`,
+        `abc--${LOWER_USERS}-anna-x`,
+        "",
+      ].join("\n"),
+    ).r,
+  );
+});
+
+test("TC-2x hasHomePath on the new forms; a long line is answered in linear time", () => {
+  for (const s of [
+    `${WSL}anna`,
+    `${CYGWIN}anna`,
+    `${GIT_BASH_LOWER}anna`,
+    `${ENCODED_LOWER}anna-x`,
+    `${ENCODED_LOWER.toUpperCase()}anna-x`,
+    `file:///${win("C", "/", "anna")}`,
+  ])
+    assert.equal(hasHomePath(s), true, s);
+  for (const s of [
+    `file:///${LOWER_USERS}/anna`,
+    `file:///${LOWER_USERS}/<name>`,
+    `x${win("C", "\\", "anna")}`,
+    `/mnt/cc${MAC}anna`,
+    `${ENCODED_LOWER}anna`,
+    `${ENCODED_LOWER}<name>-x`,
+  ])
+    assert.equal(hasHomePath(s), false, s);
+  const started = Date.now();
+  for (const long of [
+    "/mnt/".repeat(80_000),
+    "/cygdrive/".repeat(50_000),
+    `${ENCODED_LOWER}${"a".repeat(200_000)}`,
+    "c--".repeat(100_000),
+  ])
+    assert.equal(hasHomePath(long), false);
+  assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
+});
+
+// A raw JSON line of a command's output with a home path on its second line (R149-1):
+// the escape letter before the path, a made-up name from parts.
+const PERSON = "an" + "na";
+const ESCAPED_TRACES = [
+  `"output": "where node\\r\\n${win("C", "\\\\", PERSON, "node.exe")}"`,
+  `"output": "\\t${win("C", "\\\\", PERSON)}"`,
+  `"output": "dir\\n${win("D", "/", PERSON).toLowerCase()}/x"`,
+  `"output": "ls\\n${MAC}${PERSON}/x"`,
+  `"output": "ls\\n${LINUX}${PERSON}/x"`,
+  `"output": "pwd\\n/c${MAC}${PERSON}/x"`,
+  `"output": "pwd\\r\\n${WSL}${PERSON}"`,
+  `"output": "pwd\\n${GIT_BASH_LOWER}${PERSON}"`,
+  `"output": "ls\\n${ENCODED_LOWER}${PERSON}-work"`,
+  `"output": "ls\\n${MAC_ENC}${PERSON}-work"`,
+];
+
+test("TC-2x R149-1 a home path right after a JSON escape (\\n, \\r\\n, \\t) in a raw .json line is a trace", (t) => {
+  for (const content of ESCAPED_TRACES) {
+    const { r } = checkOne(t, "h.json", `{\n${content}\n}\n`);
+    assertTrace(r, "h.json:2: путь домашнего каталога");
+    assert.ok(!r.stdout.includes(PERSON), r.stdout);
+  }
+});
+
+test("TC-2x R149-1 R149-8 hasHomePath: the escape letter counts as a boundary; a placeholder after it, a file URL, a URL path and a CSS class are not traces", () => {
+  for (const s of ESCAPED_TRACES) assert.equal(hasHomePath(s), true, s);
+  for (const s of [
+    `"output": "where node\\r\\n${win("C", "\\\\", "<name>", "node.exe")}"`,
+    `"output": "pwd\\n${GIT_BASH_LOWER}<name>"`,
+    `file:///${LOWER_USERS}/${PERSON}`,
+    `x${win("C", "\\", PERSON)}`,
+    `https://x/${LOWER_USERS}/${PERSON}`,
+    `https://x.example/a/${LOWER_USERS}/${PERSON}`,
+    `.b--${LOWER_USERS}-list-item`,
+    `__b--${LOWER_USERS}-list-item`,
+  ])
+    assert.equal(hasHomePath(s), false, s);
+  // The forms that keep the case of "Users" stay as before R149-8.
+  for (const s of [
+    `https://x${MAC}${PERSON}`,
+    `file:///c${MAC}${PERSON}`,
+    `${GIT_BASH_LOWER.toUpperCase()}${PERSON}`,
+  ])
+    assert.equal(hasHomePath(s), true, s);
+  const started = Date.now();
+  for (const long of ["\\n".repeat(100_000), "\\nC:".repeat(60_000)])
+    assert.equal(hasHomePath(long), false);
+  assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
+});
+
+// A home path right after a "\uXXXX" escape or an ANSI colour code (R149-r2-1), raw and
+// as JSON writes it; the escape character and the name are made from parts.
+const ESC = String.fromCharCode(27);
+const UNICODE_ANSI_TRACES = [
+  `"x": "\\u00ab${win("C", "\\\\", PERSON)}\\u00bb"`,
+  `"x": "\\u000b${win("C", "\\\\", PERSON)}"`,
+  `${ESC}[32m${win("C", "\\", PERSON)}`,
+  `${ESC}[1;32m${win("C", "\\", PERSON)}${ESC}[0m`,
+  `"x": "\\u001b[32m${win("C", "\\\\", PERSON)}\\u001b[0m"`,
+  `"x": "\\u001B[0;32m${win("D", "\\\\", PERSON)}"`,
+  `${ESC}[32m${MAC}${PERSON}`,
+  `"x": "\\u001b[32m${GIT_BASH_LOWER}${PERSON}"`,
+];
+
+test("TC-2x R149-r2-1 a home path right after a \\uXXXX escape or an ANSI colour code is a trace", (t) => {
+  for (const content of UNICODE_ANSI_TRACES) {
+    const { r } = checkOne(t, "h.json", `{\n${content}\n}\n`);
+    assertTrace(r, "h.json:2: путь домашнего каталога");
+    assert.ok(!r.stdout.includes(PERSON), r.stdout);
+  }
+});
+
+test("TC-2x R149-r2-1 hasHomePath: the last hex digit of \\uXXXX and the m of a colour code count as a boundary; a placeholder, a short escape and a word do not", () => {
+  for (const s of UNICODE_ANSI_TRACES) assert.equal(hasHomePath(s), true, s);
+  for (const s of [
+    `"x": "\\u00ab${win("C", "\\\\", "<name>")}"`,
+    `${ESC}[32m${win("C", "\\", "<name>")}`,
+    `"x": "\\u00a${win("C", "\\\\", PERSON)}"`,
+    `program${win("C", "\\", PERSON)}`,
+    `[32m${win("C", "\\", PERSON)}`,
+  ])
+    assert.equal(hasHomePath(s), false, s);
+  const started = Date.now();
+  for (const long of [
+    "1".repeat(200_000),
+    "1m".repeat(100_000),
+    `${ESC}[${"1".repeat(200_000)}m`,
+    `${ESC}[${";".repeat(1_000)}m`.repeat(200),
+    "\\u0000".repeat(33_000),
+    "m".repeat(200_000),
+  ])
+    assert.equal(hasHomePath(long), false);
+  assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
+});
+
+// A path through the Windows temporary folder from parts: the folders before the root
+// and the rest, joined by `sep`.
+function winTemp(sep, before, ...rest) {
+  return [...before, "App" + "Data", "Local", "Temp", ...rest].join(sep);
+}
+
+test("TC-2x hasTempPath: the Windows temporary folder in its plain, JSON-escaped, slash, Git Bash and lower-case forms (ISS-0172, REQ-038 H11)", () => {
+  for (const s of [
+    winTemp("\\", ["C:", "Us" + "ers", "anna"], "x"),
+    winTemp("\\\\", ["C:", "Us" + "ers", "anna"], "claude", "x"),
+    winTemp("/", ["C:", "Us" + "ers", "anna"], "x"),
+    winTemp("/", ["", "c", "Us" + "ers", "anna"], "x"),
+    winTemp("\\", ["c:", LOWER_USERS, "anna"], "x").toLowerCase(),
+    winTemp("\\", ["%USERPROFILE%"], "x"),
+    winTemp("/", [], "x"),
+  ])
+    assert.equal(hasTempPath(s), true, s);
+  for (const s of [
+    winTemp("\\", ["C:", "Us" + "ers", "<name>"], "x"),
+    winTemp("\\\\", ["<user name>"], "x"),
+    winTemp("\\", [""], "<name>"),
+    winTemp("\\", [""], ""),
+    winTemp("\\", [""]),
+    winTemp("\\", [""], " x"),
+    `My${winTemp("\\", [], "x")}`,
+    winTemp("\\", [""], "x").replace("Temp", "Temporary"),
+    "",
+  ])
+    assert.equal(hasTempPath(s), false, s);
+  const started = Date.now();
+  for (const long of [
+    "\\".repeat(200_000),
+    `\\${"App" + "Data"}`.repeat(50_000),
+    `/${"App" + "Data"}/Local`.repeat(30_000),
+  ])
+    assert.equal(hasTempPath(long), false);
+  assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
+});
+
 test("TC-1b the encoded form of a home path", (t) => {
   for (const [content, expected] of [
     [`.claude/projects/${MAC_ENC}anna-work/x.jsonl\n`, 1],
@@ -151,8 +432,34 @@ test("TC-8 a clean repository: code 0 and the summary line", (t) => {
   const repo = makeRepo(t, { "a.txt": "hello\n", "docs/b.md": "[t](a.md)\n" });
   const r = repo.run();
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.equal(r.stdout, "traces: файлов проверено 3, следов 0, пропущено 0\n");
+  assert.equal(
+    r.stdout,
+    "traces: файлов проверено 3, следов 0, пропущено 0, названия: список пуст\n",
+  );
   assert.equal(r.stderr, "");
+});
+
+test("TC-8n the summary line shows an empty list of names and the number of hashes of a full one (ISS-0009)", (t) => {
+  const repo = makeRepo(t, { "a.txt": "hello\n" });
+  const empty = repo.run();
+  assert.equal(empty.status, 0, empty.stdout + empty.stderr);
+  assertLine(
+    empty.stdout,
+    "traces: файлов проверено 2, следов 0, пропущено 0, названия: список пуст",
+  );
+  add(repo, `${NAME}\nQwertyu Asdfghj\n`);
+  // The number is read from the file: every line after the header is one hash.
+  const lines = repo.read(HASHES_REL).toString("utf8").split("\n");
+  const count = lines.slice(1, -1).length;
+  assert.ok(count >= 2, String(count));
+  const full = repo.run();
+  assert.equal(full.status, 0, full.stdout + full.stderr);
+  assertLine(
+    full.stdout,
+    `traces: файлов проверено 2, следов 0, пропущено 0, названия: хешей в списке ${count}`,
+  );
+  assert.ok(!full.stdout.includes("список пуст"));
+  assert.ok(!full.stdout.toLowerCase().includes("zqxwvorg"));
 });
 
 test("TC-10 a placeholder in the place of the name is not a trace", (t) => {

@@ -353,7 +353,7 @@ const withFile = (task, name, content) =>
   );
 
 test(
-  "EN-30 / EN-45 (inputs) the input of the check holds the files of the checked task and its criterion, not the files of another task; the input of the goal check holds the files of every done task and the list of the tasks",
+  "EN-30 / EN-45 (inputs) the input of the check holds the files of the checked task and its criterion, the files of the tasks it depends on only as marked sources (ISS-0040), not the files of a task it does not depend on; the input of the goal check holds the files of every done task and the list of the tasks",
   { timeout: 60_000 },
   async (t) => {
     const p = engineProject(t, [
@@ -372,7 +372,17 @@ test(
     assert.ok(first.includes("Есть итог"), "its criterion");
     assert.equal(first.includes("РАСЧЁТ-ВТОРОЙ-ЗАДАЧИ"), false);
     assert.ok(second.includes("РАСЧЁТ-ВТОРОЙ-ЗАДАЧИ"));
-    assert.equal(second.includes("ЦЕНЫ-ПЕРВОЙ-ЗАДАЧИ"), false);
+    // ISS-0040: b depends on a, so the check of b reads the file of a as a
+    // source, after the own file of b, and the note says it is not b's result.
+    const own = second.indexOf("### t-0002-1-calc.md\nРАСЧЁТ-ВТОРОЙ-ЗАДАЧИ");
+    const source = second.indexOf("### t-0001-1-prices.md\nЦЕНЫ-ПЕРВОЙ-ЗАДАЧИ");
+    assert.ok(own >= 0 && source > own, "the own file first, then the source");
+    assert.ok(
+      second.includes(
+        "Файлы задач t-0001 — исходные данные, от которых зависит задача t-0002",
+      ),
+    );
+    assert.equal(first.includes("исходные данные"), false, "a has no source");
     const [goal] = inputs(p, "-goal.md");
     assert.ok(goal.includes("ЦЕНЫ-ПЕРВОЙ-ЗАДАЧИ"), "the files of a done task");
     assert.ok(

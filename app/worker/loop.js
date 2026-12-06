@@ -988,7 +988,17 @@ export function createWorker(deps) {
         log.line({ level: "error", event: "guard_tampered" });
         return finish(3);
       }
-      if (stopping) return quietExit();
+      if (stopping) {
+        // A job the first claim of the start checks holds goes back at once, by the stop branch of runJob, not at
+        // the end of its lease (ISS-0155).
+        if (nextAnswer !== null) {
+          const a = nextAnswer;
+          nextAnswer = null;
+          const out = await onClaim(a);
+          if (out.exit !== undefined) return out.exit;
+        }
+        return quietExit();
+      }
       // (2) the idle exit.
       if (nextAnswer === null && clock() - idleSince >= idleMs) {
         log.line({ event: "idle_exit" });
@@ -1012,6 +1022,12 @@ export function createWorker(deps) {
       if (pending.length > 0) {
         const out = await postPending();
         if (out.exit !== undefined) return out.exit;
+        // The STOP file of step (5) is logged in this turn too, so a STOP planted while the post goes on is seen
+        // at once; no claim is sent either way (ISS-0158).
+        if (!stopSeen && nextAnswer === null && (await fs.exists(stopFile))) {
+          stopSeen = true;
+          log.line({ event: "stop_file" });
+        }
         if (out.wait !== undefined) await pause(out.wait);
         continue;
       }

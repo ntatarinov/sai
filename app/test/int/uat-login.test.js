@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -308,6 +308,33 @@ test("UL-2 each refusal exits 1 with one line and writes no file: secret file in
     } finally {
       /** @type {any} */ (fs).lstatSync = realLstat;
     }
+    // ISS-0147 (d): a FIFO swapped in after the lstat of a regular file is refused at once: the open does not
+    // wait for a writer. The only writer opens it after 5 s, so a blocking open would take that long.
+    const fifo = path.join(dir, "fifo.json");
+    execFileSync("mkfifo", [fifo]);
+    const writer = spawn("sh", ["-c", 'sleep 5; : > "$1"', "sh", fifo], {
+      stdio: "ignore",
+    });
+    t.after(() => writer.kill("SIGKILL"));
+    /** @type {any} */ (fs).lstatSync = /** @type {any} */ (
+      (/** @type {fs.PathLike} */ p, /** @type {any} */ o) =>
+        realLstat(String(p) === fifo ? secret : p, o)
+    );
+    const started = Date.now();
+    try {
+      await refused(
+        args,
+        { SAI_UAT_IDENTITY_FILE: fifo },
+        /the identity file is not a regular file/,
+        null,
+      );
+    } finally {
+      /** @type {any} */ (fs).lstatSync = realLstat;
+    }
+    assert.ok(
+      Date.now() - started < 3000,
+      "the open of a FIFO does not wait for a writer",
+    );
   } else {
     // On win32 the script refuses before it reads the file, whatever the file holds.
     for (const content of [

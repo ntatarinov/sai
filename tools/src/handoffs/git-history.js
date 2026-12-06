@@ -1,5 +1,5 @@
 // The only place of tools/src/handoffs/ that runs git (design REQ-038, 7;
-// decisions/0038): five calls with fixed arguments, no command interpreter, 30 s each,
+// decisions/0038): six calls with fixed arguments, no command interpreter, 30 s each,
 // with core.fsmonitor off so that no program named in a git configuration runs. The
 // stderr of git is never printed. The texts of the failures are copied from
 // traces/git-files.js, which does not export them; a test compares the two files.

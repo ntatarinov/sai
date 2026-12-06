@@ -396,6 +396,9 @@ test("EX-21 every sample has a source line in the README; the samples hold no in
   }
   assert.match(readme, /Источник образцов/u);
   assert.match(readme, /2\.1\.289/u);
+  // ISS-0060: the form is confirmed indirectly by the real sessions, no longer an assumption.
+  assert.doesNotMatch(readme, /допущение/u);
+  assert.match(readme, /подтверждена косвенно настоящими сессиями/u);
   const keys = [];
   for (const name of samples) {
     for (const line of fs
