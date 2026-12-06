@@ -48,8 +48,15 @@ export class DbError extends Error {
 const SQLSTATE_CLASS = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)$/;
 
 // The states of a server that ends the session or cannot take it (ISS-0172): 57P01 admin_shutdown, 57P02
-// crash_shutdown, 57P03 cannot_connect_now. They are a lost connection, as the class 08, not a failed statement.
-const LOST_STATES = Object.freeze(["57P01", "57P02", "57P03"]);
+// crash_shutdown, 57P03 cannot_connect_now, 57P05 idle_session_timeout and 25P03
+// idle_in_transaction_session_timeout (R149-7). They are a lost connection, as the class 08, not a failed statement.
+const LOST_STATES = Object.freeze([
+  "57P01",
+  "57P02",
+  "57P03",
+  "57P05",
+  "25P03",
+]);
 
 /**
  * An error the database server sent — a five-character SQLSTATE that carries the server's `severity` (the

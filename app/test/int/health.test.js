@@ -222,6 +222,10 @@ test("HL-5 a Node system code is a lost connection, not a statement error (ARCH-
     [server("57P01"), "E_DB_DOWN", null],
     [server("57P02"), "E_DB_DOWN", null],
     [server("57P03"), "E_DB_DOWN", null],
+    // R149-7: the two timeouts that end the session from the server side.
+    [server("57P05"), "E_DB_DOWN", null],
+    [server("25P03"), "E_DB_DOWN", null],
+    [server("25P02"), "E_DB_QUERY", "25P02"],
     [{ code: "57P01" }, "E_DB_DOWN", null],
     [server("57P04"), "E_DB_QUERY", "57P04"],
     [server("57014"), "E_DB_QUERY", "57014"],

@@ -213,7 +213,8 @@ password with `%`). `LOGIN_ROLE = "sai_app_login"`.
 `NODE_ENV=production`, each of `DATABASE_URL` and `DATABASE_URL_UNPOOLED` whose host is not this machine (`localhost`,
 `127.x.x.x`, `[::1]`; the host in any case) and whose query does not make the client speak TLS gives one entry —
 TLS is an `sslmode` of `require`, `verify-ca`, `verify-full` or `no-verify`, or with no `sslmode` an `ssl` of `true`, `1`
-or `no-verify`, the values in any case and `sslmode` winning over `ssl` as in the pg client (ISS-0172 R-2); its
+or `no-verify`, the values in any case and `sslmode` winning over `ssl` and a repeated name counting by its last value, as in the pg client (ISS-0172 R-2,
+R149-2); its
 line is `<variable> does not require TLS (sslmode=require); the database password and every statement may cross the
 network in clear text` (the variable, never its value). A warning, not a refusal: the local Docker set talks to its
 compose service `db` without TLS. node-main writes `sai: warning: <line>` to stderr after `readConfig`, the migration
@@ -386,7 +387,8 @@ migration files and constant statements). Every error is a `DbError`.
 - `db/index.js`: `class DbError { code: "E_DB_DOWN" | "E_DB_ROLE" | "E_DB_QUERY", sqlstate: string | null }` with the
   fixed messages `the database does not answer`, `the database role is unsafe`, `a database statement failed`;
   `toDbError(err)` — an error with a five-character SQLSTATE outside class `08` and other than `57P01`
-  (admin_shutdown), `57P02` (crash_shutdown) and `57P03` (cannot_connect_now) → `E_DB_QUERY` with that state (the three
+  (admin_shutdown), `57P02` (crash_shutdown), `57P03` (cannot_connect_now), `57P05` (idle_session_timeout) and `25P03`
+  (idle_in_transaction_session_timeout; R149-7) → `E_DB_QUERY` with that state (the three
   are a lost connection: ISS-0172, test HL-7);
   anything else → `E_DB_DOWN`; the client's message is never kept (F11). A code is an SQLSTATE only when the error
   carries the server's `severity` (the `DatabaseError` of `pg` and of PGlite) or its class is a real SQLSTATE class
