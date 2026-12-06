@@ -207,7 +207,7 @@ async function openAdapter(config) {
 export async function runCli({
   env = process.env,
   open = openAdapter,
-  timers = globalThis,
+  timers = { setTimeout, clearTimeout },
   exit = (code) => process.exit(code),
   out = (line) => process.stdout.write(`${line}\n`),
   err = (line) => process.stderr.write(`${line}\n`),
