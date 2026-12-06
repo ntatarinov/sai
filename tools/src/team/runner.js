@@ -132,11 +132,16 @@ function withheldOrContent(content) {
 // and two runs of one task never overlap, so these are the files of the task
 // after the start of that run and before the start of the next work run of the
 // task. A task without such a run (files given to it by the writer itself, or a
-// state that has no runs) keeps every file, as before.
+// state that has no runs) keeps every file, as before. The one definition of
+// "the accepted files of a task": depsOf and the accepted files of the project
+// in the note of the planner (plan.js acceptedFiles) both use it. Pure, never
+// throws on a state of another shape (task.files must be a list).
 export function acceptedFilesOf(state, task) {
   const work = [];
-  for (const runs of [state.runs?.closed, state.runs?.open]) {
-    for (const run of Object.values(runs ?? {})) {
+  for (const runs of [state?.runs?.closed, state?.runs?.open]) {
+    if (runs === null || typeof runs !== "object") continue;
+    for (const run of Object.values(runs)) {
+      if (run === null || typeof run !== "object") continue;
       if (run.task === task.id && run.purpose === "work") work.push(run);
     }
   }
@@ -152,7 +157,10 @@ export function acceptedFilesOf(state, task) {
       until = run.started_seq;
     }
   }
-  const seqOf = new Map((state.files ?? []).map((f) => [f.name, f.seq]));
+  const seqOf = new Map();
+  for (const f of Array.isArray(state.files) ? state.files : []) {
+    if (f !== null && typeof f === "object") seqOf.set(f.name, f.seq);
+  }
   return task.files.filter((name) => {
     const seq = seqOf.get(name);
     return seq !== undefined && seq > ok.started_seq && seq < until;
