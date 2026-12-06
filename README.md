@@ -308,10 +308,10 @@ request: Node 22, then in `tools/` — `npm ci` and `npm run check`. This is the
 command that the owner has on his own computer. Look at the result with the command
 `gh run list --workflow check.yml`.
 
-On GitHub there is no branch protection: the requirement does not turn it
-on, and turning it on is a separate decision on the owner's word. Why there is no protection is
-written in `decisions/0023` (D1); the owner reviews this decision if the visibility of the
-repository or the plan changes. A green check is provided by the process: red is not merged,
+On GitHub `main` is protected as `decisions/0048` records it (switched on again by
+`decisions/0132`): the check `check` must pass,
+force-push and deletion of the branch are refused, and the administrator may push directly,
+so no pull request is needed. A green check is also kept by the process: red is not merged,
 and the merge is confirmed by the owner.
 
 Before a push the check is run by the hook `.githooks/pre-push`: it runs
