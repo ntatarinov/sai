@@ -116,9 +116,19 @@ green check on GitHub. You get a report in plain words. The order of the steps i
 
 ## What already works
 
-Everything below is checked by the command `cd tools && npm run check` and by the gates of the
-runs (the release reports in `docs/releases/`; the old journal
+Everything below is checked by the command `cd tools && npm run check` (the team tools) or
+`cd app && npm run check` (the product site), both run on GitHub, and by the gates of the runs
+(the release reports in `docs/releases/`; the old journal
 `docs/archive/STATE-until-M0DOCS-20261117-01.md`).
+
+- **The product site** (`app/`, the program PUBLIC-V1, `docs/program/public-v1/PLAN.md`) — live at
+  https://sai-team.vercel.app as a closed test: the public landing, how it works, the one-tap demo
+  survey and the block «Что работает сейчас». On `main` and checked on GitHub, not yet deployed
+  (the deploy is the owner's step, `docs/runbooks/release.md`): accounts by invitation with a second
+  factor for the admin, organisations kept apart in the database, projects and the request board, the
+  job queue with the worker program as one Linux container, and the AI interview with the ТЗ in
+  versions, an edit with a reason, the comparison and the approval — all on the scripted «Тестовый
+  ИИ», no real model call yet. How it is built — `app/README.md`; the state — `STATE.md`.
 
 - **Pixel Office** — a page that shows which tasks the agents are doing: a task list, an event
   journal and an office with characters of the roles. Everything is built only from events
@@ -355,7 +365,7 @@ defects, release reports, research) are still in Russian.
 
 ## What is not ready or not proven
 
-As of 2026-11-18T05:27:52Z, from `docs/requirements.yaml` and `docs/issues/`:
+As of 2026-12-06T13:22:52Z, from `docs/requirements.yaml` and `docs/issues/`:
 
 - **Demand is not tested.** Nobody has checked yet that businesses want a virtual team; this is
   an accepted risk (`decisions/0015`).
@@ -372,22 +382,24 @@ As of 2026-11-18T05:27:52Z, from `docs/requirements.yaml` and `docs/issues/`:
   The requirements for the core of Pixel Office (REQ-001, REQ-007, REQ-008) are `blocked`:
   they wait for one real Claude Code session that the owner allows and for his look at the
   office (criterion 16 of REQ-007).
-- **Requirements:** 113 in total — 43 done, 3 in progress, 3 blocked, 53 pending, 11 cancelled
-  (counted on 2026-11-22 from the status lines of `docs/requirements.yaml`; the order of work is the
+- **Requirements:** 126 in total — 54 done, 2 in progress, 3 blocked, 41 pending, 26 cancelled
+  (counted on 2026-12-06 from the status lines of `docs/requirements.yaml`; the order of work is the
   program PUBLIC-V1, `docs/program/public-v1/PLAN.md`).
   The requirements the program does not need now are deferred or cancelled with a pointer
   (`decisions/0099`). The requirements for a built-in Pixel Office guide (help panel,
   first-visit tour, hints; REQ-050…REQ-053) are built and done since 2026-10-18.
-- **A single computer only.** Both servers listen only on `127.0.0.1`; there are no user
-  accounts yet. The interface is in Russian only.
-- **Open defects: 114** in `docs/issues/` — 0 critical, 4 high, 15 of medium severity and 95 low (counted on 2026-11-22).
+- **The team tools run on a single computer only.** The Pixel Office and team pages listen only on
+  `127.0.0.1` and have no user accounts; their interface is in Russian only. The accounts are in the
+  product site (`app/`), which is not yet deployed with them.
+- **Open defects: 120** in `docs/issues/` — 0 critical, 1 high, 11 of medium severity and 108 low (counted on 2026-12-06).
 - **A merge in a way other than the push to `main` needs the owner's confirmation** (R1). The
   repository exists on GitHub; the owner opened it to everyone on purpose (read on GitHub on
   2026-11-15, `decisions/0111`, which replaces the part of `decisions/0062` about a closed
   repository). A push to `main` after PASS of RELEASE-VALIDATOR is allowed by the owner
   (`decisions/0048`, `decisions/0079`); the release step commits the run's files, pushes them
   and waits for a green check on GitHub (`docs/workflows/WF-02-development.md`, step 11).
-- **The first health audit, AUD-001, is closed** (WF-05, 2026-10-27; `docs/audits/README.md`,
+- **The latest health audit is AUD-003** (2026-12-06, `docs/audits/AUD-003/report.md`: no Critical or
+  High finding in the product; its fixes are on `main`). **The first health audit, AUD-001, is closed** (WF-05, 2026-10-27; `docs/audits/README.md`,
   the report `docs/audits/AUD-001/report.md`). Each of its Critical and High findings has a
   defect (`docs/program/public-v1/PROGRESS.md`, «Finding → defect»); the open ones are in the
   count above.
