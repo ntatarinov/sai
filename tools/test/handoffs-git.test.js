@@ -1,4 +1,4 @@
-// REQ-038, criteria 3, 7 and 9: the five calls of git of tools/src/handoffs/git-history.js
+// REQ-038, criteria 3, 7 and 9: the six calls of git of tools/src/handoffs/git-history.js
 // on temporary repositories and with a git that is not there, that is too slow or that
 // answers badly (design 7 and 8; HC-8j). A failure of git is a TraceError with the text of
 // traces; nothing is written.
