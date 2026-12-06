@@ -17,6 +17,7 @@ import path from "node:path";
 import { test } from "node:test";
 import * as executor from "../src/team/executor.js";
 import * as review from "../src/team/engine/review.js";
+import { FILE_WITHHELD } from "../src/team/language.js";
 import { acceptedFilesOf, depsOf } from "../src/team/runner.js";
 import {
   assertSafeEnv,
@@ -684,6 +685,73 @@ test("RF-11 the note of the check of a task and of the goal holds the old phrase
     review.goalContext(writer).note.split("\n\n").length,
     2,
     "the second paragraph is the old one",
+  );
+});
+
+// ---- RF-15 (ISS-0040): the check reads the sources of the task ----------------------------
+
+test("RF-15 (ISS-0040) the check of a task gets the accepted files of the tasks it depends on after its own, marked with their task, within the limit of the task text, a source with a secret withheld; nothing is written", (t) => {
+  const sb = makeSandbox(t);
+  const root = path.join(sb.root, "proj");
+  const writer = runsWriter(root, [
+    // The big source is the last file: only one part runs over the limit (more
+    // than one is the open ISS-0026 of buildPrompt).
+    ["t-0001", "work", "ok", ["t-0001-1-key.md", "t-0001-1-source.md"]],
+    ["t-0002", "work", "ok", ["t-0002-1-edit.md"]],
+    ["t-0003", "work", "ok", ["t-0003-1-other.md"]],
+  ]);
+  const files = path.join(root, "files");
+  fs.writeFileSync(path.join(files, "t-0001-1-source.md"), "и".repeat(300_000));
+  fs.writeFileSync(path.join(files, "t-0001-1-key.md"), `Ключ: ${BAIT}\n`);
+  fs.writeFileSync(path.join(files, "t-0002-1-edit.md"), "ПРАВКА-Б");
+  const task = writer.state.tasks[1];
+  task.depends_on = ["t-0001"];
+  const before = fs
+    .readdirSync(files)
+    .map((name) => [name, fs.readFileSync(path.join(files, name), "utf8")]);
+  const context = review.reviewContext(writer, task);
+  assert.deepEqual(
+    context.deps.map((d) => [d.task, d.name]),
+    [
+      ["t-0002", "t-0002-1-edit.md"],
+      ["t-0001", "t-0001-1-key.md"],
+      ["t-0001", "t-0001-1-source.md"],
+    ],
+    "the own file first, then the sources; nothing of t-0003",
+  );
+  assert.equal(context.deps[1].content, FILE_WITHHELD);
+  assert.ok(
+    context.note.endsWith(
+      " Файлы задач t-0001 — исходные данные, от которых зависит задача t-0002: они даны только для чтения, чтобы было видно, что изменено. Критерий задачи t-0002 выполняют только её собственные принятые файлы (t-0002-N-<имя>).",
+    ),
+    context.note,
+  );
+  assert.ok(context.note.includes(review.SAVED_AS_RULE));
+  const prompt = executor.buildPrompt({
+    role: { name: "Проверяющий", description: "Проверяет результат" },
+    task: { text: "Поправить файл", done_when: CRITERION },
+    context,
+  });
+  assert.ok(prompt.length <= 200_000, `length ${prompt.length}`);
+  const own = prompt.indexOf("### t-0002-1-edit.md\nПРАВКА-Б\n\n");
+  const source = prompt.indexOf("### t-0001-1-source.md\nиии");
+  assert.ok(own >= 0 && source > own, "the own file whole and first");
+  assert.ok(prompt.includes("[обрезано]"), "the source is cut, not the own");
+  assert.ok(prompt.includes("### t-0001-1-key.md\n"), "the title stays");
+  assert.equal(prompt.includes(BAIT), false, "the secret is withheld");
+  assert.ok(
+    prompt.includes(
+      "— source.md → t-0001-1-source.md (задача t-0001, попытка 1)",
+    ),
+  );
+  assert.ok(prompt.includes("## Правила"), "the rules are not cut away");
+  assert.equal(prompt.includes("t-0003"), false);
+  assert.deepEqual(
+    fs
+      .readdirSync(files)
+      .map((name) => [name, fs.readFileSync(path.join(files, name), "utf8")]),
+    before,
+    "nothing is written",
   );
 });
 

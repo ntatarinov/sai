@@ -57,13 +57,26 @@ function judgeRule(profile) {
   return isSoftware(profile) ? SITE_RULE : SAVED_AS_RULE;
 }
 
-// The run of the reviewer for one task: the files of this task as `deps`, the
-// text and the criterion of the task in its section "Задача" (buildPrompt).
+// ISS-0040: the files of the dependencies are the sources of the task under
+// review, for reading only; the note names their tasks and says that only the own
+// files of the task meet its criterion. Empty when no dependency has a file.
+function sourcesRule(task, sources) {
+  if (sources.length === 0) return "";
+  const ids = [...new Set(sources.map((d) => d.task))].join(", ");
+  return ` Файлы задач ${ids} — исходные данные, от которых зависит задача ${task.id}: они даны только для чтения, чтобы было видно, что изменено. Критерий задачи ${task.id} выполняют только её собственные принятые файлы (${task.id}-N-<имя>).`;
+}
+
+// The run of the reviewer for one task: the accepted files of this task as
+// `deps`, then the accepted files of the tasks it depends on (ISS-0040, design
+// REQ-013, section 7.2); the text and the criterion of the task in its section
+// "Задача" (buildPrompt). The own files come first, so the limit of the task
+// text (PROMPT_MAX of buildPrompt) cuts a source before an own file.
 export function reviewContext(writer, task, profile = "business") {
+  const context = defaultContext(writer, task);
   return {
-    ...defaultContext(writer, task),
-    deps: depsOf(writer, { depends_on: [task.id] }),
-    note: `Проверь результат задачи строго по критерию готовности. Ответ: passed — true, если критерий выполнен полностью; notes — замечания по пунктам. ${judgeRule(profile)}`,
+    ...context,
+    deps: [...depsOf(writer, { depends_on: [task.id] }), ...context.deps],
+    note: `Проверь результат задачи строго по критерию готовности. Ответ: passed — true, если критерий выполнен полностью; notes — замечания по пунктам. ${judgeRule(profile)}${sourcesRule(task, context.deps)}`,
   };
 }
 
