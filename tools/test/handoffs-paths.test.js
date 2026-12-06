@@ -353,6 +353,34 @@ test("HC-4e2 the same strings through the command: H11 for exactly the traces, n
   );
 });
 
+test("HC-4e3 the Windows temporary folder through the command: H11 for a name after the root, nothing after a placeholder (ISS-0172)", (t) => {
+  const sai = newSai(t);
+  const root = ["App" + "Data", "Local", "Temp"];
+  const traces = [
+    ["%USERPROFILE%", ...root, "x"].join("\\"),
+    ["", "d", "work", ...root, "claude"].join("/").toLowerCase(),
+  ];
+  const placeholders = [
+    ["<user name>", ...root, "x"].join("\\"),
+    ["", ...root, "<name>"].join("\\"),
+  ];
+  sai.write(
+    REL,
+    text(
+      doc(REL, {
+        result: { status: "COMPLETED", all: [...traces, ...placeholders] },
+      }),
+    ),
+  );
+  sai.commit("2025-03-01T06:00:00Z");
+  const r = sai.runUnchanged();
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.deepEqual(
+    violationLines(r.stdout).map((l) => l.replace(/^\S+:\d+ — /u, "")),
+    traces.map((_, i) => `H11: result.all[${i}]: путь временной папки`),
+  );
+});
+
 test("HC-4h hasHomePath answers as before on the table of the rules of traces (the rule is only added to, not changed)", () => {
   const yes = [
     `${MAC}anna/x`,

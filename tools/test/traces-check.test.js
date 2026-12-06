@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { addNames } from "../src/traces/add.js";
 import { TraceError } from "../src/traces/lists.js";
-import { hasHomePath } from "../src/traces/rules.js";
+import { hasHomePath, hasTempPath } from "../src/traces/rules.js";
 import { installFaults } from "./fault-inject.js";
 import {
   CLI,
@@ -153,6 +153,117 @@ test("TC-2w hasHomePath on the Windows forms; a long line is answered in linear 
     `${"/c" + MAC}`.repeat(50_000),
   ])
     assert.equal(hasHomePath(long), false);
+  assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
+});
+
+// The WSL, Cygwin, lower-case Git Bash and lower-case encoded forms (ISS-0172, R-1),
+// from parts like `win`.
+const LOWER_USERS = "us" + "ers";
+const WSL = `/mnt/c${MAC}`;
+const CYGWIN = `/cygdrive/d${MAC}`;
+const GIT_BASH_LOWER = `/c/${LOWER_USERS}/`;
+const ENCODED_LOWER = `c--${LOWER_USERS}-`;
+
+test("TC-2x the WSL, Cygwin, lower-case Git Bash and lower-case encoded forms of a Windows home path (ISS-0172)", (t) => {
+  for (const content of [
+    `cd ${WSL}anna/x\n`,
+    `"cwd": "${CYGWIN}anna"\n`,
+    `PATH="${GIT_BASH_LOWER}anna/tools:$PATH"\n`,
+    `${"/C/" + LOWER_USERS.toUpperCase()}/anna\n`,
+    `.claude/projects/${ENCODED_LOWER}anna-work/x.jsonl\n`,
+  ]) {
+    const { r } = checkOne(t, "a.txt", `x\n${content}`);
+    assertTrace(r, "a.txt:2: путь домашнего каталога");
+    assert.ok(!r.stdout.includes("anna"), r.stdout);
+  }
+});
+
+test("TC-2x not a trace: a placeholder in those forms, and a file URL without a drive (ISS-0172)", (t) => {
+  assertClean(
+    checkOne(
+      t,
+      "a.txt",
+      [
+        `${WSL}<name>/x`,
+        `${CYGWIN}<user name>`,
+        `${GIT_BASH_LOWER}<name>/x`,
+        `.claude/projects/${ENCODED_LOWER}<name>-work`,
+        `file:///${LOWER_USERS}/<name>`,
+        `file:///${LOWER_USERS}/anna`,
+        `x${WSL}anna`,
+        `abc--${LOWER_USERS}-anna-x`,
+        "",
+      ].join("\n"),
+    ).r,
+  );
+});
+
+test("TC-2x hasHomePath on the new forms; a long line is answered in linear time", () => {
+  for (const s of [
+    `${WSL}anna`,
+    `${CYGWIN}anna`,
+    `${GIT_BASH_LOWER}anna`,
+    `${ENCODED_LOWER}anna-x`,
+    `${ENCODED_LOWER.toUpperCase()}anna-x`,
+    `file:///${win("C", "/", "anna")}`,
+  ])
+    assert.equal(hasHomePath(s), true, s);
+  for (const s of [
+    `file:///${LOWER_USERS}/anna`,
+    `file:///${LOWER_USERS}/<name>`,
+    `x${win("C", "\\", "anna")}`,
+    `/mnt/cc${MAC}anna`,
+    `${ENCODED_LOWER}anna`,
+    `${ENCODED_LOWER}<name>-x`,
+  ])
+    assert.equal(hasHomePath(s), false, s);
+  const started = Date.now();
+  for (const long of [
+    "/mnt/".repeat(80_000),
+    "/cygdrive/".repeat(50_000),
+    `${ENCODED_LOWER}${"a".repeat(200_000)}`,
+    "c--".repeat(100_000),
+  ])
+    assert.equal(hasHomePath(long), false);
+  assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
+});
+
+// A path through the Windows temporary folder from parts: the folders before the root
+// and the rest, joined by `sep`.
+function winTemp(sep, before, ...rest) {
+  return [...before, "App" + "Data", "Local", "Temp", ...rest].join(sep);
+}
+
+test("TC-2x hasTempPath: the Windows temporary folder in its plain, JSON-escaped, slash, Git Bash and lower-case forms (ISS-0172, REQ-038 H11)", () => {
+  for (const s of [
+    winTemp("\\", ["C:", "Us" + "ers", "anna"], "x"),
+    winTemp("\\\\", ["C:", "Us" + "ers", "anna"], "claude", "x"),
+    winTemp("/", ["C:", "Us" + "ers", "anna"], "x"),
+    winTemp("/", ["", "c", "Us" + "ers", "anna"], "x"),
+    winTemp("\\", ["c:", LOWER_USERS, "anna"], "x").toLowerCase(),
+    winTemp("\\", ["%USERPROFILE%"], "x"),
+    winTemp("/", [], "x"),
+  ])
+    assert.equal(hasTempPath(s), true, s);
+  for (const s of [
+    winTemp("\\", ["C:", "Us" + "ers", "<name>"], "x"),
+    winTemp("\\\\", ["<user name>"], "x"),
+    winTemp("\\", [""], "<name>"),
+    winTemp("\\", [""], ""),
+    winTemp("\\", [""]),
+    winTemp("\\", [""], " x"),
+    `My${winTemp("\\", [], "x")}`,
+    winTemp("\\", [""], "x").replace("Temp", "Temporary"),
+    "",
+  ])
+    assert.equal(hasTempPath(s), false, s);
+  const started = Date.now();
+  for (const long of [
+    "\\".repeat(200_000),
+    `\\${"App" + "Data"}`.repeat(50_000),
+    `/${"App" + "Data"}/Local`.repeat(30_000),
+  ])
+    assert.equal(hasTempPath(long), false);
   assert.ok(Date.now() - started <= 2_000, `${Date.now() - started} ms`);
 });
 
