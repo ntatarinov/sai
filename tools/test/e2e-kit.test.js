@@ -1846,7 +1846,7 @@ test(
 test(
   "E2K-26 text that a page or the operator controls is made safe before it reaches a message",
   LIMIT,
-  () => {
+  async () => {
     const table = [
       ["a\nb", "a\\nb"],
       ["a\r\nb", "a\\r\\nb"],
@@ -1855,6 +1855,14 @@ test(
       ["x\u007fy", "x\\u007fy"],
       ["x\u0085y", "x\\u0085y"],
       ["a\u2028b\u2029c", "a\\u2028b\\u2029c"],
+      // the bidirectional controls, one row per range (ISS-0110)
+      ["a\u061cb", "a\\u061cb"],
+      ["a\u200eb\u200fc", "a\\u200eb\\u200fc"],
+      [
+        "a\u202ab\u202bc\u202cd\u202de\u202ef",
+        "a\\u202ab\\u202bc\\u202cd\\u202de\\u202ef",
+      ],
+      ["a\u2066b\u2067c\u2068d\u2069e", "a\\u2066b\\u2067c\\u2068d\\u2069e"],
       ["plain text 123", "plain text 123"],
       ["привет", "привет"],
       ["x::y", "x::y"],
@@ -1903,8 +1911,14 @@ test(
     };
     const alphabet = [
       0, 1, 8, 9, 10, 13, 27, 31, 58, 58, 65, 97, 127, 133, 159, 160, 8232,
-      8233, 1076,
+      8233, 1076, 0x061c, 0x200e, 0x202e, 0x2066, 0x2069,
     ];
+    const bidi = (code) =>
+      code === 0x061c ||
+      code === 0x200e ||
+      code === 0x200f ||
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2066 && code <= 0x2069);
     for (let i = 0; i < 300; i++) {
       const length = next() % 400;
       let text = "";
@@ -1919,7 +1933,8 @@ test(
             code < 32 ||
             (code >= 127 && code <= 159) ||
             code === 8232 ||
-            code === 8233
+            code === 8233 ||
+            bidi(code)
           ),
           `control character ${code}`,
         );
@@ -1958,6 +1973,35 @@ test(
       consoleError(unexpected.slice(0, 1), []).message.split("\n").length,
       3,
     );
+
+    // START_FAILED names the program of SAI_CHROME through safeText (ISS-0100): an
+    // executable file whose name holds a line break and "::" and whose interpreter
+    // does not exist, so the start itself fails
+    const dir = scratch("start-failed");
+    try {
+      const program = path.join(dir, "chrome\n::error::x");
+      fs.writeFileSync(program, "#!/no/such/interpreter\n", { mode: 0o755 });
+      let error = null;
+      try {
+        await launchBrowser({
+          env: fakeEnv("ok", { SAI_CHROME: program }),
+          startTimeoutMs: 15000,
+        });
+      } catch (err) {
+        error = err;
+      }
+      assert.ok(error instanceof E2eError, "the start must fail");
+      assert.equal(error.code, "START_FAILED", error.message);
+      assert.ok(!error.message.includes("\n"), JSON.stringify(error.message));
+      assert.ok(
+        error.message.includes(`"${safeText(program, 300)}"`),
+        error.message,
+      );
+      assertNothingRegistered();
+      assert.deepEqual(kitFolders(), []);
+    } finally {
+      drop(dir);
+    }
   },
 );
 

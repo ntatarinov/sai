@@ -237,7 +237,7 @@ async function launchOnce(
     await abortStart(undefined, profileDir);
     throw new E2eError(
       "START_FAILED",
-      `could not start "${found.path}": ${err.code ?? "error"}`,
+      `could not start "${safeText(found.path, 300)}": ${err.code ?? "error"}`,
       {},
       err,
     );
@@ -290,7 +290,7 @@ async function launchOnce(
         reject,
         new E2eError(
           "START_FAILED",
-          `could not start "${found.path}": ${err.code ?? "error"}`,
+          `could not start "${safeText(found.path, 300)}": ${err.code ?? "error"}`,
           {},
           err,
         ),
