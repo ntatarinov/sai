@@ -1,6 +1,6 @@
 # ISS-0162 — The `check` job of `app.yml` runs 10-15 minutes against its 15-minute limit and was once stopped by it
 
-Серьёзность: LOW. Статус: open. Найдено: ORCH (`decisions/0144` Addition 7 и Addition 8), RELEASE-VALIDATOR (шаг 09, критерий 15: «the app check job 10 min 18 s of 15»; шаг 09b, список для DOC-UPDATER), прогон `M3CORE-20261130-01`; заведено DOC-UPDATER, 2026-12-03T17:33:13Z, шаг 10, под следующим свободным номером по заданию ORCH. Пункт планки: Q4 (одна проверка проходит целиком), Q6 (красное от предела времени толкает к перезапуску до зелёного), Q10 (предел ещё должен ловить зависание). Требования: REQ-108 (проверка приложения на GitHub), REQ-030 (проверки на GitHub).
+Серьёзность: LOW. Статус: closed, 2026-12-06T16:51:48Z. Найдено: ORCH (`decisions/0144` Addition 7 и Addition 8), RELEASE-VALIDATOR (шаг 09, критерий 15: «the app check job 10 min 18 s of 15»; шаг 09b, список для DOC-UPDATER), прогон `M3CORE-20261130-01`; заведено DOC-UPDATER, 2026-12-03T17:33:13Z, шаг 10, под следующим свободным номером по заданию ORCH. Пункт планки: Q4 (одна проверка проходит целиком), Q6 (красное от предела времени толкает к перезапуску до зелёного), Q10 (предел ещё должен ловить зависание). Требования: REQ-108 (проверка приложения на GitHub), REQ-030 (проверки на GitHub).
 
 ## Что не так
 
@@ -31,3 +31,10 @@ ISS-0099 is the same kind of point for `check.yml` (13-15 minutes of its 30); th
 ## Маршрут
 
 WF-02 short path is not enough (a change of a check workflow): WF-03 with a decision record (`decisions/`), CODE-DESIGNER → CODE-DESIGN-VALIDATOR → BACKEND-DEV → SECURITY-REVIEWER and REVIEWER → TEST-DESIGNER → TEST-DESIGN-VALIDATOR → TEST-RUNNER (GitHub) → RELEASE-VALIDATOR → DOC-UPDATER.
+
+## Закрыто
+
+Закрыто 2026-12-06T16:51:48Z, уже исправлено; разбор открытых дефектов по `decisions/0149` п. 1.
+
+- **Почему.** Предел задания `check` в `.github/workflows/app.yml` поднят с 15 до 25 минут (строка 32, коммит 1cf7d16, `decisions/0146` Addition 12); с тех пор ни один запуск этого задания не был остановлен пределом (последние зелёные `app.yml` 47652997999 и 47654880357 на `ci/aud003-3` и `ci/aud003-release-2`).
+- **Как проверено.** ORCH прочитал названные строки и коммиты в текущем дереве `m0-records` (2026-12-06).
