@@ -209,6 +209,15 @@ that names `DATABASE_URL`).
 `password = encodeURIComponent(password)`; host, port, path and the whole query stay (F10: the setter alone breaks a
 password with `%`). `LOGIN_ROLE = "sai_app_login"`.
 
+`configWarnings(env) → Array<{ variable, line }>` (AUD-002 SEC-APP-03, ISS-0135; tests DBC-6, NM-7, AE-6): with
+`NODE_ENV=production`, each of `DATABASE_URL` and `DATABASE_URL_UNPOOLED` whose host is not this machine (`localhost`,
+`127.x.x.x`, `[::1]`) and whose query has no `sslmode` of `require`, `verify-ca` or `verify-full` gives one entry; its
+line is `<variable> does not require TLS (sslmode=require); the database password and every statement may cross the
+network in clear text` (the variable, never its value). A warning, not a refusal: the local Docker set talks to its
+compose service `db` without TLS. node-main writes `sai: warning: <line>` to stderr after `readConfig`, the migration
+CLI `migrate: warning: <line>`, and the function entry one JSON line `{ts, level: "warn", route: "entry", code:
+"config_tls", variable}` when it builds its app (once per instance).
+
 `nodeFloorRefusal(version) → string | null`: `null` for `v22.23.4` and every `v22.x.y` above it; otherwise the one line
 `sai: refused: Node <version> is below the floor 22.23.4 (Node 22.x, at least 22.23.4)` (also for `v23.…`, a text that is
 not `vX.Y.Z`, and every `v21.…`). `NODE_FLOOR = "22.23.4"`. Called only by `server/node-main.js` with `NODE_ENV=production`
@@ -237,13 +246,16 @@ The plain lines of the entries (stderr, one line, no stack, no address, no user 
 | node-main | the floor line of 4.1 | 1 |
 | node-main | `sai: refused: the database role of the app is a superuser or bypasses row security` | 1 |
 | node-main | `sai: the database does not answer; the pages are served and /api/health answers 503` (a warning; it keeps running) | — |
+| node-main | `sai: warning: <line of configWarnings>` (4.1; a warning; it keeps running) | — |
+| migrate | `migrate: warning: <line of configWarnings>` (4.1; a warning; it goes on) | — |
 | migrate | `migrate: <ConfigError message>` | 2 |
 | migrate | `migrate: refused: set DATABASE_URL (or PGLITE_DIR outside production)` | 2 |
 | migrate | `migrate: refused: <name> is not a migration file name` | 1 |
 | migrate | `migrate: refused: <name> changed after it was applied` / `… was applied and its file is missing` | 1 |
 | migrate | `migrate: refused: <name> failed (<SQLSTATE>)` (only the five-character code of the database, never its message) | 1 |
 | migrate | `migrate: refused: the password step of sai_app_login failed` | 1 |
-| migrate | `migrate: refused: the database does not answer` / `migrate: refused: no answer from the database` (the 12 s guard) | 2 |
+| migrate | `migrate: refused: the database does not answer` / `migrate: refused: no answer from the database` (the 12 s start guard: the connection and the lock) | 2 |
+| migrate | `migrate: refused: a statement did not end within 600 s` (the limit of one statement after the lock, 4.9) | 2 |
 | migrate (stdout) | `migrate: applied <name>`, `migrate: the password of sai_app_login is set`, `migrate: nothing to apply` | 0 |
 | vercel-build | section 4.13 | — |
 | smoke | section 4.13 | — |
@@ -300,7 +312,8 @@ dynamic imports of `./db/index.js`, `./db/migrate.js`, `./db/pg.js`, `./http/ori
 from `@hono/node-server`. Start order:
 
 1. `NODE_ENV=production` → `nodeFloorRefusal(process.version)`; a line → stderr, exit 1.
-2. `readConfig(process.env)`; `ConfigError` → `sai: refused: <message>`, exit 1.
+2. `readConfig(process.env)`; `ConfigError` → `sai: refused: <message>`, exit 1; then each line of
+   `configWarnings(process.env)` (4.1) → `sai: warning: <line>`, and the start goes on.
 3. `loadStaticSite()` (4.5) and `readMigrations(config.migrationsDir ?? defaultMigrationsDir())` (4.9).
 4. `SITE_GATE` set → no database at all (no adapter, no PGlite, no statement). Else `openRuntimeDb(config, {
    connectTimeoutMs: 4000 })` (4.8): no statement on Postgres; on PGlite the migrations and the switch.
@@ -344,6 +357,10 @@ joined to a folder. `PUBLIC_DIR = new URL("../public/", import.meta.url)`.
 `healthHandler({ db, migrations, version, deadlineMs = 4000 }) → () => Promise<{ status, body }>`. `HEALTH_DEADLINE_MS
 = 4000` (the criterion bound is 5000 ms, decisions/0116 О11; the border is kept away from it, AP-084). One statement:
 `select name, sha256 from schema_migrations` through `db.query` (so the selfcheck runs first when it has not passed).
+The statement stays one per call, with `Cache-Control: no-store` and no rate limit of the route's own: the cap is the
+platform's — the Vercel function limit (its concurrency and duration), and in each instance the pool of 3
+connections with the 4000 ms deadline per call — so a flood waits or gets 503 and never changes a row (AUD-002
+SEC-APP-02, Low).
 The body has exactly `ok, db, role, migrations_pending, version, node`, in this order:
 
 | Situation | Status | ok | db | role | migrations_pending |
@@ -351,7 +368,7 @@ The body has exactly `ok, db, role, migrations_pending, version, node`, in this 
 | answered, role safe, every file applied with its sha256 | 200 | true | `"ok"` | `"ok"` | 0 |
 | answered, a file not applied (or applied with another sha256) | 503 | false | `"ok"` | `"ok"` | n ≥ 1 |
 | the selfcheck refused (rolsuper or rolbypassrls true) | 503 | false | `"ok"` | `"unsafe"` | `null` |
-| refused, timed out (4000 ms) or silent | 503 | false | `"down"` | `"unknown"` | `null` |
+| refused, timed out (4000 ms), silent or broken (a Node system code such as `EPIPE`) | 503 | false | `"down"` | `"unknown"` | `null` |
 | `db` null (no URL in the function) | 503 | false | `"down"` | `"unknown"` | `null` |
 
 `version` is `APP_VERSION` or `dev`; `node` is `process.version`. No other key, no text of an error.
@@ -366,7 +383,10 @@ migration files and constant statements). Every error is a `DbError`.
 - `db/index.js`: `class DbError { code: "E_DB_DOWN" | "E_DB_ROLE" | "E_DB_QUERY", sqlstate: string | null }` with the
   fixed messages `the database does not answer`, `the database role is unsafe`, `a database statement failed`;
   `toDbError(err)` — an error with a five-character SQLSTATE outside class `08` → `E_DB_QUERY` with that state;
-  anything else → `E_DB_DOWN`; the client's message is never kept (F11).
+  anything else → `E_DB_DOWN`; the client's message is never kept (F11). A code is an SQLSTATE only when the error
+  carries the server's `severity` (the `DatabaseError` of `pg` and of PGlite) or its class is a real SQLSTATE class
+  (a digit first, or `F0`, `HV`, `P0`, `XX`), so a Node system code such as `EPIPE` or `EBUSY` is a lost connection
+  (`E_DB_DOWN`) and `/api/health` answers `db: "down"` for it (AUD-002 ARCH-APP-02; test HL-5).
   `createDb(adapter) → Db { ensureSafe(), roleState() → "unchecked" | "ok" | "unsafe", query(text, params), close() }`:
   `query` awaits `ensureSafe()` first; `ensureSafe` runs `runSelfcheck(adapter)` once (one promise shared by parallel
   callers), keeps `ok` or `unsafe` for the life of the object, stays `unchecked` after a `DbError` of the selfcheck
@@ -381,9 +401,17 @@ migration files and constant statements). Every error is a `DbError`.
 - `db/pglite.js`: `openPglite(dir | null)` → the adapter plus `switchToLoginRole()`, which runs the one constant
   statement `set session authorization sai_app_login`. It is the PGlite reading of decisions/0116 О10 and runs only
   here (criterion 8: never with a `DATABASE_URL`).
-- `db/selfcheck.js`: `SELFCHECK_SQL = "select rolsuper, rolbypassrls from pg_roles where rolname = session_user"`;
-  `judgeRole(row) → "ok" | "unsafe"` (`ok` only when both are exactly `false`; no row → unsafe); `runSelfcheck(adapter)`.
-  `session_user`, not `current_user`: a superuser that ran `set role sai_app_login` can reset it.
+- `db/selfcheck.js`: `SELFCHECK_SQL = "select coalesce(bool_or(rolsuper), true) as rolsuper,
+  coalesce(bool_or(rolbypassrls), true) as rolbypassrls from pg_roles where pg_has_role(session_user, oid, 'MEMBER')"`
+  (as built in M1; M2 folds table ownership into `rolbypassrls`, docs/design/M2AUTH-accounts-tenancy-backup.md 4.6,
+  which holds the text of today); `judgeRole(row) → "ok" | "unsafe"` (`ok` only when both are exactly `false`; no row
+  → unsafe); `runSelfcheck(adapter)`. `session_user`, not `current_user`: a superuser that ran `set role
+  sai_app_login` can reset it. The statement folds every role the session user is a member of, itself included, into
+  one reading: a role it can become with `set role` counts as its own. 0001 keeps a role that already exists as it
+  is and grants `sai_app` and `sai_preview` to `sai_app_login`, and the tenant statements run under `set local role
+  sai_app`, so a `sai_app` with BYPASSRLS or SUPERUSER, made before 0001 or changed after it, refuses the connection
+  too (SC-6). The first text of this design (`… where rolname = session_user`, one role) was replaced by this one
+  when M1 was built, with no record; this paragraph records it (AUD-002 ARCH-APP-04).
 - `db/tx.js`: `withPlatform(db, fn)` — M1: `fn` gets `db.query`; the body of M2 (`begin`, `set local role sai_app`,
   `set_config('app.role', 'platform', true)`, `commit` on one connection) needs a `transaction` method of the adapter,
   which is not in this contract yet (О14).
@@ -392,7 +420,9 @@ migration files and constant statements). Every error is a `DbError`.
 
 Exports: `NAME = /^\d{4}_[a-z0-9_]+\.sql$/`, `LOCK_KEY = 7300108`, `CONNECT_TIMEOUT_MS = 10000`, `class MigrateError {
 code, message }`, `defaultMigrationsDir()`, `readMigrations(dir) → Array<{ name, text, sha256 }>`, `migrate({ adapter,
-dir, password, log }) → Promise<{ applied: string[] }>`; the CLI runs only when the file is the started script.
+dir, password, log, onLocked }) → Promise<{ applied: string[] }>` (`onLocked()` is called once step 2 holds the lock),
+`START_LIMIT_MS = 12000`, `STATEMENT_LIMIT_MS = 600000`, `runCli(deps?) → Promise<exit code>` (the CLI; its environment,
+adapter, clock, exit and output can be given by a test); the CLI runs only when the file is the started script.
 
 `migrate` steps and the outcome of each (AP-072):
 
@@ -413,8 +443,13 @@ transaction (no `begin`, `commit`, `create database`, `create index concurrently
 `app/README.md`.
 
 The CLI: `readConfig`; the URL is `config.migrationUrl` (owner role; О23) or `config.pgliteDir`; neither →
-the line of 4.2, exit 2. A guard timer of `CONNECT_TIMEOUT_MS + 2000` = 12 000 ms (unref) ends the process with exit 2
-and its line (criterion 15: within 15 000 ms). Exit 0 / 1 / 2 as in 4.2. `migrate.js` never runs the selfcheck: it
+the line of 4.2, exit 2. Two guards (unref timers; AUD-002 ARCH-APP-01, ISS-0135; test MG-8 on a fake clock). The start
+guard of `START_LIMIT_MS` = `CONNECT_TIMEOUT_MS + 2000` = 12 000 ms covers only the connection and the session lock
+(steps up to 2) and ends the process with exit 2 and `migrate: refused: no answer from the database` (criterion 15:
+within 15 000 ms); it is cleared as soon as the lock is held, so a long but healthy migration is never ended by it.
+After the lock every statement (steps 3–7) has its own limit of `STATEMENT_LIMIT_MS` = 600 000 ms; a statement with no
+answer by then ends the process with exit 2 and `migrate: refused: a statement did not end within 600 s`, and the
+server rolls back the open transaction and frees the session lock when the session ends. Exit 0 / 1 / 2 as in 4.2. `migrate.js` never runs the selfcheck: it
 runs as the owner role, which in Docker and the `pg` job is the image's superuser.
 
 ### 4.10 Migration 0001 — `app/db/migrations/0001_init.sql`

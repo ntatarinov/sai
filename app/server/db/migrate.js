@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ConfigError, readConfig } from "../config.js";
+import { ConfigError, configWarnings, readConfig } from "../config.js";
 import { DbError } from "./index.js";
 
 // The migration runner (ARCH §4 «Migrations»): plain SQL in name order, one transaction each, under a
@@ -17,6 +17,16 @@ import { DbError } from "./index.js";
 export const NAME = /^\d{4}_[a-z0-9_]+\.sql$/;
 export const LOCK_KEY = 7300108;
 export const CONNECT_TIMEOUT_MS = 10000;
+
+// The guards of the CLI (ISS-0135, ARCH-APP-01 of AUD-002). The start guard covers only the connection and the
+// session lock (E8: one line within 12 s, criterion 15); it is cleared once the lock is held, so it never ends a
+// long but healthy migration. From then on every statement (a migration file, the grants, the password step, the
+// reads) has its own longer limit; a statement with no answer by then ends the CLI with exit 2 and its line, and
+// the server rolls back the open transaction and frees the session lock when the session ends.
+export const START_LIMIT_MS = CONNECT_TIMEOUT_MS + 2000;
+export const STATEMENT_LIMIT_MS = 600000;
+const NO_ANSWER_LINE = "migrate: refused: no answer from the database";
+const TOO_LONG_LINE = `migrate: refused: a statement did not end within ${STATEMENT_LIMIT_MS / 1000} s`;
 
 export class MigrateError extends Error {
   /** @param {string} code @param {string} message */
@@ -60,8 +70,8 @@ export const PASSWORD_BLOCK =
   "do $$ begin execute format('alter role sai_app_login password %L', current_setting('sai.app_db_password')); exception when others then raise exception 'sai: the password step failed' using errcode = 'P0001'; end $$";
 
 /**
- * @param {{ adapter: import("./index.js").Adapter, dir: string, password: string | null, log?: (line: string) => void, grantsFile?: string }} options
- *   `grantsFile` another grants file, in-process only (tests)
+ * @param {{ adapter: import("./index.js").Adapter, dir: string, password: string | null, log?: (line: string) => void, grantsFile?: string, onLocked?: () => void }} options
+ *   `grantsFile` another grants file, in-process only (tests); `onLocked` is called once the session lock is held
  * @returns {Promise<{ applied: string[] }>}
  */
 export async function migrate({
@@ -70,6 +80,7 @@ export async function migrate({
   password,
   log = () => {},
   grantsFile = defaultGrantsFile(),
+  onLocked = () => {},
 }) {
   const files = readMigrations(dir);
   /** @type {string | null} */
@@ -80,6 +91,7 @@ export async function migrate({
     grants = null;
   }
   await adapter.query("select pg_advisory_lock($1)", [LOCK_KEY]);
+  onLocked();
   try {
     const exists = await adapter.query(
       "select to_regclass('public.schema_migrations') is not null as present",
@@ -169,59 +181,117 @@ export async function migrate({
   }
 }
 
-async function main() {
+/**
+ * The adapter of the CLI: one Postgres session by the migration URL (a session lock needs one session), else PGlite.
+ * @param {import("../config.js").Config} config
+ * @returns {Promise<import("./index.js").Adapter>}
+ */
+async function openAdapter(config) {
+  if (config.migrationUrl) {
+    const { connectPgSession } = await import("./pg.js");
+    return connectPgSession(config.migrationUrl, {
+      connectTimeoutMs: CONNECT_TIMEOUT_MS,
+    });
+  }
+  const { openPglite } = await import("./pglite.js");
+  return openPglite(config.pgliteDir);
+}
+
+/**
+ * The CLI (the code design REQ-108-109, 4.9) with its two guards (START_LIMIT_MS until the lock is held, then
+ * STATEMENT_LIMIT_MS for each statement). Its defaults are the real process; tests give another environment, adapter,
+ * clock, exit and output.
+ * @param {{ env?: Record<string, string | undefined>, open?: (config: import("../config.js").Config) => Promise<import("./index.js").Adapter>, timers?: { setTimeout: (fn: () => void, ms: number) => any, clearTimeout: (timer: any) => void }, exit?: (code: number) => void, out?: (line: string) => void, err?: (line: string) => void }} [deps]
+ * @returns {Promise<number>} the exit code
+ */
+export async function runCli({
+  env = process.env,
+  open = openAdapter,
+  timers = { setTimeout, clearTimeout },
+  exit = (code) => process.exit(code),
+  out = (line) => process.stdout.write(`${line}\n`),
+  err = (line) => process.stderr.write(`${line}\n`),
+} = {}) {
   let config;
   try {
-    config = readConfig(process.env);
-  } catch (err) {
-    if (err instanceof ConfigError) {
-      process.stderr.write(`migrate: ${err.message}\n`);
+    config = readConfig(env);
+  } catch (e) {
+    if (e instanceof ConfigError) {
+      err(`migrate: ${e.message}`);
       return 2;
     }
-    throw err;
+    throw e;
   }
+  for (const w of configWarnings(env)) err(`migrate: warning: ${w.line}`);
   const dir = config.migrationsDir ?? defaultMigrationsDir();
-  const timer = setTimeout(() => {
-    process.stderr.write("migrate: refused: no answer from the database\n");
-    process.exit(2);
-  }, CONNECT_TIMEOUT_MS + 2000);
-  timer.unref();
+  /** @type {any} */
+  let timer;
+  const disarm = () => timers.clearTimeout(timer);
+  const arm = (/** @type {number} */ ms, /** @type {string} */ line) => {
+    disarm();
+    timer = timers.setTimeout(() => {
+      err(line);
+      exit(2);
+    }, ms);
+    timer?.unref?.();
+  };
+  let locked = false;
+  /**
+   * One statement under the guard: before the lock the start guard keeps running; after it the statement has its
+   * own limit.
+   * @template T
+   * @param {() => Promise<T>} run
+   * @returns {Promise<T>}
+   */
+  const watch = async (run) => {
+    if (!locked) return run();
+    arm(STATEMENT_LIMIT_MS, TOO_LONG_LINE);
+    try {
+      return await run();
+    } finally {
+      disarm();
+    }
+  };
+  arm(START_LIMIT_MS, NO_ANSWER_LINE);
+  /** @type {import("./index.js").Adapter | undefined} */
   let adapter;
   try {
-    if (config.migrationUrl) {
-      const { connectPgSession } = await import("./pg.js");
-      adapter = await connectPgSession(config.migrationUrl, {
-        connectTimeoutMs: CONNECT_TIMEOUT_MS,
-      });
-    } else if (config.pgliteDir) {
-      const { openPglite } = await import("./pglite.js");
-      adapter = await openPglite(config.pgliteDir);
-    } else {
-      process.stderr.write(
-        "migrate: refused: set DATABASE_URL (or PGLITE_DIR outside production)\n",
+    if (!config.migrationUrl && !config.pgliteDir) {
+      err(
+        "migrate: refused: set DATABASE_URL (or PGLITE_DIR outside production)",
       );
       return 2;
     }
+    const raw = await open(config);
+    adapter = raw;
     await migrate({
-      adapter,
+      adapter: {
+        query: (text, params) => watch(() => raw.query(text, params)),
+        exec: (text) => watch(() => raw.exec(text)),
+        close: () => raw.close(),
+      },
       dir,
       password: config.appDbPassword,
-      log: (l) => process.stdout.write(`${l}\n`),
+      log: out,
+      onLocked: () => {
+        locked = true;
+        disarm();
+      },
     });
     return 0;
-  } catch (err) {
-    if (err instanceof MigrateError) {
-      process.stderr.write(`${err.message}\n`);
+  } catch (e) {
+    if (e instanceof MigrateError) {
+      err(e.message);
       return 1;
     }
-    if (err instanceof DbError) {
-      process.stderr.write(`migrate: refused: ${err.message}\n`);
+    if (e instanceof DbError) {
+      err(`migrate: refused: ${e.message}`);
       return 2;
     }
-    process.stderr.write("migrate: refused: an unexpected error\n");
+    err("migrate: refused: an unexpected error");
     return 2;
   } finally {
-    clearTimeout(timer);
+    disarm();
     await adapter?.close().catch(() => {});
   }
 }
@@ -230,5 +300,5 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  process.exitCode = await main();
+  process.exitCode = await runCli();
 }

@@ -1,0 +1,113 @@
+{
+  "auditor": "docs",
+  "part": "documents and bookkeeping (STATE.md, PLAN.md, CLAUDE.md, README.md, requirements.yaml, docs/issues, decisions, anti-patterns, PROGRESS.md, docs/releases, app/README.md, tools/README.md, docs/runbooks, handoffs)",
+  "dimensions": [
+    "documentation"
+  ],
+  "checked": [
+    "STATE.md requirement counts: own line parser over docs/requirements.yaml (work-docs/reqs.mjs) -> 'total 126 {blocked:3, done:54, pending:41, in_progress:2, cancelled:26}' = STATE line 7 (126 — 54 done, 2 in progress, 3 blocked, 41 pending, 26 cancelled). in_progress = REQ-014, REQ-103; blocked = REQ-001, REQ-007, REQ-008.",
+    "STATE.md open defects: own parser of the «Серьёзность …/Статус: …» line of each docs/issues file (work-docs/iss.mjs) -> 167 files, open HIGH 1 (ISS-0131), MEDIUM 13 (ISS-0005 status on its line 4, plus ISS-0024, 0025, 0040, 0057, 0058, 0097, 0134..0138, 0164), LOW 107 = 121 = STATE line 8 (121 — 0 critical, 1 high, 13 medium, 107 low). Numbers ISS-0001..0167 without gaps or duplicates; next free ISS-0168 as STATE says.",
+    "Requirements: ids unique (126 blocks, REQ-001..REQ-126, no gaps, no duplicates); every block has id, title, owner, status, depends_on, original_request, description, acceptance_criteria (the header list); every status is one of the five allowed. Every done status line names a handoff that exists (work-docs/done.mjs), except REQ-004/006/035 whose comments name the owner exception / older PASS in words (re-checked by AUD-001).",
+    "decisions/: 147 files 0001..0147, no gaps, no duplicate numbers; decisions/README.md has 147 rows, each link resolves to the file of the same number, every file has a row, rows in order (work-docs/dec.mjs). Status column vs the file status line compared for all 147: consistent (0101 'proposed' in its first line is superseded by its 'Addition 2026-11-17 — in force', as the README row says). Next free decision 0148 as STATE says.",
+    "docs/anti-patterns.md: 190 entries AP-001..AP-190, consecutive, no duplicates, in order; every entry has «Что случилось», «Почему это плохо», «Как правильно», «Где найдено» (work-docs/ap.mjs). Next free AP-191 as STATE says.",
+    "Markdown links: own Node checker over 537 tracked .md files of docs/, decisions/ and the four root files (work-docs/links.mjs): 165 relative links, 12 'broken' — all false positives inside inline code (examples in REQ-014-traces.md, REQ-001 grep, REQ-108 table, README.en.md in a release note quoting old text). Backticked repo paths in STATE, PLAN, CLAUDE, README, tools/README, app/README, runbooks, PROGRESS, decisions/README, docs/workflows, docs/*.md (work-docs/ticks.mjs): only to-do/example/history mentions unresolved (reachability.md named as an open item, M1CODE-20261117-01-prod.md recorded as never written, docs/context.md as an example, tools/src/devjob/ in a historical decision).",
+    "PC paths and other projects: git grep -I -i over all tracked files for C:\\\\Users, C:/Users, /Users/<name>, /c/Users/, D:/solution, AppData, OneDrive, the Mac and Windows login names, the names of the owner's other projects: no real paths; only placeholders and grep patterns; Mac login name in 7 old handoffs (covered by ISS-0131); Windows login name in one new handoff (DOCS-04).",
+    "tools/README.md vs tools/package.json: every script (prepare-run, validate, apply-verdict, snapshot, snapshot-diff, pixel-office, pixel-office-note, team, team-web, traces, handoffs-check, handoff, picker, format:check, lint, test, e2e, check) is named; no removed script named; 'traces' is described in the root README. app/README.md vs app/package.json: start (as node server/node-main.js), migrate, test:unit/int/pg/e2e, vercel-build, check (its eight steps match the script) are described; content is stale (DOCS-01).",
+    "Handoffs: parsed all 1888 handoffs/*/*.json (work-docs/ho.mjs): COMPLETED 1843, FAILED 34, CANCELLED 6, DONE 2 (old, 2026-10), IN_PROGRESS 3 (M1CODE-20261119-01 step-02-backend-dev-b6, step-02-frontend-dev-f6, step-06a-test-fixer-ld5-380) — each has a BLOCKED issue and an orch_note explaining it; no PENDING. No abandoned handoff.",
+    "STATE.md statements: gh run view for the 8 run ids it names -> all success on the named sha/branch (46344701593 check main 56387b5; 46344701533 app main 56387b5; 47168315174/47168315137 main a5a2b2d; 47640686390/47640686528 ci/m3iv-words-9 2a30fdc; 47158019594/47158019544 ci/m3core-5 e0a8bad); 2a30fdc tree = e6f63d8 tree (d9b8672…); dd54f43, 56387b5, a5a2b2d, 6f80008, e0a425b, 8730201 are ancestors of ff4a2e9; named defects' statuses (ISS-0065/0092/0132/0165 closed; 0127, 0129, 0131, 0134..0146, 0159, 0161..0164, 0166, 0167 open) and requirement statuses (102, 104..120, 122, 123, 125 done; 103 in_progress; 121, 124, 126 pending; 016/080/088/091 cancelled) all match; the open-gate list equals the rows of PROGRESS «Owner gates» with an empty answer (G6, G7, G8, G9, G10, G11, G14, G15, G16, G17, G19, G20, G22, WF-05 step 8); AUD-001 «готов», AUD-002 «идёт» as docs/audits/README.md says. 54 ci/* branches on origin now vs 53 'read 2026-12-06T11:23Z' (dated, not counted as a finding).",
+    "Defect format (WF-03 sections) over all 167 files (work-docs/issfmt.mjs): 135 complete, 32 incomplete (DOCS-07).",
+    "docs/runbooks: the scripts they call exist (app/scripts/smoke.js, db-verify.js, server/db/migrate.js); backticked paths resolve."
+  ],
+  "not_checked": [
+    "That every acceptance criterion of all 126 requirements names its way of checking — only the field presence was checked by script; reading ~20 800 lines of criteria was out of time.",
+    "Descriptions of roles and workflows against the latest runs (the 30-day item, decisions/0079 item 10) — not in this part's task.",
+    "Production facts in STATE (live sha dd54f43 on sai-team.vercel.app) — no request to production was made.",
+    "npm run traces / handoffs-check were not run (forbidden to run in the clone); the trace search was done with git grep."
+  ],
+  "findings": [
+    {
+      "id": "DOCS-01",
+      "severity": "Medium",
+      "title": "app/README.md still describes the M1 skeleton: «the five pages», no accounts, projects, interview, ТЗ, admin pages, worker or their variables",
+      "where": "app/README.md:42",
+      "evidence": "app/README.md:42-48: «The local server serves the local set, the files of `public/` as they are: the five pages — the landing `/` (`index.html`), how it works `/how.html`, the examples `/examples.html` …, the demo survey `/demo.html` and the 404 page». But `ls app/public/*.html | wc -l` -> 23 (account, admin, admin-audit, admin-deletions, admin-invites, admin-request, admin-totp, gate, interview, invite, login, project, project-new, projects, reset, setup, spec, spec-diff …), and app/server/static.js loads every file of public/ into the map. The folder app/worker/ (14 entries), app/Dockerfile.worker and app/compose.yaml are not named anywhere in app/README.md (grep worker app/README.md -> nothing); SECRET_PEPPER and SETUP_TOKEN_HASH, read by app/server/config.js:35-36, are not named. app/README.md:29-33 defines the expected test count only by the M1 catalogues (REQ-108-109 section 13, REQ-111-112 section 10, run M1CODE-20261119-01). `git log -1 -- app/README.md` -> 2f267d1 2026-11-24 (a one-line change in M2.2); `git log -1 -- app/public app/server app/worker` -> 054aad6 2026-12-05.",
+      "item": "Q14",
+      "impact": "A newcomer or an agent that opens app/ reads that the local server has five pages and no login, does not learn that a worker program and its container exist, and does not learn which variables the server needs (SECRET_PEPPER, SETUP_TOKEN_HASH, SAI_WORKER_*) — the release steps then rest only on the release reports M2AUTH/M2WORK.",
+      "recommendation": "DOC-UPDATER: rewrite app/README.md sections «Local start» and «Test levels» for M2.2-M3.2: the page list (or 'every file of public/'), accounts and the one-time /setup, the worker (app/worker, Dockerfile.worker, compose.yaml, its SAI_WORKER_* variables), the server variables (DATABASE_URL, SECRET_PEPPER, SETUP_TOKEN_HASH, APP_DB_PASSWORD, SITE_GATE, MIGRATE_ON_BUILD) and a test-count rule that does not stop at the M1 catalogues.",
+      "covered_by": null,
+      "confidence": "proved"
+    },
+    {
+      "id": "DOCS-02",
+      "severity": "Medium",
+      "title": "Root README.md does not say that the product site exists and gives the old figures (113 requirements, 114 open defects with 4 high, «no user accounts»)",
+      "where": "README.md:117",
+      "evidence": "README.md «What already works» (lines 117-204) lists Pixel Office, Sai Team, the picker site, the pipeline and the checks; `grep -n 'vercel.app\\|app/' README.md` finds no line about the site in app/ or https://sai-team.vercel.app. README.md:358 «As of 2026-11-18T05:27:52Z»; :375 «Requirements: 113 in total — 43 done, 3 in progress, 3 blocked, 53 pending, 11 cancelled (counted on 2026-11-22…)»; :381-382 «there are no user accounts yet»; :383 «Open defects: 114 … 0 critical, 4 high, 15 of medium severity and 95 low». Now: 126 — 54 done, 2 in progress, 3 blocked, 41 pending, 26 cancelled; 121 open — 1 high, 13 medium, 107 low (own scripts, see checked). `git log -1 -- README.md` -> d0f3789 2026-11-23. REQ-103 («README.md … tell the truth about PUBLIC-V1») is in_progress, its run M0DOCS-20261117-01 last closed a handoff on 2026-11-22T19:25:16Z (step-05d). (README:301 «On GitHub there is no branch protection» is false too — `gh api repos/<owner>/sai/branches/main` -> protected:true — but that is ISS-0057, open, not re-reported.)",
+      "item": "Q14",
+      "impact": "A visitor of the public repository reads that Sai is local tools without accounts and does not learn of the main product (the public site, accounts, projects, interview and ТЗ); the counts mislead by about a fifth.",
+      "recommendation": "Either finish REQ-103 (run M0DOCS-20261117-01 from its step 05d) or let DOC-UPDATER update README.md «What already works» (the site and what is on main but not deployed) and «What is not ready» (the counts from requirements.yaml and docs/issues with one 'read at' time) now; keep the ISS-0057 section as ISS-0057 routes it.",
+      "covered_by": null,
+      "confidence": "proved"
+    },
+    {
+      "id": "DOCS-03",
+      "severity": "Medium",
+      "title": "PROGRESS.md «Now» still says the last commit is acc5937, local and not pushed, and that the app/ code was «never on main»",
+      "where": "docs/program/public-v1/PROGRESS.md:20",
+      "evidence": "PROGRESS.md:20: «- Last commit: acc5937 on `m0-records` (local, not pushed: 18 commits after the origin branch …); on origin the last is 3c66ba3 (`m0-records`: … the app/ code of M1CODE-20261119-01 is committed there as 69fb943 and the fix rounds after it, never on main); on main: dd54f43 …». `git log -1 --format='%h %ad' acc5937` -> 2026-11-23; `git rev-list --count acc5937..ff4a2e9` -> 150; `gh api repos/<owner>/sai/branches/main -q .commit.sha` -> ff4a2e9…; STATE.md line 5 says the accounts, projects and workers are on main since 56387b5. The same «Now» block (line 8) was rewritten by step 10 of M3IV on 2026-12-06 but this line was left.",
+      "item": "Q14",
+      "impact": "PROGRESS «Now» is the checkpoint a new ORCH session resumes from (CLAUDE.md, STATE.md); it tells that session that 18 commits are unpushed and main is dd54f43, which would lead to a wrong push/rebase decision or a needless check of 'unpushed' work.",
+      "recommendation": "DOC-UPDATER: replace the «Last commit» line with the current fact (main = the release commit, m0-records = main, nothing unpushed) and add it to the lines the step-10 DOC-UPDATER rewrites in every run.",
+      "covered_by": null,
+      "confidence": "proved"
+    },
+    {
+      "id": "DOCS-04",
+      "severity": "Medium",
+      "title": "The Windows login name of the owner's PC is in a handoff on the public main (new since AUD-002)",
+      "where": "handoffs/M3IV-20261203-01/step-01e-code-designer.json:217",
+      "evidence": "`git grep -n -I -i '<the Windows login name>'` over the clone at ff4a2e9 -> exactly one hit: handoffs/M3IV-20261203-01/step-01e-code-designer.json:217 \"command\": \"… grep -n 'Users|<the Windows login name>|AppData|C:/|D:/' docs/design/M3IV-interview-spec.md\" (the name is written inside a grep pattern that proves its absence). ff4a2e9 is main on GitHub (gh api branches/main), the repository is public (gh api repos -> visibility public). ISS-0134 records the same class (the user name of the owner's PC in handoffs; «none was on an origin ref» at that time); ISS-0131 the Mac login name in 7 older handoffs.",
+      "item": "Q7",
+      "impact": "The login name of the owner's computer is now readable by anyone in the public repository and its history; `npm run traces` does not catch it (ISS-0134), so each new run can add more.",
+      "recommendation": "Replace the name with a placeholder in that handoff (orch_correction, not a rewrite of the agent's text if the rules forbid it — then a note) and include this public occurrence in the fix of ISS-0134 (traces rule + H10) and in the owner's history decision of ISS-0131.",
+      "covered_by": "ISS-0134",
+      "confidence": "proved"
+    },
+    {
+      "id": "DOCS-05",
+      "severity": "Low",
+      "title": "PLAN.md: the table heading says «checked and not yet done» but 15 of its 20 rows are done",
+      "where": "PLAN.md:17",
+      "evidence": "PLAN.md:17 «The requirements of the program that are checked and not yet done, and REQ-102 (done …)»; the table lists REQ-108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119, 120, 122, 123, 125, all `status: done` in docs/requirements.yaml (awk over the status lines). CLAUDE.md:132 lets ORCH remove rows only on the owner's word, so the rows may stay, but the heading is false.",
+      "item": "Q14",
+      "impact": "A reader of PLAN.md takes the done requirements for open work.",
+      "recommendation": "ORCH: change the heading to 'requirements of the program added to the iteration (statuses in requirements.yaml)' or add a status column.",
+      "covered_by": null,
+      "confidence": "proved"
+    },
+    {
+      "id": "DOCS-06",
+      "severity": "Low",
+      "title": "PROGRESS «Requirements (P-code → REQ)»: the only REQ-103 row still says «pending»; the requirement is in_progress",
+      "where": "docs/program/public-v1/PROGRESS.md:117",
+      "evidence": "PROGRESS.md:117 «| R0.3 | REQ-103 | pending (written; gate REQ-VALIDATOR PASSED 2026-10-28T13:42:35Z; built by run M0DOCS-<date>-01 …)»; no later REQ-103 row except the gate row; docs/requirements.yaml REQ-103 `status: in_progress` (run M0DOCS-20261117-01). Every other REQ's latest row matches its status line.",
+      "item": "Q14",
+      "impact": "The program table hides that REQ-103 is mid-run (stalled at step 05d) behind «pending».",
+      "recommendation": "DOC-UPDATER: append a dated row «R0.3 | REQ-103 | in_progress since 2026-11-17, run M0DOCS-20261117-01, paused after step 05d».",
+      "covered_by": null,
+      "confidence": "proved"
+    },
+    {
+      "id": "DOCS-07",
+      "severity": "Low",
+      "title": "32 defect files still lack WF-03 sections (repeat of AUD-001 documentation finding, unchanged)",
+      "where": "docs/issues/ISS-0001…ISS-0039, ISS-0074",
+      "evidence": "work-docs/issfmt.mjs over the '## ' headings: 135 complete, 32 incomplete — ISS-0001, 0010-0022 without «Доказательство» and «Маршрут»; 0015 also without «Как исправить»; 0023 without «Что не так»; 0024-0039 without «Маршрут»; 0074 without «Как исправить». docs/audits/AUD-001/all/documentation.json:188 reported the same 32 files; no defect was opened for it.",
+      "item": "Q14",
+      "impact": "Open old defects (e.g. ISS-0012..0022, 0024..0039) have no route, so triage cannot tell which workflow fixes them.",
+      "recommendation": "AUDIT-TRIAGE: one Low defect (repeat since AUD-001) — DOC-UPDATER adds «Маршрут» (and the missing sections) to the open ones; the closed ones may be left as history with a note.",
+      "covered_by": null,
+      "confidence": "proved"
+    }
+  ]
+}

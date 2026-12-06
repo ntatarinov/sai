@@ -13,7 +13,7 @@
 // The lead (what the turn-on needs) stands only above the password step; the backup codes end with a link to the
 // board (the acceptance text, Addition 4 of the code design conventions).
 
-import { call, errorKey, me, mountFrame } from "../api.js";
+import { call, errorKey, me, mountFrame, signedOut } from "../api.js";
 
 /**
  * @param {Document} doc
@@ -208,7 +208,11 @@ function start(doc) {
       panels.hidden = false;
       return;
     }
-    frame.say(gate, errorKey("not_found"));
+    // only a caller with no session or no admin flag sees the not-found text; any other failure its own
+    frame.say(
+      gate,
+      errorKey(!mine.ok && !signedOut(mine) ? mine.code : "not_found"),
+    );
   });
 }
 
