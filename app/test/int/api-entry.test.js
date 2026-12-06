@@ -258,7 +258,17 @@ test('AE-7 the 503 server_config of the entry is built by the shared helper of t
   const kept = blank(src, true);
   assert.match(
     kept,
-    /import\s*\{[^}]*\bERROR_STATUS\b[^}]*\berrorBody\b[^}]*\}\s*from\s*"\.\.\/server\/http\/errors\.js"/,
+    /import\s*\{[^}]*\bERROR_STATUS\b[^}]*\berrorBody\b[^}]*\}\s*from\s*"\.\.\/server\/app\.js"/,
+  );
+  // The entry may import only server/app.js and server/config.js (IB-1), so app.js passes the two names on
+  // from the one error module.
+  const appSrc = blank(
+    fs.readFileSync(path.join(APP, "server", "app.js"), "utf8"),
+    true,
+  );
+  assert.match(
+    appSrc,
+    /export\s*\{\s*ERROR_STATUS\s*,\s*errorBody\s*\}\s*from\s*"\.\/http\/errors\.js"/,
   );
   assert.match(kept, /\berrorBody\(\s*"server_config"\s*\)/);
   assert.match(kept, /\bstatus:\s*ERROR_STATUS\.server_config\b/);
