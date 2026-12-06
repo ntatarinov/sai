@@ -65,10 +65,15 @@ project scores are not compared (AP-015).
 
 ## Fixed in this audit
 
-The owner gave step 8 in advance («исправь ошибки», `decisions/0148` item 2). Fixed by one WF-03 run
-each, checked by a separate reviewer and on GitHub: ISS-0168, ISS-0169, ISS-0171 and the open AUD-002
-defects ISS-0134 (Windows home paths in the traces check) and ISS-0135 (database layer), and ISS-0164
-(the browser start on GitHub). The results are written in each defect file. Left open with a date or an
+The owner gave step 8 in advance («исправь ошибки», `decisions/0148` item 2). Fixed, each by a fixer
+agent with regression tests, read by an independent reviewer (`review.json`: PASS, three Minor points kept
+as ISS-0172) and proved on GitHub on the snapshot `ci/aud003-3` (tree of `m0-records` 0e35f4a; `check.yml`
+47652997969 with 2374 tools tests, traces 0, e2e; `app.yml` 47652997999 with check, pg, e2e,
+migration-rehearsal and docker): ISS-0168, ISS-0169, ISS-0171 and the open AUD-002 defects ISS-0134
+(Windows home paths in the traces check) and ISS-0135 (database layer), and ISS-0164 (the browser start on
+GitHub). Two snapshots before it were red and fixed on the way: the import boundary rule IB-1 (a global
+object in the migrate CLI) and the variable rule E2K-50 (the fake browser's new variable). The results are
+written in the «Закрыто» section of each defect file. Left open with a date or an
 owner question: ISS-0137 with the `cross-spawn` part (from 2026-12-12), ISS-0170 (no Dependabot pull
 request is merged on GitHub; they are redone with ISS-0137), ISS-0131 (rewrite of the public history:
 a force push, the owner's word).

@@ -1,6 +1,6 @@
 # ISS-0171 — `app/README.md`, the root `README.md` and the «Now» part of the program progress describe an older state of the project
 
-Серьёзность: MEDIUM. Статус: open. Найдено: AUD-003, DOC-AUDITOR, 2026-12-06 (находки DOCS-01, DOCS-02, DOCS-03 (Medium), DOCS-05, DOCS-06 (Low)); заведено ORCH, 2026-12-06. Пункт планки: Q14 (the records match the files).
+Серьёзность: MEDIUM. Статус: closed, 2026-12-06T13:22:08Z. Найдено: AUD-003, DOC-AUDITOR, 2026-12-06 (находки DOCS-01, DOCS-02, DOCS-03 (Medium), DOCS-05, DOCS-06 (Low)); заведено ORCH, 2026-12-06. Пункт планки: Q14 (the records match the files).
 Требования: REQ-103 (the root README), REQ-108 (the app README).
 
 ## Что не так
@@ -22,3 +22,10 @@ Rewrite the named lines to the state of `main` (a document change; DOC-UPDATER's
 ## Маршрут
 
 WF-03 inside AUD-003 (`decisions/0148` item 2).
+
+## Закрыто
+
+Закрыто 2026-12-06T13:22:08Z, аудит AUD-003 (WF-03 внутри аудита, `decisions/0148`).
+
+- **Что сделано.** Переписаны: `app/README.md` (все страницы, маршруты, переменные окружения, раздел о программе-исполнителе), корневой `README.md` (сайт, счётчики), строка «Last commit» и строка REQ-103 в `docs/program/public-v1/PROGRESS.md`, заголовок таблицы `PLAN.md`.
+- **Как проверено.** Проверено на GitHub на снимке `ci/aud003-3` (дерево `m0-records` 0e35f4a): `check.yml` 47652997969 зелёный (tools 2374 теста, traces «следов 0», handoffs-check «нарушений 0», e2e), `app.yml` 47652997999 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью исправлений PASS (`docs/audits/AUD-003/review.json`); маршрут — `decisions/0148` п. 2.

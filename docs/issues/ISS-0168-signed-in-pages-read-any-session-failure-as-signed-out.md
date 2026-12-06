@@ -1,6 +1,6 @@
 # ISS-0168 — The signed-in pages read any failure of `GET /api/auth/me` as «not signed in», so a short database outage, a network drop or the rate limit shows «Войдите, чтобы продолжить.»
 
-Серьёзность: MEDIUM. Статус: open. Найдено: AUD-003, SECURITY-AUDITOR + ARCHITECTURE-AUDITOR (pages), 2026-12-06 (находка FRONT-APP-01 (Medium)); заведено ORCH, 2026-12-06. Пункт планки: Q10 (every failure handled and named honestly).
+Серьёзность: MEDIUM. Статус: closed, 2026-12-06T13:22:08Z. Найдено: AUD-003, SECURITY-AUDITOR + ARCHITECTURE-AUDITOR (pages), 2026-12-06 (находка FRONT-APP-01 (Medium)); заведено ORCH, 2026-12-06. Пункт планки: Q10 (every failure handled and named honestly).
 Требования: REQ-114 (accounts), REQ-116, REQ-117, REQ-122, REQ-123 (the pages that need a session).
 
 ## Что не так
@@ -19,3 +19,10 @@ Thirteen page scripts (`app/public/js/pages/projects.js`, `project.js`, `project
 ## Маршрут
 
 WF-03 inside AUD-003 (`decisions/0148` item 2).
+
+## Закрыто
+
+Закрыто 2026-12-06T13:22:08Z, аудит AUD-003 (WF-03 внутри аудита, `decisions/0148`).
+
+- **Что сделано.** `signedOut()` в `app/public/js/api.js`: экран входа только для `auth_required` (и на страницах админа для сессии без `platform_admin` — по-прежнему «Страница не найдена»); любой другой код показывает свой текст ошибки. Все 13 страниц. Тесты M2P-6, M2P-7, M2P-8 в `app/test/unit/m2-pages.test.js` (503, обрыв сети, 429, 401, не-админ).
+- **Как проверено.** Проверено на GitHub на снимке `ci/aud003-3` (дерево `m0-records` 0e35f4a): `check.yml` 47652997969 зелёный (tools 2374 теста, traces «следов 0», handoffs-check «нарушений 0», e2e), `app.yml` 47652997999 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью исправлений PASS (`docs/audits/AUD-003/review.json`); маршрут — `decisions/0148` п. 2.
