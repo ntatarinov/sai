@@ -21,8 +21,11 @@ export const CONNECT_TIMEOUT_MS = 10000;
 // The guards of the CLI (ISS-0135, ARCH-APP-01 of AUD-002). The start guard covers only the connection and the
 // session lock (E8: one line within 12 s, criterion 15); it is cleared once the lock is held, so it never ends a
 // long but healthy migration. From then on every statement (a migration file, the grants, the password step, the
-// reads) has its own longer limit; a statement with no answer by then ends the CLI with exit 2 and its line, and
-// the server rolls back the open transaction and frees the session lock when the session ends.
+// reads) has its own longer limit; a statement with no answer by then ends the CLI with exit 2 and its line. The
+// server notices that the client is gone only when it next writes to it (at the latest when the statement ends):
+// until then the running statement goes on and keeps its locks and the session lock; then the server rolls back
+// the open transaction and frees them (ISS-0172 R-3). All or nothing still holds: nothing commits without the
+// COMMIT of the CLI.
 export const START_LIMIT_MS = CONNECT_TIMEOUT_MS + 2000;
 export const STATEMENT_LIMIT_MS = 600000;
 const NO_ANSWER_LINE = "migrate: refused: no answer from the database";

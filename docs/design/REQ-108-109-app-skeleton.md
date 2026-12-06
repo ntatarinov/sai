@@ -451,8 +451,10 @@ guard of `START_LIMIT_MS` = `CONNECT_TIMEOUT_MS + 2000` = 12 000 ms covers only 
 (steps up to 2) and ends the process with exit 2 and `migrate: refused: no answer from the database` (criterion 15:
 within 15 000 ms); it is cleared as soon as the lock is held, so a long but healthy migration is never ended by it.
 After the lock every statement (steps 3–7) has its own limit of `STATEMENT_LIMIT_MS` = 600 000 ms; a statement with no
-answer by then ends the process with exit 2 and `migrate: refused: a statement did not end within 600 s`, and the
-server rolls back the open transaction and frees the session lock when the session ends. Exit 0 / 1 / 2 as in 4.2. `migrate.js` never runs the selfcheck: it
+answer by then ends the process with exit 2 and `migrate: refused: a statement did not end within 600 s`. The server
+notices that the client is gone only when it next writes to it (at the latest when the statement ends): until then the
+running statement goes on and keeps its locks and the session lock; then the server rolls back the open transaction and
+frees them (ISS-0172 R-3). All or nothing still holds: nothing commits without the COMMIT of the CLI. Exit 0 / 1 / 2 as in 4.2. `migrate.js` never runs the selfcheck: it
 runs as the owner role, which in Docker and the `pg` job is the image's superuser.
 
 ### 4.10 Migration 0001 — `app/db/migrations/0001_init.sql`
