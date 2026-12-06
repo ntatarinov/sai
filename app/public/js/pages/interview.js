@@ -18,7 +18,7 @@ import { TEXTS } from "../../shared/i18n/texts.js";
 import { TEXT } from "../../shared/ai/limits.js";
 import { answerFinding } from "../../shared/interview/answer.js";
 import { pollDelay, waitingState } from "../../shared/interview/waiting.js";
-import { call, errorKey, me, mountFrame } from "../api.js";
+import { call, errorKey, me, mountFrame, signedOut } from "../api.js";
 import {
   SYSTEM_DARK,
   drawAvatars,
@@ -638,7 +638,8 @@ function start(doc, win) {
 
   me().then((mine) => {
     if (!mine.ok) {
-      byId("gate").hidden = false;
+      if (signedOut(mine)) byId("gate").hidden = false;
+      else frame.say(err, errorKey(mine.code));
       return;
     }
     const member = Array.isArray(mine.body.memberships)

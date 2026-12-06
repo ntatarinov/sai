@@ -21,7 +21,14 @@
 
 import { TEXTS } from "../../shared/i18n/texts.js";
 import { formatDateTime, formatNumber } from "../../shared/format/kz.js";
-import { call, errorKey, me, mountFrame, reauthToken } from "../api.js";
+import {
+  call,
+  errorKey,
+  me,
+  mountFrame,
+  reauthToken,
+  signedOut,
+} from "../api.js";
 import { NARROW, el, onMediaChange, text } from "../dom.js";
 
 /** The text key of each worker mode and isolation the server answers. */
@@ -435,6 +442,10 @@ function start(doc) {
   });
 
   me().then(async (mine) => {
+    if (!mine.ok && !signedOut(mine)) {
+      frame.say(err, errorKey(mine.code));
+      return;
+    }
     if (!mine.ok || mine.body.platform_admin !== true) {
       byId("gate").hidden = false;
       return;

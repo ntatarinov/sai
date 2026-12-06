@@ -5,7 +5,7 @@
 // the sign-in page. The password field is emptied after each answer; nothing is stored.
 
 import { formatDateTime } from "../../shared/format/kz.js";
-import { call, errorKey, me, mountFrame } from "../api.js";
+import { call, errorKey, me, mountFrame, signedOut } from "../api.js";
 
 /**
  * @param {Document} doc
@@ -38,7 +38,8 @@ function start(doc, win) {
 
   me().then((mine) => {
     if (!mine.ok) {
-      byId("gate").hidden = false;
+      if (signedOut(mine)) byId("gate").hidden = false;
+      else frame.say(err, errorKey(mine.code));
       return;
     }
     const body = mine.body;

@@ -174,6 +174,17 @@ export async function me() {
 }
 
 /**
+ * Whether a refused `me()` means the caller has no session: only the answer auth_required does. Any other
+ * failure (the database unavailable, the network, the rate limit) is an error the page shows with its text,
+ * not a reason to ask for the sign-in.
+ * @param {CallFail} fail
+ * @returns {boolean}
+ */
+export function signedOut(fail) {
+  return fail.code === "auth_required";
+}
+
+/**
  * A call of the JSON API. A csrf_refused answer reads the session once more and sends the request
  * again, once.
  * @param {"GET" | "POST" | "DELETE"} method

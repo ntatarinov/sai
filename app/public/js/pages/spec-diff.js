@@ -17,7 +17,7 @@ import {
   SECTION_KEYS,
   sourceParts,
 } from "../../shared/spec/render.js";
-import { call, errorKey, me, mountFrame } from "../api.js";
+import { call, errorKey, me, mountFrame, signedOut } from "../api.js";
 import { el, fill, text } from "../dom.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -263,6 +263,10 @@ function start(doc, win) {
 
   me().then(async (mine) => {
     if (!mine.ok) {
+      if (!signedOut(mine)) {
+        refuse(mine.code);
+        return;
+      }
       byId("frame-msg").hidden = false;
       byId("gate").hidden = false;
       return;

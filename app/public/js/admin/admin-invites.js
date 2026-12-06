@@ -9,7 +9,14 @@
 // caller who is not the platform admin sees the text of not_found.
 
 import { formatDateTime } from "../../shared/format/kz.js";
-import { call, errorKey, me, mountFrame, reauthToken } from "../api.js";
+import {
+  call,
+  errorKey,
+  me,
+  mountFrame,
+  reauthToken,
+  signedOut,
+} from "../api.js";
 
 /**
  * @param {Document} doc
@@ -73,6 +80,10 @@ function start(doc) {
   });
 
   me().then((mine) => {
+    if (!mine.ok && !signedOut(mine)) {
+      frame.say(err, errorKey(mine.code));
+      return;
+    }
     if (!mine.ok || mine.body.platform_admin !== true) {
       byId("gate").hidden = false;
       return;

@@ -11,7 +11,7 @@
 import { TEXTS } from "../../shared/i18n/texts.js";
 import { formatDateTime } from "../../shared/format/kz.js";
 import { QUICK_KEYS } from "../../shared/project/quick-facts.js";
-import { call, errorKey, me, mountFrame } from "../api.js";
+import { call, errorKey, me, mountFrame, signedOut } from "../api.js";
 import { el, text } from "../dom.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -151,6 +151,10 @@ function start(doc, win) {
   };
 
   me().then(async (mine) => {
+    if (!mine.ok && !signedOut(mine)) {
+      frame.say(err, errorKey(mine.code));
+      return;
+    }
     if (!mine.ok || mine.body.platform_admin !== true) {
       byId("gate").hidden = false;
       return;
