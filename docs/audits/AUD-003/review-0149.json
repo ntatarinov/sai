@@ -1,0 +1,86 @@
+{
+  "reviewed_range": "4bf2000..97081a325f3c02052380900b8dde2b91fcd6a82c",
+  "date": "2026-12-06",
+  "verdict": "FAIL",
+  "findings": [
+    {
+      "id": "R149-1",
+      "severity": "Blocker",
+      "file": "tools/src/traces/rules.js:20-21 (HOME_WINDOWS, commit 8344e80, ISS-0172 R-1)",
+      "what": "The new left boundary of (a3) '(?:^|[^A-Za-z0-9])' before the drive letter makes the traces check (npm run traces, check.js:151) and H10 of handoffs-check (handoffs/rules.js:377) miss a Windows home path in raw JSON text after a JSON escape: in the raw line '\"output\": \"where node\\r\\nC:\\\\Users\\\\<name>\\\\node.exe\"' the character before 'C' is the letter 'n' of the escape '\\n', so no trace is found. Measured: the rules.js of 4bf2000 answers true for this line, the rules.js of HEAD answers false; the same for '\\tC:\\\\Users\\\\<name>'. Both commands read raw lines of handoffs/*.json and other JSON files, where multi-line command output (where, dir, git status) puts such a path right after '\\n'. The comment and REQ-014 (a) still claim the JSON-escaped form is found. This is a regression of an existing guard (quality-bar Q6/Q7), introduced only to avoid the false positive 'file:///users/<name>'. The REQ-038 design itself (5.5) names this exact effect ('in the raw text after \\n before the path stands n, the boundary would not work') for H11; TC-2x pins 'x' + 'C:\\Users\\<name>' as no trace but has no row with an escape before the drive.",
+      "fix": "Let a JSON escape letter stand before the drive: '(?:^|[^A-Za-z0-9]|(?<=\\\\)[bfnrt])[a-z]:[\\\\/]+users[\\\\/]+[\\p{L}\\p{N}_-]' (checked on a probe: 'file:///users/<name>' false, 'xC:\\Users\\<name>' false, raw '\\r\\nC:\\\\Users\\\\<name>' true, '\\tD:/users/<name>' true, the placeholder false). Add TC-2x rows through checkOne for '\\nC:\\\\Users\\\\<name>' and '\\r\\nC:/Users/<name>' in a .json file (expected: trace) and an HC row for H10. The same gap exists, older, in HOME_PATH and HOME_GIT_BASH (incl. the new /mnt/ and /cygdrive/ forms, '\\n/c/Users/<name>'); fix it the same way or open a defect."
+    },
+    {
+      "id": "R149-2",
+      "severity": "Minor",
+      "file": "app/server/config.js:188-193 (requiresTls, ISS-0172 R-2)",
+      "what": "requiresTls reads the first value of a repeated parameter (URLSearchParams.get), while pg-connection-string copies every query entry into its config in order, so the last value wins. '?sslmode=require&sslmode=disable' gives no warning, yet node-postgres connects without TLS (false negative; the warning is advisory only, no secret is shown). Every other spelling differs only to the safe side (e.g. sslmode=DISABLE or ssl=false warn although pg speaks TLS).",
+      "fix": "Read the last value (query.getAll(name).at(-1)) for sslmode and ssl, or warn when either name repeats; add one DBC-6 row for the repeated sslmode."
+    },
+    {
+      "id": "R149-3",
+      "severity": "Minor",
+      "file": "app/server/routes/demo.js:206 (ISS-0136, commit c9a136d)",
+      "what": "The demo result route skips the Origin check when the app origin is \"\" (fail open), while the other POST routes refuse in that case (originAllowed returns false for \"\"). ISS-0136 asked for 'the same-origin check of the other routes'. The choice is sound for a route that stores nothing and sets no cookie, and the runbook and REQ-111 design 0. state it, but it is a choice between two recorded options with a security trade-off and is attributed only to 'ORCH' in a test title, with no record in decisions/ (Q12).",
+      "fix": "Record the choice (fail open on a missing APP_ORIGIN for the demo result only, why, and that production must set APP_ORIGIN) as an addition to decisions/0149 or a new record, and cite it from the REQ-111 design and DM-8b."
+    },
+    {
+      "id": "R149-4",
+      "severity": "Minor",
+      "file": "decisions/0150-team-web-access-amends-0025-w2.md:16-19; docs/design/REQ-011-team-web.md:213",
+      "what": "Item 3 says a local process that does not see the printed link cannot read the page key or the data, and the design says the same of 'a program that only reaches the port'. Cookies are not isolated by port: the cookie sai_team_web set by 127.0.0.1:<port> is sent to every 127.0.0.1 port, and SameSite treats all ports of 127.0.0.1 as one site. A server of another process (also of another OS user) on another 127.0.0.1 port receives the access cookie whenever the user's browser opens it directly or a page of the same site requests it. The rest of 0150 holds in tools/src/web/server.js (303 with the cookie only for a right k; GET /, /index.html and every GET /api/... need the cookie, else 401 and no page key; POST needs Origin, JSON type and the page key, no cookie).",
+      "fix": "Name this in the residual risk of 0150 item 3 and in REQ-011 4.3 (any server on 127.0.0.1 or localhost that the browser opens gets the cookie); no code change required."
+    },
+    {
+      "id": "R149-5",
+      "severity": "Minor",
+      "file": "tools/src/team/engine/plan.js:103 (acceptedFiles) vs tools/src/team/runner.js:136 (acceptedFilesOf), ISS-0024",
+      "what": "After ISS-0024 Sai has two meanings of 'the accepted files of a task': depsOf (check, dependent task, goal check) takes only the files of the last work run that ended ok, while acceptedFiles of the plan check still takes every attempt of a done task. A plan task that names a file of a rejected attempt gets depends_on that task, but depsOf then does not give it that file (AP-014, shared mechanism).",
+      "fix": "Build acceptedFiles from acceptedFilesOf (or state in the REQ-013 design 7.2 why the plan check keeps every attempt) and add one SF row with a rejected attempt."
+    },
+    {
+      "id": "R149-6",
+      "severity": "Minor",
+      "file": "docs/requirements.yaml (REQ-014, REQ-030, REQ-038)",
+      "what": "decisions/0149 item 2 says a requirement text that pins a wrong fact gets a micro-amendment 'named in its status comment'. The criteria of REQ-014 (home-path forms), REQ-030 criterion 5 (branch protection) and REQ-038 H11 (Windows temp folder) are amended in commits 652c6cb and 8344e80, but none of the three blocks mentions ISS-0057, ISS-0172 or 0149 (grep count 0 in each block).",
+      "fix": "DOC-UPDATER adds the dated micro-amendment note (was -> now, ISS id, decision 0149) to the three status comments in this round."
+    },
+    {
+      "id": "R149-7",
+      "severity": "Minor",
+      "file": "app/server/db/index.js:52 (LOST_STATES, ISS-0172)",
+      "what": "57P05 idle_session_timeout (PostgreSQL 14+) and 25P03 idle_in_transaction_session_timeout also end the session from the server side, the same kind as 57P01-57P03, and are still read as E_DB_QUERY (a failed statement).",
+      "fix": "Add 57P05 and 25P03 to LOST_STATES with an HL-5 row each, or record why they stay statement errors."
+    },
+    {
+      "id": "R149-8",
+      "severity": "Minor",
+      "file": "tools/src/traces/rules.js:26-31 (HOME_GIT_BASH with the i flag, HOME_ENCODED_WINDOWS)",
+      "what": "New false positives, measured: 'https://x/users/<real-looking name>' (a one-letter path segment after '//', now any case) and a CSS modifier '.b--users-list-item' are traces. Rare; an exception line can lift them. Linear time holds: probes of 200 000 separators, 50 000 '/appdata' and '/mnt' repeats, and long 'x--users-' runs took 0-2 ms.",
+      "fix": "Optional: require the a5 form to be followed by more than a CSS word (or keep as is and rely on exceptions); name the URL case in REQ-014 design (a4) as a known false positive."
+    }
+  ],
+  "checked": [
+    "ISS-0136 Origin/415 — demo.js:206-208 checks Origin (only when appOrigin is not \"\") and isJsonType before demo_unavailable and the body; routeTable passes auth.appOrigin (node-main: APP_ORIGIN or http://127.0.0.1:<p>; preview host is redirected before routes; function: APP_ORIGIN or \"\"); the page sends content-type application/json (public/js/pages/demo.js:955) and browsers send Origin on POST; smoke.js does not call the route. DM-8, DM-8b, CS-3, DP-2 would fail on the old code (old route answered 200 to no Origin and text/plain). See R149-3.",
+    "ISS-0136 dead code and constants — readText and bad_encoding removed with no caller left (grep); parseBody and the demo route answer non-UTF-8 with bad_json; SELFCHECK_DEADLINE_MS imported by health.js, node-main.js, app.js (HL-6 scans server/ and api/ with comments blanked); SOURCE_LANGS replaces TEXT_LANGS (DM-9); api/index.js builds the 503 by errorBody (AE-7); astanaDate gets KZ-7 (UTC line, 19:00/18:59, leap days, 5000 seeded moments vs formatDate). withPlatform and bad_request now have callers. The split of mountSurvey stays out by decisions/0149 item 3; the issue file is still open.",
+    "ISS-0172 57P0x — toDbError maps 57P01-57P03 to E_DB_DOWN, 57P04 and 57014 stay E_DB_QUERY; HL-5 rows and HL-7 (503, db down; 42P01 still db ok) fail on the old mapping. See R149-7.",
+    "ISS-0172 R-2 TLS — compared with node-postgres: sslmode wins over ssl (sslmode=disable&ssl=true is clear text in pg, warned here); any non-empty sslmode except disable gives TLS in pg, so lower-casing only errs to the warned side; ssl=true/1/no-verify are TLS in pg; host lower-cased for LOOPBACK (the URL parser keeps the case of a postgres:// host). DBC-6, AE-6, NM-7 rows fail on the old code. See R149-2.",
+    "ISS-0172 R-3 — migrate.js comment and REQ-108-109 4.9 now say the server keeps the running statement and the session lock until it next writes to the client; no code change.",
+    "ISS-0154 S13 — bookSpend books, then failQueuedAtCap only when the job read under the S8 row lock is queued and cap.reached (total > 0 and >= cap, the same rule as claimOne and sweepExpired); same request transaction; the UPDATE is guarded by status='queued', so a replay (added 0, reached still true) changes nothing and books nothing; build jobs never reach queued from the sweep. JOB-31 fails on the old code (the job stayed queued).",
+    "ISS-0155 — at stopping with nextAnswer held, onClaim -> runJob -> stop branch hands back fail/timeout with no spend and no provider call, then quietExit; a 204 or refusal answer goes the usual way. WL-11 fails on the old code (no fail call, lease kept).",
+    "ISS-0158 — in step (4) after postPending the STOP file is logged once (stopSeen) when nextAnswer is null; no claim is sent; step (5) does not log it again. WLS-8 additions fail on the old code (no stop_file line while spend is pending).",
+    "ISS-0147 (d) uat-login — open with O_RDONLY|O_NOFOLLOW|O_NONBLOCK: a FIFO opens at once and is refused by the fstat check on the same descriptor; O_NONBLOCK has no effect on a regular file; Windows refuses earlier. UL-2 FIFO row (writer after 5 s, limit 3 s) fails on the blocking open. (a) Retry-After 1.5 s -> 2 is a new test of existing code (LO-1, LO-7); (b) the reset-links comment in auth.js now matches deleteUnusedResets(row.id).",
+    "ISS-0024 acceptedFilesOf — only the last work run with outcome ok, files with seq after its start and before the next work run of the task (И15 and И16 make this exact); review runs are ignored; a task without an ok run keeps every file (only test or old states: the runner is the only caller of importWorkFile/writeResultFile, always inside a run; done tasks always have an ok run). RF-05b and EN-25b fail on the old code. See R149-5.",
+    "ISS-0040 reviewContext — own accepted files first, then the dependencies' accepted files through the same depsOf (withheldOrContent on each, FILE_WITHHELD for a secret, RF-15); buildPrompt fills deps in order, so PROMPT_MAX cuts a source before an own file (RF-15: own whole, source cut, rules kept, <= 200 000); the note names the source tasks. EN-30/EN-45 and RF-15 fail on the old code (no dependency file in the check input).",
+    "ISS-0161 publishResultFile — the partial is now removed on any failure except EEXIST of the 'wx' open itself, so an existing .partial-<name> is never removed on EEXIST (TM-63 planted file kept byte for byte); the old code left .partial-<name> after fsync EIO or write ENOSPC (TM-63 rows fail on it). Residual, not a finding: an open that fails with EMFILE/ENFILE before the existence check would remove a pre-existing .partial-<name>; under the writer lock such a file can only be a crash leftover that cleanPartials removes anyway.",
+    "ISS-0044 namesFile fast path — the rule has no flags and matches the escaped original literally, so every match implies text.includes(original): no false negative; SF-10 (8000 files, 41 RegExp constructions counted through a Proxy) checks it.",
+    "ISS-0029, ISS-0138 b, ISS-0098, ISS-0039, ISS-0032, ISS-0016, ISS-0163 — new tests assert real outcomes (E_DISK with os_code and unchanged state; first file kept, partial gone, retry stores both; C75 refusal rows and findSecrets(non-string) null; W62/W63 refusal lines and convergence; requireFullHistory fails with a message, no skip; WEB-P17 chatDown false and «Чат недоступен»; SP-9 transient false and SP-14 single place of 'software'). The production edits (app.js chatDown=false, isSoftware in schedule/claude-cli/scripted/runner) keep behaviour except the intended ones.",
+    "ISS-0014, ISS-0138 a, ISS-0140, ISS-0142, ISS-0056, ISS-0060, ISS-0101, ISS-0166, ISS-0100, ISS-0110, ISS-0111 — texts and docs match the code: FAIL_DETAIL.not_found has no variable name; server.js header and REQ-011 4.3 describe the access cookie; README line 9 and decisions/0120 О5a list the programs that answer a wrong call with the refusal; the refusal reads «а запущена неизвестная версия» / «а запущен <v>»; git-history says six calls; safeText escapes U+061C, U+200E/F, U+202A-202E, U+2066-2069 and START_FAILED prints the path through it; checkedScript keeps the old decision through isInsideRepo; isPlainObject refuses a Map.",
+    "ISS-0009 traces summary — listHashes is the size of the hash file set before the open list is added; the line adds «названия: список пуст» or «названия: хешей в списке <H>»; no code parses that line (grep); TC-8/TC-8n would fail on the old line.",
+    "ISS-0172 R-1 traces rules — WSL, Cygwin, lower-case Git Bash and encoded forms found; file:///users/<name> no longer a trace; the Windows temp root is used only by H11 on decoded JSON values (handoffs/rules.js:291), placeholder before the first separator is not a violation; linear time measured (0-2 ms on 200 000-character hostile lines). See R149-1 (Blocker) and R149-8.",
+    "ISS-0057 README / REQ-030 criterion 5 — the section names decisions/0048 and the rules recorded in decisions/0132 item 3 (check required, no force-push or deletion, enforce_admins off, no pull request); RD-2/RD-4 have a damaged copy with the old paragraph that must fail; the hook text agrees (ISS-0101 test). See R149-6.",
+    "decisions/0149 — the closures of ISS-0055 (decisions/0140 item 5), ISS-0099 (tools/README.md Platforms), ISS-0139 (class fine in app/public/interview.html:129,178) and ISS-0162 (app.yml check job timeout-minutes 25) hold in the tree. ISS-0025, listed in item 1, has no commit in this range and is still open.",
+    "decisions/0150 — the facts about the cookie, 401 and the write rule hold in tools/src/web/server.js; see R149-4 for the port scope of the cookie.",
+    "No PC path, user name or e-mail other than the noreply author in the added lines (grep of the diff for home paths, AppData with a name, and user names); all 43 commits use the noreply author."
+  ]
+}
