@@ -1,6 +1,6 @@
 # ISS-0142 — The test id SV-68 names two tests, and the refusal line for an unprintable Node version is ungrammatical Russian
 
-Серьёзность: LOW. Статус: open. Найдено: RELEASE-VALIDATOR (шаг 09, находки F2 и F3, прогон `ISS-0092-20261117-01`); заведено DOC-UPDATER, 2026-11-22T21:27:22Z. Пункт планки: Q5 (тест находится по номеру) и Q12 (текст читаем).
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: RELEASE-VALIDATOR (шаг 09, находки F2 и F3, прогон `ISS-0092-20261117-01`); заведено DOC-UPDATER, 2026-11-22T21:27:22Z. Пункт планки: Q5 (тест находится по номеру) и Q12 (текст читаем).
 Требования: REQ-110 (the Node floor of the tools); no criterion depends on either point.
 
 ## Что не так
@@ -20,3 +20,10 @@
 ## Маршрут
 
 TEST-DESIGNER (test-only, WF-03 route for tests) for item 1; CODE-FIXER with TEST-DESIGNER for item 2, if the owner wants the wording changed. Low: both tests pass and the refusal is one plain line.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** Дубль канарейки SV-68 переименован в SV-71 (и в дизайне REQ-110); строка отказа для неизвестной версии — «а запущена неизвестная версия». NF-04.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

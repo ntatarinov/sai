@@ -1,6 +1,6 @@
 # ISS-0166 — The look description `docs/design/M3IV-ui.md` differs from the built interview, ТЗ and comparison pages in three places (card height in a short window, the change-card head, the viewer's action card)
 
-Серьёзность: LOW. Статус: open. Найдено: DESIGN-QA-VALIDATOR (шаг 07c, F1, F3, F4; F2 — только заметка), прогон `M3IV-20261203-01`; подтверждено RELEASE-VALIDATOR (шаг 09, список для DOC-UPDATER, п. 3 (a)-(c); шаг 09b, тот же список); заведено DOC-UPDATER, 2026-12-06T11:20:59Z, шаг 10, под номером ORCH (`context.write_set` шага 10). Пункт планки: Q12 (описание и построенное не расходятся молча). Требования: REQ-122 (критерий 12), REQ-123 (критерий 12); все критерии выполнены по записи RELEASE-VALIDATOR (шаги 09, 09b). Код менять не нужно: страницы построены верно, отстаёт описание.
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: DESIGN-QA-VALIDATOR (шаг 07c, F1, F3, F4; F2 — только заметка), прогон `M3IV-20261203-01`; подтверждено RELEASE-VALIDATOR (шаг 09, список для DOC-UPDATER, п. 3 (a)-(c); шаг 09b, тот же список); заведено DOC-UPDATER, 2026-12-06T11:20:59Z, шаг 10, под номером ORCH (`context.write_set` шага 10). Пункт планки: Q12 (описание и построенное не расходятся молча). Требования: REQ-122 (критерий 12), REQ-123 (критерий 12); все критерии выполнены по записи RELEASE-VALIDATOR (шаги 09, 09b). Код менять не нужно: страницы построены верно, отстаёт описание.
 
 ## Что не так
 
@@ -23,3 +23,10 @@
 ## Маршрут
 
 A description edit by GUI-DESIGN-ANALYST with a DESIGN-QA-VALIDATOR read, together with the next design change of these pages; no WF-03 code steps.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** Текст `docs/design/M3IV-ui.md` (п. 4.4, 7.2, N14, 5.3) описывает построенные страницы.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

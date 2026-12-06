@@ -1,6 +1,6 @@
 # ISS-0147 — Low points left by the run M2AUTH-20261123-01: no test at a fractional second of Retry-After, one outdated comment, two hardening notes of the reviews
 
-Серьёзность: LOW. Статус: open. Найдено: TEST-DESIGN-VALIDATOR (шаг 05b, F1), REVIEWER (шаг 04b, P2-1 и P2-2) и RELEASE-VALIDATOR (шаг 09b, пункты 1, 8 и 10 списка); заведено DOC-UPDATER, 2026-11-24T03:58:48Z, под номером, названным ORCH в задаче шага 10. Пункт планки: Q6 (a test must be able to fail), Q10.
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: TEST-DESIGN-VALIDATOR (шаг 05b, F1), REVIEWER (шаг 04b, P2-1 и P2-2) и RELEASE-VALIDATOR (шаг 09b, пункты 1, 8 и 10 списка); заведено DOC-UPDATER, 2026-11-24T03:58:48Z, под номером, названным ORCH в задаче шага 10. Пункт планки: Q6 (a test must be able to fail), Q10.
 Требования: REQ-114 (c5 «Retry-After equal to the seconds left», c14), decisions/0137 Addition 4; none of these points fails a criterion.
 
 ## Что не так
@@ -24,3 +24,10 @@
 ## Маршрут
 
 WF-03, one run when the code of these places is touched next (no criterion needs it; the severity is LOW). The code files are not edited by DOC-UPDATER.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** (a) строки LO-1 и LO-7 для округления Retry-After; (b) комментарий в `routes/auth.js`; (c) принято как записано; (d) `uat-login.js` открывает файл с O_NONBLOCK, строка FIFO в UL-2.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

@@ -1,6 +1,6 @@
 # ISS-0155 — A job claimed by the start check is not handed back when the stop comes before the first turn
 
-Серьёзность: LOW. Статус: open. Найдено: CODE-FIXER (шаг 05b, `result.issues`, SAME_KIND_OUTSIDE_THE_INPUT), прогон `M2WORK-20261129-01`; принято ORCH как Low (`decisions/0142` Addition 10); заведено DOC-UPDATER, 2026-11-30T02:37:23Z, под номером ORCH (`decisions/0142` Addition 16, пункт (b)), шаг 10. Пункт планки: Q10. Требования: REQ-119 (критерий 3; выполнен по записи RELEASE-VALIDATOR, шаг 9).
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: CODE-FIXER (шаг 05b, `result.issues`, SAME_KIND_OUTSIDE_THE_INPUT), прогон `M2WORK-20261129-01`; принято ORCH как Low (`decisions/0142` Addition 10); заведено DOC-UPDATER, 2026-11-30T02:37:23Z, под номером ORCH (`decisions/0142` Addition 16, пункт (b)), шаг 10. Пункт планки: Q10. Требования: REQ-119 (критерий 3; выполнен по записи RELEASE-VALIDATOR, шаг 9).
 
 ## Что не так
 
@@ -20,3 +20,10 @@ No provider call and no spend happen, so it costs nothing; the job only waits fo
 ## Маршрут
 
 WF-03 with the next change of `app/worker/loop.js` or with M3.4 (the worker guide), whichever comes first.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** Остановка до первого хода отдаёт задачу первого захвата обратно (`worker/loop.js`). Тест WL-11; дизайн M2WORK. Что при этом тратится попытка — ISS-0156, открыт.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

@@ -1,6 +1,6 @@
 # ISS-0101 — Texts about `npm run check` are behind: "about 2 minutes" in the root README and in the pre-push hook, five stages in the role file of TEST-RUNNER
 
-Серьёзность: LOW. Статус: open. Найдено: CODE-DESIGNER (проект REQ-104, раздел 18 и вопрос О7(c)), RELEASE-VALIDATOR (шаг 09, I3), прогон `E2E104-20261103-01`, 2026-11-03; заведено DOC-UPDATER (шаг 10), 2026-11-03. Пункт планки: Q3 (честность текстов), Q4 (команда описана верно), Q14 (документы не отстают). Требования: REQ-030 (сделано; он держит эту фразу тестом), REQ-104 (сделано; добавил шестой шаг).
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: CODE-DESIGNER (проект REQ-104, раздел 18 и вопрос О7(c)), RELEASE-VALIDATOR (шаг 09, I3), прогон `E2E104-20261103-01`, 2026-11-03; заведено DOC-UPDATER (шаг 10), 2026-11-03. Пункт планки: Q3 (честность текстов), Q4 (команда описана верно), Q14 (документы не отстают). Требования: REQ-030 (сделано; он держит эту фразу тестом), REQ-104 (сделано; добавил шестой шаг).
 
 ## Что не так
 
@@ -23,3 +23,10 @@ Regression check: `grep -c 'about 2 minutes' README.md` gives 0 after the fix an
 ## Маршрут
 
 WF-03, small. Item 2 can ride with any run that holds `.claude/agents/` in its write set.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** README, хук `.githooks/pre-push` и роль TEST-RUNNER: проверка идёт несколько минут, целиком около 10 минут на GitHub; e2e — шестой этап. Тест «REQ-030 AC4 ISS-0101», RD-2.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

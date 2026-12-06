@@ -1,6 +1,6 @@
 # ISS-0098 — REQ-102 tests: the Low findings of the last test gate (three silent positions, a damaged comment) and the measured false refusals of the new scan
 
-Серьёзность: LOW. Статус: open. Найдено: TEST-DESIGN-VALIDATOR (шаг 08p, F1-F4), RELEASE-VALIDATOR (шаг 10, L3-L5), прогон `ISS-0093-20261028-01`, 2026-10-29 и 2026-10-30; заведено DOC-UPDATER (шаг 11), 2026-10-30. Пункт планки: Q5 (тест держит критерий; пункты 1-4), Q3 (честность текстов; пункт 5). Требования: REQ-102 (сделано). Связан с ISS-0097 (код и README того же требования).
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: TEST-DESIGN-VALIDATOR (шаг 08p, F1-F4), RELEASE-VALIDATOR (шаг 10, L3-L5), прогон `ISS-0093-20261028-01`, 2026-10-29 и 2026-10-30; заведено DOC-UPDATER (шаг 11), 2026-10-30. Пункт планки: Q5 (тест держит критерий; пункты 1-4), Q3 (честность текстов; пункт 5). Требования: REQ-102 (сделано). Связан с ISS-0097 (код и README того же требования).
 
 ## Что не так
 
@@ -26,3 +26,10 @@ One small work for TEST-DESIGNER (WF-03, step 6 form, tests and comments only, n
 ## Маршрут
 
 WF-03; whether the light lane of `decisions/0096` applies to a change that touches only `tools/test/` is for ORCH to decide by the paths of the plan; gates TEST-DESIGN-VALIDATOR (with the four mutants), TEST-RUNNER, RELEASE-VALIDATOR. Can be taken in the same run as ISS-0097 (same requirement), or later; nothing waits for it.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** Группа C75 (адрес с паролем без хоста, знак Кельвина), «тихая позиция (4)» для не-строки, исправлены комментарии в `team-result-bytes.test.js`; `mask.js` не тронут.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

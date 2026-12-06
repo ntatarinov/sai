@@ -1,6 +1,6 @@
 # ISS-0100 — The e2e kit: the message START_FAILED prints the path of the program from SAI_CHROME as it is, without the cut and the escape that other operator text gets
 
-Серьёзность: LOW. Статус: open. Найдено: SECURITY-REVIEWER (шаг 04c, I1), CODE-FIXER (шаг 04e, I2, оставлено по приказу), TEST-DESIGNER (шаг 05, I4), RELEASE-VALIDATOR (шаг 09, L1), прогон `E2E104-20261103-01`, 2026-11-03; заведено DOC-UPDATER (шаг 10), 2026-11-03. Пункт планки: Q10 (понятное сообщение об ошибке и чистое состояние), Q7 (в журнал и в вывод не идёт неочищенный текст). Требования: REQ-104 (сделано).
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: SECURITY-REVIEWER (шаг 04c, I1), CODE-FIXER (шаг 04e, I2, оставлено по приказу), TEST-DESIGNER (шаг 05, I4), RELEASE-VALIDATOR (шаг 09, L1), прогон `E2E104-20261103-01`, 2026-11-03; заведено DOC-UPDATER (шаг 10), 2026-11-03. Пункт планки: Q10 (понятное сообщение об ошибке и чистое состояние), Q7 (в журнал и в вывод не идёт неочищенный текст). Требования: REQ-104 (сделано).
 
 ## Что не так
 
@@ -27,3 +27,10 @@ Regression check: the new row fails on a copy of the tag `base/<RUN-ID>` of that
 ## Маршрут
 
 WF-03. Can ride with ISS-0102 (the same files: the kit and its test file).
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** Оба сообщения `START_FAILED` в `tools/test/e2e/kit/browser.js` пропускают путь через `safeText`. Строки E2K-26.
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.

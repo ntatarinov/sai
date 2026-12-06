@@ -1,6 +1,6 @@
 # ISS-0161 — `publishResultFile` leaves a `.partial-<name>` file in `files/` when its write or flush fails
 
-Серьёзность: LOW. Статус: open. Найдено: REVIEWER (шаг 04, `result.issues` I1), прогон `M3CORE-20261130-01`; принято ORCH как Low (`decisions/0144` Addition 5, I1); подтверждено CODE-FIXER (шаг 05a, I2); заведено DOC-UPDATER, 2026-12-03T17:33:13Z, шаг 10, под следующим свободным номером по заданию ORCH. Пункт планки: Q10 (сбой диска оставляет мусор вместо чистого отказа). Требования: REQ-009 (файлы результата), REQ-102 (байт в байт, CORE-0); к критериям REQ-125 не относится.
+Серьёзность: LOW. Статус: closed, 2026-12-06T18:04:21Z. Найдено: REVIEWER (шаг 04, `result.issues` I1), прогон `M3CORE-20261130-01`; принято ORCH как Low (`decisions/0144` Addition 5, I1); подтверждено CODE-FIXER (шаг 05a, I2); заведено DOC-UPDATER, 2026-12-03T17:33:13Z, шаг 10, под следующим свободным номером по заданию ORCH. Пункт планки: Q10 (сбой диска оставляет мусор вместо чистого отказа). Требования: REQ-009 (файлы результата), REQ-102 (байт в байт, CORE-0); к критериям REQ-125 не относится.
 
 ## Что не так
 
@@ -24,3 +24,10 @@ Importance: it needs a disk error first; no event names the partial file and not
 ## Маршрут
 
 WF-03: ISSUE-FIXER → CODE-DESIGN-VALIDATOR → CODE-FIXER → SECURITY-REVIEWER and REVIEWER → TEST-DESIGNER → TEST-DESIGN-VALIDATOR → TEST-RUNNER (on GitHub) → RELEASE-VALIDATOR → DOC-UPDATER. Can ride with the next change of `tools/src/team/files.js`.
+
+## Закрыто
+
+Закрыто 2026-12-06T18:04:21Z, раунд `decisions/0149` (просьба владельца «делай тривиальные задачи и средние»).
+
+- **Что сделано.** `publishResultFile` (`tools/src/team/files.js`) удаляет частичный файл при любом сбое записи, кроме EEXIST при открытии. Два теста TM-63 (ISS-0161).
+- **Как проверено.** Проверено на GitHub на снимке `ci/r149-5` (дерево `m0-records`): `check.yml` 47681093259 зелёный, `app.yml` 47681093238 зелёный (check, pg, e2e, migration-rehearsal, docker); независимое ревью `docs/audits/AUD-003/review-0149.json` (первый проход FAIL, его замечания R149-1 … R149-8 исправлены) и `review-0149-r2.json` (второй проход PASS); маршрут — `decisions/0149` п. 2.
