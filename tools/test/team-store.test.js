@@ -1224,3 +1224,61 @@ test("TM-63 importResultBytes: a failed write is E_DISK, no .partial and no even
     "E_WRITER_BROKEN",
   );
 });
+
+// ISS-0161: the "wx" open has made .partial-<name> when the write or the flush
+// fails, so that name is removed too; a .partial-<name> that was there before the
+// open (EEXIST, not ours) is kept.
+test("TM-63 (ISS-0161) a write or flush that fails after the open of the partial file (fsync EIO, write ENOSPC, half a write) is E_DISK and leaves files/ and the data folder as they were; the same name is then stored", (t) => {
+  for (const [label, fn, effect, code] of [
+    ["fsync EIO", "fsyncSync", "throw", "EIO"],
+    ["write ENOSPC", "writeSync", "throw", "ENOSPC"],
+    ["half a write ENOSPC", "writeFileSync", "partial", "ENOSPC"],
+  ]) {
+    const home = makeHome(t);
+    const p = startProject(t, home, makeClock());
+    const { writer: w } = p;
+    const filesDir = path.join(p.dir, "files");
+    const before = snapshot(home);
+    const result = withFaults(
+      [
+        {
+          fn,
+          paths: [path.join(filesDir, ".partial-note.md")],
+          effect,
+          code,
+        },
+      ],
+      () =>
+        w.importResultBytes({ name: "note.md", bytes: Buffer.from("Текст") }),
+    );
+    assert.deepStrictEqual(result.fired, [true], label);
+    assert.equal(result.error?.code, "E_DISK", label);
+    assert.equal(result.error.details.os_code, code, label);
+    assert.deepStrictEqual(fs.readdirSync(filesDir), [], label);
+    assert.deepStrictEqual(snapshot(home), before, label);
+    w.importResultBytes({ name: "note.md", bytes: Buffer.from("Текст") });
+    assert.deepStrictEqual(fs.readdirSync(filesDir), ["note.md"], label);
+  }
+});
+
+test("TM-63 (ISS-0161) a .partial-<name> that was in files/ before the write is not ours: E_DISK, it is kept byte for byte", (t) => {
+  const home = makeHome(t);
+  const p = startProject(t, home, makeClock());
+  const filesDir = path.join(p.dir, "files");
+  const planted = path.join(filesDir, ".partial-note.md");
+  fs.writeFileSync(planted, "Вымышленный чужой файл\n");
+  const before = snapshot(home);
+  assert.throws(
+    () =>
+      p.writer.importResultBytes({
+        name: "note.md",
+        bytes: Buffer.from("Текст"),
+      }),
+    (err) =>
+      err instanceof TeamError &&
+      err.code === "E_DISK" &&
+      err.details.os_code === "EEXIST",
+  );
+  assert.deepStrictEqual(snapshot(home), before);
+  assert.equal(fs.readFileSync(planted, "utf8"), "Вымышленный чужой файл\n");
+});

@@ -115,7 +115,10 @@ export function publishResultFile(filesDir, name, content) {
     }
     created = false;
   } catch (err) {
-    if (created) unlinkQuietly(partial);
+    // (ISS-0161) the "wx" open made the name unless it refused an existing one
+    // (EEXIST: not ours); a write or flush that failed after the open leaves the
+    // name behind, so it is removed as well.
+    if (created || err?.code !== "EEXIST") unlinkQuietly(partial);
     if (err instanceof TeamError) throw err;
     throw fromOsError(err, "write");
   }
