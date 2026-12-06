@@ -3,6 +3,7 @@ import net from "node:net";
 import { test } from "node:test";
 import { createFunctionApp } from "../../server/app.js";
 import { readConfig } from "../../server/config.js";
+import { DbError, toDbError } from "../../server/db/index.js";
 import { SELFCHECK_SQL } from "../../server/db/selfcheck.js";
 import { standIn } from "../fixtures/helpers.js";
 import { appWith, migratedPglite, migrationList } from "../fixtures/db.js";
@@ -187,4 +188,67 @@ test("HL-4 version is APP_VERSION, and dev when it is unset", async () => {
     assert.equal((await r.json()).version, want);
     await ad.close();
   }
+});
+
+test("HL-5 a Node system code is a lost connection, not a statement error (ARCH-APP-02): toDbError reads EPIPE, EBUSY and ECONNRESET as E_DB_DOWN and only a server's SQLSTATE as E_DB_QUERY; a health statement that fails with EPIPE answers db down", async () => {
+  /** A socket error of Node as the pg client throws it. @param {string} code */
+  const sys = (code) =>
+    Object.assign(new Error(`write ${code}`), {
+      code,
+      errno: -32,
+      syscall: "write",
+    });
+  /** A server error as pg and PGlite throw it. @param {string} code */
+  const server = (code) =>
+    Object.assign(new Error("a server error"), { code, severity: "ERROR" });
+  for (const [err, code, sqlstate] of /** @type {const} */ ([
+    [sys("EPIPE"), "E_DB_DOWN", null],
+    [sys("EBUSY"), "E_DB_DOWN", null],
+    [sys("EPERM"), "E_DB_DOWN", null],
+    [sys("ECONNRESET"), "E_DB_DOWN", null],
+    [sys("ETIMEDOUT"), "E_DB_DOWN", null],
+    [{ code: "EPIPE" }, "E_DB_DOWN", null],
+    [server("08006"), "E_DB_DOWN", null],
+    [new Error("Connection terminated unexpectedly"), "E_DB_DOWN", null],
+    [null, "E_DB_DOWN", null],
+    [server("42P01"), "E_DB_QUERY", "42P01"],
+    [server("57P01"), "E_DB_QUERY", "57P01"],
+    [server("P0001"), "E_DB_QUERY", "P0001"],
+    [{ code: "23505" }, "E_DB_QUERY", "23505"],
+    [{ code: "XX000" }, "E_DB_QUERY", "XX000"],
+  ])) {
+    const out = toDbError(err);
+    const label = JSON.stringify(/** @type {any} */ (err)?.code ?? err);
+    assert.ok(out instanceof DbError, label);
+    assert.equal(out.code, code, label);
+    assert.equal(out.sqlstate, sqlstate, label);
+    assert.doesNotMatch(out.message, /EPIPE|write|server error/, label);
+  }
+  // The PGlite adapter's own server error keeps its state.
+  const ad = await migratedPglite();
+  await assert.rejects(
+    ad.query("select * from no_such_table"),
+    (/** @type {any} */ e) =>
+      e instanceof DbError && e.code === "E_DB_QUERY" && e.sqlstate === "42P01",
+  );
+  await ad.close();
+  // The health route: the selfcheck answers, then the connection breaks (the adapter maps its error as pg.js does).
+  const broken = {
+    query: async (/** @type {string} */ q) => {
+      if (q === SELFCHECK_SQL)
+        return { rows: [{ rolsuper: false, rolbypassrls: false }] };
+      throw toDbError(sys("EPIPE"));
+    },
+    exec: async () => {},
+    close: async () => {},
+  };
+  const r = await appWith({ adapter: broken }).request(
+    "http://127.0.0.1:1/api/health",
+  );
+  assert.equal(r.status, 503);
+  const body = await r.json();
+  assert.deepEqual(Object.keys(body), KEYS);
+  assert.equal(body.ok, false);
+  assert.equal(body.db, "down");
+  assert.equal(body.migrations_pending, null);
 });
