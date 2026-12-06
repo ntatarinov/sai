@@ -85,12 +85,18 @@ export const entry = (ref, usd, mode = "api", o = {}) => ({
   ...o,
 });
 
-/** The tables a refusal of a worker route must leave as they were: every table but rate_limits (7 header). */
+/**
+ * The tables a refusal of a worker route must leave as they were: every table but rate_limits (7 header); the four
+ * of 0005 too (guard row G16 of the code design M3IV).
+ */
 export const KEPT = Object.freeze([
+  "approvals",
   "audit_log",
   "auth_sessions",
   "deletion_requests",
   "idea_versions",
+  "interview_turns",
+  "interviews",
   "invites",
   "jobs",
   "login_delays",
@@ -102,6 +108,7 @@ export const KEPT = Object.freeze([
   "projects",
   "reauth_tokens",
   "schema_migrations",
+  "spec_versions",
   "spend_ledger",
   "user_consents",
   "users",

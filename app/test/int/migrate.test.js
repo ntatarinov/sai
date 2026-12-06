@@ -46,13 +46,16 @@ async function state(dir) {
   return { rows, tables, cols, settings };
 }
 
-// The tables of 0001 to 0004 (0002 has eleven, the code design M2AUTH, 4.2 and B7a; 0003 four, M2PROJ 4.2.2 and
-// guard row G13; 0004 three, M2WORK 4.2 and guard row G13), sorted.
+// The tables of 0001 to 0005 (0002 has eleven, the code design M2AUTH, 4.2 and B7a; 0003 four, M2PROJ 4.2.2 and
+// guard row G13; 0004 three, M2WORK 4.2 and guard row G13; 0005 four, M3IV 4.2 and guard row G11), sorted.
 const TABLES = [
+  "approvals",
   "audit_log",
   "auth_sessions",
   "deletion_requests",
   "idea_versions",
+  "interview_turns",
+  "interviews",
   "invites",
   "jobs",
   "login_delays",
@@ -65,6 +68,7 @@ const TABLES = [
   "rate_limits",
   "reauth_tokens",
   "schema_migrations",
+  "spec_versions",
   "spend_ledger",
   "user_consents",
   "users",
@@ -298,12 +302,17 @@ test("MG-5 without APP_DB_PASSWORD sai_app_login has no password; the roles and 
 // The least grants of the app roles (the code design M2AUTH, 4.2.3), written here as the oracle of MG-6: every
 // privilege of sai_app on a relation of the public schema, as `<relation> <privilege>`, sorted.
 const APP_GRANTS = [
+  // The blocks of 0005 (4.3 of the code design M3IV, guard row G12): no UPDATE on the three insert-only tables, and
+  // DELETE only for the purge (their triggers refuse it otherwise).
+  ...["DELETE", "INSERT", "SELECT"].map((p) => `approvals ${p}`),
   ...["INSERT", "SELECT"].map((p) => `audit_log ${p}`),
   "audit_log_id_seq USAGE",
   ...["DELETE", "INSERT", "SELECT", "UPDATE"].map((p) => `auth_sessions ${p}`),
   // The blocks of 0003 (4.2.4 of the code design M2PROJ): org_members and invites gain DELETE, four tables are new.
   ...["INSERT", "SELECT", "UPDATE"].map((p) => `deletion_requests ${p}`),
   ...["DELETE", "INSERT", "SELECT"].map((p) => `idea_versions ${p}`),
+  ...["DELETE", "INSERT", "SELECT"].map((p) => `interview_turns ${p}`),
+  ...["DELETE", "INSERT", "SELECT", "UPDATE"].map((p) => `interviews ${p}`),
   ...["DELETE", "INSERT", "SELECT", "UPDATE"].map((p) => `invites ${p}`),
   // The blocks of 0004 (4.2.4 of the code design M2WORK, guard row G13): no DELETE on jobs (cascade only), booking
   // only on spend_ledger (its identity column needs no sequence grant).
@@ -322,6 +331,7 @@ const APP_GRANTS = [
   ...["DELETE", "INSERT", "SELECT", "UPDATE"].map((p) => `rate_limits ${p}`),
   ...["DELETE", "INSERT", "SELECT", "UPDATE"].map((p) => `reauth_tokens ${p}`),
   "schema_migrations SELECT",
+  ...["DELETE", "INSERT", "SELECT"].map((p) => `spec_versions ${p}`),
   ...["INSERT", "SELECT"].map((p) => `user_consents ${p}`),
   ...["INSERT", "SELECT", "UPDATE"].map((p) => `users ${p}`),
 ].sort();

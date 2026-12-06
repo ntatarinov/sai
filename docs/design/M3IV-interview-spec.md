@@ -813,6 +813,8 @@ shown, checked by `answerFinding` before sending), `#iv-wait` (role status, «А
 Polls I1 every `POLL_MS` while a job or draft is `queued`/`leased`; `spec_version` 1 → `location` to
 `spec.html?id=`. Keyboard: every control a `button` or form field in DOM order; focus moves to the new question.
 
+*History note (DOC-UPDATER, step 10 of run `M3IV-20261203-01`, 2026-12-06): the words above are superseded. The counter `#iv-progress` reads «Вопрос {n}. Всего будет не больше 15» (decisions/0146 Addition 21) and shows only while a question is on screen (Addition 14, N-3); the ТЗ wait has its own late line, key `iv_draft_late`, not «the same late line» (Addition 21 amendment). The comparison page also has the back link `#diff-to-spec` «Назад к ТЗ», key `diff_back` (Addition 21).*
+
 **spec.html / spec.js:** `?id=&v=` (default the newest). `#spec-versions` (each version: number, status label,
 author, reason, «Сравнить с предыдущей» link), `#spec-test-ai` (demo), `#spec-status`, the eleven sections
 `#spec-sec-<name>` with headings by `spec_sec_*` keys, each item with its id, texts and `.spec-src` (the source
@@ -862,6 +864,8 @@ names with «было» / «стало»); `#diff-empty` when no change.
 | `diff_added`, `diff_removed`, `diff_modified`, `diff_before`, `diff_after`, `diff_empty` | Добавлено · Удалено · Изменено · было · стало · Отличий нет |
 | `adm_act_spec_version`, `adm_act_spec_approve` | Новая версия ТЗ · ТЗ утверждено |
 | `auth_err_<code>` (11) | e.g. `ai_not_enabled` «Для этой организации ИИ пока не включён.»; `wrong_stage` «Сейчас это действие недоступно: проект на другом этапе. Обновите страницу.»; `question_closed` «На этот вопрос уже есть ответ. Обновите страницу.»; `bad_answer` «Ответ не подходит: выберите вариант или напишите свой текст.»; `confirm_needed` «Подтвердите, что открытые вопросы пока не решены.» |
+
+*History note (DOC-UPDATER, step 10 of run `M3IV-20261203-01`, 2026-12-06): this table keeps the words of its date. Superseded rows: `iv_progress` (now «Вопрос {n}. Всего будет не больше 15») and `iv_late` (now «Следующий вопрос задерживается. Можно подождать или зайти позже — ничего не потеряется.», with `iv_late_first` before the first question). Keys added later and missing here: `iv_draft_late` (the ТЗ wait's own late line) and `diff_back` «Назад к ТЗ» (decisions/0146 Addition 21 and its amendment), besides the other keys of the words rounds of Additions 14-21 (for example `spec_src_assumption_text`). The values in force are those of `app/public/shared/i18n/texts.js`.*
 
 en values by the same keys (the disclosure: «Questions are asked by the Sai AI analyst (artificial intelligence).
 AI answers may be inaccurate — check the specification.»). The en render labels: Summary, Goals, Roles,

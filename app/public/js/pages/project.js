@@ -3,8 +3,11 @@
 // main path of nine stages, the current one marked, the earlier ones done; «returned» and «archived» appear
 // only when they are the current stage, the acceptance text item T-6), the facts and the versions with their
 // reason, author and time in the Kazakhstan format. A person who may write sees the form that adds a new
-// version with its reason (POST /api/projects/<id>/idea); a viewer sees none. The id comes from ?id=; anything
-// but a uuid shows the text of not_found.
+// version with its reason (POST /api/projects/<id>/idea); a viewer sees none. The AI interview and the ТЗ (the code
+// design M3IV, 4.10): at stage draft a person who may write sees «Начать опрос» (POST /api/projects/<id>/interview/
+// start, then the interview page) and the status line says to start it; at stage interview the link «Продолжить
+// опрос», at spec and approved the link «Открыть ТЗ», for every reader. The id comes from ?id=; anything but a uuid
+// shows the text of not_found.
 
 import { TEXTS } from "../../shared/i18n/texts.js";
 import { formatDateTime } from "../../shared/format/kz.js";
@@ -47,6 +50,11 @@ function start(doc, win) {
   const err = byId("err");
   const form = /** @type {HTMLFormElement} */ (byId("edit-form"));
   const submit = /** @type {HTMLButtonElement} */ (byId("edit-submit"));
+  const startInterview = /** @type {HTMLButtonElement} */ (
+    byId("start-interview")
+  );
+  /** Whether the reader may write (not a viewer). */
+  let writer = false;
   const id = new URLSearchParams(win.location.search).get("id");
   if (id === null || !UUID.test(id)) {
     frame.say(err, errorKey("not_found"));
@@ -123,6 +131,24 @@ function start(doc, win) {
     );
     const newest = project.versions[project.versions.length - 1];
     field("edit-text").value = newest === undefined ? "" : String(newest.text);
+    const ask = `?id=${encodeURIComponent(String(id))}`;
+    startInterview.hidden = !(project.stage === "draft" && writer);
+    // While the interview can start, the status line says what to do now.
+    if (project.stage === "draft")
+      frame.say(
+        byId("next"),
+        startInterview.hidden ? "prj_next_draft" : "prj_next_interview",
+      );
+    const toInterview = /** @type {HTMLAnchorElement} */ (
+      byId("open-interview")
+    );
+    toInterview.hidden = project.stage !== "interview";
+    toInterview.href = `/interview.html${ask}`;
+    const toSpec = /** @type {HTMLAnchorElement} */ (byId("open-spec"));
+    toSpec.hidden = project.stage !== "spec" && project.stage !== "approved";
+    toSpec.href = `/spec.html${ask}`;
+    byId("iv-acts").hidden =
+      startInterview.hidden && toInterview.hidden && toSpec.hidden;
   };
 
   const load = async () => {
@@ -144,7 +170,24 @@ function start(doc, win) {
       ? mine.body.memberships[0]
       : undefined;
     form.hidden = member !== undefined && member.role === "viewer";
+    writer = !form.hidden;
     if (await load()) byId("app").hidden = false;
+  });
+
+  startInterview.addEventListener("click", async () => {
+    frame.clear(err);
+    startInterview.disabled = true;
+    const result = await call(
+      "POST",
+      `/api/projects/${id}/interview/start`,
+      {},
+    );
+    startInterview.disabled = false;
+    if (!result.ok) {
+      frame.say(err, errorKey(result.code));
+      return;
+    }
+    win.location.assign(`/interview.html?id=${encodeURIComponent(id)}`);
   });
 
   form.addEventListener("submit", async (event) => {

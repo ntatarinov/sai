@@ -1,0 +1,86 @@
+{
+  "handoff_id": "step06g-M3IV-20261203-01",
+  "run_id": "M3IV-20261203-01",
+  "workflow_id": "WF-02",
+  "step": "06g",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGNER",
+  "file": "handoffs/M3IV-20261203-01/step-06g-test-designer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-123"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3IV-20261203-01/step-06f-test-design-validator.json (FAIL pass 3, finding 1: a retried draft's waiting_since is never asserted; survivors P12, P13; the proven fix in <scratch>/../m3iv-06f, read only)",
+      "the owner's answer of 2026-12-04 to the third FAIL: «Продолжай» — ORCH takes it as the recommended fourth, narrow pass on this one finding",
+      "app/test/int/specs.test.js SPC-14, app/server/services/specs.js draftState, docs/design/M3IV-interview-spec.md 4.6.1"
+    ],
+    "base_tag": "base/M3IV-20261203-01",
+    "rework_of": "handoffs/M3IV-20261203-01/step-06e-test-designer.json",
+    "write_set": [
+      "app/test/int/specs.test.js (SPC-14 only)",
+      "handoffs/M3IV-20261203-01/step-06g-test-designer.json (result only)"
+    ],
+    "parallel_work_now": [
+      "none"
+    ],
+    "orch_check": {
+      "at": "2026-12-04T16:34:34Z",
+      "by": "ORCH",
+      "verdict": "PASS",
+      "checked": "ORCH checked: only SPC-14 changed (+17 lines, title extended, no assertion removed); the retried draft's waiting_since asserted queued then failed at the retry time; P12 and P13 reported red; CI and gate pass 4 decide"
+    }
+  },
+  "task": {
+    "description": "WF-02 step 5 rework 3, TEST-DESIGNER at 1f6f24c: at the end of SPC-14 assert that after the retry r.json.draft and both reads (the spec list and the interview read) are { state: 'queued', waiting_since: the clock at the retry }; then move the clock 5 s, claim and fail job 2 and assert both reads are { state: 'failed', waiting_since: the same time }. Keep every existing assertion. Show the real code passes and P12 and P13 (from m3iv-06f/muts-06f.mjs) each turn SPC-14 red, plus N03, N05, V43r, V43br still red; restore and check sha256; run the specs file three times and the whole int suite with your stand-in harness. Change nothing else. result.status COMPLETED. RULES OF THIS PC (decisions/0110, 0127, 0129): do NOT run npm run check, cd app && npm run ..., node --test, the tools test scripts or the e2e tests; the record of a test run is read from GitHub with gh run view (read-only). Allowed: cd tools && npm run -s traces and handoffs-check; read-only git and gh; your own scripts and fresh clones (git clone -c core.autocrlf=false, npm ci) only in your own folder under <scratch> (the real path is in the message that launched you). Node 22 first on PATH (<node22>). A server you start binds port 0 or a free high port and is stopped by its exact process id; never bind, probe or stop the ports 4780, 4781, 4782 and 4790. One browser at a time on this PC. No git commit, push, pull, checkout, stash, reset or tag. LF line endings. Never write the name of the reference product, nor a path of this computer, into a Sai file or a handoff (write <scratch> or <outside the project>). Never delete files outside your own <scratch> folder. Fill only the result of your handoff; the top-level status stays PENDING and completed_at null: ORCH closes. English.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-04T16:02:23Z",
+  "started_at": "2026-12-04T16:02:41Z",
+  "completed_at": "2026-12-04T16:34:34Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "WF-02 step 5 rework 3 (06g) at 1f6f24c, finding 1 of gate pass 3 (06f) only: SPC-14 in app/test/int/specs.test.js; no product code and no other test changed. At the end of SPC-14, after the draft retry, the retried draft's full state is asserted, not only its state field: r.json.draft and both reads (the interview read and the ТЗ list, the existing `states()` helper) deepEqual { state: 'queued', waiting_since: the clock at the retry } (`w.iso(w.h.now())`, 90 s after the interview's end and the first draft's creation); then the clock moves 5 s, the new job draft:<p>:<iv>:2 is claimed by the fake worker and failed (`w.fail(..., 'refused', [spendEntry(...)])` -> 200), and both reads deepEqual { state: 'failed', waiting_since: the same retry time }. By design 4.6.1 the draft's waiting_since is the newest spec_draft job's created_at; for the first draft it equals the interview's finish (same transaction, same now), so only a retried draft tells the two apart. The test title now also names this (the title is referenced nowhere else in the repository). Every earlier assertion stays unchanged. Mutants (the gate's own muts-06f.mjs and mutrun.mjs, copied unchanged into <scratch>/m3iv-06g): before the edit P12 and P13 survived (reproduced); after the edit, on the whole specs file, all 21 of the gate's pass-3 set are killed, including P12 and P13 (by SPC-14) and N03, N05, V43r, V43br (by SPC-14). Real code: SPC-14 green; specs file 14/14 three times; the whole int suite with the stand-in harness 261 tests, 257 pass, 4 red only by Windows (NM-1, SG-3, UL-2, UL-3: the same list as gate passes 1 to 3, green on CI).",
+    "criterion_to_test": [
+      "REQ-123 c4 / C15 and 4.6.1 waiting_since (the repair window of a done draft without its version counts from the job's finish; the draft's waiting_since is the newest spec_draft job's created_at, also for a retried draft, queued and failed): SPC-14 (kills V43r, V43br, N01..N06, P01..P13)"
+    ],
+    "quality_bar_items": [
+      "Q8, Q10, Q11, R3: not touched by this rework (one test's assertions on the draft's wait start; no new data access, external call, address or photo); the earlier verdicts of 06c/06e stand"
+    ],
+    "mutants": [
+      "Before the edit (fresh clone at 1f6f24c, whole specs file): P12, P13 -> # mutants 2 killed 0 survived P12,P13 (the gate's finding reproduced)",
+      "After the edit, whole specs file (14 tests), muts-06f.mjs all 21: V43r, V43br, N01, N02, N03, N05, N06, P03, P04, P05, P06, P07, P08, P09, P10, P11, P12, P13 -> SPC-14 (# harness tests 14 pass 13 fail 1 each); N04 -> SPC-1, SPC-14; P01 -> SPC-1, SPC-14; P02 -> SPC-1, SPC-11, SPC-12, SPC-14. Summary: # mutants 21 killed 21 survived (none) errors (none)",
+      "P12 (the failed draft waits since the interview's finish) -> SPC-14 red; P13 (a queued or leased draft waits since the interview's finish) -> SPC-14 red",
+      "Every mutated file restored byte for byte by mutrun (sha256 checked); specs.test.js in the clone after all runs cbb0616d23e92d7e1d0615e966b1ab1b6f10b8228322f18d8e9ca8be5cbd29e9 = the project file"
+    ],
+    "expected_counts": {
+      "int": "specs.test.js: test( 14 -> 14, assert. lines 234 -> 239 (five added, none removed); the int suite stays 261 tests"
+    },
+    "only_github_proves": [
+      "the int job under node --test on Linux and the pg/e2e jobs (this PC runs the stand-in harness only); the e2e files are unchanged"
+    ],
+    "changes": [
+      "app/test/int/specs.test.js SPC-14 only (finding 1 of 06f): after the retry's existing assertions, `second = { state: 'queued', waiting_since: w.iso(w.h.now()) }`, deepEqual on r.json.draft and on both reads; `w.h.tick(5000)`, claim of the new spec_draft job, its fail 'refused' -> 200; deepEqual of both reads with { state: 'failed', waiting_since: second.waiting_since }; two comments; the title extended with ', and that retried draft waits since its own creation (the clock at the retry), queued and then failed'. +17 lines, 1 changed (the title), 0 assertions removed"
+    ],
+    "self_check": [
+      "Clone: <scratch>/m3iv-06g/clone (git clone -c core.longpaths=true -c core.autocrlf=false -b m0-records from the local repository) at 1f6f24c; npm ci in app (added 110 packages); Node v22.23.4 first on PATH; harness copied from <scratch>/../m3iv-06e/harness, mutrun.mjs, muts-06f.mjs, muts-06d.mjs, muts-own.mjs from <scratch>/../m3iv-06f unchanged",
+      "The edited file copied into the clone: sha256 cbb0616d23e92d7e1d0615e966b1ab1b6f10b8228322f18d8e9ca8be5cbd29e9 in the project and the clone; prettier 3.9.9 (pinned) --check: All matched files use Prettier code style; eslint --max-warnings 0: clean; tsc --noEmit -p jsconfig.json: clean; LF only (0 CR)",
+      "SPC-14 alone: # harness tests 1 pass 1 fail 0",
+      "specs.test.js x3: # harness tests 14 pass 14 fail 0 (each)",
+      "int suite whole (test/int/*.test.js): # harness tests 261 pass 257 fail 4 (NM-1, SG-3, UL-2, UL-3: Windows only, the same as gate passes 1 to 3, green on CI)",
+      "Mutants: before the edit # mutants 2 killed 0 survived P12,P13; after # mutants 21 killed 21 survived (none) errors (none); clone git status --porcelain after all runs: ` M app/test/int/specs.test.js` only",
+      "Project: git status --porcelain -> ` M app/test/int/specs.test.js` and this handoff; git diff --stat -> app/test/int/specs.test.js | 18 (17 +, 1 -: the title); `git ls-files -s app | git hash-object --stdin` e1beb479fb54ae083986c243459b4cba72ac6ca1 (index unchanged)",
+      "cd tools && npm run -s handoffs-check: handoffs-check: файлов проверено 1844, нарушений 0, исключений использовано 110 из 110",
+      "No Postgres, no server, no browser; nothing left running",
+      "Not run, by the rules of this PC: npm run check, cd app && npm run ..., node --test, the tools test scripts, the e2e tests; no git write"
+    ],
+    "issues": [],
+    "artifacts_out": [
+      "app/test/int/specs.test.js"
+    ],
+    "completed_at": "2026-12-04T16:34:08Z"
+  }
+}

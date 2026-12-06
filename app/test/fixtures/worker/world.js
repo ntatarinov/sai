@@ -117,15 +117,16 @@ export async function workerWorld(t, o = {}) {
    * A queued interview turn enqueued by the service of the app; answers its id.
    * @param {string} org
    * @param {string} proj
-   * @param {{ key: string, idea?: string, questionCount?: number }} j
+   * @param {{ key: string, idea?: string, questionCount?: number, kind?: string, payload?: unknown }} j a ТЗ draft
+   *   (the code design M3IV, guard row G29) takes its kind and payload
    */
   const job = async (org, proj, j) => {
     const out = await withPlatform(db, (/** @type {any} */ q) =>
       enqueue(q, {
         orgId: org,
         projectId: proj,
-        kind: "interview_turn",
-        payload: {
+        kind: j.kind ?? "interview_turn",
+        payload: j.payload ?? {
           language: "ru",
           idea: j.idea ?? "Planted idea of the loop",
           quick_facts: { what: "site", whom: "customers", lang: "ru" },
@@ -160,7 +161,7 @@ export async function workerWorld(t, o = {}) {
 
   /**
    * Runs a worker loop against the app until it ends; the first claim is sent here, as the start checks do.
-   * @param {{ token: string, mode?: "api" | "fake", provider: any, allowFake?: boolean, idle?: number, onSleep?: (o: { ms: number, w: any }) => void | Promise<void>, onRequest?: (route: string, w: any) => void | Promise<void>, onStart?: (w: any) => void }} o
+   * @param {{ token: string, mode?: "api" | "fake", provider: any, allowFake?: boolean, idle?: number, kinds?: string[], onSleep?: (o: { ms: number, w: any }) => void | Promise<void>, onRequest?: (route: string, w: any) => void | Promise<void>, onStart?: (w: any) => void }} o
    */
   const runWorker = async (o) => {
     /** @type {(string | number)[]} the requests (route names) and the waits (ms) in their order */
@@ -208,7 +209,7 @@ export async function workerWorld(t, o = {}) {
     let w = null;
     const first = await client.claim({
       version: "m2.4",
-      kinds: ["interview_turn"],
+      kinds: o.kinds ?? ["interview_turn"],
     });
     calls.length = 0;
     timeline.length = 0;

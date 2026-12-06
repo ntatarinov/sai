@@ -1,3 +1,4 @@
+import { withPlatform } from "../db/tx.js";
 import { touchWorker } from "../db/worker-store.js";
 import { workerTransaction } from "../services/workers.js";
 import { isJsonType } from "./csrf.js";
@@ -13,13 +14,17 @@ import { bodyShapeOf, parseBody } from "./schema.js";
 // handler. A refusal of T2 rolls back T2 only, so every request of a known worker is counted, a refused one too.
 // A token of the worker form that names no live worker (unknown or revoked) is counted by T1 under the limit of
 // its client address, 60 a minute (decisions/0142 Addition 7; 429 past it), and T1 commits that count before the
-// 401. The answer of a missing, malformed, unknown or revoked token is one and the same 401 auth_required.
+// 401. The answer of a missing, malformed, unknown or revoked token is one and the same 401 auth_required. A
+// handler's answer may carry `after` (the complete of a done ТЗ draft, the code design M3IV, 4.8): once T2 has
+// committed, it runs as T3, a platform transaction with the same deadline (the audit writer runs only under
+// platform settings); a failure of T3 is the usual 503 db_unavailable or 500 server_error, and the worker's retry
+// of complete runs T3 again (it is idempotent).
 
 /** @typedef {import("./auth-mw.js").AuthContext} AuthContext */
 /** @typedef {import("../db/index.js").Q} Q */
 /** @typedef {import("../services/workers.js").LiveWorker} LiveWorker */
 /** @typedef {import("../services/jobs.js").JobsContext} JobsContext */
-/** @typedef {{ status: number, body: unknown, headers?: Array<[string, string]> }} RouteAnswer */
+/** @typedef {{ status: number, body: unknown, headers?: Array<[string, string]>, after?: (q: Q) => Promise<void> }} RouteAnswer */
 
 /**
  * What a handler of a worker route gets.
@@ -90,7 +95,7 @@ export async function runWorkerPipeline(ctx, db, route, req) {
       ),
   );
   // 4-7 (T2): the live worker again, seen, the media type and the body, the handler.
-  return workerTransaction(
+  const answer = await workerTransaction(
     db,
     keys,
     token,
@@ -103,4 +108,9 @@ export async function runWorkerPipeline(ctx, db, route, req) {
       return route.handler({ q, worker, params: req.params, body, now });
     },
   );
+  // 8 (T3): the platform transaction of the answer, after the commit of T2; it is not part of the answer.
+  if (answer.after === undefined) return answer;
+  const { after, ...out } = answer;
+  await withPlatform(db, after, { deadlineAt });
+  return out;
 }

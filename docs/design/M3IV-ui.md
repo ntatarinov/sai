@@ -178,6 +178,7 @@ and the drop in `--shadow`), padding 12 × 20 × 16 (12 × 12 × 14 below 760), 
 - **Progress** `#iv-progress` [S site.css «.pt»]: one text `span.pt`, `iv_progress` «Вопрос {n} из 15 — не больше»,
   13 px / weight 800, `--ink2`, no wrap; n = the number of the question shown or awaited (`open`, or `question_count +
   1` while a question is awaited). 193.8 px wide at n = 15 in ru [T]. No pips (S22).
+  *History note (DOC-UPDATER, step 10 of run `M3IV-20261203-01`, 2026-12-06): superseded, the line above keeps the words of its date. The built counter reads «Вопрос {n}. Всего будет не больше 15» (decisions/0146 Addition 21) and shows only while a question is on screen (Addition 14, N-3; test IVW-11); the width figure was measured on the old words.*
 - **The bubble** (the waiting line, 4.7) takes the question's place: column 2 at 760 and wider, row 2 below.
 
 ### 4.4 Answer cards (`div.cards#iv-options`)
@@ -256,8 +257,10 @@ c7]:
   number lives in a child the live region ignores) [P, a question of 17 Q 6].
 - **Late**: at 120 s and later `p.msg-text#iv-late` = `iv_late` («Ответ задерживается. Ваши ответы сохранены — можно
   подождать или зайти позже.», 16, `--ink2`) under the head; the bubble keeps counting [R REQ-122 c7].
+  *History note (DOC-UPDATER, step 10 of run `M3IV-20261203-01`, 2026-12-06): superseded words. The question wait shows `iv_late` «Следующий вопрос задерживается. Можно подождать или зайти позже — ничего не потеряется.» and, before the first question, `iv_late_first` «Первый вопрос задерживается. …»; the ТЗ wait has its own late line `iv_draft_late` «ТЗ пишется дольше обычного. Можно подождать или зайти позже — ТЗ появится в проекте.» (decisions/0146 Addition 21 and its amendment); once a late line shows, the usual-time hint is hidden (Addition 19).*
 - The progress shows the awaited question «Вопрос {n} из 15 — не больше» while `#iv-wait` shows; it is hidden while
   `#iv-draft-wait` shows (the interview is over).
+  *History note (DOC-UPDATER, step 10 of run `M3IV-20261203-01`, 2026-12-06): superseded. The counter is hidden while a question is awaited too: it shows only while a question is on screen (decisions/0146 Addition 14, N-3; test IVW-11), with the words of Addition 21.*
 
 ### 4.8 Errors of the AI (`#iv-error`, `#iv-draft-error`)
 
@@ -377,6 +380,7 @@ Inside an item, in order:
    (inline: no minimum height, no padding, so the line keeps its height) [R design 4.10 «assumptions linked by id»].
    Goals, roles, features, screens and constraints always have it (the validator demands a source); the other
    sections have none.
+   *History note (DOC-UPDATER, step 10 of run `M3IV-20261203-01`, 2026-12-06): superseded words. The label reads «Откуда взято:» (decisions/0146 Addition 14), and the inline assumption link names the assumption by its own text cut to 60 characters, key `spec_src_assumption_text` «предположение «{n}»» (Additions 19 and 20); `spec_src_assumption` («предположение {n}» at the release) stays for the Markdown export (step 04i finding 2).*
 
 Why this reads for a person who is not a programmer [P]: every item says in words where it came from, next to it,
 with the same words the render uses; the ids are small and coloured, so the eye reads the text first.
