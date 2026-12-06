@@ -67,6 +67,14 @@ test("LO-1 an ordinary account after 5 wrong passwords in 15 minutes refuses the
     assert.equal(scrypts, 0, "a locked account runs no scrypt");
     assert.deepEqual(r.setCookie, []);
   }
+  h.setNow(lockedAt + 15 * MIN - 1500);
+  const fraction = await login(h, u.email, u.password, "192.0.2.10");
+  assert.equal(fraction.r.status, 429, "1.5 s before the end");
+  assert.equal(
+    fraction.r.headers.get("retry-after"),
+    "2",
+    "1.5 s left rounds up to 2 (ISS-0147 (a))",
+  );
   h.setNow(lockedAt + 15 * MIN - 1000);
   assert.equal(
     (await login(h, u.email, u.password, "192.0.2.8")).r.status,
@@ -333,6 +341,21 @@ test("LO-7 the admin with TOTP on: a right password with no code and with a wron
     "the second failure in a row",
   );
   assert.equal(early2.scrypts, 0);
+  h.setNow(at2 + 500);
+  const fraction = await login(
+    h,
+    ADMIN.email,
+    ADMIN.password,
+    ip,
+    totpCode(secret, h.now()),
+  );
+  assert.equal(fraction.r.status, 429, "1.5 s before the end of the delay");
+  assert.equal(
+    fraction.r.headers.get("retry-after"),
+    "2",
+    "1.5 s left rounds up to 2 (ISS-0147 (a))",
+  );
+  assert.equal(fraction.scrypts, 0);
   h.setNow(at2 + 2000);
   const ok = await login(
     h,
