@@ -144,6 +144,14 @@ test("EX-22 failDetailFor: a group that did not go wins over the outcome", () =>
   );
 });
 
+test("ISS-0014 the chat text of a missing executor names no variable", () => {
+  assert.equal(
+    FAIL_DETAIL.not_found,
+    "Не найдена программа Claude. Проверьте установку или обратитесь к тому, кто настраивал Sai Team",
+  );
+  assert.doesNotMatch(FAIL_DETAIL.not_found, /SAI_|[A-Z]{2,}_[A-Z]/);
+});
+
 test("EX-23 SIGTERM to run-task: the task is interrupted, no process is left, exit is not 0", async (t) => {
   const sb = makeSandbox(t);
   writePlan(sb, { default: HANG });

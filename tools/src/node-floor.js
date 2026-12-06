@@ -42,12 +42,14 @@ export function meetsNodeFloor(version) {
 
 // The refusal line without its line end; the floor and its major come from NODE_FLOOR.
 export function nodeFloorRefusal(version) {
+  // the verb agrees with what is shown: «запущен 22.21.1», «запущена неизвестная
+  // версия» (ISS-0142)
   const shown =
     typeof version === "string" && SHOWN_SHAPE.test(version)
-      ? version
-      : UNKNOWN_VERSION;
+      ? `запущен ${version}`
+      : `запущена ${UNKNOWN_VERSION}`;
   const major = NODE_FLOOR.split(".")[0];
-  return `Нужен Node ${major} не ниже ${NODE_FLOOR}, а запущен ${shown}: команда остановлена, ничего не записано. Подробности — tools/README.md, раздел «Check».`;
+  return `Нужен Node ${major} не ниже ${NODE_FLOOR}, а ${shown}: команда остановлена, ничего не записано. Подробности — tools/README.md, раздел «Check».`;
 }
 
 // False when the version meets the floor, and then `stderr` is not touched. Else writes

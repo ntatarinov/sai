@@ -162,6 +162,68 @@ export function readConfig(env) {
   };
 }
 
+// The sslmode values with which the database client always speaks TLS; no-verify is TLS without the check of the
+// certificate. A value is read in any case (ISS-0172 R-2).
+const TLS_MODES = Object.freeze([
+  "require",
+  "verify-ca",
+  "verify-full",
+  "no-verify",
+]);
+// The ssl values that turn TLS on when the query has no sslmode (the client reads true, 1 and no-verify), in any
+// case.
+const TLS_ON = Object.freeze(["true", "1", "no-verify"]);
+// A host of this machine: its traffic never crosses a network. The host is compared in lower case: the URL parser
+// keeps the case of a postgres:// host, so LOCALHOST stays as it is written.
+const LOOPBACK = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/;
+
+/**
+ * Whether the query of a database URL makes the client speak TLS: an sslmode of TLS_MODES, or with no sslmode an
+ * ssl of TLS_ON; the values in any case, the names as the client reads them (lower case). sslmode wins over ssl, as
+ * in the client: sslmode=disable&ssl=true is no TLS. prefer and allow stay warned (they may fall back to clear text
+ * by their meaning in libpq).
+ * @param {URLSearchParams} query
+ * @returns {boolean}
+ */
+function requiresTls(query) {
+  const mode = query.get("sslmode");
+  if (mode !== null && mode !== "")
+    return TLS_MODES.includes(mode.toLowerCase());
+  return TLS_ON.includes((query.get("ssl") ?? "").toLowerCase());
+}
+
+/**
+ * The configuration warnings of the start (ISS-0135, SEC-APP-03 of AUD-002): with NODE_ENV=production, each of
+ * DATABASE_URL and DATABASE_URL_UNPOOLED whose host is not this machine and whose query does not require TLS
+ * (sslmode require, verify-ca, verify-full or no-verify, or ssl=true without an sslmode; ISS-0172 R-2) gives one
+ * line that names the variable, never its value. A warning, not a refusal: the database of the local Docker set
+ * (compose service db) has no TLS. A URL that is not one is left to readConfig, which refuses it.
+ * @param {Record<string, string | undefined>} env
+ * @returns {Array<{ variable: string, line: string }>}
+ */
+export function configWarnings(env) {
+  if (env.NODE_ENV !== "production") return [];
+  /** @type {Array<{ variable: string, line: string }>} */
+  const out = [];
+  for (const variable of ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]) {
+    const text = env[variable];
+    if (typeof text !== "string" || text === "") continue;
+    let url;
+    try {
+      url = new URL(text);
+    } catch {
+      continue;
+    }
+    if (LOOPBACK.test(url.hostname.toLowerCase())) continue;
+    if (!requiresTls(url.searchParams))
+      out.push({
+        variable,
+        line: `${variable} does not require TLS (sslmode=require); the database password and every statement may cross the network in clear text`,
+      });
+  }
+  return out;
+}
+
 export const NODE_FLOOR = "22.23.4";
 
 /**

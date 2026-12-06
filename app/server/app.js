@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { KINDS } from "../public/shared/ai/schemas.js";
 import { PUBLIC_LANGS } from "../public/shared/i18n/lang.js";
-import { DbError } from "./db/index.js";
+import { DbError, SELFCHECK_DEADLINE_MS } from "./db/index.js";
 import { authContext, runPipeline, takesPipeline } from "./http/auth-mw.js";
 import { readBody } from "./http/body.js";
 import { normalise } from "./http/client-ip.js";
@@ -288,6 +288,7 @@ export function createApp(deps) {
         out = await r.handler({
           query: new URL(c.req.url).searchParams,
           body: c.get("body"),
+          headers: c.req.raw.headers,
         });
       } catch (err) {
         // A refusal of the handler: its status and its stable code, as the body limit answers above;
@@ -345,7 +346,9 @@ export async function createFunctionApp(config, inject = {}) {
     else if (config.databaseUrl) {
       const { createPgAdapter } = await import("./db/pg.js");
       db = createDb(
-        createPgAdapter(config.databaseUrl, { connectTimeoutMs: 4000 }),
+        createPgAdapter(config.databaseUrl, {
+          connectTimeoutMs: SELFCHECK_DEADLINE_MS,
+        }),
       );
     }
   }

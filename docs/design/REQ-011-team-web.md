@@ -112,7 +112,7 @@ main(argv: string[], env, io: { out, err }) → Promise<exitCode>
 | 3 | `scripted`: файл сценария читается (`readFileSync`, не больше `LIMITS.SCENARIO_BYTES_MAX`) и проверяется `parseScenario` из `team/executors/scripted.js` | «Файл сценария не найден или неверен» | 1 |
 | 4 | чтение файлов `public/` в память (W6) | «Файлы страницы не найдены» | 3 |
 | 5 | `createWebServer(...)`, `listen()` на `HOST` | порт занят (`EADDRINUSE`): «Порт N занят. Запустите с другим: npm run team-web -- --port <номер>»; другая ошибка ОС при `listen` (у ошибки строковый `code` вида `E[A-Z]+`, например `EACCES`; r3, F11): «Не удалось запустить сервер (<code>)» — только код ОС, без пути, без `message`, без стека; прочее — ошибка `main` (`formatError`) | 1 |
-| 6 | печать **одной строки** в `out`: `Sai Team: http://127.0.0.1:<порт>/` | — | — |
+| 6 | печать **одной строки** в `out`: `Sai Team: http://127.0.0.1:<порт>/?k=<ключ доступа>` (ISS-0122, п. 4.3) | — | — |
 | 7 | работа до SIGINT/SIGTERM → п. 8.4 | — | 0 (или 1, если движки не остановились за `SHUTDOWN_WAIT_MS`) |
 
 Создание папки данных при запуске не происходит (её создаёт `createProject` ядра при первом проекте): запуск и чтение ничего не
@@ -149,6 +149,11 @@ main(argv: string[], env, io: { out, err }) → Promise<exitCode>
    `Failure` с `error_text` «Запрос отклонён», ни одного обращения к ядру (тело не содержит данных проекта).
 2. **Метод и путь** — п. 5.1. Путь разбирается вручную: строка запроса до `?`, части между `/`, каждая часть
    `decodeURIComponent` один раз (ошибка декодирования — «не найдено»). URL-объект и нормализация пути не применяются.
+   **Ключ доступа (ISS-0122, п. 4.3).** `GET /?k=<ключ доступа этого запуска>` — 303 на `/` с cookie, больше ничего;
+   `GET /` и `GET /index.html` (страница держит ключ записей) и каждый `GET /api/…` (чтение данных) — только с cookie
+   `sai_team_web`, равным ключу доступа (`timingSafeEqual`), иначе 401: страница — короткий HTML с текстом `TEXT.noAccess`
+   без ключа записей, API — `Failure` с `TEXT.noAccess`; ядро не трогается. Остальные файлы страницы (`app.js`,
+   `style.css`) данных не держат и отдаются без cookie. POST cookie не проверяет: его защищает шаг 3.
 3. **Только для POST** (до чтения тела), в этом порядке:
    1. `Origin` есть и равен `http://127.0.0.1:<порт>` или `http://localhost:<порт>`;
    2. `Content-Type` (F-9): значение заголовка до первого `;`, без пробелов и табуляций по краям, в нижнем регистре, равно
@@ -179,7 +184,7 @@ main(argv: string[], env, io: { out, err }) → Promise<exitCode>
 ### 4.2. Заголовки ответов
 
 Все ответы: `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. Все ответы
-API и все отказы (200, 201, 400, 403, 404, 405, 408, 409, 413, 500, 504) — `Content-Type: application/json; charset=utf-8`
+API и все отказы (200, 201, 400, 401, 403, 404, 405, 408, 409, 413, 500, 504; страница «Нет доступа» — HTML, п. 4.1) — `Content-Type: application/json; charset=utf-8`
 (`JSON_TYPE`, F-2): вместе с `nosniff` чужая страница не может подключить ответ API как скрипт или стиль
 (`<script src="http://127.0.0.1:<порт>/api/projects">` браузер отвергнет по типу). Файлы страницы — по `STATIC_TYPES`. HTML — ещё
 `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self';
@@ -198,11 +203,23 @@ base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'` 
   их больше одной — запуск отказывает (шаг 4 п. 2).
 - Страница читает ключ из `meta[name="sai-page"]` и ставит его в заголовок `X-Sai-Page` каждого POST.
 - В HTML нет слова «token» (п. 6.3); имя метки — `sai-page`.
-- **Перезапуск сервера (F-3).** Новый запуск — новый ключ. Открытая до перезапуска страница продолжает читать (GET ключа
-  не требует, блок связи снова «На связи»), но её POST получает 403 `{ error_text: TEXT.staleKey, field: null,
+- **Ключ доступа (ISS-0122; закрывает для других процессов и пользователей принятый риск W2 решения 0025 «любой процесс
+  компьютера может открыть `GET /` и прочесть ключ страницы»; поправку к W2 записывает ORCH, ISS-0138).** Второе
+  случайное значение `crypto.randomBytes(KEY_BYTES)` → hex, создаётся в `createWebServer` при каждом запуске, живёт только в памяти, отдаётся только команде (`server.accessKey()`), которая
+  печатает ссылку `http://127.0.0.1:<порт>/?k=<ключ доступа>` (п. 2, шаг 6). `GET /?k=` с верным ключом (64 знака
+  `0-9a-f`, `timingSafeEqual`) отвечает 303 `Location: /` и `Set-Cookie: sai_team_web=<ключ доступа>; Path=/; HttpOnly;
+  SameSite=Strict`; неверный `k` cookie не ставит. Без этого cookie страница — 401 «Нет доступа: откройте ссылку, которую
+  напечатала команда npm run team-web» (без ключа записей), каждый `GET /api/…` — 401 `Failure` с тем же текстом. Так
+  другой пользователь компьютера или программа, которая лишь достаёт до порта, не читает ни одного проекта и не получает
+  ключ записей. Остаточный риск: ссылка с ключом печатается в терминал и идёт в адресе одного запроса; граница доверия —
+  программа того же пользователя, которая и так читает папку данных.
+- **Перезапуск сервера (F-3).** Новый запуск — новый ключ страницы и новый ключ доступа. Открытая до перезапуска страница
+  больше не читает: её cookie не того запуска, каждый `GET /api/…` получает 401 `TEXT.noAccess` — открыть новую ссылку
+  команды. Её POST получает 403 `{ error_text: TEXT.staleKey, field: null,
   reload: true }`. Страница по `reload === true` показывает `error_text` и кнопку «Обновить страницу» (подпись — в
   `index.html`, в `public/*.js` кириллицы нет); текст в поле ввода остаётся, пока человек не нажмёт кнопку. Нажатие
-  перезагружает страницу (`location.reload()`); новый `GET /` даёт новый ключ. Сама страница ничего не повторяет.
+  перезагружает страницу (`location.reload()`); `GET /` с cookie нового запуска (после его ссылки) даёт новый ключ, без него —
+  «Нет доступа». Сама страница ничего не повторяет.
 
 ### 4.4. «Не найдено» одинаково (критерий 9; принцип Q8 для проектов)
 
@@ -219,7 +236,8 @@ base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'` 
 
 | Метод и путь | Обработчик (`api.js`) | Успех |
 |---|---|---|
-| `GET /` , `GET /<имя файла public/>` | `server.js` | файл из памяти (W6) |
+| `GET /?k=<ключ доступа>` | `server.js` | 303 на `/` с cookie `sai_team_web` (п. 4.3; неверный `k` — как `GET /`) |
+| `GET /` , `GET /<имя файла public/>` | `server.js` | файл из памяти (W6); страница (`/`, `/index.html`) без cookie — 401 «Нет доступа» (п. 4.1) |
 | `GET /api/projects` | `getProjects(ctx)` | 200 `ProjectList` |
 | `POST /api/projects` | `postProject(ctx, body)` | 201 `Created` |
 | `GET /api/projects/<id>` | `getProject(ctx, id)` | 200 `ProjectPage` |
@@ -232,7 +250,7 @@ base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'` 
 ctx = { home, env, config, executor: "claude-cli"|"scripted", scenarioBytes: Buffer|null, engines: Engines, warn }
 Reply = { status: int, body: object }        // все обработчики api.js возвращают Reply (или Promise<Reply>), не бросают
 createWebServer(opts: { home, env, config, executor, scenarioBytes, port, publicFiles: Map<name, Buffer>, engines, warn })
-  → { listen(): Promise<{ port }>, close(): Promise<void>, port(): int | null }
+  → { listen(): Promise<{ port }>, close(): Promise<void>, port(): int | null, accessKey(): string }   // accessKey — ISS-0122, п. 4.3
 ```
 
 Ошибка любого обработчика — `Reply` с телом `Failure` (п. 5.3, 10). Ни одно тело не содержит трассировки стека, кода

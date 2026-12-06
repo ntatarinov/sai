@@ -39,7 +39,10 @@ test("TF-1 a binary file is skipped, the others are checked", (t) => {
   assertLine(r.stdout, "latin.txt: пропущен: двоичный файл");
   assertLine(r.stdout, "b.txt:1: путь домашнего каталога");
   assert.ok(!r.stdout.includes("bin.dat:1"));
-  assertLine(r.stdout, "traces: файлов проверено 2, следов 1, пропущено 2");
+  assertLine(
+    r.stdout,
+    "traces: файлов проверено 2, следов 1, пропущено 2, названия: список пуст",
+  );
   // Without a trace a binary file does not make the check fail.
   const clean = makeRepo(t, { "bin.dat": Buffer.from([1, 0, 2]) });
   assert.equal(clean.run().status, 0);

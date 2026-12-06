@@ -3,15 +3,18 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { me, signedOut } from "../../public/js/api.js";
 import { STAGES } from "../../public/shared/project/stages.js";
 import { TEXTS } from "../../public/shared/i18n/texts.js";
 import { blank } from "../fixtures/blank.js";
 import { APP } from "../fixtures/helpers.js";
+import { pageWorld } from "../fixtures/minidom.js";
 
 // REQ-117 criterion 8 (the footer on every M2 page; the code design M2PROJ, 4.8, 4.9 and F21): the closed list of
 // the fourteen pages of M2, the footer on each, the consent box that is not ticked and the sentences that the
 // HTML does not hold, the sha256 of everything M2 must leave alone (recorded from the base of the run), and the
-// scan that finds a text for every key a page shows.
+// scan that finds a text for every key a page shows. M2P-6 to M2P-8 (audit finding FRONT-APP-01): a signed-in page
+// asks for the sign-in only when GET /api/auth/me answers auth_required; any other failure shows its own text.
 
 const PUBLIC = path.join(APP, "public");
 
@@ -313,4 +316,206 @@ test("M2P-5 every key that a page of M2 shows (data-t, data-t-aria, and the scri
     ].map((m) => m[2]),
     ["prj_shown"],
   );
+});
+
+test("M2P-6 signedOut: a refused GET /api/auth/me of the real js/api.js means no session only for 401 auth_required; 503 db_unavailable, a network failure (read as db_unavailable) and 429 rate_limited are errors, not a sign-out", async (t) => {
+  const realFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  /** An answer of the server. @param {number} status @param {string} code @param {Record<string, string>} [headers] */
+  const answer =
+    (status, code, headers = {}) =>
+    async () =>
+      new Response(JSON.stringify({ error: code }), {
+        status,
+        headers: { "content-type": "application/json", ...headers },
+      });
+  /** @type {Array<[string, () => Promise<Response>, string, boolean]>} */
+  const cases = [
+    ["401", answer(401, "auth_required"), "auth_required", true],
+    ["503", answer(503, "db_unavailable"), "db_unavailable", false],
+    [
+      "a network failure",
+      async () => {
+        throw new TypeError("fetch failed");
+      },
+      "db_unavailable",
+      false,
+    ],
+    [
+      "429",
+      answer(429, "rate_limited", { "retry-after": "30" }),
+      "rate_limited",
+      false,
+    ],
+  ];
+  for (const [label, fetch, code, out] of cases) {
+    globalThis.fetch = /** @type {any} */ (fetch);
+    const mine = await me();
+    assert.equal(mine.ok, false, label);
+    if (mine.ok) continue;
+    assert.equal(mine.code, code, label);
+    assert.equal(signedOut(mine), out, label);
+    if (label === "429") assert.equal(mine.retryAfter, 30);
+  }
+  // A code the list does not hold is not a sign-out either.
+  assert.equal(
+    signedOut({ ok: false, status: 500, code: "server_error" }),
+    false,
+  );
+});
+
+/**
+ * The signed-in pages whose script runs in the small DOM of fixtures/minidom.js (admin.js reads form.elements, which
+ * that DOM has not; M2P-8 reads its source): the ids its HTML holds hidden, its error line, the ids a caller with no
+ * session sees (`out`, with the text `outText` in the error line), the part the page opens to show an error
+ * (`opens`), and whether a session that is not the platform admin's is refused too (`admin`).
+ * @type {Record<string, { hidden: string[], err: string, out: string[], outText?: string, opens?: string, admin?: boolean }>}
+ */
+const SIGNED_IN = {
+  projects: { hidden: ["gate", "app"], err: "err", out: ["gate"] },
+  project: { hidden: ["gate", "app"], err: "err", out: ["gate"] },
+  "project-new": { hidden: ["gate", "app"], err: "err", out: ["gate"] },
+  interview: { hidden: ["gate", "missing"], err: "err", out: ["gate"] },
+  account: { hidden: ["gate", "app"], err: "err", out: ["gate"] },
+  spec: {
+    hidden: ["frame-msg", "gate", "missing", "spec-app"],
+    err: "err",
+    out: ["frame-msg", "gate"],
+    opens: "spec-app",
+  },
+  "spec-diff": {
+    hidden: ["frame-msg", "gate", "missing", "diff-app"],
+    err: "err",
+    out: ["frame-msg", "gate"],
+    opens: "diff-app",
+  },
+  "admin-totp": {
+    hidden: ["panels"],
+    err: "gate-msg",
+    out: [],
+    outText: "auth_err_not_found",
+    admin: true,
+  },
+  "admin-request": {
+    hidden: ["gate", "app"],
+    err: "err",
+    out: ["gate"],
+    admin: true,
+  },
+  "admin-invites": {
+    hidden: ["gate", "app"],
+    err: "err",
+    out: ["gate"],
+    admin: true,
+  },
+  "admin-deletions": {
+    hidden: ["gate", "app"],
+    err: "err",
+    out: ["gate"],
+    admin: true,
+  },
+  "admin-audit": {
+    hidden: ["gate", "app"],
+    err: "err",
+    out: ["gate"],
+    admin: true,
+  },
+};
+
+/** A project id of the query of the pages that need one. */
+const PID = "0b0d6f0e-5a4e-4c7a-9a43-1f2e3d4c5b6a";
+
+/**
+ * The real script of a signed-in page with GET /api/auth/me answering `mine`; every other call is recorded in `calls`
+ * and refused not_found.
+ * @param {import("node:test").TestContext} t
+ * @param {string} name
+ * @param {any} mine
+ */
+async function signedInPage(t, name, mine) {
+  /** @type {string[]} */
+  const calls = [];
+  const w = await pageWorld(t, M2_PAGES[name], {
+    search: name === "spec-diff" ? `?id=${PID}&from=1&to=2` : `?id=${PID}`,
+    hidden: SIGNED_IN[name].hidden,
+    me: async () => mine,
+    api: async (method, p) => {
+      calls.push(`${method} ${p}`);
+      return { ok: false, status: 404, code: "not_found" };
+    },
+  });
+  return {
+    calls,
+    /** @param {string} id */
+    byId: (id) => w.doc.getElementById(id),
+  };
+}
+
+test("M2P-7 a signed-in page (the client pages and the admin pages) keeps the sign-in gate hidden when GET /api/auth/me answers 503 db_unavailable, fails on the network or answers 429 rate_limited: the error line shows the text of that code, the page asks the API nothing more, and only the spec pages open their part that holds the error line", async (t) => {
+  /** @type {Array<[string, { ok: false, status: number, code: string, retryAfter?: number }]>} */
+  const refused = [
+    ["503", { ok: false, status: 503, code: "db_unavailable" }],
+    ["a network failure", { ok: false, status: 0, code: "db_unavailable" }],
+    ["429", { ok: false, status: 429, code: "rate_limited", retryAfter: 30 }],
+  ];
+  for (const [name, page] of Object.entries(SIGNED_IN))
+    for (const [label, mine] of refused) {
+      const w = await signedInPage(t, name, mine);
+      for (const id of page.hidden)
+        assert.equal(
+          w.byId(id).hidden,
+          id !== page.opens,
+          `${name}, ${label}: #${id}`,
+        );
+      assert.equal(
+        w.byId(page.err).textContent,
+        `auth_err_${mine.code}`,
+        `${name}, ${label}: the error line`,
+      );
+      assert.deepEqual(w.calls, [], `${name}, ${label}: no further call`);
+    }
+});
+
+test("M2P-8 the gate is unchanged for a caller with no session (401 auth_required) and, on the admin pages, for a session that is not the platform admin's: the gate shows (admin-totp: the not-found text), the error line holds nothing else and no further call is made; all thirteen signed-in scripts decide by signedOut of js/api.js", async (t) => {
+  const out = { ok: false, status: 401, code: "auth_required" };
+  const notAdmin = {
+    ok: true,
+    status: 200,
+    body: { platform_admin: false, memberships: [] },
+  };
+  for (const [name, page] of Object.entries(SIGNED_IN))
+    for (const [label, mine] of /** @type {Array<[string, any]>} */ ([
+      ["401", out],
+      ...(page.admin ? [["not the platform admin", notAdmin]] : []),
+    ])) {
+      const w = await signedInPage(t, name, mine);
+      for (const id of page.hidden)
+        assert.equal(
+          w.byId(id).hidden,
+          !page.out.includes(id),
+          `${name}, ${label}: #${id}`,
+        );
+      assert.equal(
+        w.byId(page.err).textContent,
+        page.outText ?? "",
+        `${name}, ${label}: the error line`,
+      );
+      assert.deepEqual(w.calls, [], `${name}, ${label}: no further call`);
+    }
+  // The rule lives in one place: each of the thirteen scripts imports signedOut and asks it about its me() answer.
+  const scripts = Object.entries(M2_PAGES).filter(
+    ([name]) => !["invite", "login", "reset", "setup"].includes(name),
+  );
+  assert.equal(scripts.length, 13);
+  for (const [name, script] of scripts) {
+    const source = read(script);
+    assert.match(
+      source,
+      /import \{[^}]*\bsignedOut\b[^}]*\} from "\.\.\/api\.js";/,
+      name,
+    );
+    assert.match(source, /\bsignedOut\(mine\)/, name);
+  }
 });

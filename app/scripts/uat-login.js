@@ -157,12 +157,16 @@ export async function run({
     return refuse(
       "file permissions cannot be checked on Windows; run it on Linux or macOS",
     );
-  // One open that refuses a link (a file swapped for a link after the lstat above), then the checks and the
-  // read on that descriptor only (decisions/0137 Addition 4, SEC F3).
+  // One open that refuses a link (a file swapped for a link after the lstat above) and does not wait for a
+  // writer (a file swapped for a FIFO), then the checks and the read on that descriptor only (decisions/0137
+  // Addition 4, SEC F3; ISS-0147 (d)).
   /** @type {number} */
   let fd;
   try {
-    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    fd = fs.openSync(
+      file,
+      fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK,
+    );
   } catch (err) {
     return refuse(
       /** @type {NodeJS.ErrnoException} */ (err).code === "ELOOP"

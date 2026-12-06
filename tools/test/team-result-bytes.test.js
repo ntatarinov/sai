@@ -1201,6 +1201,18 @@ const REFUSE = {
     ["F9", '"password" = "hunter2fake"'],
     ["F3", "redis://:" + PW + "@host"],
   ],
+  // C75 (ISS-0098): two silent positions of the requirement held on the safe side. F3
+  // (3): an address with a real password and no host - the text ends with the at sign,
+  // or a line end, a space or a slash follows it. Case (5): ASCII only - the Kelvin sign
+  // U+212A is not k, so a value of it and "ey" is no placeholder "key".
+  C75: [
+    ["F3", "https://u:" + PW + "@"],
+    ["F3", "https://u:" + PW + "@\n"],
+    ["F3", "https://u:" + PW + "@ "],
+    ["F3", "https://u:" + PW + "@/"],
+    ["F9", "password=\u212Aey"],
+    ["F9", "token: \u212Aey"],
+  ],
 };
 
 // sha256 of the bytes of every sample, taken with the command shasum -a 256 on the
@@ -1941,9 +1953,9 @@ function assertSecretRefusal(err, name, sample, label) {
 
 // ---- RB-00: the sample tables themselves ---------------------------------------------
 
-test("RB-00 the sample tables hold every record of the requirement and the classes of its rules: 587 stored (O1-O26 less the assembly, O27-O35 of the first rework, O36-O61 of the second, O62-O71 of the fourth, O72-O73 of the fifth, O74 of ISS-0121), 512 refused (C1-C26, C27-C34, C35-C55, C56-C58 of the third, C59-C71 of the fourth, C72-C73 of the fifth, C74 of ISS-0121), the nine forms", () => {
+test("RB-00 the sample tables hold every record of the requirement and the classes of its rules: 587 stored (O1-O26 less the assembly, O27-O35 of the first rework, O36-O61 of the second, O62-O71 of the fourth, O72-O73 of the fifth, O74 of ISS-0121), 518 refused (C1-C26, C27-C34, C35-C55, C56-C58 of the third, C59-C71 of the fourth, C72-C73 of the fifth, C74 of ISS-0121, C75 of ISS-0098), the nine forms", () => {
   assert.equal(KEEP_ALL.length, 587);
-  assert.equal(REFUSE_ALL.length, 512);
+  assert.equal(REFUSE_ALL.length, 518);
   assert.equal(new Set(KEEP_ALL.map((s) => s.text)).size, KEEP_ALL.length);
   assert.equal(new Set(REFUSE_ALL.map((s) => s.text)).size, REFUSE_ALL.length);
   assert.equal(KEEP.O26.length, 12);
@@ -2012,9 +2024,16 @@ test("RB-00 the sample tables hold every record of the requirement and the class
     [72, 73].map((n) => REFUSE[`C${n}`].length),
     [7, 6],
   );
+  // ISS-0098: the rows of the silent positions (3) and (5)
+  assert.equal(REFUSE.C75.length, 6);
   for (const key of Object.keys(SHA)) {
     assert.match(SHA[key], /^[0-9a-f]{64}$/u, key);
   }
+});
+
+test("RB-00 ISS-0098 silent position (4): findSecrets of a value that is not a string is null, nothing is thrown", () => {
+  assert.equal(findSecrets(undefined), null);
+  assert.equal(findSecrets(42), null);
 });
 
 // ---- RB-01: criterion 1, storage byte for byte through the three inputs --------------
@@ -2224,6 +2243,42 @@ test("RB-03 criterion 2 (d): the file of an older core with the label of a secre
     [WITHHELD, WITHHELD],
   );
 });
+
+// ISS-0029: an accepted file in files/ that cannot be read (a folder in its place,
+// or a link, which the read does not follow) is a refusal of depsOf - the TeamError
+// E_DISK of a read with the code of the system - not a task with a missing file;
+// nothing is written and the state does not change.
+for (const [kind, os, put] of [
+  ["a folder", "EISDIR", (file) => fs.mkdirSync(file)],
+  [
+    "a link to a readable file",
+    "ELOOP",
+    (file, dir) => {
+      const target = path.join(dir, "outside.md");
+      fs.writeFileSync(target, "outside");
+      fs.symlinkSync(target, file);
+    },
+  ],
+]) {
+  test(`RB-03 ISS-0029: ${kind} in place of an accepted file makes depsOf refuse with E_DISK (${os}), nothing written, the state unchanged`, (t) => {
+    const p = depsProject(t, ["a.md", "b.md"]);
+    const file = path.join(p.files, "b.md");
+    fs.rmSync(file);
+    put(file, p.dir);
+    const before = snapshot(p.home);
+    const state = structuredClone(p.writer.state);
+    assert.throws(
+      () => depsOf(p.writer, DEP_TASK),
+      (err) =>
+        err instanceof TeamError &&
+        err.code === "E_DISK" &&
+        err.details?.os_code === os &&
+        err.message === `Не удалось прочитать данные проекта (${os})`,
+    );
+    assert.deepEqual(snapshot(p.home), before, "nothing is written");
+    assert.deepEqual(p.writer.state, state, "the state does not change");
+  });
+}
 
 // ---- RB-05: criterion 2 (c), the limit of a request -----------------------------------------
 
@@ -3434,14 +3489,21 @@ const CASE_SWEEPS = [
 //      reading, not the requirement's: a wider set would refuse more, so this one is NOT
 //      the strictest reading and is held only as «as before».
 //  (3) F3 «@хост»: the host has no definition; an address with a real password is
-//      refused whatever stands behind the at sign (even nothing).
+//      refused whatever stands behind the at sign (even nothing; the rows C75 of
+//      ISS-0098: nothing, a line end, a space, a slash).
 //  (4) A value that is not a string (the guard at the end of findSecrets) is no rule of
-//      the requirement.
+//      the requirement; it gives null (the test RB-00 of ISS-0098).
+//  (5) «в любом регистре»: case is ASCII only; U+212A (the Kelvin sign) is not k, so
+//      the value of it and "ey" is no placeholder "key" and is refused (C75): the safe
+//      side. A Unicode case folding would store it.
 // The dot to the left of eyJ in F7 is NOT among them (it was, wrongly, at 08m): the run
 // is made of [A-Za-z0-9_.-] and a dot belongs to it, so x.eyJ..., .eyJ... and
 // a.b.eyJ... have four or more parts and are stored (O32, the sweeps XJ1 and J1).
-// a letter outside ASCII (two), the full-width forms of a letter and of a digit, an astral
-// character, and the typographic quotes (a guillemet and a curly quote are no quote)
+//
+// The fixed set of other characters in the slots (ISS-0098 restores the head of this
+// sentence): a letter outside ASCII (two), the full-width forms of a letter and of a
+// digit, an astral character, and the typographic quotes (a guillemet and a curly quote
+// are no quote)
 const X_EXTRA = [
   0xe9, 0xdf, 0xff21, 0xff41, 0xff10, 0x1f600, 0xab, 0xbb, 0x2018, 0x2019,
   0x201c, 0x201d,

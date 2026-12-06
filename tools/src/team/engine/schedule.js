@@ -2,6 +2,7 @@
 // which actions to begin now, the reserve of the ceiling for parallel runs. Pure
 // functions: no clock, no disk; the engine passes the state of the writer, its
 // view (what is in work now and the facts of the journal) and the settings.
+import { isSoftware } from "../executor.js";
 import { isClosedTask } from "../reducer.js";
 import { floor6, maxBudgetFor } from "../runner.js";
 import { openQuestions, pendingDecisions, questionAsked } from "./answers.js";
@@ -189,10 +190,9 @@ export function nextActions(state, view, config) {
   );
   // REQ-125 CORE-4 (design M3CORE, section 4.4.7): one run at a time under the
   // software profile, whatever parallel the project was started with.
-  const parallel =
-    config?.roleProfile === "software"
-      ? 1
-      : (state.parallel ?? PARALLEL_DEFAULT);
+  const parallel = isSoftware(config?.roleProfile)
+    ? 1
+    : (state.parallel ?? PARALLEL_DEFAULT);
   let free =
     parallel - inFlight.filter((a) => SLOT_KINDS.includes(a.kind)).length;
   let reserved = inFlight.reduce((sum, a) => sum + (a.reserve_usd ?? 0), 0);

@@ -1,6 +1,6 @@
 # ISS-0099 — The full check on GitHub takes 13-15 minutes of a 30-minute limit: the old time in the REQ-030 design is stale, option C of decision 0106 waits for 25 minutes, and no document says where the check can run
 
-Серьёзность: LOW. Статус: open. Найдено: TEST-RUNNER (шаг 09, I2), RELEASE-VALIDATOR (шаг 10, L2, L6), ORCH (`decisions/0106`), прогон `ISS-0093-20261028-01`, 2026-10-29 и 2026-10-30; заведено DOC-UPDATER (шаг 11), 2026-10-30. Пункт планки: Q4 (проходит одной командой), Q10 (предел времени ещё останавливает зависание), Q3 (честность текстов; пункты 1 и 3). Требования: REQ-030 (сделано). Связан с `decisions/0106`.
+Серьёзность: LOW. Статус: closed, 2026-12-06T16:51:48Z. Найдено: TEST-RUNNER (шаг 09, I2), RELEASE-VALIDATOR (шаг 10, L2, L6), ORCH (`decisions/0106`), прогон `ISS-0093-20261028-01`, 2026-10-29 и 2026-10-30; заведено DOC-UPDATER (шаг 11), 2026-10-30. Пункт планки: Q4 (проходит одной командой), Q10 (предел времени ещё останавливает зависание), Q3 (честность текстов; пункты 1 и 3). Требования: REQ-030 (сделано). Связан с `decisions/0106`.
 
 ## Что не так
 
@@ -25,3 +25,10 @@ Regression check: none is needed for items 2-3 (a text and a watch). For item 1 
 ## Маршрут
 
 WF-03, bookkeeping form (DOC-UPDATER; items 2 and 3 can ride with the next DOC-UPDATER run that has `tools/README.md` in its write set). Option C, if it is ever opened, is a separate WF-02 run.
+
+## Закрыто
+
+Закрыто 2026-12-06T16:51:48Z, уже исправлено; разбор открытых дефектов по `decisions/0149` п. 1.
+
+- **Почему.** П. 1: в начале `docs/design/REQ-030-github-check.md` стоит датированная пометка DOC-UPDATER о том, что время и предел ниже устарели (так и предлагал п. 1). П. 3: раздел «Platforms» в `tools/README.md` (строки 19-21, коммит b76ca6e) пишет, что полная проверка идёт на GitHub, а на Windows работают только перечисленные команды, и почему. П. 2 — не дефект, а постоянное наблюдение `decisions/0106`: время полной проверки читается при каждом аудите.
+- **Как проверено.** ORCH прочитал названные строки и коммиты в текущем дереве `m0-records` (2026-12-06).

@@ -17,6 +17,8 @@ import path from "node:path";
 import { test } from "node:test";
 import * as executor from "../src/team/executor.js";
 import * as review from "../src/team/engine/review.js";
+import { FILE_WITHHELD } from "../src/team/language.js";
+import { acceptedFilesOf, depsOf } from "../src/team/runner.js";
 import {
   assertSafeEnv,
   execEnv,
@@ -333,18 +335,82 @@ test("RF-05 acceptedFilesText: the explanation, the heading and exactly one line
   );
 });
 
-test("RF-05b two attempts of one name give two lines in the order of the acceptance; two tasks keep their own ids", () => {
-  const text = executor.acceptedFilesText([
-    dep("t-0001", 1, MEMO),
-    dep("t-0001", 2, MEMO),
-    dep("t-0002", 1, "prices.csv"),
+// A writer whose state holds the runs and the files of a few tasks, as the core
+// records them (RUN_STARTED gives started_seq, RESULT_FILE the seq of a file);
+// the files lie in files/ with their name as content.
+function runsWriter(root, history) {
+  const workDir = path.join(root, "work");
+  fs.mkdirSync(workDir, { recursive: true });
+  fs.mkdirSync(path.join(root, "files"));
+  const state = {
+    goal: GOAL_PLAIN,
+    memory: [],
+    tasks: [],
+    files: [],
+    runs: { open: {}, closed: {} },
+  };
+  let seq = 10;
+  history.forEach(([task, purpose, outcome, names], i) => {
+    let t = state.tasks.find((x) => x.id === task);
+    if (t === undefined) {
+      t = { id: task, depends_on: [], files: [] };
+      state.tasks.push(t);
+    }
+    seq += 1;
+    const id = `r-${String(i + 1).padStart(5, "0")}`;
+    state.runs.closed[id] = { purpose, task, outcome, started_seq: seq };
+    for (const name of names) {
+      seq += 1;
+      state.files.push({ seq, name, task });
+      t.files.push(name);
+      fs.writeFileSync(path.join(root, "files", name), `СОДЕРЖИМОЕ ${name}`);
+    }
+  });
+  return { workDir, state };
+}
+
+test("RF-05b (ISS-0024) two attempts of one name: depsOf gives only the files of the accepted attempt (the last work run that ended ok), so the map has one line for it; a later failed attempt adds nothing; two tasks keep their own ids", (t) => {
+  const sb = makeSandbox(t);
+  const root = path.join(sb.root, "proj");
+  const writer = runsWriter(root, [
+    ["t-0001", "work", "ok", [`t-0001-1-${MEMO}`]],
+    ["t-0001", "review", "ok", []],
+    ["t-0001", "work", "ok", [`t-0001-2-${MEMO}`, "t-0001-2-notes.md"]],
+    ["t-0001", "review", "ok", []],
+    ["t-0001", "work", "failed", [`t-0001-3-${MEMO}`]],
+    ["t-0002", "work", "ok", ["t-0002-1-prices.csv"]],
   ]);
+  const before = fs.readdirSync(path.join(root, "files")).sort();
+  const deps = depsOf(writer, { depends_on: ["t-0001", "t-0002"] });
+  assert.deepEqual(
+    deps.map((d) => [d.task, d.name, d.content]),
+    [
+      ["t-0001", `t-0001-2-${MEMO}`, `СОДЕРЖИМОЕ t-0001-2-${MEMO}`],
+      ["t-0001", "t-0001-2-notes.md", "СОДЕРЖИМОЕ t-0001-2-notes.md"],
+      ["t-0002", "t-0002-1-prices.csv", "СОДЕРЖИМОЕ t-0002-1-prices.csv"],
+    ],
+  );
+  const text = executor.acceptedFilesText(deps);
   const lines = text.split("\n").filter((l) => l.startsWith("— "));
   assert.deepEqual(lines, [
-    "— memo_research.md → t-0001-1-memo_research.md (задача t-0001, попытка 1)",
     "— memo_research.md → t-0001-2-memo_research.md (задача t-0001, попытка 2)",
+    "— notes.md → t-0001-2-notes.md (задача t-0001, попытка 2)",
     "— prices.csv → t-0002-1-prices.csv (задача t-0002, попытка 1)",
   ]);
+  // The check of t-0001 itself reads the same accepted attempt only.
+  const own = review
+    .reviewContext(writer, writer.state.tasks[0])
+    .deps.map((d) => d.name);
+  assert.deepEqual(own, [`t-0001-2-${MEMO}`, "t-0001-2-notes.md"]);
+  // A task with files but no work run that ended ok keeps every file.
+  assert.deepEqual(
+    acceptedFilesOf(
+      { files: [], runs: { open: {}, closed: {} } },
+      { id: "t-0003", files: ["a.md", "b.md"] },
+    ),
+    ["a.md", "b.md"],
+  );
+  assert.deepEqual(fs.readdirSync(path.join(root, "files")).sort(), before);
 });
 
 test("RF-05c the map stands before the first accepted file and the contents are kept as they were", () => {
@@ -619,6 +685,73 @@ test("RF-11 the note of the check of a task and of the goal holds the old phrase
     review.goalContext(writer).note.split("\n\n").length,
     2,
     "the second paragraph is the old one",
+  );
+});
+
+// ---- RF-15 (ISS-0040): the check reads the sources of the task ----------------------------
+
+test("RF-15 (ISS-0040) the check of a task gets the accepted files of the tasks it depends on after its own, marked with their task, within the limit of the task text, a source with a secret withheld; nothing is written", (t) => {
+  const sb = makeSandbox(t);
+  const root = path.join(sb.root, "proj");
+  const writer = runsWriter(root, [
+    // The big source is the last file: only one part runs over the limit (more
+    // than one is the open ISS-0026 of buildPrompt).
+    ["t-0001", "work", "ok", ["t-0001-1-key.md", "t-0001-1-source.md"]],
+    ["t-0002", "work", "ok", ["t-0002-1-edit.md"]],
+    ["t-0003", "work", "ok", ["t-0003-1-other.md"]],
+  ]);
+  const files = path.join(root, "files");
+  fs.writeFileSync(path.join(files, "t-0001-1-source.md"), "и".repeat(300_000));
+  fs.writeFileSync(path.join(files, "t-0001-1-key.md"), `Ключ: ${BAIT}\n`);
+  fs.writeFileSync(path.join(files, "t-0002-1-edit.md"), "ПРАВКА-Б");
+  const task = writer.state.tasks[1];
+  task.depends_on = ["t-0001"];
+  const before = fs
+    .readdirSync(files)
+    .map((name) => [name, fs.readFileSync(path.join(files, name), "utf8")]);
+  const context = review.reviewContext(writer, task);
+  assert.deepEqual(
+    context.deps.map((d) => [d.task, d.name]),
+    [
+      ["t-0002", "t-0002-1-edit.md"],
+      ["t-0001", "t-0001-1-key.md"],
+      ["t-0001", "t-0001-1-source.md"],
+    ],
+    "the own file first, then the sources; nothing of t-0003",
+  );
+  assert.equal(context.deps[1].content, FILE_WITHHELD);
+  assert.ok(
+    context.note.endsWith(
+      " Файлы задач t-0001 — исходные данные, от которых зависит задача t-0002: они даны только для чтения, чтобы было видно, что изменено. Критерий задачи t-0002 выполняют только её собственные принятые файлы (t-0002-N-<имя>).",
+    ),
+    context.note,
+  );
+  assert.ok(context.note.includes(review.SAVED_AS_RULE));
+  const prompt = executor.buildPrompt({
+    role: { name: "Проверяющий", description: "Проверяет результат" },
+    task: { text: "Поправить файл", done_when: CRITERION },
+    context,
+  });
+  assert.ok(prompt.length <= 200_000, `length ${prompt.length}`);
+  const own = prompt.indexOf("### t-0002-1-edit.md\nПРАВКА-Б\n\n");
+  const source = prompt.indexOf("### t-0001-1-source.md\nиии");
+  assert.ok(own >= 0 && source > own, "the own file whole and first");
+  assert.ok(prompt.includes("[обрезано]"), "the source is cut, not the own");
+  assert.ok(prompt.includes("### t-0001-1-key.md\n"), "the title stays");
+  assert.equal(prompt.includes(BAIT), false, "the secret is withheld");
+  assert.ok(
+    prompt.includes(
+      "— source.md → t-0001-1-source.md (задача t-0001, попытка 1)",
+    ),
+  );
+  assert.ok(prompt.includes("## Правила"), "the rules are not cut away");
+  assert.equal(prompt.includes("t-0003"), false);
+  assert.deepEqual(
+    fs
+      .readdirSync(files)
+      .map((name) => [name, fs.readFileSync(path.join(files, name), "utf8")]),
+    before,
+    "nothing is written",
   );
 });
 

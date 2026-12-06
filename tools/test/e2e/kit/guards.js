@@ -85,6 +85,12 @@ function realOf(input) {
   }
 }
 
+// -> true when the real path of an absolute path lies inside the repository (the
+// same test as assertOutsideRepo); a path that cannot be used is PATH_REFUSED
+export function isInsideRepo(input) {
+  return isInside(realOf(input), repoRoot());
+}
+
 // -> the real path of a path that is not inside the repository
 export function assertOutsideRepo(input) {
   const real = realOf(input);

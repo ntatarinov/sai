@@ -2,8 +2,13 @@ import { createServer } from "node:http";
 import { getRequestListener } from "@hono/node-server";
 import { SOURCE_LANGS } from "../public/shared/i18n/lang.js";
 import { createApp } from "./app.js";
-import { ConfigError, nodeFloorRefusal, readConfig } from "./config.js";
-import { openRuntimeDb } from "./db/index.js";
+import {
+  ConfigError,
+  configWarnings,
+  nodeFloorRefusal,
+  readConfig,
+} from "./config.js";
+import { SELFCHECK_DEADLINE_MS, openRuntimeDb } from "./db/index.js";
 import { defaultMigrationsDir, readMigrations } from "./db/migrate.js";
 import { originsFor } from "./http/origin.js";
 import { loadIntake } from "./routes/demo.js";
@@ -14,7 +19,6 @@ import { loadStaticSite } from "./static.js";
 // when the demo intake is missing or broken (both demo routes then answer 503). It serves the local set:
 // the demo answers in every language of the source.
 
-const SELFCHECK_DEADLINE_MS = 4000;
 const STOP_LIMIT_MS = 3000;
 
 /** @param {string} line */
@@ -35,6 +39,8 @@ async function main() {
     if (err instanceof ConfigError) fail(`sai: refused: ${err.message}`);
     throw err;
   }
+  for (const w of configWarnings(process.env))
+    process.stderr.write(`sai: warning: ${w.line}\n`);
   const site = loadStaticSite();
   const intake = loadIntake();
   if (!intake.ok)

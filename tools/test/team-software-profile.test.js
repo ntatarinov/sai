@@ -40,6 +40,7 @@ import {
   runTeam,
   sha256,
   snapshot,
+  TEAM_SRC,
   withLimit,
   writePlan,
 } from "./exec-helpers.js";
@@ -1001,6 +1002,11 @@ test(
     const r = await withLimit(cut.result);
     assert.equal(cut.ctl.signal.aborted, true);
     assert.equal(r.outcome, "cancelled");
+    assert.equal(
+      r.transient,
+      false,
+      "a cancel is no transient failure (ISS-0163)",
+    );
     assert.equal(fs.existsSync(cut.site), false);
     assert.deepStrictEqual(fakeLog(cut.sb), []);
     const whole = direct(false);
@@ -1369,4 +1375,32 @@ test("SP-13 a list that changes while it is read (a path getter, a Proxy array w
       assert.equal(fs.existsSync(w.site), false, label);
     }
   }
+});
+
+// ISS-0163 (a): the rule "the profile is software" has one place, isSoftware of
+// executor.js; no other file of tools/src/team compares the text itself.
+test('SP-14 (ISS-0163) no file of tools/src/team but executor.js compares a value with the literal "software"', () => {
+  const compare = /[!=]==?\s*["'`]software["'`]|["'`]software["'`]\s*[!=]==?/u;
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(abs);
+      else if (entry.name.endsWith(".js")) {
+        fs.readFileSync(abs, "utf8")
+          .split("\n")
+          .forEach((line, i) => {
+            if (compare.test(line)) {
+              found.push(`${path.relative(TEAM_SRC, abs)}:${i + 1}`);
+            }
+          });
+      }
+    }
+  };
+  walk(TEAM_SRC);
+  assert.deepStrictEqual(
+    found.map((place) => place.split(":")[0]),
+    ["executor.js"],
+    found.join(", "),
+  );
 });

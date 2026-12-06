@@ -631,7 +631,7 @@ test("WLS-7d a 401 of any route ends the run with 4 and the exit line token_refu
   assert.deepEqual(beat.unbooked[0].json.spend, [fakeEntry("abort:1")]);
 });
 
-test("WLS-8 with spend pending (the /spend answers 503, then no answer) no claim is sent and the post goes on while a STOP file stands, a guard edit ends the run with 3, the idle exit ends it with 0, and each exit writes the entry as unposted", async () => {
+test("WLS-8 with spend pending (the /spend answers 503, then no answer) no claim is sent and the post goes on while a STOP file stands, logged as stop_file once in the first turn after it appears; a guard edit ends the run with 3, the idle exit ends it with 0, and each exit writes the entry as unposted", async () => {
   let plantedAt = null;
   const r = await runLoop({
     answers: {
@@ -652,6 +652,20 @@ test("WLS-8 with spend pending (the /spend answers 503, then no answer) no claim
   assert.ok(
     r.calls.filter((c) => c.route === "spend" && c.at > plantedAt).length >= 3,
     "the pending post goes out while STOP stands",
+  );
+  // ISS-0158: the STOP file is logged in the first turn after it appears (the turn of the first post after it),
+  // once, before the guard exit, while the post goes on.
+  const firstAfter = r.calls.find(
+    (c) => c.route === "spend" && c.at > plantedAt,
+  );
+  const stopLines = r.lines.filter((l) => l.event === "stop_file");
+  assert.equal(stopLines.length, 1);
+  assert.equal(Date.parse(stopLines[0].ts), firstAfter.at);
+  assert.ok(r.events.indexOf("stop_file") < r.events.indexOf("guard_tampered"));
+  assert.ok(
+    r.calls.filter((c) => c.route === "spend" && c.at > firstAfter.at).length >=
+      2,
+    "the post goes on after the stop_file line",
   );
   assert.ok(r.events.includes("guard_tampered"));
   assert.equal(r.lines.at(-1).exit_code, 3);

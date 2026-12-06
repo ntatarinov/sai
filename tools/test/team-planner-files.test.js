@@ -659,3 +659,53 @@ test("SF-09 Q7: a file name that looks like a key is shown masked in the note, a
   assert.equal(r.ok, true);
   assert.deepEqual(dependsOf(r), [["t-0002", ["t-0001"]]]);
 });
+
+// ---- SF-10: the rule is built only for a name that occurs in the text (ISS-0044) ----
+
+test("SF-10 ISS-0044: 40 tasks and 8000 accepted files - the same depends_on, and a rule is built only for a name that occurs in the text", () => {
+  const PER_TASK = 200;
+  const originalOf = (n, k) => `n${n}-f${k}.md`;
+  const tasks = [];
+  for (let n = 1; n <= 40; n += 1) {
+    const originals = Array.from({ length: PER_TASK }, (_, k) =>
+      originalOf(n, k),
+    );
+    tasks.push(stTask(n, "done", originals));
+  }
+  const state = deepFreeze(stateOf(tasks));
+  assert.equal(state.files.length, 8000);
+  // Each task of the plan names one file of its own source; the text of the 40th
+  // also holds a name inside a longer word, which the rule must not take.
+  const items = Array.from({ length: 40 }, (_, i) =>
+    item(`k${i + 1}`, {
+      text:
+        i === 39
+          ? `правь ${originalOf(40, 7)} и my_${originalOf(1, 3)}`
+          : `правь ${originalOf(i + 1, 7)}`,
+    }),
+  );
+  const RealRegExp = globalThis.RegExp;
+  const built = [];
+  globalThis.RegExp = new Proxy(RealRegExp, {
+    construct(target, args) {
+      built.push(String(args[0]));
+      return Reflect.construct(target, args);
+    },
+  });
+  let r;
+  try {
+    r = validatePlan({ tasks: items }, state);
+  } finally {
+    globalThis.RegExp = RealRegExp;
+  }
+  assert.equal(r.ok, true);
+  assert.deepEqual(
+    r.tasks.map((t) => t.depends_on),
+    Array.from({ length: 40 }, (_, i) => [idOf(i + 1)]),
+  );
+  // One rule per task of the plan for its own file, and one more for the name
+  // inside "my_...": every other name does not occur, so no rule is built for it.
+  assert.equal(built.length, 41);
+  // the escaped name of a file of the state, n<task>-f<k>\.md, in every rule
+  assert.ok(built.every((source) => /n[0-9]+-f[0-9]+\\\.md/u.test(source)));
+});
