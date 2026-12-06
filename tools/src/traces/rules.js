@@ -10,9 +10,24 @@ const HOME_PATH = /(?:^|[^A-Za-z0-9._-])\/(?:Users|home)\/[A-Za-z0-9._-]/u;
 // (a2) "-Users-<name>-" or "-home-<name>-": nothing or a character outside [A-Za-z0-9]
 // before the first "-", a name of [A-Za-z0-9._] and a "-" right after it.
 const HOME_ENCODED = /(?:^|[^A-Za-z0-9])-(?:Users|home)-[A-Za-z0-9._]+-/u;
+// (a3) A Windows home path: a drive letter, ":", one or more "\" or "/", "Users" in
+// any case, one or more "\" or "/" and the first character of the name: a letter or a
+// digit of any script, "_" or "-". The runs of separators cover the plain form, the
+// JSON-escaped form with doubled backslashes and the form with slashes. A placeholder
+// in the place of the name ("<name>", "%USERNAME%", "*", "...") is not a trace.
+const HOME_WINDOWS = /[a-z]:[\\/]+users[\\/]+[\p{L}\p{N}_-]/iu;
+// (a4) The Git Bash form of the same path: "/<drive letter>/Users/<name>", with
+// nothing or a character outside [A-Za-z0-9._-] before the first "/"; the name as in
+// (a3).
+const HOME_GIT_BASH = /(?:^|[^A-Za-z0-9._-])\/[A-Za-z]\/Users\/[\p{L}\p{N}_-]/u;
 
 export function hasHomePath(line) {
-  return HOME_PATH.test(line) || HOME_ENCODED.test(line);
+  return (
+    HOME_PATH.test(line) ||
+    HOME_ENCODED.test(line) ||
+    HOME_WINDOWS.test(line) ||
+    HOME_GIT_BASH.test(line)
+  );
 }
 
 // (b) A root of a temporary folder with a name after it (design REQ-038, 5.5): the
