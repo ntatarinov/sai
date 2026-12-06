@@ -39,13 +39,38 @@ test that a later step of its run (M1CODE-20261119-01) names in its handoff as a
 (the app host) and `http://localhost:<p>/` (the preview host, which redirects to the app host). Without
 `DATABASE_URL` the server uses an in-memory PGlite, migrated at the start. `SIGTERM` or Ctrl+C stops it.
 
-The local server serves the local set, the files of `public/` as they are: the five pages — the landing
-`/` (`index.html`), how it works `/how.html`, the examples `/examples.html` (what can and cannot be
-ordered, three example requests), the demo survey `/demo.html` and the 404 page — in Russian, Kazakh and
-English (`?lang=ru`, `?lang=kk`, `?lang=en`). The demo asks `GET /api/demo/questionnaire?lang=<l>` and
-`POST /api/demo/result?lang=<l>`, which answer from the byte copy of the picker engine over the intake
-`content/sai-intake.json`, read once at the start of the server; they read and write no database, set no
-cookie and write no answer into a log line.
+The local server serves the local set, the files of `public/` as they are, in Russian, Kazakh and English
+(`?lang=ru`, `?lang=kk`, `?lang=en`):
+
+- the public pages: the landing `/` (`index.html`), how it works `/how.html`, the examples
+  `/examples.html`, the demo survey `/demo.html` and the 404 page. The demo asks
+  `GET /api/demo/questionnaire?lang=<l>` and `POST /api/demo/result?lang=<l>`, which answer from the byte
+  copy of the picker engine over the intake `content/sai-intake.json`; they read and write no database,
+  set no cookie and write no answer into a log line;
+- the account pages (REQ-114 … REQ-117, REQ-120): `login.html`, `invite.html`, `reset.html`,
+  `account.html`, the one-time `setup.html` of the first admin, and the admin section `admin*.html`
+  (requests, invitations, deletions, the audit log, the second factor, the worker programs);
+- the project pages (REQ-117, REQ-122, REQ-123): `projects.html`, `project-new.html`, `project.html`, the
+  AI interview `interview.html`, the ТЗ `spec.html` and its comparison `spec-diff.html`;
+- `gate.html`, the page of the closed site (`SITE_GATE`), and `office/`, the stage scene of the landing.
+
+The routes are in `server/routes/` (`auth`, `invites`, `projects`, `interview`, `specs`, `admin`,
+`admin-projects`, `admin-workers`, `worker`, `demo`, `health`). The environment of the server is read once in
+`server/config.js`: `DATABASE_URL` (and `DATABASE_URL_UNPOOLED`, `APP_DB_PASSWORD`), `SECRET_PEPPER` (base64url
+of at least 32 bytes, required when `NODE_ENV=production`; the key of every HMAC), `SETUP_TOKEN_HASH` (only for
+the one-time first admin, removed after it, `docs/runbooks/release.md`), `APP_ORIGIN`, `PREVIEW_ORIGIN`,
+`SITE_GATE`, `LOG_LEVEL`, `PORT`, and for tests `ALLOW_FAKE` with `NODE_ENV=test`.
+
+## The worker
+
+`worker/` is the worker program (REQ-118, REQ-119; the code design `docs/design/M2WORK-queue-worker.md`): it
+takes jobs of the queue through the worker API (`server/routes/worker.js`) with its token and runs them — the
+interview questions and the ТЗ drafts on the scripted provider (`SAI_WORKER_MODE=fake`, the «Тестовый ИИ») or
+on the Anthropic API (`api`, only after the owner's key, limit and model, G2 and G6). It runs as one Linux
+container: `app/Dockerfile.worker`, started by `docker compose --profile worker up worker` from `app/compose.yaml`.
+Its secrets are files in one read-only folder (`SAI_WORKER_SECRETS_DIR` on the host; `SAI_WORKER_TOKEN_FILE`,
+`SAI_ANTHROPIC_API_KEY_FILE` inside), never variables: a variable `SAI_WORKER_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`
+or any `ANTHROPIC_*` refuses the start. The worker reaches the app only at `SAI_APP_URL` over https.
 
 ## Test levels
 

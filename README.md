@@ -116,9 +116,19 @@ green check on GitHub. You get a report in plain words. The order of the steps i
 
 ## What already works
 
-Everything below is checked by the command `cd tools && npm run check` and by the gates of the
-runs (the release reports in `docs/releases/`; the old journal
+Everything below is checked by the command `cd tools && npm run check` (the team tools) or
+`cd app && npm run check` (the product site), both run on GitHub, and by the gates of the runs
+(the release reports in `docs/releases/`; the old journal
 `docs/archive/STATE-until-M0DOCS-20261117-01.md`).
+
+- **The product site** (`app/`, the program PUBLIC-V1, `docs/program/public-v1/PLAN.md`) — live at
+  https://sai-team.vercel.app as a closed test: the public landing, how it works, the one-tap demo
+  survey and the block «Что работает сейчас». On `main` and checked on GitHub, not yet deployed
+  (the deploy is the owner's step, `docs/runbooks/release.md`): accounts by invitation with a second
+  factor for the admin, organisations kept apart in the database, projects and the request board, the
+  job queue with the worker program as one Linux container, and the AI interview with the ТЗ in
+  versions, an edit with a reason, the comparison and the approval — all on the scripted «Тестовый
+  ИИ», no real model call yet. How it is built — `app/README.md`; the state — `STATE.md`.
 
 - **Pixel Office** — a page that shows which tasks the agents are doing: a task list, an event
   journal and an office with characters of the roles. Everything is built only from events
@@ -378,8 +388,9 @@ As of 2026-11-18T05:27:52Z, from `docs/requirements.yaml` and `docs/issues/`:
   The requirements the program does not need now are deferred or cancelled with a pointer
   (`decisions/0099`). The requirements for a built-in Pixel Office guide (help panel,
   first-visit tour, hints; REQ-050…REQ-053) are built and done since 2026-10-18.
-- **A single computer only.** Both servers listen only on `127.0.0.1`; there are no user
-  accounts yet. The interface is in Russian only.
+- **The team tools run on a single computer only.** The Pixel Office and team pages listen only on
+  `127.0.0.1` and have no user accounts; their interface is in Russian only. The accounts are in the
+  product site (`app/`), which is not yet deployed with them.
 - **Open defects: 114** in `docs/issues/` — 0 critical, 4 high, 15 of medium severity and 95 low (counted on 2026-11-22).
 - **A merge in a way other than the push to `main` needs the owner's confirmation** (R1). The
   repository exists on GitHub; the owner opened it to everyone on purpose (read on GitHub on

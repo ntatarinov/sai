@@ -14,7 +14,7 @@ The work goes by the program PUBLIC-V1 (`decisions/0091`, `decisions/0115`): the
 
 ## Requirements of the iteration (ORCH adds each one after its check, WF-01 step 3)
 
-The requirements of the program that are checked and not yet done, and REQ-102 (done in release 1 of M0, kept as the record of the iteration); the statuses are in `docs/requirements.yaml`.
+The requirements of the program that were checked for this iteration — the done ones stay as the record of what it built, their status is in the table — and REQ-102 (done in release 1 of M0, kept as the record of the iteration); the statuses are in `docs/requirements.yaml`.
 
 | Requirement | P-code | Run of its WF-01 gate |
 | --- | --- | --- |
