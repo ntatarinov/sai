@@ -134,6 +134,9 @@ function escapeRegExp(text) {
 export function namesFile(text, original) {
   if (typeof text !== "string" || typeof original !== "string") return false;
   if (original === "") return false;
+  // (ISS-0044) a text without the name cannot name it: the rule is built only
+  // when the name occurs, so a plan check over many accepted files stays fast.
+  if (!text.includes(original)) return false;
   const rule = new RegExp(
     `(?<![A-Za-z0-9._/-])${escapeRegExp(original)}(?:(?![A-Za-z0-9_.-])|\\.(?![A-Za-z0-9_-]))`,
   );
