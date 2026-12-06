@@ -243,7 +243,8 @@ The plain lines of the entries (stderr, one line, no stack, no address, no user 
 | migrate | `migrate: refused: <name> changed after it was applied` / `… was applied and its file is missing` | 1 |
 | migrate | `migrate: refused: <name> failed (<SQLSTATE>)` (only the five-character code of the database, never its message) | 1 |
 | migrate | `migrate: refused: the password step of sai_app_login failed` | 1 |
-| migrate | `migrate: refused: the database does not answer` / `migrate: refused: no answer from the database` (the 12 s guard) | 2 |
+| migrate | `migrate: refused: the database does not answer` / `migrate: refused: no answer from the database` (the 12 s start guard: the connection and the lock) | 2 |
+| migrate | `migrate: refused: a statement did not end within 600 s` (the limit of one statement after the lock, 4.9) | 2 |
 | migrate (stdout) | `migrate: applied <name>`, `migrate: the password of sai_app_login is set`, `migrate: nothing to apply` | 0 |
 | vercel-build | section 4.13 | — |
 | smoke | section 4.13 | — |
@@ -407,7 +408,9 @@ migration files and constant statements). Every error is a `DbError`.
 
 Exports: `NAME = /^\d{4}_[a-z0-9_]+\.sql$/`, `LOCK_KEY = 7300108`, `CONNECT_TIMEOUT_MS = 10000`, `class MigrateError {
 code, message }`, `defaultMigrationsDir()`, `readMigrations(dir) → Array<{ name, text, sha256 }>`, `migrate({ adapter,
-dir, password, log }) → Promise<{ applied: string[] }>`; the CLI runs only when the file is the started script.
+dir, password, log, onLocked }) → Promise<{ applied: string[] }>` (`onLocked()` is called once step 2 holds the lock),
+`START_LIMIT_MS = 12000`, `STATEMENT_LIMIT_MS = 600000`, `runCli(deps?) → Promise<exit code>` (the CLI; its environment,
+adapter, clock, exit and output can be given by a test); the CLI runs only when the file is the started script.
 
 `migrate` steps and the outcome of each (AP-072):
 
@@ -428,8 +431,13 @@ transaction (no `begin`, `commit`, `create database`, `create index concurrently
 `app/README.md`.
 
 The CLI: `readConfig`; the URL is `config.migrationUrl` (owner role; О23) or `config.pgliteDir`; neither →
-the line of 4.2, exit 2. A guard timer of `CONNECT_TIMEOUT_MS + 2000` = 12 000 ms (unref) ends the process with exit 2
-and its line (criterion 15: within 15 000 ms). Exit 0 / 1 / 2 as in 4.2. `migrate.js` never runs the selfcheck: it
+the line of 4.2, exit 2. Two guards (unref timers; AUD-002 ARCH-APP-01, ISS-0135; test MG-8 on a fake clock). The start
+guard of `START_LIMIT_MS` = `CONNECT_TIMEOUT_MS + 2000` = 12 000 ms covers only the connection and the session lock
+(steps up to 2) and ends the process with exit 2 and `migrate: refused: no answer from the database` (criterion 15:
+within 15 000 ms); it is cleared as soon as the lock is held, so a long but healthy migration is never ended by it.
+After the lock every statement (steps 3–7) has its own limit of `STATEMENT_LIMIT_MS` = 600 000 ms; a statement with no
+answer by then ends the process with exit 2 and `migrate: refused: a statement did not end within 600 s`, and the
+server rolls back the open transaction and frees the session lock when the session ends. Exit 0 / 1 / 2 as in 4.2. `migrate.js` never runs the selfcheck: it
 runs as the owner role, which in Docker and the `pg` job is the image's superuser.
 
 ### 4.10 Migration 0001 — `app/db/migrations/0001_init.sql`
