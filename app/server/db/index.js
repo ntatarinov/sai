@@ -47,11 +47,16 @@ export class DbError extends Error {
 // Postgres (F0, HV, P0, XX). A Node system code of five letters (EPIPE, EBUSY) is never one.
 const SQLSTATE_CLASS = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)$/;
 
+// The states of a server that ends the session or cannot take it (ISS-0172): 57P01 admin_shutdown, 57P02
+// crash_shutdown, 57P03 cannot_connect_now. They are a lost connection, as the class 08, not a failed statement.
+const LOST_STATES = Object.freeze(["57P01", "57P02", "57P03"]);
+
 /**
  * An error the database server sent — a five-character SQLSTATE that carries the server's `severity` (the
  * DatabaseError of pg and of PGlite) or whose class is a real SQLSTATE class — becomes E_DB_QUERY with that
- * state, unless its class is 08; anything else (a refused, silent or broken connection, and every Node system
- * code such as EPIPE or EBUSY) becomes E_DB_DOWN (ARCH-APP-02 of AUD-002). The client's message is never kept.
+ * state, unless its class is 08 or it is one of LOST_STATES (the server shuts down or does not take a session
+ * yet); anything else (a refused, silent or broken connection, and every Node system code such as EPIPE or EBUSY)
+ * becomes E_DB_DOWN (ARCH-APP-02 of AUD-002). The client's message is never kept.
  * @param {unknown} err
  * @returns {DbError}
  */
@@ -63,7 +68,8 @@ export function toDbError(err) {
     typeof code === "string" &&
     /^[0-9A-Z]{5}$/.test(code) &&
     (typeof severity === "string" || SQLSTATE_CLASS.test(code.slice(0, 2))) &&
-    !code.startsWith("08")
+    !code.startsWith("08") &&
+    !LOST_STATES.includes(code)
   )
     return new DbError("E_DB_QUERY", code);
   return new DbError("E_DB_DOWN");

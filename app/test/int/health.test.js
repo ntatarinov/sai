@@ -197,7 +197,7 @@ test("HL-4 version is APP_VERSION, and dev when it is unset", async () => {
   }
 });
 
-test("HL-5 a Node system code is a lost connection, not a statement error (ARCH-APP-02): toDbError reads EPIPE, EBUSY and ECONNRESET as E_DB_DOWN and only a server's SQLSTATE as E_DB_QUERY; a health statement that fails with EPIPE answers db down", async () => {
+test("HL-5 a Node system code is a lost connection, not a statement error (ARCH-APP-02): toDbError reads EPIPE, EBUSY and ECONNRESET as E_DB_DOWN and only a server's SQLSTATE as E_DB_QUERY (but 57P01, 57P02 and 57P03, a server that shuts down or takes no session yet, as E_DB_DOWN: ISS-0172); a health statement that fails with EPIPE answers db down", async () => {
   /** A socket error of Node as the pg client throws it. @param {string} code */
   const sys = (code) =>
     Object.assign(new Error(`write ${code}`), {
@@ -218,8 +218,14 @@ test("HL-5 a Node system code is a lost connection, not a statement error (ARCH-
     [server("08006"), "E_DB_DOWN", null],
     [new Error("Connection terminated unexpectedly"), "E_DB_DOWN", null],
     [null, "E_DB_DOWN", null],
+    // ISS-0172: the server shuts down or takes no session yet: a lost connection, not a statement error.
+    [server("57P01"), "E_DB_DOWN", null],
+    [server("57P02"), "E_DB_DOWN", null],
+    [server("57P03"), "E_DB_DOWN", null],
+    [{ code: "57P01" }, "E_DB_DOWN", null],
+    [server("57P04"), "E_DB_QUERY", "57P04"],
+    [server("57014"), "E_DB_QUERY", "57014"],
     [server("42P01"), "E_DB_QUERY", "42P01"],
-    [server("57P01"), "E_DB_QUERY", "57P01"],
     [server("P0001"), "E_DB_QUERY", "P0001"],
     [{ code: "23505" }, "E_DB_QUERY", "23505"],
     [{ code: "XX000" }, "E_DB_QUERY", "XX000"],
@@ -313,4 +319,40 @@ test("HL-6 the 4000 ms deadline of the health check is one constant, SELFCHECK_D
     );
     assert.doesNotMatch(code, /\bHEALTH_DEADLINE_MS\b/, f);
   }
+});
+
+test("HL-7 a server that shuts down or takes no session yet (57P01 admin_shutdown, 57P02 crash_shutdown, 57P03 cannot_connect_now) is a lost connection (ISS-0172): a health statement that fails with one of them answers 503 db down, while a statement error (42P01) still answers db ok", async () => {
+  /** A server error as pg throws it. @param {string} code */
+  const server = (code) =>
+    Object.assign(new Error("a server error"), { code, severity: "FATAL" });
+  /** The app over an adapter whose selfcheck answers and whose next statement fails with the state. @param {string} code */
+  const failing = (code) => ({
+    query: async (/** @type {string} */ q) => {
+      if (q === SELFCHECK_SQL)
+        return { rows: [{ rolsuper: false, rolbypassrls: false }] };
+      throw toDbError(server(code));
+    },
+    exec: async () => {},
+    close: async () => {},
+  });
+  for (const code of ["57P01", "57P02", "57P03"]) {
+    const r = await appWith({ adapter: failing(code) }).request(
+      "http://127.0.0.1:1/api/health",
+    );
+    assert.equal(r.status, 503, code);
+    const body = await r.json();
+    assert.deepEqual(Object.keys(body), KEYS);
+    assert.equal(body.ok, false, code);
+    assert.equal(body.db, "down", code);
+    assert.equal(body.role, "unknown", code);
+    assert.equal(body.migrations_pending, null, code);
+  }
+  // The contrast: a statement error of a server that answers is db ok.
+  const r = await appWith({ adapter: failing("42P01") }).request(
+    "http://127.0.0.1:1/api/health",
+  );
+  assert.equal(r.status, 503);
+  const body = await r.json();
+  assert.equal(body.ok, false);
+  assert.equal(body.db, "ok");
 });

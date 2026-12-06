@@ -385,7 +385,9 @@ migration files and constant statements). Every error is a `DbError`.
 
 - `db/index.js`: `class DbError { code: "E_DB_DOWN" | "E_DB_ROLE" | "E_DB_QUERY", sqlstate: string | null }` with the
   fixed messages `the database does not answer`, `the database role is unsafe`, `a database statement failed`;
-  `toDbError(err)` — an error with a five-character SQLSTATE outside class `08` → `E_DB_QUERY` with that state;
+  `toDbError(err)` — an error with a five-character SQLSTATE outside class `08` and other than `57P01`
+  (admin_shutdown), `57P02` (crash_shutdown) and `57P03` (cannot_connect_now) → `E_DB_QUERY` with that state (the three
+  are a lost connection: ISS-0172, test HL-7);
   anything else → `E_DB_DOWN`; the client's message is never kept (F11). A code is an SQLSTATE only when the error
   carries the server's `severity` (the `DatabaseError` of `pg` and of PGlite) or its class is a real SQLSTATE class
   (a digit first, or `F0`, `HV`, `P0`, `XX`), so a Node system code such as `EPIPE` or `EBUSY` is a lost connection
