@@ -571,6 +571,11 @@ const VERSION_REFUSALS = [
   ],
   ["an empty answer", {}],
   ["exit code 1 after the pin", { stdout: PIN_LINE, exit: 1 }],
+  // ISS-0163 (b2): the first word is the pin, then a byte that is not UTF-8
+  [
+    "the pin followed by an invalid UTF-8 byte",
+    { stdout: PIN_LINE, stdout_hex: "ff" },
+  ],
   ["the pin and 5 000 bytes on stdout", { stdout: PIN_LINE, bytes: 5000 }],
   [
     "the pin and 5 000 bytes on stderr",

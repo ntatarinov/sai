@@ -524,7 +524,7 @@ The exit codes are the same: 0 — success; 1 — a refusal (for example, `E_NOT
 
 ### A host process
 
-The one-shot structured call `runStructured` of the plan is not in V1: the barrel does not export it, and the interview and ТЗ jobs go through the worker provider instead (decisions/0136 О2).
+The one-shot structured call `runStructured` of the plan is not in V1: the barrel does not export it, and the interview and ТЗ jobs go through the worker provider instead (CORE-9 of REQ-125: decisions/0136 О2 and the «Plan amendments» row of 2026-11-23T17:13:39Z in `docs/program/public-v1/PROGRESS.md`).
 
 A program that runs the engine in its own process (the build worker of REQ-124) imports the core through one file, `tools/src/team/index.js`: `createProject`, `createEngine`, `readEvents`, `readProject`, `ROLES`, `publicRole`, `PHRASES`, `FAIL_DETAIL`, `maskSecrets` and `findSecrets`, nothing else; the import creates nothing and starts nothing. `createEngine(id, { env, mode, …, isAuthorized, onEvent })` takes two optional functions (REQ-125); without them the engine works exactly as above, and anything other than a function is an internal error. Both functions must be synchronous: the engine calls them inside its own writes and decides at once, so the promises below hold only for what a function does before it returns.
 
