@@ -337,8 +337,34 @@ test("TC-8 a clean repository: code 0 and the summary line", (t) => {
   const repo = makeRepo(t, { "a.txt": "hello\n", "docs/b.md": "[t](a.md)\n" });
   const r = repo.run();
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.equal(r.stdout, "traces: файлов проверено 3, следов 0, пропущено 0\n");
+  assert.equal(
+    r.stdout,
+    "traces: файлов проверено 3, следов 0, пропущено 0, названия: список пуст\n",
+  );
   assert.equal(r.stderr, "");
+});
+
+test("TC-8n the summary line shows an empty list of names and the number of hashes of a full one (ISS-0009)", (t) => {
+  const repo = makeRepo(t, { "a.txt": "hello\n" });
+  const empty = repo.run();
+  assert.equal(empty.status, 0, empty.stdout + empty.stderr);
+  assertLine(
+    empty.stdout,
+    "traces: файлов проверено 2, следов 0, пропущено 0, названия: список пуст",
+  );
+  add(repo, `${NAME}\nQwertyu Asdfghj\n`);
+  // The number is read from the file: every line after the header is one hash.
+  const lines = repo.read(HASHES_REL).toString("utf8").split("\n");
+  const count = lines.slice(1, -1).length;
+  assert.ok(count >= 2, String(count));
+  const full = repo.run();
+  assert.equal(full.status, 0, full.stdout + full.stderr);
+  assertLine(
+    full.stdout,
+    `traces: файлов проверено 2, следов 0, пропущено 0, названия: хешей в списке ${count}`,
+  );
+  assert.ok(!full.stdout.includes("список пуст"));
+  assert.ok(!full.stdout.toLowerCase().includes("zqxwvorg"));
 });
 
 test("TC-10 a placeholder in the place of the name is not a trace", (t) => {

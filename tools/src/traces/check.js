@@ -23,13 +23,15 @@ function hiddenLabel(index, rel) {
   return `<файл №${index + 1}, sha256 пути ${sha256(Buffer.from(rel, "utf8")).slice(0, 12)}>`;
 }
 
-// The set of hashes to look for: the file of hashes and the open list.
+// The set of hashes to look for: the file of hashes and the open list. `listHashes`:
+// the number of hashes in the file of hashes alone (ISS-0009).
 export function loadLists(root, env, cwd) {
   const hashes = new Set(readHashes(root));
+  const listHashes = hashes.size;
   const exceptions = readExceptions(root);
   const openList = readOpenList(env, root, cwd);
   if (openList !== null) for (const h of openList.hashes) hashes.add(h);
-  return { hashes, exceptions, openList };
+  return { hashes, listHashes, exceptions, openList };
 }
 
 function isInside(realRoot, real) {
@@ -109,7 +111,11 @@ function splitLines(text) {
 // Report (6): see the design for the shape. `notes` are the lines with an address that
 // cannot be decoded ("ссылка не разобрана"): not a trace, they do not change the code.
 export function checkRepo({ root, env = process.env, cwd = process.cwd() }) {
-  const { hashes, exceptions, openList } = loadLists(root, env, cwd);
+  const { hashes, listHashes, exceptions, openList } = loadLists(
+    root,
+    env,
+    cwd,
+  );
   const files = listRepoFiles(root);
   const realRoot = fs.realpathSync(root);
   const match = makeMatcher(hashes);
@@ -163,6 +169,7 @@ export function checkRepo({ root, env = process.env, cwd = process.cwd() }) {
   ).length;
   return {
     filesChecked,
+    listHashes,
     findings,
     notes,
     longLines,
@@ -242,8 +249,14 @@ export function formatReport(report) {
     out.push(
       `traces: исключение не использовано: tools/traces/exceptions.tsv:${n}`,
     );
+  // An empty file of hashes checks no names: the summary says so (ISS-0009). The file
+  // holds hashes of words and of pairs of words, so the number is of hashes, not names.
+  const names =
+    report.listHashes === 0
+      ? "названия: список пуст"
+      : `названия: хешей в списке ${report.listHashes}`;
   out.push(
-    `traces: файлов проверено ${report.filesChecked}, следов ${report.findings.length}, пропущено ${report.skipped.length}`,
+    `traces: файлов проверено ${report.filesChecked}, следов ${report.findings.length}, пропущено ${report.skipped.length}, ${names}`,
   );
   if (report.openList !== null) {
     const o = report.openList;
