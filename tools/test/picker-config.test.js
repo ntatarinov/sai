@@ -788,7 +788,7 @@ test("PK-7b: package.json - the script picker right after handoff, check as it w
   assert.equal(Object.hasOwn(pkg, "dependencies"), false);
   assert.deepEqual(pkg.devDependencies, {
     "@eslint/js": "10.0.1",
-    eslint: "10.11.0",
+    eslint: "10.16.0",
     globals: "17.12.0",
     prettier: "3.9.9",
   });
