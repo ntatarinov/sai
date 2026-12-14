@@ -1,0 +1,153 @@
+{
+  "handoff_id": "step01f-r3-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "01f",
+  "round": 3,
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGN-VALIDATOR",
+  "file": "handoffs/M3BUILD-20261215-01/step-01f-code-design-validator-r3.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; decisions/0152; docs/requirements.yaml block REQ-124",
+      "handoffs/M3BUILD-20261215-01/step-01d-code-design-validator-r2.json (earlier FAIL; the designer's result only after your own view)"
+    ],
+    "write_set": [
+      "handoffs/M3BUILD-20261215-01/step-01f-code-design-validator-r3.json (result only)"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01",
+    "rework_of": "handoffs/M3BUILD-20261215-01/step-01d-code-design-validator-r2.json"
+  },
+  "task": {
+    "description": "WF-02 step 1b, gate pass 3 of 3 (the LAST): validate the corrected docs/design/M3BUILD-build-handler.md per .claude/agents/code-design-validator.md and WF-02 step 1b, from scratch. Form your own view first; then check that each of the 12 findings of step-01d-code-design-validator-r2.json is really fixed. Repeat statements about the current system yourself on a fresh clone of base/M3BUILD-20261215-01 (autocrlf false); apply at least 10 NEW mutants not in the design's list. Answers: decisions/0152 Additions 1-4. A FAIL here stops the gate: ORCH asks the owner.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-14T21:13:57Z",
+  "started_at": "2026-12-14T21:13:57Z",
+  "completed_at": "2026-12-14T21:30:27Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "FAIL, pass 3 of 3 (the last). I formed my own view first (REQ-124 whole, decisions/0152 Additions 1-4, the design in full, 1579 lines, sha256 b85508c9...) and then checked the 12 findings of pass 2. All 12 are really fixed and none of the fixes broke the surrounding text: (1) the manifest hash: measured on a fresh clone of the tag, canonicalBytes is a number (ERR_INVALID_ARG_TYPE), the sha256 of the UTF-8 of canonicalJson of the F36 manifest is ad882a7c...d8af and equals await specSha256 of it, so the pinned constant of BHM-7 is true, and JSON.stringify gives another hash (M154 is a real trap); (2) stop path: loop.js lines 36-56 and 847-850 and compose stop_grace_period 120s repeated, the budget 100+1+2+15 = 118 s is arithmetically right and each term has a constant, a test and mutants; (3) the B9/B10 split names functions per step and the G3 row is in B9a (but see new finding 2); (4) fail-closed handlers dep, handler-deps.js, WLS-29, BH-38, BH-39 are coherent; (5) both bounds and the hostile org id forms are tabled (7.1.1, 7.1.2); (6) the case tables 7.1.3 and 7.1.4 are complete for C1-C8 and the extensions (but see finding 5); (7) BH-40, OPR-8, WLS-30 exist; (8) B1 red list: simulated with a minimal build kind plus NO_API_SCHEMA, only AIS-1 is red (ai-schemas 4 pass, 1 fail), JOB-6/11/17 and the whole int/jobs.test.js stay green (31 of 31), WPC and body green; (9) H1-H4 patterns run against 11 literals give the stated answers, and a trial build-limits.js holding them as strings passes check-public and IB-1; (10) G15 list: three planted comments (decisions/..., Claude Code, https://) are each refused by check-public as the design lists; (11) wording points agree; (12) no sub-step has more than 10 new tests (own script). Design statements about today's system that I repeated myself on a fresh clone of the tag (autocrlf false): F2 (loop.js 739, WORKER_VERSION m2.4), F8, F11, F18 (node --check with an empty environment: esm .js exit 0, syntax error exit 1, .mjs exit 0, a commonjs package.json makes esm .js fail), F19 (npm view: integrity strings and the 2026-11-24 publish time are exact), F20, F26 (the one RUN line added: worker-image + import-boundaries 7 of 7 green), F27, F31, F33, F34, F36, F37, F38, F40, F41. One statement is FALSE: F25 says no new test id collides with an existing one, but WSC-5 exists at the base (finding 1). Replacement table run: with the bridge swapped to the barrel only VD-2 turns red (worker-image, import-boundaries, ci-workflow stay green); a child_process import in worker/build/checks.js turns IB-1 red; a comment with the word in another worker file leaves IB-1 green (only the new IB-5 and the grep of criterion 17 see it); a comment env.SAI_TEAM_ZZZ in a new worker file turns ENV-1 red. Six blocking findings (Medium) and one Low remain, see findings. Mutants: 13 new ones (not M1-M222), listed in self_check with the test that kills each, four of them survive the design's tests (findings 3, 4, 5 and the Low item). The gate stops here: ORCH asks the owner.",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "Medium",
+        "blocks": true,
+        "item": "step 1b: criterion -> test (Q5), no collision of ids; facts of the design repeated (Q3)",
+        "place": "docs/design/M3BUILD-build-handler.md, F25 (line 92); section 7 row 1 (WSC-5); section 8 G7 (line 1114); section 9 B4 (line 1147); mutants M11, M12, M167",
+        "text": "The design defines a NEW test WSC-5 (the first claim body with handlers) in app/test/unit/worker-start-checks.test.js, and F25 states that WSC-1..6 exist and that no new id collides. Measured on a fresh clone of the tag: app/test/unit/worker-start-checks.test.js line 614 is test(\"WSC-5 the configuration: http://127.0.0.1:<port> only with NODE_ENV=test, allowFake ...\"), and WSC-6 follows it (grep -rhoE 'WSC-[0-9]+' app/test gives WSC-1..WSC-6). Every other new id (AIS-6/7, JOB-32, WLS-17..30, WLG, IB-5, WI-4, CIW-4/5, BH, BHM, OPR, BS, CK) is free (grep of app/test, tools/test, docs, decisions). A developer following B4 would add a second WSC-5 or overwrite the configuration test, and M11, M12, M167 name a test that does not check what they say. The earlier finding 4 of pass 1 was about exactly this class. Required change: give the new handler claim test an id that is free (above WSC-6) in section 7 row 1, G7, B4 (and count it in the B4 list), the mutants M11, M12, M167 and any other place; correct the sentence of F25 that says none collides."
+      },
+      {
+        "id": "2",
+        "severity": "Medium",
+        "blocks": true,
+        "item": "step 1b: sub-steps each checkable alone, order; WF-02 step 2 (an expected green that cannot be green is a stop)",
+        "place": "docs/design/M3BUILD-build-handler.md, section 9 B9a (line 1156: 'the pump (no rows, no spend yet)'), B9b (BH-25), B9c (BH-19), B10a (BH-5), B10b (line 1160: 'the pump's rows flush and spend drain'); section 7 rows 12 and 14",
+        "text": "Tests are listed as turning green in a step that lands before the code they assert. Rows and spend are fed by B10b only (B9a states 'no rows, no spend yet'; B10b: 'the pump's rows flush and spend drain, keepSpend of the rest'; no earlier step is said to wire the BUDGET_SPENT branch of onEvent or the row buffer). But (a) B9b lists BH-25, whose text (section 7 row 14) requires 'every entry 0 USD, one per run of the fixture scenario' (a spend list of five entries on the complete); (b) B9c lists BH-19, whose text (row 12) requires 'B's upload, rows and spend hold nothing of A' (vacuously true, or red, before B10b); (c) B10a lists BH-5, whose text (row 4) requires for the last three causes 'spend posted once' (the E_ABORTED row carries entries nobody has queued before B10b). The pass-2 finding 3 asked exactly that every step names tests that can be green when it ends. Required change: either move the wiring that feeds the row buffer and the spend queue (the onEvent branches for every event and for BUDGET_SPENT, the entries on the outcome and on E_ABORTED) to a step before B9b, or move the spend and row assertions of BH-25, BH-19 and BH-5 into tests of B10b (and say in B9b, B9c and B10a what they assert instead); also name the step in which the onEvent branches PROJECT_DONE, PROJECT_FAILED, PROJECT_WAITING and TASK_WAITING_USER land (B9a, B9b and B10a name only some of them)."
+      },
+      {
+        "id": "3",
+        "severity": "Medium",
+        "blocks": true,
+        "item": "step 1b: protection is tested (Q5, AP-126); criterion 3 (an edited SPEC.md)",
+        "place": "docs/design/M3BUILD-build-handler.md, 4.5 sameSpec (line 415), section 7 row 3 (BHM-8, BH-3), mutants M27-M30, M126",
+        "text": "sameSpec compares 'regular file, mode 0o444, nlink 1, size and sha256 equal', but the case table of BHM-8 and BH-3 holds only: one byte appended, a symlink to an equal copy, removed, mode 0644, a hard link. In each of these cases a rule other than the sha256 differs (size, kind, mode, nlink). Mutant NM-A: sameSpec drops the sha256 comparison (or readSpecState does not hash). It survives every listed case, and so does the real attack it stands for: the agent runs chmod 644, changes one byte in place (same size), restores mode 0444 (same mode, size, nlink, kind). M27-M30 each kill one of the other four rules; nothing kills the hash rule. Required change: add a case to BHM-8 and BH-3 where the bytes change in place with the size and the mode unchanged (and, in BH-3, the mode restored after the edit), expected spec_tampered; add its mutant to section 10."
+      },
+      {
+        "id": "4",
+        "severity": "Medium",
+        "blocks": true,
+        "item": "step 1b: every failure path has a test (Q5, Q10); description rule 3 (any other PROJECT_WAITING reason)",
+        "place": "docs/design/M3BUILD-build-handler.md, 4.6 onEvent table (rows PROJECT_WAITING and TASK_WAITING_USER), section 5 row 11, 5.1 row 11 (BH-15 only), section 7 row 11 (BH-15), mutants M133",
+        "text": "Row 11 of section 5 (plan_failed, task_failed, review_failed, approval, goal_check_failed; TASK_WAITING_USER) is covered by BH-15 only, and BH-15 (section 7 row 11) is 'a task given up after its review -> TASK_WAITING_USER review_failed'. Nothing drives the PROJECT_WAITING branch of onEvent for a reason other than budget (BH-14 drives budget only; BHM-4 tests only the pure waitOutcomeOf). In the core the engine writes PROJECT_WAITING alone for plan_failed and goal_check_failed (tools/src/team/engine/engine.js lines 765, 814, 901, 911 call ask() with no TASK_WAITING_USER), and the project then sits in waiting_user and never asks isAuthorized again. Mutant NM-B: the non-budget PROJECT_WAITING branch of onEvent is missing (only TASK_WAITING_USER is handled). It survives BH-15, BH-14 and BHM-4, and in production the job would hold its lease forever (heartbeats go on, nothing ends it). M133 is a different mutant (a wait completes as budget). Required change: a handler-level case for a scripted run that ends in PROJECT_WAITING with each reason of WAIT_REASONS that has no TASK_WAITING_USER partner (at least plan_failed and goal_check_failed): one complete failed with that reason, no upload, the engine stopped; add the mutant to section 10 and the test to 5.1 row 11."
+      },
+      {
+        "id": "5",
+        "severity": "Medium",
+        "blocks": true,
+        "item": "step 1b: closed-rule tests; Q8 (no file of another space in an upload)",
+        "place": "docs/design/M3BUILD-build-handler.md, 4.10 first paragraph (line 671: root must be a real directory, no_site, symlink), SCAN_REASONS (no_site), section 7 row 6 (BS-1..BS-6), mutants M52-M57, M105, M106, M145",
+        "text": "The scan rule 'the root itself must be a real directory: no_site when absent or not a directory, symlink when a link' has no case anywhere. grep of the design for no_site finds only line 392 (the list) and line 671 (the rule); BS-1 names a symlink to a marker file inside the tree, never work/site itself as a link or as missing; BS-4 is about empty_tree. Mutant NM-C: the walk starts with stat/readdir on the root without the lstat rule (work/site replaced by a link to another folder, or removed). It survives BS-1..BS-6 and BH-7a/7b, and an upload from a link target is the leak that Q8 and criterion 12 forbid. Required change: add to BS-1 (or a new BS case) the root as a symlink to a folder outside the tree holding a marker (code symlink, marker in no output), the root absent and the root a regular file (code no_site), and the matching mutants."
+      },
+      {
+        "id": "6",
+        "severity": "Medium",
+        "blocks": true,
+        "item": "step 1b: signatures and data complete; no place where the developer must choose (step 2)",
+        "place": "docs/design/M3BUILD-build-handler.md, 4.5 line 411 and line 477-478 (prepareWorkspace, step 5 of run), 4.11 line 720 (runChecks), 4.10 ScanFile",
+        "text": "Two signatures cannot be built as written. (a) prepareWorkspace(io, { home, orgId, body }) -> { projectHome, specPath, siteDir, spec } must call core.createProject({goal, budget_usd, executor, scenario_bytes}) (4.5 order step 2), but ceiling_cents (the source of budget_usd) is not among its arguments, and step 5 of 4.6 calls core.createEngine(projectId, { home: projectHome, ... }) while the result has no projectId (createProject returns { id, state, notices }, tools/src/team/store.js 581-683; the project folder is <projectHome>/<id>). (b) runChecks(files, io: { checkSyntax, home, clock }) must give checkSyntax 'the absolute path of a .js or .mjs file inside the scanned root' (4.11, CK-12, criterion 17: 'one path inside the scanned tree'), but io has no root and ScanFile.path is relative in the manifest (F36: 'a/b.css'); whether ScanFile.path is relative or absolute is not stated. Required change: give prepareWorkspace its ceiling (or the budget) and a projectId in its result; state whether ScanFile.path is relative to the root, and give runChecks the root (or pass the absolute path in the file list), so that CK-12, CK-1..CK-8 and the manifest all use one form."
+      },
+      {
+        "id": "7",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b: criterion -> test; AP-126 (a mutant for each test)",
+        "place": "docs/design/M3BUILD-build-handler.md, section 5.1 row 18 and B8 (BHM-5), section 5.1 row 26 and B11 (BH-29), 4.12 (files and bytes of the result), 4.9 (the rest beyond 20 entries)",
+        "text": "(a) BHM-5 and BH-29 are named in 5.1, in B8, B11 and in M89 but no section says what they check (my cross-reference script: BHM-5 is the only test id of a mutant row that section 7 and 7.1 do not describe; BH-29 has only the situation of row 26). (b) The result fields files and bytes of the built outcome (4.1, 4.12: 'those of the manifest') are asserted by no test: a mutant giving files = manifest length + 1 survives (the schema only bounds them). (c) 4.9 says the outcome carries at most 20 spend entries and keepSpend takes the rest, but no test makes more than 20 entries wait at the end (BHM-6 tests take(n) of the queue only; BH-13 books a handful), so a handler that puts all entries into the outcome survives. Required change: describe BHM-5 and BH-29, and add a case for each of (b) and (c) with a mutant."
+      }
+    ],
+    "self_check": {
+      "design_hash": {
+        "before": "b85508c954ee0cace308084f2eecd43708e38fa10b525f380ce4993e6d508ddf (1579 lines)",
+        "after": "b85508c954ee0cace308084f2eecd43708e38fa10b525f380ce4993e6d508ddf (unchanged, sha256sum at the end of the check)"
+      },
+      "clone": "git -c core.autocrlf=false clone -b base/M3BUILD-20261215-01 d:/solution/sai <scratchpad>/m3build-gate3/repo -> commit b51fa39; cd app && npm ci (111 packages); Node 22.23.4 first on PATH. I restored two edited files in that scratch clone twice by copy or git show; the first restore used git checkout in the scratch clone (not in the project), which turned Dockerfile.worker to CRLF and made WI-1 red for a moment: an artefact of mine, repaired with git show and the tests re-run green; nothing of it touches the project.",
+      "commands_and_output": [
+        "node hash.mjs (scratch): canonicalJson text 214; typeof canonicalBytes(m) number 214; sha256 of the UTF-8 text ad882a7cd306ee828e266940c06cad07d3dfe2809f95bd6049504ba8d137d8af equals await specSha256(m); keys in reverse order give the same hash; createHash.update(canonicalBytes(m)) -> ERR_INVALID_ARG_TYPE; JSON.stringify(m) hash 1c929272...1105 (differs).",
+        "node --test test/unit/{ai-schemas,import-boundaries,worker-image,vendored,ci-workflow,worker-logging,worker-provider-contract,body,worker-loop-safety}.test.js at the base: all pass (5/4/3/4/3/2/6/4/19, fail 0). int/jobs.test.js: 31 of 31. Red at the base on Windows only because of POSIX needs, not related to the work: worker-start-checks WSC-4 (spawns main.js), npmrc NPM-6 (EPERM symlink), worker-guard WG-3, WG-4, WG-7.",
+        "F25 collision: grep -n WSC-5 app/test/unit/worker-start-checks.test.js -> line 614 'WSC-5 the configuration: http://127.0.0.1:<port> only with NODE_ENV=test ...'; grep -rhoE 'WSC-[0-9]+' app/test -> WSC-1..WSC-6. The other new ids: no hit in app/test, tools/test, docs, decisions.",
+        "F26: the one RUN line of 4.14 added to Dockerfile.worker: node --test worker-image + import-boundaries -> 7 tests, pass 7, fail 0.",
+        "F18: env -i node --check esm.js (import, export, require inside) exit 0; bad.js exit 1 with SyntaxError; mod.mjs exit 0; marker file never created; with {\"type\":\"commonjs\"} in package.json the esm .js exits 1.",
+        "F19: npm view @anthropic-ai/claude-code@2.1.332 dist.integrity = sha512-tvSh6bLv...v56Q== ; linux-x64 sha512-f4JWhzwY...zLcw== ; time 2026-11-24T22:06:38.097Z ; dist-tags stable 2.1.345, latest and next 2.1.347.",
+        "B1 simulation: a minimal build kind (lease 180000, 1, cap 5) and NO_API_SCHEMA in public/shared/ai/schemas.js of the clone: ai-schemas pass 4 fail 1 (AIS-1 only); worker-provider-contract, body, worker-loop-safety, route-table, check-public, worker-logging green; test/int/jobs.test.js 31 of 31 green.",
+        "Bridge simulation: core-bridge.js changed to the one barrel import with the six keys: vendored VD-2 red; worker-image 3/3, import-boundaries 4/4, ci-workflow 3/3 green.",
+        "Shared-file trial: a build-limits.js with H1-H4 as strings: node scripts/check-public.js exit 0 and IB-1 green; the four patterns on 11 literals gave the stated answers (a POSIX home path H1; a URL with a /home segment none; /homepage/x none; a file URL of a home folder H4; a Windows profile in upper and in lower case H3, also with doubled backslashes; a lower-case POSIX /users/... none; file URL of /var/www none; /root/ H2; a path with Clients/Users/Partners none). check-public on a planted comment: the word decisions -> word refused; the phrase Claude Code -> phrase refused; an https address -> address refused; a divide after } is clean in check-public.",
+        "xref.mjs (scratch, own script): M1..M222 contiguous, 222 rows; mutant test ids not described in section 7: BHM-5 only (others are described in G8 or 5.1); tests per sub-step: B1 3, B2 8, B3 1, B4 7, B5a 9, B5b 3, B6 5, B7a 6, B7b 5+IB, B7c 8, B7d 5, B8 3, B9a 6, B9b 8, B9c 10, B10a 5, B10b 8, B11 3, B12 3, B13 2, B14 2: none over 10.",
+        "Engine facts read: engine.js authorize() writes one PROJECT_PAUSED while LIVE; requestStop('signal') then writes none when status is already paused (maybeExit), abortAll('cancel') on stop; ask() writes PROJECT_WAITING alone for plan_failed, goal_check_failed, budget; giveUp() writes TASK_WAITING_USER review_failed."
+      ],
+      "new_mutants": [
+        "N1 a comment or code reading env.SAI_TEAM_ZZZ in a new worker file -> killed by ENV-1 (npmrc.test.js), run: 'unlisted SAI_TEAM_ZZZ in worker/build/x.js'.",
+        "N2 import node:child_process in worker/build/checks.js -> killed by IB-1 (run, red).",
+        "N3 the word child_process only in a comment of another worker file -> IB-1 stays green (run), grep -rlw prints the file: killed only by the design's new IB-5 and criterion 17's grep (by reading).",
+        "N4 the bridge swapped to the barrel without the VD-2 row -> killed by VD-2 only (run).",
+        "N5 a build kind in KINDS with NO_API_SCHEMA -> only AIS-1 red (run), as the design says; AIS-3 stays green.",
+        "N6 the CLI RUN line added with @latest or without --ignore-scripts -> every existing image test stays green (run with the line added), so it is killed only by the design's new WI-1 finding 'CLI line', WI-2 and WI-4 (by reading, correct).",
+        "N7 a decisions/..., Claude Code or https:// comment in a new shared file -> killed by check-public (3 runs), as G15 lists.",
+        "N8 H4 dropped / H3 without the i flag -> killed by BS-5 (by reading, the literals of 4.10 checked in a run).",
+        "N9 sameSpec drops the sha256 -> SURVIVES (finding 3).",
+        "N10 the non-budget PROJECT_WAITING branch of onEvent removed -> SURVIVES (finding 4).",
+        "N11 the scan walk starts with stat on the root (a linked or missing work/site) -> SURVIVES (finding 5).",
+        "N12 files or bytes of the built result off by one -> SURVIVES (finding 7b).",
+        "N13 all spend entries put into the outcome (no keepSpend of the rest beyond 20) -> SURVIVES (finding 7c).",
+        "N14 a second WSC-5 -> collides with the existing test (finding 1, run).",
+        "N15 runChecks as signed cannot pass an absolute path to checkSyntax -> a developer must change the signature (finding 6)."
+      ],
+      "note": "Not repeatable here: the engine, the guard on real files and the docker job (the Windows PC has no POSIX modes for createProject, no WSL, no Docker engine); those statements were checked by reading the code and by the tests that do run on this PC."
+    },
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Environment: no POSIX modes, no WSL, no Docker on this computer: statements about the hosted engine, the real guard and the docker job (C-1..C-11, the stub, R10 flags in `claude --help` of 2.1.332) were checked by reading the code and by the tests that run here; the first run of them is B12-B14 on GitHub."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "Gate pass 3 of 3: with FAIL the gate stops and ORCH asks the owner (task text). The six blocking findings are small and local (an id, the order of the assignment of tests to steps, three missing cases with mutants, two signatures); none asks to change a decision. Nothing contradicts decisions/0143 or 0152: the one-line image of Addition 1, the fail-closed handler dep of O13 and the stop budget of Addition 3 are as decided."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "Not a finding (a known residual, R10 of the design): step C-3 greps every flag the core's claude-cli executor passes, among them --permission-prompts, --restricted and --safe-mode, in `claude --help` of the pinned CLI; if the CLI does not list one of them the docker job is red at B14 and the developer must stop and report, which the design already says."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "handoff_id": "step01c-r2-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "01c",
+  "round": 2,
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGNER",
+  "file": "handoffs/M3BUILD-20261215-01/step-01c-code-designer-r2.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3BUILD-20261215-01/step-01b-code-design-validator.json; decisions/0152 (with Addition 1); the current design"
+    ],
+    "write_set": [
+      "docs/design/M3BUILD-build-handler.md",
+      "handoffs/M3BUILD-20261215-01/step-01c-code-designer-r2.json (result only)"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01",
+    "rework_of": "handoffs/M3BUILD-20261215-01/step-01b-code-design-validator.json"
+  },
+  "task": {
+    "description": "WF-02 step 1 rework (gate pass 2 of 3): correct docs/design/M3BUILD-build-handler.md for ALL 15 findings of handoffs/M3BUILD-20261215-01/step-01b-code-design-validator.json, using decisions/0152 Addition 1 (finding 2 decided: one-line CLI form, single FROM, no cli stage, no app/worker/cli/ lock files; finding 3: full docker-job topology; findings 4-15 as written). Re-measure what you change; keep the document free of implementation code.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-14T20:12:23Z",
+  "started_at": "2026-12-14T20:12:23Z",
+  "completed_at": "2026-12-14T20:36:14Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Rework pass 2 of 3 of the design of REQ-124 (the build handler). All 15 findings of step-01b are corrected in docs/design/M3BUILD-build-handler.md, with decisions/0152 Addition 1 applied: the CLI goes into the image by ONE `RUN` line (single FROM, no cli stage, no COPY --from, no app/worker/cli/ lock files), with the pins CLAUDE_VERSION 2.1.332 and CLAUDE_INTEGRITY in app/worker/config.js compared with the registry in CI; the whole docker-job topology is given (forwarding stub on 127.0.0.1:18081, seed, container, volume, steps C-1..C-11 with commands and assertions). The document has a new section 15 «Changes of pass 2» mapping every finding to its place. New facts F25-F35 were measured on a fresh clone of the tag (autocrlf false). The mutant list is closed by AP-126: section 5.1 gives, for each of the 27 failure rows, the test and the mutants; 151 mutants (M1-M84, M86-M152) each have a catching test, M85 stays the named residual. One new question for ORCH (O12) and one new discrepancy (D7). No implementation code in the design; only the design file and this result were written.",
+    "changes": [
+      {
+        "remark": 1,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Cli lock files fail IB-1: gone with finding 2. No file under app/worker/cli/; section 3, 4.14, G3 state it. Where: C12, section 3, 4.14, G3."
+      },
+      {
+        "remark": 2,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Multi-stage image breaks WI-1 and REQ-119: one global `npm install --global --ignore-scripts ...@<V>` RUN line plus `ln -sf` to /usr/local/bin/claude after `npm ci`; one FROM, no stage. Measured green on a fresh clone with the line added: worker-image.test.js WI-1..WI-3 and import-boundaries IB-1..IB-4 (F26). WI-1 gains one finding `CLI line`, WI-4 pins the line and the integrity strings. Residual (npm does not pin integrity) named in R7/R12; CLAUDE_INTEGRITY {wrapper, linux_x64} compared with `npm view` in step C-1. Where: C12, 4.13, 4.14, G5, section 12, O4."
+      },
+      {
+        "remark": 3,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Docker job could not be built: full topology (forwarding stub build-stub.js 127.0.0.1:18081 -> web 127.0.0.1:8080 answering the three M4 routes, --verify rules V1-V7 instead of jq, seed build-job.sql + build-payload.js, container sai-worker-build-ci, volume sai-worker-build-ci-home, steps C-1..C-11 under the ciFindings rules). Where: C16, 4.14, B13, B14."
+      },
+      {
+        "remark": 4,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Colliding test ids: every new id follows the highest existing (JOB-32, WLS-17..28, AIS-6/7, WI-4, CIW-4/5, new IB cases inside IB-2/IB-3 and IB-5; module cases BHM-n, handler cases BH-n); CW-n replaced by CIW-n. Where: F25, sections 7, 8, 9, 10."
+      },
+      {
+        "remark": 5,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Sub-steps not checkable: B1-B15, kit.js in B4, parity test WLS-26 with its table (4.2 point 9) in B5, B4/B9 split, no step names a later step's test file; the app.yml conflict (compare line must change with the bridge) is two disjoint edits B3/B14, raised as O12. Where: section 3, section 9, G6, G12, G14, O12."
+      },
+      {
+        "remark": 6,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "No failure row -> test -> mutant table: new 5.1 for all 27 rows; new tests BH-27..BH-37, CK-12..CK-16, BS-6; new mutants M86-M152 (every test of sections 5.1 and 7 has a mutant, checked by a script). Where: 5.1, 7, 10."
+      },
+      {
+        "remark": 7,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Rows 15/16 and the wait for contact: row 16 corrected to the loop's real behaviour (`fail timeout` on the grace of 100 s), the SIGTERM result stated, `awaitContact` for EVERY outcome (C15, 4.6, row 27), the loss at 150 s named as R11; loop constants as F35. Where: section 5 rows 15, 16, 26, 27, 4.6, C15, R11, F35."
+      },
+      {
+        "remark": 8,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "`not_run` inconsistent: one table «situation -> code» for C7/checkSyntax (ran 0, non-zero, timeout, cannot start, status null, 90 s bound, json); checkSyntax never rejects. Where: 4.11, 4.4."
+      },
+      {
+        "remark": 9,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Scan rules open: exact home patterns H1-H3 and W with boundary class, extension case-fold, segment rule for directories, walk order and refusal order (first refusal in walk order is the reason), true and false examples (BS-5, BS-6); HOME_PATTERNS held as source strings in build-limits.js. Where: 4.10, 4.4, section 7 row 6."
+      },
+      {
+        "remark": 10,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Base statement: the base is the tag, commit b51fa39; facts re-measured there. Where: header, section 1."
+      },
+      {
+        "remark": 11,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "G6 unit list: UNIT_FILES lives in int/node-main.test.js (NM-5, presence only); npmrc.test.js holds INT_FILES (38 -> 39), PG_FILES, E2E_FILES; no unit list changes. Where: G6, F34."
+      },
+      {
+        "remark": 12,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Fixture without viewport: the build fixture's site satisfies C1-C8 (viewport meta added; task texts follow the fixture ТЗ); measured shape of scenario-site.json (5 runs). Where: F28, section 7 row 14, B9."
+      },
+      {
+        "remark": 13,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Async specSha256: awaited once, in run step 2; readSpecState, the scan, manifestSha256 use node:crypto createHash (synchronous, inside onEvent); mutants M124-M126. Where: 4.5, 4.6 step 2, 4.12, F27."
+      },
+      {
+        "remark": 14,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Two residuals: the CLI is outside npm audit and Dependabot (R12); the unbounded orgs/ folders (R13). Where: section 12."
+      },
+      {
+        "remark": 15,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "check-public rules and the literal block: the two new shared files obey check-public.js and the shared rules of IB-1 (no decisions/ in comments, no regex literal after `}`); the Dockerfile line and the step lines are stated as pinned text; mutants M127, M128. Where: G15, 4.14, 4.4."
+      },
+      {
+        "file": "handoffs/M3BUILD-20261215-01/step-01c-code-designer-r2.json",
+        "what": "result only (this record)."
+      }
+    ],
+    "self_check": [
+      "fresh clone of the tag: `git -c core.autocrlf=false clone -b base/M3BUILD-20261215-01 <sai root> <working folder>/m3build-r2` (HEAD b51fa39); every F-fact of F25-F35 read or measured there.",
+      "image line (F26): the one RUN line added to app/Dockerfile.worker in the clone only; `node --test test/unit/worker-image.test.js` 7/7 pass, and import-boundaries IB-1..IB-4 green; the project's Dockerfile was not changed.",
+      "`node home.mjs` (working folder r2): the H1-H3/W patterns on the true and false examples of 4.10 give the stated answers; tar header probe (working folder tarprobe) used for the path facts of the packages.",
+      "`npm view @anthropic-ai/claude-code@2.1.332` (dist.integrity, dist-tags, time): the pin is the stable tag 21 days old (C14).",
+      "markdown check (working folder tables.js): every table has equal column counts per block, code fences balanced.",
+      "id check (working folder ids.js): every test of sections 5.1 and 7 that is new in this design has a catching mutant in section 10 (only existing tests JOB-1, WLS-1, IB-3, CIW-1 appear in 7 without a mutant); the numbering M1-M152 has no gaps: 152 rows = 151 mutants + the residual M85.",
+      "greps for stale references (CW-1, WLS-16..24 as new, AIS-7/8, JOB-18 as new, app/worker/cli, COPY --from, cli stage, «12 build sub-steps»): only the statements «no such file / no such line» remain.",
+      "the full check and any test suite were NOT run (decision 0110); nothing was committed; `git status` shows only the design file and this handoff as mine (decisions/README.md and decisions/0152 are ORCH's)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "QUESTION",
+        "text": "O12 (new). `.github/workflows/app.yml` has to be edited in two sub-steps, not one: the compare line of the docker step «The core bridge in the image» must change in the same push as the bridge keys (B3), because the docker job runs that line against the real bridge; the new docker steps C-1..C-11 can only come after the image line and the helpers (B14). Each edit carries its pinned text in ci-workflow.test.js in the same step. Recommendation: accept two disjoint edits of one file. Alternative: merge B3 and B14 (a step that is too large to check alone)."
+      },
+      {
+        "id": "I2",
+        "kind": "DISCREPANCY",
+        "text": "D7. The block's file list does not name app/test/fixtures/ci/build-stub.js, build-payload.js and build-job.sql, the CI helpers that criterion 15 needs (the block allows «a recording stub for the three routes M4 adds»; the design names where it lives, as worker-job.sql lives there already). They are CI fixtures, not product code, and are not under the protected lane."
+      },
+      {
+        "id": "I3",
+        "kind": "NOT_MEASURABLE",
+        "text": "The exact path of the linux-x64 platform binary inside the installed package (`claude-code-linux-x64/claude`) could not be measured here: no Docker engine. The design states it as measured by B12 / step C-2 on GitHub and gives a fallback (a one-line change of the `ln` target and of WI-4 together; nothing else moves)."
+      },
+      {
+        "id": "I4",
+        "kind": "RESIDUAL",
+        "text": "R11: a lost connection of 150 s or more loses a finished build's complete (the artifact may already be uploaded; the row becomes interrupted). R12: the CLI is outside npm audit and Dependabot, integrity is checked in CI only. R13: the orgs/ folders are unbounded. All three are stated in section 12 and need no decision now."
+      }
+    ],
+    "artifacts_out": [
+      "docs/design/M3BUILD-build-handler.md",
+      "handoffs/M3BUILD-20261215-01/step-01c-code-designer-r2.json (result only)"
+    ],
+    "prototype": "<outside the project>, the working folder of the session, folder m3build-sketch: the fresh clone of the tag with the image line (m3build-r2), home.mjs (the home patterns), tarprobe, the block files of the design, the check scripts ids.js and tables.js, design-before-r2.md (the design before this pass)"
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "handoff_id": "step01e-r3-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "01e",
+  "round": 3,
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGNER",
+  "file": "handoffs/M3BUILD-20261215-01/step-01e-code-designer-r3.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3BUILD-20261215-01/step-01d-code-design-validator-r2.json; decisions/0152 Additions 1-3; the current design"
+    ],
+    "write_set": [
+      "docs/design/M3BUILD-build-handler.md",
+      "handoffs/M3BUILD-20261215-01/step-01e-code-designer-r3.json (result only)"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01",
+    "rework_of": "handoffs/M3BUILD-20261215-01/step-01d-code-design-validator-r2.json"
+  },
+  "task": {
+    "description": "WF-02 step 1 rework (gate pass 3 of 3, the LAST): correct docs/design/M3BUILD-build-handler.md for ALL 12 findings of step-01d-code-design-validator-r2.json (the High, five Medium, the Low ones and the new survivors NM1-NM12, NM13-NM17), with decisions/0152 Addition 3. Re-measure what you change (fresh clone of the tag, autocrlf false). Add the new tests and mutants; a script must show every test has a catching mutant. Update the section 'Changes of pass 2' with 'Changes of pass 3'.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-14T20:57:27Z",
+  "started_at": "2026-12-14T20:57:27Z",
+  "completed_at": "2026-12-14T21:13:37Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Rework pass 3 of 3 (the last) of the design of REQ-124. All 12 findings of step-01d are corrected in docs/design/M3BUILD-build-handler.md, with decisions/0152 Addition 3 applied; the design has a new section 16 «Changes of pass 3» (finding -> place) next to section 15. Decided: the manifest hash is createHash(sha256) over the UTF-8 of canonicalJson(manifest) with a pinned constant (canonicalBytes is a length); the stop path gets a time budget on the handler side only (1 + 2 + 0 + 15 = 18 s, the stop ends at 118 s of 120 s), the compose period and the loop grace untouched; B7, B9 and B10 are split into lettered sub-steps (22 sub-steps, none with more than 10 tests) with the functions and tests of each named; the loop dependency handlers has the default none and a handler without both sync seams fails closed (E_CONFIG handler_deps), the production wiring is a new file handler-deps.js that two tests reach (BH-38 on real files, BH-39 on the text of main.js); isAuthorized also checks the guard (the block's rule 3). New case tables (7.1) pin every bound, hostile form, sub-rule and list member; 70 new mutants (M153-M222) close the survivors NM1-NM17 and the new rows; a self-check script (selfcheck.js, section 14) shows that every new test has a catching mutant, every id of section 9 is defined, and no sub-step has more than 10 tests. Facts F36-F41 were read or measured on a fresh clone of the tag (autocrlf false). No implementation code; only the design file and this result were written.",
+    "changes": [
+      {
+        "remark": 1,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Manifest hash text (High): 4.12 now says the hashed bytes are Buffer.from(canonicalJson(manifest), 'utf8'), no BOM, no trailing newline, 64 lower-case hex; canonicalBytes is named as a length (F27 corrected, F36 measured: typeof is number, update(<number>) throws ERR_INVALID_ARG_TYPE); the pinned constant ad882a7c...d8af of a 214-byte canonical text is asserted in BHM-7, also with reversed keys and a list whose code-point order differs from the locale order; mutants M153-M156."
+      },
+      {
+        "remark": 2,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Stop path without a time budget: 4.6 «The stop path and its time budget» (table of terms), LIMITS gains pumpMs 1000 and afterAbortWaitMs 2000 (4.4), step 6/8 mention the abort listener and afterAbort, section 5 row 26 and 5.1 row 26, F37 (loop awaits the handler without a bound, one hand-back request of at most 15 s, core kill 3 s + 5 s, compose 120 s), residual R14; tests BH-41 (three phases, constants and the sum read from the modules and from compose.yaml) and WLS-27 (a handler that needs 3 s: the fail goes out within 103 s); mutants M157-M164. Decision: the handler side moves, the compose period and the loop grace are not touched (0152 Addition 3)."
+      },
+      {
+        "remark": 3,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "B9/B10/B11 ambiguity and the G3 row: section 9 rewritten, per sub-step the functions that land (Files column) and the tests that turn green; B9a (engine host, fixtures and the fileFindings row of G3 in the same step), B9b (finish and upload), B9c (failures), B10a (pause, halt, waits, contact, the abort row), B10b (rows and spend), B11 (the stop path); section 3 and G3 updated."
+      },
+      {
+        "remark": 4,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Production wiring and defaults: 4.2 items 1-2 (handlers default none; a handler without syncFs or verifyGuardSync throws E_CONFIG handler_deps at construction; start-checks takes the same option), the wiring file handler-deps.js, G7 (WSC-3 changes the version only, new WSC-5), G12 (kit passes the seams as given), F38, tests WLS-29, WSC-5, BH-38, BH-39; isAuthorized calls the guard check and RUN_STARTED keeps its check (4.6, section 5 row 14, section 6, BH-10 with two cases); mutants M165-M174; new question O13 and discrepancy D3 extended."
+      },
+      {
+        "remark": 5,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Bounds and hostile forms (NM1, NM2): 7.1.1 (every key with refused and accepted bound values, run cap 0 refused, 1 cent gives 0.01) and 7.1.2 (traversal forms that contain a valid uuid, upper case, anchors) used by AIS-6, BH-19, BHM-1, BHM-3; mutants M175-M182."
+      },
+      {
+        "remark": 6,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Closed-rule case lists (NM3-NM7): 7.1.3 (both sides of depth 8, 300 files, 2 MiB, 8 MiB, segment 80, every member of SCAN.extensions read at test time, refused extensions) and 7.1.4 (one case per sub-rule of C1-C8: the three C4 codes and their order, the C5 forms, the C6 forms and the wa.me exceptions, C8 case); rows 6 and 7 of section 7 point to them; CK-10, CK-13 re-cut and new CK-17 (the real process); mutants M183-M202."
+      },
+      {
+        "remark": 7,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Pinned behaviour (NM8, NM9, NM11): BH-40 (batch of 200 and the 2 s cadence: requests 200, 200, 50), OPR-8 (cumulative ordinals on a replan; 4.7 says a known id keeps its ordinal), WLS-30 (note() on every ctx.send and spend answer); mutants M203-M206."
+      },
+      {
+        "remark": 8,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "B1 red list: only AIS-1 is red; AIS-3 stays green with NO_API_SCHEMA and is strengthened in the same step (G2); measured on a fresh clone with a minimal build kind: ai-schemas.test.js pass 4, fail 1 (F41); mutant M207."
+      },
+      {
+        "remark": 9,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Home paths as file URLs and lower-case Windows (NM12): 4.10 H3 gets the flag i, new H4 for file:///home, /Users, /root; «Decided forms» (lower-case /users/bob/x and file:///var/www/x accepted); BS-5 lists the cases; HOME_PATTERNS is {source, flags}; the 18 examples were run (home3.mjs); mutants M208-M210."
+      },
+      {
+        "remark": 10,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "G15 incomplete: G15 now lists every check-public and IB-1 rule the two new shared files can meet (F39: phrases, whole words incl. REQ- before a digit, code forms, file://, http(s):// addresses, style and script forms, Math.random; IB-1 identifiers), comments included; mutant M211."
+      },
+      {
+        "remark": 11,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Wording: waitOutcomeOf is defined (4.6, BHM-4); C3 no longer lists env as an option (ctx.env); the FsSync seam has no chmod (4.5); the guard rule of the block is satisfied in isAuthorized (see 4); criterion 17's grep is word based, so IB-5 also tests the word-based list and comments in other worker files never hold the word (F41, row 17); ENV-1 rule: new files read no env name directly (4.5, G19, F40); mutants M212-M215."
+      },
+      {
+        "remark": 12,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "B7 and B10 too big: B7a (scan), B7b (syntax and its import guard), B7c (checks C1-C6, C8), B7d (C7 and the 90 s bound), B10a, B10b; the script counts the tests per sub-step (largest 10)."
+      },
+      {
+        "remark": "Q-ENV, Q-time",
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "The two open questions of the gate are answered by 0152 Addition 3 and applied: no new worker file reads an environment name directly (4.5, G19, F40, ENV-1 unchanged); the time budget as in remark 2."
+      },
+      {
+        "remark": "self-check",
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "The self-check script selfcheck.js (section 14) found tests without a mutant and ids without a description; M216-M222 were added and BHM-3, BHM-4, CK-12 were described; its final run prints an empty list for every question."
+      },
+      {
+        "file": "handoffs/M3BUILD-20261215-01/step-01e-code-designer-r3.json",
+        "what": "result only (this record)."
+      }
+    ],
+    "self_check": [
+      "fresh clone of the tag: git -c core.autocrlf=false clone -b base/M3BUILD-20261215-01 <sai root> <working folder>/m3build-r3 (HEAD b51fa39); F36-F41 read or measured there.",
+      "hash.mjs (working folder): canonicalJson of the manifest of F36 is 214 bytes, typeof canonicalBytes(m) is number, createHash.update(<number>) throws ERR_INVALID_ARG_TYPE, the synchronous hash equals await specSha256 = ad882a7cd306ee828e266940c06cad07d3dfe2809f95bd6049504ba8d137d8af.",
+      "home3.mjs (working folder): the four patterns H1-H4 against 18 literal examples, every answer as stated in 4.10 (file URLs refused, a lower-case Windows profile refused, a lower-case POSIX users path and a file URL of a web folder accepted).",
+      "AIS-3 and B1: in the clone a minimal build kind and NO_API_SCHEMA were added by hand (then reverted with git checkout): node --test test/unit/ai-schemas.test.js gives pass 4, fail 1 (AIS-1 only).",
+      "read, not run: loop.js (847-850 the unbounded wait for the handler, 654-668 the hand-back after a stop), client.js 33, tools/src/team/config.js 11-12, app/compose.yaml 47, main.js and its callers (createWorker, runStartChecks), check-public.js, npmrc.test.js ENV-1; grep -rlw child_process app/worker prints nothing at the base.",
+      "selfcheck.js <design>: numbering gaps and duplicates: none; mutant rows with no test id: none; new tests with no mutant: none; ids of section 9 not defined in sections 5, 7, 8: none; sub-steps with more than 10 tests: none (largest B9c = 10); mutant test ids with no description: none; 222 mutant rows (M1-M222, M85 the residual).",
+      "tables.js: every markdown table has equal column counts in each block and the code fences are balanced.",
+      "the full check and any test suite were NOT run (decision 0110); nothing was committed; the files this step wrote are the design file and this handoff."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "QUESTION",
+        "text": "O13 (new). The wiring file and the fail-closed loop dependency. main.js cannot be imported by a test (it runs main() and exits), so the design adds app/worker/handler-deps.js (handlerDeps) and makes createWorker take handlers with the default none and refuse a handler without both sync seams (E_CONFIG handler_deps); runStartChecks takes the same handlers option; WSC-3 changes only its version, WSC-5 is new. Cost: one new protected file (discrepancy D3 extended) and a first claim that comes from an option, not from a default. Alternative: keep HANDLERS as the default and prove the wiring by a text scan of main.js alone; rejected, the scan does not show that the guard check is the real one. Recommendation: accept."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "R14 (new residual). After the grace of a stop the handler stops waiting for the engine after 2 s while the core may still be ending the process group (3 s + 5 s). In the container nothing outlives the stop; on a developer's machine with a hand-started worker a CLI that ignores SIGTERM could outlive the worker. Accepted by the design; the owner's runs use the container."
+      },
+      {
+        "id": "I3",
+        "kind": "NOT_MEASURABLE",
+        "text": "As in pass 2: the path of the linux-x64 platform binary inside the installed CLI package is measured on GitHub by B12 (step C-2); the Windows PC has no Docker engine and no POSIX modes, so the guard on real files (WLS-26, BH-38) and the docker job are checked by reading and by the sketches here, and run on GitHub."
+      }
+    ],
+    "artifacts_out": [
+      "docs/design/M3BUILD-build-handler.md",
+      "handoffs/M3BUILD-20261215-01/step-01e-code-designer-r3.json (result only)"
+    ],
+    "prototype": "<outside the project>, the working folder of the session, folder m3build-sketch: the fresh clone m3build-r3, hash.mjs, home3.mjs, selfcheck.js (the script of section 14), tables.js, the patch scripts p3a-p3j and mutants3.js (the new mutants of pass 3)"
+  }
+}

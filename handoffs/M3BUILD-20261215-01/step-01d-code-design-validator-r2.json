@@ -1,0 +1,153 @@
+{
+  "handoff_id": "step01d-r2-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "01d",
+  "round": 2,
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGN-VALIDATOR",
+  "file": "handoffs/M3BUILD-20261215-01/step-01d-code-design-validator-r2.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; decisions/0152; docs/requirements.yaml block REQ-124",
+      "handoffs/M3BUILD-20261215-01/step-01b-code-design-validator.json (the earlier FAIL; the designer's result only after your own view)"
+    ],
+    "write_set": [
+      "handoffs/M3BUILD-20261215-01/step-01d-code-design-validator-r2.json (result only)"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01",
+    "rework_of": "handoffs/M3BUILD-20261215-01/step-01b-code-design-validator.json"
+  },
+  "task": {
+    "description": "WF-02 step 1b, gate pass 2 of 3: validate the corrected docs/design/M3BUILD-build-handler.md per .claude/agents/code-design-validator.md and WF-02 step 1b, from scratch (not only the 15 earlier findings; check each was really fixed and that the fixes broke nothing). Repeat the design's statements about the current system yourself on a fresh clone of base/M3BUILD-20261215-01 (git -c core.autocrlf=false clone). Apply at least 10 NEW mutants of the design itself. Answers: decisions/0152 with Additions 1 and 2.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-14T20:36:33Z",
+  "started_at": "2026-12-14T20:36:33Z",
+  "completed_at": "2026-12-14T20:57:03Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "FAIL, pass 2 of 3. The corrected design fixes most of the 15 earlier findings (one-line image, topology, replacement table, sub-steps), but a check from scratch finds 6 blocking defects. The manifest hash text is wrong (canonicalBytes returns a number, measured; the fix of earlier finding 13 introduced it). The stop path has no time budget and can exceed the compose stop_grace_period of 120 s. The B9/B10/B11 split and the fixtures row for IB-1 are ambiguous. The production wiring and defaults of the new loop deps are untested and not fail closed. The case lists of AIS-6, BH-19, CK and BS leave bounds, sub-rules and list members unpinned (new mutants NM1-NM12 survive). Six non-blocking Low items follow. Every statement about the current system that was repeated on a fresh clone of the tag holds, except F27. No contradiction with decisions/ and no implementation code.",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "High",
+        "blocks": true,
+        "place": "section 4.12 (manifestSha256), F27, the fix of earlier finding 13",
+        "text": "The design says the manifest hash is `createHash(\"sha256\")` over `canonicalBytes(manifest)`, and F27 calls canonicalBytes a bytes function. Measured on a fresh clone of the tag: `canonicalBytes(value)` in app/public/shared/spec/canonical.js returns a NUMBER (the byte length), `typeof canonicalBytes(m)` is `number`, and `createHash('sha256').update(<number>)` throws ERR_INVALID_ARG_TYPE. The correct building block is `canonicalJson` (a string) encoded as UTF-8. The earlier finding 13 was answered with this wrong text, so the fix introduced a new error. Required change: name the real function (`canonicalJson` and the UTF-8 encoding), correct F27, and state the exact byte form of the hashed input so the hash of a fixed manifest is a reproducible constant pinned in BHM-7."
+      },
+      {
+        "id": "2",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "row 26 of 5.1 (stop after the grace abort), loop.js stop path, app/compose.yaml stop_grace_period",
+        "text": "loop.js promises that the whole stop path ends within STOP_GRACE_MS + REQUEST_TIMEOUT_MS (115 s), below the compose `stop_grace_period: 120s`. In the design the handler must also end the engine after the grace abort: the pump notices the abort only every PUMP_MS (1 s), the group kill takes up to KILL_GRACE_MS 3 s + GROUP_GONE_WAIT_MS 5 s, the handler drains spend, and the loop then hands back `fail timeout` (up to 15 s, a retry possibly doubles it). About 100 + 1 + 8 + 15 (+15) s can exceed 120 s. The design gives no time budget and does not touch the compose period. Required change: give a time budget of the stop path with every term, show it fits under 120 s or name the change (a handler bound after the abort, or the compose period) with its test and its guard row."
+      },
+      {
+        "id": "3",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "B9, B10, B11 and 4.6 steps 3-8 (endOf), B7/B9 and G3 (fileFindings row for worker/fixtures/build/<name>.json)",
+        "text": "The split between B9, B10 and B11 is ambiguous: B9 is `steps 3-8 of 4.6`, which includes all of endOf, yet B10 says `endOf rows`; B9 lists BH-3 (spec_tampered), which needs that row; so which code lands in which step is undefined and the tests can already be green at B9 (an expected red that is not red is a stop in WF-02 step 2). B9 says no red, but creating app/worker/fixtures/build/approved-spec.json turns IB-1 red unless the G3 fileFindings row was added earlier; B7 does not say so. Measured: IB-1 not ok, `a file that is not .js: worker/fixtures/build/approved-spec.json`. Required change: for B7-B11 state per step the exact functions or rows that land, the exact tests expected red before and green after, and put the G3 row in the step that first adds the fixture."
+      },
+      {
+        "id": "4",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "4.2 LoopDeps (syncFs?, verifyGuardSync?, env?), app/worker/main.js wiring, criterion 12/13 tests",
+        "text": "LoopDeps gains syncFs?, verifyGuardSync? and env?; only env has a stated default. main.js is changed to pass them, but no test checks the production wiring (measured: no existing test builds the loop through main.js). A missing verifyGuardSync or syncFs must fail closed, and the design is silent; a main.js that omits or no-ops them survives every listed test, and the docker job only catches a false positive of the guard check, not a no-op. Required change: state the default of each new dep (fail closed: build claims refused, or an E_CONFIG at start), add a test that builds the loop through the production wiring and proves the guard check and the sync seam are the real ones, and list it in the criterion table and the mutants."
+      },
+      {
+        "id": "5",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "AIS-6, BH-19 and BHM-1 case lists, 4.1 and 4.12 (org_id, run_cap_cents, ceiling_cents, version)",
+        "text": "The case lists omit bounds and hostile forms. AIS-6 has no lower bounds (run_cap_cents 0, ceiling_cents 0, version 0); run_cap_cents 0 gives SAI_TEAM_RUN_CAP_USD=0.00 which the core refuses with E_CONFIG (min 0.01). BH-19 and BHM-1 say only `a non-uuid org_id`: there is no case of a traversal that contains a valid uuid, so an unanchored uuid pattern survives (new mutant NM2). Required change: add the lower and upper bound cases for every numeric field, the exact-bound accept cases, and traversal and unanchored uuid cases, each with the code and reason expected."
+      },
+      {
+        "id": "6",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "CK-1..CK-8, BS tests of 4.8-4.9 (checks C1-C8, scan limits)",
+        "text": "The closed-rule tests give one example per check or list. CK-4 names `one passing and one failing tree` but C4 has three failure codes, C5 four forms and C6 many forms; dropping a sub-rule survives (no charset meta, protocol-relative `//` URL, XMLHttpRequest, `import \"https://...\"`; new mutants NM3, NM4). The BS tests have no accept-side boundaries (depth 8, 300 files, 8 MiB, segment length 80; NM6, NM7) and do not exercise each member of SCAN.extensions (dropping .svg or adding .png survives, NM5); the clean fixture holds only html, css and js. Required change: one case per sub-rule and per list member (accept and refuse), the exact boundary values on both sides, and a clean fixture or table that touches every allowed extension."
+      },
+      {
+        "id": "7",
+        "severity": "Low",
+        "blocks": false,
+        "place": "4.5 rows buffer (batch 200, flush 2 s), O10 ordinals on replan, ctx.send.* and note()",
+        "text": "Behaviour that is stated but not pinned: the rows-buffer batch cap of 200 and the 2 s flush cadence are asserted only as `at most 200` in the docker job where fewer rows occur (NM8); O10 cumulative task ordinals on replan have no test (OPR-3 covers only the TASK_STARTED/RUN_STARTED merge, NM9); a ctx.send.* that skips note() is probably not caught (NM11). Required change: a test for each, or the sentence removed from the design."
+      },
+      {
+        "id": "8",
+        "severity": "Low",
+        "blocks": false,
+        "place": "B1 expected reds (AIS-3)",
+        "text": "B1 lists AIS-3 among the tests that turn red. With the design's own NO_API_SCHEMA that throws a RangeError, AIS-3 stays green; only AIS-1 is red. Measured with a minimal build kind and NO_API_SCHEMA: ai-schemas 4 pass, 1 fail (AIS-1). Without NO_API_SCHEMA, AIS-1 and AIS-3 both fail. Required change: correct the red list of B1 to what the step really produces."
+      },
+      {
+        "id": "9",
+        "severity": "Low",
+        "blocks": false,
+        "place": "home-path scan rules H1/H2 (4.8)",
+        "text": "The boundaries let a home path written as a file URL (Linux or macOS style) and a Windows user folder in lower case pass (NM12). The design's own examples all verified (16 cases); these forms are neither refused nor listed as accepted. Required change: decide each form, and put the refuse or accept case in the test list."
+      },
+      {
+        "id": "10",
+        "severity": "Low",
+        "blocks": false,
+        "place": "G15 (check-public rules of the replacement table)",
+        "text": "G15 lists the check-public rules incompletely. Measured: a comment containing `Claude Code` gives `phrase «Claude Code»`, and a URL gives `an http:// or https:// address`. The design names only handoff, handoffs, orch, decisions, Math.random, eval( and new Function, so a developer meets an unlisted refusal. Required change: list every rule of scripts/check-public.js that the new files can hit."
+      },
+      {
+        "id": "11",
+        "severity": "Low",
+        "blocks": false,
+        "place": "files table (waitOutcomeOf), C3/4.6 BuildOptions, FsSync seam, block rule 3, criterion 17 grep",
+        "text": "Wording inconsistencies: `waitOutcomeOf` is named in the files table but never defined; C3's options list env but the 4.6 BuildOptions has no env (ctx.env exists); the FsSync seam lists open, writeFile(wx) and chmod while section 6 says no chmod after the write; block rule 3 lists `guard hash changed` among the reasons isAuthorized answers false while the design checks the guard only at RUN_STARTED; criterion 17's `grep -rlw 'child_process' app/worker` is word based while IB-5 is import based, so a comment with the word in another worker file would break the grep. Required change: make each place agree with the others."
+      },
+      {
+        "id": "12",
+        "severity": "Low",
+        "blocks": false,
+        "place": "sub-step B7 (scan, syntax, checks)",
+        "text": "B7 holds three modules and about 26 tests; it is not a small step that can be checked alone (B10 with 12 tests is also large). Required change: split B7 (scan; syntax; checks) and consider splitting B10 so each step has its own short red list."
+      }
+    ],
+    "self_check": [
+      "sha256sum docs/design/M3BUILD-build-handler.md at the start and at the end: 0507e47f4fe1c8ff37434914949b98c5e4e98156c49deacc8adcc48918b2c94d (unchanged, 1343 lines). git status of d:/solution/sai: only decisions/README.md, decisions/0152, the design and the handoffs folder, unchanged by this step.",
+      "Fresh clone: git -c core.autocrlf=false clone -b base/M3BUILD-20261215-01 d:/solution/sai <scratchpad>/m3build-gate2/base (commit b51fa39); npm ci in app; Node 22 first on PATH.",
+      "Design statements about the current system repeated (F1, F2, F4, F6, F8, F12-F16, F19-F22, F24, F25 free test ids, F29, F31, F34 INT_FILES 38) hold; F27 does not (canonicalBytes returns a number, finding 1). loop.js lines, claim SQL, registry, closed log lists, stop_grace_period 120s, ARCHITECTURE 8.2 and 11.2 match.",
+      "Replacement guard tests run after applying the replacements: bridge swapped to the one barrel import: VD-2 red as designed, IB, WI, CIW green; loadCore keys sorted createEngine,createProject,findSecrets,maskSecrets,readEvents,readProject. WORKER_VERSION m3.3 and claim kinds plus build: only WSC-3 turns red (plus the Windows-baseline WG-3/4/7 and WSC-4); WLS, worker-loop int, jobs and claim-race stay green. One-line Dockerfile with WI/IB/DF: 9 of 9 pass. ai-schemas, body, provider-contract, provider-api, loop-safety, logging and int/jobs otherwise green (G11 holds: JOB-6, JOB-11, JOB-17).",
+      "Scratch experiments: f7.mjs (validateSpec null, ru render 2137, canon 3209, sha 98fc2805...; en 2221, 2387, 96553a64...; specSha256 async), cb.mjs (canonicalBytes is a number), home.mjs (16 home-path cases verified), c7.mjs (node --check: esm.js 0, cjs.js 0, bad.js 1, mod.mjs 0, badmod.mjs 1, no marker file; ESM .js under package.json commonjs gives 1, residual R2), npm view (stable 2.1.345, latest 2.1.347, 2.1.332 published 2026-11-24T22:06:38Z; wrapper integrity sha512-tvSh6bLv...; linux-x64 platform integrity sha512-f4JWhzwY...), global npm layout with a small package (dependencies hoisted beside it).",
+      "New mutants applied (not M1-M152): NM1 lower bound 0 on cents and version survives; NM2 unanchored uuid plus traversal survives; NM3 C4 without the charset check survives; NM4 C6 misses // , XMLHttpRequest or import \"https://...\" survives; NM5 SCAN.extensions drops .svg or adds .png survives; NM6 accept-side boundary off by one on depth, files, bytes survives; NM7 segment length 79/81 survives; NM8 batch over 200 or no mid-run flush survives; NM9 ordinals restart on replan survives; NM10 main.js omits or no-ops verifyGuardSync/syncFs survives; NM11 ctx.send skips note() survives weakly; NM12 a home path in a file URL passes the home scan, survives; NM13-NM17 executed Dockerfile mutants (@latest, dropped --ignore-scripts, line after USER node, a second RUN npm install, ln to bin/claude.exe): all pass the existing tests (pass 9, fail 0) and are killed only by the designed new WI rules; design-literal mutant createHash over canonicalBytes throws (finding 1).",
+      "Earlier 15 findings re-checked: 1, 2 fixed (single FROM, one RUN line, no app/worker/cli, WI-1 gains CLI line); 3 fixed (topology, stub, names, seed, 11 steps; no showstopper against ciFindings found); 4, 6, 7, 8, 9, 10, 11, 12, 14 fixed in the text; 5 split into B1-B15 but ambiguous (finding 3) and B7 large (finding 12); 13 fixed wrongly (finding 1); 15 only partly fixed (finding 10).",
+      "Contradiction with decisions/: none against 0143, 0152 (with Additions 1 and 2), 0136, 0142. Implementation code in the design: none found."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Environment limits: the Windows PC has no POSIX modes (createProject refuses with E_HOME 0700), no WSL and no running Docker engine, so statements about the hosted engine, the guard on real files and the docker job were checked by reading and by sketches, not by running them."
+      },
+      {
+        "id": "I2",
+        "kind": "QUESTION",
+        "text": "app/test/unit/npmrc.test.js ENV-1 walks every .js of worker/ and requires each name read as env.NAME or raw(\"NAME\") to be a line in app/.env.example. The design does not mention ENV-1. Whether the new worker files read any environment name directly (for example in the engine env builder) was not decided by me; the designer should state that no new name is read, or list the .env.example change in the replacement table."
+      },
+      {
+        "id": "I3",
+        "kind": "QUESTION",
+        "text": "For finding 2: which side moves, the stop bound of the handler or the compose stop_grace_period? This is the designer's choice with a decision record if the compose period changes."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

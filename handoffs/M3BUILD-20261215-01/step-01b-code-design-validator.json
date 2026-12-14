@@ -1,0 +1,180 @@
+{
+  "handoff_id": "step01b-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "01b",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGN-VALIDATOR",
+  "file": "handoffs/M3BUILD-20261215-01/step-01b-code-design-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; decisions/0152; docs/requirements.yaml block REQ-124 (whole)",
+      "handoffs/M3BUILD-20261215-01/step-01-code-designer.json (the result only after you form your own view)"
+    ],
+    "write_set": [
+      "handoffs/M3BUILD-20261215-01/step-01b-code-design-validator.json (result only)"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 1b, gate pass 1: validate docs/design/M3BUILD-build-handler.md per .claude/agents/code-design-validator.md and WF-02 step 1b. Read the design itself, not the author's summary. Repeat the design's statements about the current system yourself on a fresh clone of base/M3BUILD-20261215-01 outside the project; run the replacement-table tests after the replacement if feasible without the full check (decision 0110: no full check on this PC); apply at least 10 mutants of the design itself; check every REQ-124 criterion maps to an element and a test; check the bar section Q1-Q14, R1-R3. The answers to the open questions are decisions/0152.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-14T19:53:48Z",
+  "started_at": "2026-12-14T19:53:48Z",
+  "completed_at": "2026-12-14T20:11:48Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "VERDICT FAIL. 15 findings: High 3, Medium 6, Low 6. The design is a serious, well-sourced document; its facts about the loop, the core and the registry hold on a fresh clone. It fails on the image part (a measured red test that no row names, an undeclared conflict with a done criterion and the block's own guard row), on the one proof of criterion 15 (the docker job is not buildable without guessing), and on gaps of tests, order and contracts.\n\nA1 (true about today's Sai) PASS in substance. Repeated on a fresh clone of the tag: F1 (claim answer has no org_id; routes/worker.js and services/jobs.js 275-281), F2 (loop.js 739 kind refusal, claim body 328-331, start-checks.js 297, WORKER_VERSION m2.4), F3/F4 (loop.js 713-943, handBack stops retry at stopping or 60 s failing), F5 (heartbeat control continue/halt), F6 (SPEND_PER_POST 20, budget true), F8 (0004_jobs.sql line 54), F9/F10 (node f7.mjs: ru render 2137 canon 3209 sha 98fc2805, en 2221, 2387, 96553a64; validateSpec null), F11 (barrel index.js exports), F12-F14 (engine.js 82-225, 940-1060, executors/claude-cli.js 107-127, 184-260, config.js 23-34, 120-210), F13 (LIVE excludes `paused`: one PROJECT_PAUSED), F15 (scenario-site.json plans designer, developer, reviewer), F16 (schema.js 37 types and code lists), F17 (ARCH 11.2), F18 (node --check exit 0,0,1,0,1 with empty env, no marker; a commonjs package.json makes an ESM .js fail: exit 1), F19 (npm view: stable 2.1.332, 2026-11-24T22:06:38Z, integrity sha512-tvSh6bLv...yv56Q==, license SEE LICENSE IN README.md, postinstall node install.cjs, latest 2.1.346, next 2.1.347), F20-F24 (Dockerfile.worker, BODY_LIMIT 65536, ci-workflow line 199, client send GET/POST). Errors found: the tag is b51fa39 not 17a9205 (finding 10); G6's unit list (11). The engine could not be run on this PC (the core refuses POSIX modes on Windows, E_HOME 0700; no WSL, no Docker engine), so engine-hosting facts F12/F13/F15 were repeated by reading code, not by a run.\n\nA2 (shared mechanism, AP-014). The loop's one code path for the handler is consistent with loop.js; the loop has two verifyGuard call sites (loop.js 744 before a run, 987 at the top of each turn); the design uses a sync twin only for the one inside the engine callback and leaves the async ones as they are, which is consistent. The «no child_process» rule is applied to the one named module with a twin; the import-boundaries rules for worker (node: modules outside BANNED_NODE, no `process` member rule outside server/api) allow node:fs, node:path, node:crypto for the new modules. The places where the CLI files and image rules meet existing guards are findings 1 and 2.\n\nA3 replacement tables run after applying them in the clone (autocrlf false; the first clone with CRLF made WI-1/WI-2 red on the baseline for line endings only, so it was redone): (a) B1 minimal `build` kind (object payload, variants result, 180000/1/5): AIS-1 and AIS-3 not ok, as G1/G2 say; body, worker-provider-contract, worker-provider-api, worker-loop-safety, worker-logging green; int/jobs.test.js 31 of 31 pass (G11 holds: JOB-6, JOB-11, JOB-17 stay green). (b) B3 bridge by the one barrel import: VD-2 not ok with `worker/core-bridge.js imports ../../tools/src/team/index.js, outside app/` as G9 says; IB-1, worker-image WI-1..3 green (the import walk is unchanged); CIW-1..3 green (the step text is pinned, not its output, so «CW-2 turns red» is only true when the text is edited). (c) B10 design Dockerfile and cli files: WI-1 not ok `FROM`, `COPY sources`, `COPY target --from=cli`, `COPY target /cli/node_modules`; IB-1 not ok for the two cli files (findings 1, 2). (d) Not runnable here: WSC-3, WLG-2 and WLS cases of B4 (they need code that the design does not yet have), CI steps, docker.\n\nA3 mutants of the design itself (a change a builder who follows the design literally, or an author's slip, would produce; K = caught by a named test, S = survives): 1 `isAuthorized` omits `view.stopping` (SIGTERM): S (BH-5 has no SIGTERM, WLS-19 reads the view only). 2 the `TASK_DONE` scan is not wired, only the final scan: S (BH-7a does not say mid-run). 3 C7 total bound of 90 s removed: S (CK-11 is per file). 4 the row buffer drops the newest rows, or drops without the counter line: S (only «buffer cases of BH-5»; the line is undefined). 5 `endOf` tests `spec_tampered` or `guard_tampered` before `ctx.signal.aborted`: S (no combined case). 6 `runProcess` rejection thrown out of C7 instead of a failed item: S (CK-11 is the timeout recorder). 7 `loadCore` rejection rethrown (row 3): S. 8 a throw in the handler's own onEvent code not caught (row 23): S (M41 covers only the guard path). 9 upload 4xx mapped to `network` instead of `invalid_output` (row 21): S (BH-24 is the unreachable app). 10 claimKinds lists the handler first: K (WSC-3 deepEqual, WLS-16-type case). 11 `capped` still sends a complete: K (BH-16, WLS-22). 12 SPEC.md check ignores `nlink`: K (BH-3 hard link row). 13 sha256 checked after createProject: K (BH-2 file list). 14 the cli stage installs without `--ignore-scripts`: K (WI-1 exact lines, as designed). 15 the cli stage FROM not pinned by digest: S (G5 does not say how the FROM rule reads two lines; finding 2). 16 SCAN extension compared case-sensitively: undecidable (finding 9). 17 `manifest_sha256` over non-canonical JSON: K (BH-8, own computation). The survivors 1-9 are findings 6 and 7; 15 is finding 2; 16 is finding 9.\n\nB (enough for the developer) FAIL: findings 3, 8, 9, 13 leave choices; section 4 signatures otherwise complete (registry entry, context, client, closed lists, workspace, env table, handler steps, endOf priority table, projection table of all 37 types, scan, checks, upload). No implementation code beyond the literal Dockerfile block and small expressions (finding 15). Every failure row names what the caller sees and what stays unchanged (section 5).\n\nC (tests and acceptance) FAIL: all 17 criteria map to an element and to tests in section 7 (checked criterion by criterion against the block, each clause: kind registry and claim bodies, SPEC.md bytes/mode/sha, tamper cases, onEvent seq list and the five causes, 37-type table and bait test, scan list, C1-C8, upload order, guard in force, lease, spend and capped, isolation, failures, scripted chain, image, guard table, one process module). No «decide later» rows. Failures: ids collide (finding 4), failure rows without tests (finding 6), the criterion 15 mechanism (finding 3).\n\nD (checkers) PASS with remarks: section 11 names Q1-Q14 and R1-R3, each with how it is met or why not applicable (Q9, Q11, R3). Protection sits in the same operation (section 6: wx+0444 in one open, uuid before path.join, O_NOFOLLOW read with fstat and one descriptor, sync guard check inside the observer, `budget: true` aborts in the same call); the check-now-act-later cases I looked for (scan then upload, SPEC.md after run, guard before spawn) are closed by the re-read at upload (row 22) and by REQ-125's promise. Contradictions with decisions: none found against 0143 (О1-О9, Additions 4 and 5), 0144, 0151, 0152; the unraised conflict is with REQ-119's image criterion and REQ-124 guard row (5) (finding 2).\n\nSub-steps B1-B12: sizes uneven; B1-B3 and B5-B8 are small; B4 and B9 are not checkable in parts (finding 5). Every step runs only on GitHub (0110), so 12 steps are 12 CI rounds at about 15 minutes each; the design does not say that a step is pushed on its own temporary branch.",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "High",
+        "blocks": true,
+        "place": "section 3 row of app/worker/cli/*, section 4.14 (lines 631-636), G3 (line 745), B10 (line 782), section 7 row 15",
+        "text": "The CLI lock files `app/worker/cli/package.json` and `app/worker/cli/package-lock.json` lie under app/worker. IB-1 (`fileFindings` of import-boundaries.test.js) refuses every non-.js file under worker/ except three named rows (core-bridge.d.ts, prompts/<name>.md, fixtures/ai/<name>.json) and G3 adds only `worker/fixtures/build/<name>.json`. Measured on a fresh clone of the tag with the two files created: IB-1 not ok, findings `a file that is not .js: worker/cli/package-lock.json` and `... worker/cli/package.json`. B10 names only WI-1 and the WI-2 swaps as the reds, so the developer meets an unlisted red at B10 (WF-02 step 2: a red test not from the list is a stop). Needed: either a named row in G3 for these two exact paths (with red twins) and IB-1 added to the reds of B10, or the files moved outside app/worker with the Dockerfile COPY, the ignore file (`!app/...`) and the WI-1 expected list changed to match (and named in G5)."
+      },
+      {
+        "id": "2",
+        "severity": "High",
+        "blocks": true,
+        "place": "C12 (line 147), section 4.14 (lines 622-636), G5 (line 747), section 12 (lines 921-929), section 13",
+        "text": "The multi-stage image (a second FROM with `AS cli`, COPY of two new sources, `COPY --from=cli`, `RUN ln -s`) argues with two texts that the design does not raise: REQ-124 guard row (5) says WI-1 «became plus the one CLI line of the design» and «the COPY rule ... is unchanged in form», and the done criterion of REQ-119 (image rules) says the FROM line is the FROM line of app/Dockerfile byte for byte and the COPY sources are exactly the list of the description plus the import walk. The change is not among D1-D6, not in section 12's micro-amendments (only REQ-119 criterion 11 and two description sentences), and not a question of section 13. Measured: with the design's Dockerfile applied to the tag, WI-1 is not ok with findings `FROM`, `COPY sources`, `COPY target --from=cli`, `COPY target /cli/node_modules`; G5 names only the COPY target row, so the changed FROM rule and the COPY sources equality are not described (how both FROM lines stay pinned by digest, whether `app/worker/cli/*` count as sources). Needed: a D-row and a proposal for a WF-01 micro-amendment of REQ-119's image criterion and of REQ-124 guard row (5) (the meaning of a done criterion changes), plus a question to ORCH if the design keeps C12; G5 must list every `imageFindings` rule that changes (FROM, COPY sources, COPY target, the `lines[0]` reading) and the new swaps for WI-2. The alternative, one line in the existing stage, must say how the integrity of the package is checked (decisions/0143 О4)."
+      },
+      {
+        "id": "3",
+        "severity": "High",
+        "blocks": true,
+        "place": "section 4.14 step (4) (lines 643-649), section 7 row 15, B11",
+        "text": "The fake-build step of the docker job cannot be built without guessing; it is the only proof of criterion 15. The worker has one `SAI_APP_URL` (the existing step runs it with `--network host` and `SAI_APP_URL=http://127.0.0.1:8080` against the compose web), while the three M4 routes do not exist on that web. «A recording stub ... listening on the compose network» does not say how claim, heartbeat, complete, spend (which must reach the real web, because the row must become `done`) and the three recorded routes meet at one URL (a forwarding proxy? two ports? which one does the worker call?). Also unsaid: whether the earlier «Start the worker» fake worker (which now claims `build` too, 5-minute idle exit) is stopped first or still claims the new row; the container and volume names; that the hardening is repeated by hand in a `docker run` line (the compose `worker` service is pinned by WI-1 and DF-1); the seed SQL file for a `build` row (a body of REQ-123 and `org_id`); the polling and assertions of the volume (`stat` of SPEC.md uid and mode inside the volume, from which container); the cleanup. Needed: the topology, the order of steps, the names, the seed and each assertion with its command, so the text pinned by CIW-1 is derivable."
+      },
+      {
+        "id": "4",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "section 7 rows 1, 15, 17, section 8 G8, G5, G3, section 9, section 10 (JOB-18, WLS-16..24, IB-3, WI-3, CW-1, CW-2)",
+        "text": "Test ids of the design collide with existing tests: `JOB-18` exists (int/jobs.test.js line 808, up to JOB-31), `WLS-16` exists (worker-loop-safety.test.js line 1076, «SIGTERM during a text job ...»), `IB-3` exists («every planted twin that keeps the rules is green», line 1903; IB-2 holds the red twins), `WI-3` exists (worker-image.test.js line 531, the two commands). `CW-1`/`CW-2` do not exist: the file's tests are CIW-1, CIW-2, CIW-3. Sections 7, 9 and the 85 mutants cite these ids, so «caught by WLS-16» is ambiguous (two different tests). Needed: new ids after the highest existing one (JOB-32.., WLS-17.., IB-5.., WI-4.., AIS-6 is free) or an explicit statement that a case is added inside an existing test, and the real CIW names."
+      },
+      {
+        "id": "5",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "section 9 (B3, B4, B5, B7, B8, B9), G12 (line 754), section 3 files table",
+        "text": "Build sub-steps that cannot be checked as written: (a) B4's new tests WLS-16..24 need the new options of `app/test/fixtures/worker/kit.js` (handlers, env, syncFs, verifyGuardSync; G12), but kit.js is listed in B9; (b) `verifyGuardSync` is built in B4 and its only test, the parity table, is a case of BH-10 in the int file that B9 creates, and the source of the table («every tampering of the REQ-119 guard cases») is not named although worker-guard.test.js is declared unchanged (G14); (c) B3 changes a line of the docker step in app.yml (and a case «in BH-6» of a file that does not exist until B5/B9) while the files table puts app.yml in B11; (d) B5, B7, B8 name BH-n «module cases (called directly)» of the same int file that B9 «turns green» as BH-1..26; (e) B9 is one step with the handler, the fixtures and 26 integration tests (pause, halt, lease, spend, upload, guard, isolation, failures), and B4 edits nine files on the loop, the one code path of every job; neither can be red/green in parts. Needed: move kit.js to B4; give the sync guard its own unit test in B4 (name where the tampering table lives); put the app.yml line in one step; split B9 into at least three steps (happy path and workspace; pause/halt/lease/spend; upload/guard/isolation/failures) each with the expected reds, and split B4 (client + registry + claim list + start checks; context + capped + reason key + guardTampered)."
+      },
+      {
+        "id": "6",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "section 5 rows 3, 9, 12 (mid-run), 15 (SIGTERM), 18, 19, 21, 22, 23, 24; section 7; section 10",
+        "text": "No «row of the rule table → test id» table (AP-126; code-design-validator pass 8-10 and Q5/Q10). Failure rows with no test named in section 7 and no mutant in section 10: row 3 (loadCore rejects), row 9 (engine_ended), row 12 mid-run (a scan refusal at TASK_DONE: BH-7a does not say mid-run or final), row 15 SIGTERM and `view().stopping` (BH-5 lists five causes without it; WLS-19 asserts the view values, not the gate), rows 18 and 19 (POST /events failure or refusal, the 2 000-row drop rule, three refused flushes; a /spend post refused and `keepSpend`), row 21 (a 4xx on PUT /files or POST /artifact: BH-24 is only the unreachable app), row 22 (the file differs at upload), row 23 (a throw inside the handler's own onEvent), row 24 (the process function rejects, `not_run`; CK-11 is the timeout recorder only), and the 90 s total bound of C7. Q10 asks a test for every external call with a simulated failure (events, spend, files, artifact). Needed: the second table, one test id per row, and a mutant for each survivor listed in the summary (mutants 1-9)."
+      },
+      {
+        "id": "7",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "section 5 rows 15 and 16 (lines 673-674), section 4.6 (waiting for contact, line 433), F3/F4 (lines 62-63)",
+        "text": "Row 16 says that the grace of a stop gives «no complete, no fail». The loop does the opposite and F3 of the design says so: on `reason === \"grace\"` loop.js (line 896) hands back `fail` with category `timeout`. Row 15 promises `complete paused` after SIGTERM, but the grace is STOP_GRACE_MS = 100 s and a run may last up to the task timeout (default 20 min), so in practice a SIGTERM during a build ends `fail timeout`, which the design does not state or test. Also: `handBack` does not retry a 5xx once requests have failed for 60 s (F4), and the design makes the handler wait for contact only before `paused`; a `built`, `budget` or `failed` outcome returned after an outage of 60 s or more is tried once and lost (the lease then expires, the row becomes `interrupted`, the artifact stays uploaded). Needed: correct row 16, state the real result of SIGTERM during a run, say whether the wait for contact applies to every outcome (it is cheap and consistent) or name the loss as a residual, and give a test."
+      },
+      {
+        "id": "8",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "section 4.4 CHECK_CODES (line 308), 4.11 `checkSyntax` return type (line 551) and last paragraph (line 579), section 5 row 24, O7 (line 945)",
+        "text": "The code `not_run` is in CHECK_CODES and in O7 («`not_run` for a process that cannot start»), row 24 says «`not_run` / `timed_out`», but `checkSyntax` returns only `ok | syntax_error | timed_out`, `ProcessFn` has no rejection path in its type, and «files left unchecked» by the 90 s bound count as `timed_out` (line 579), not `not_run`. The developer must choose which code each situation gives; the result schema (CHECKS) fixes the set, so a wrong choice is a result the loop refuses (invalid_output). Needed: one table «situation → code» for C7 (cannot start, exit non-zero, timed out, bound reached, .json) and the matching return type."
+      },
+      {
+        "id": "9",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "section 4.10 (lines 540-542), SCAN (line 313), C3 (line 561), C1/C2",
+        "text": "Scan rules that a developer would have to decide: (a) «a home-folder path pattern (`/home/…`, `/Users/…`, `C:\\Users\\…`, `/root/`)» has no boundary or shape; read literally, a page that links to `https://example.test/home/page`, or says «Clients/Users/Partners», is refused `home_path` and the whole build ends `failed`, and the same facts feed C3; (b) the extension list is lower case, the rule for `.HTML`/`.Css` or a name without an extension is not said (refuse? fold case?); (c) «the worker's home path» is compared with the text how (as a substring of the absolute path of the home, of the org folder, with `\\` and `/`?); (d) `SCAN.segment` is applied to directories and files alike? (a directory `my site` is `bad_segment`, a file `.htaccess` too: C2 says «no dotfile» but the refusal code table says `bad_segment`). Needed: the exact patterns (a regular expression or an anchored form), the true and false examples that BS-1 must contain, and the case rule."
+      },
+      {
+        "id": "10",
+        "severity": "Low",
+        "blocks": false,
+        "place": "lines 5-6 (base), line 1 summary of F-facts «at base 17a9205», section 11 Q2",
+        "text": "The design says the base is «main at 17a9205 plus the dev-tree bump». The tag `base/M3BUILD-20261215-01` points to b51fa39 (`git rev-parse base/M3BUILD-20261215-01^{commit}`), the parent of 17a9205; the two commits differ in docs only (`git diff --stat base HEAD -- app tools` prints nothing), so every code fact holds. Correct the statement."
+      },
+      {
+        "id": "11",
+        "severity": "Low",
+        "blocks": false,
+        "place": "G6 (line 748)",
+        "text": "«the unit file list gains office-projection.test.js, build-scan.test.js, checks.test.js» in npmrc.test.js: that file holds only INT_FILES and PG_FILES (and E2E_FILES). The unit list is UNIT_FILES in app/test/int/node-main.test.js (presence-only, test NM-5, «25 named test files»), not exhaustive. Say that no unit list changes, or name node-main.test.js and its count."
+      },
+      {
+        "id": "12",
+        "severity": "Low",
+        "blocks": false,
+        "place": "F15 (line 74), section 3 (line 188), BH-25",
+        "text": "The fixture the design takes as the model, tools/test/fixtures/team/scenario-site.json, writes an index.html without `<meta name=\"viewport\">`: under C4 it gives `no_viewport` and 7 of 8, but criterion 14 and BH-25 need 8 of 8. Say that the build fixture's site files must satisfy C1-C8 (add the viewport) and that its task texts follow the fixture ТЗ."
+      },
+      {
+        "id": "13",
+        "severity": "Low",
+        "blocks": false,
+        "place": "section 4.6 step 2 (line 375), section 4.12 (`manifestSha256 -> string`, line 585), section 4.10",
+        "text": "`specSha256` of app/public/shared/spec/canonical.js is async (Web Crypto, returns a Promise), the design writes it as a plain comparison and `manifestSha256` as a synchronous function, while `scanTree` and everything in onEvent must be synchronous. Say that these use node:crypto createHash with `canonicalJson`, or that the calls are awaited, and which is which."
+      },
+      {
+        "id": "14",
+        "severity": "Low",
+        "blocks": false,
+        "place": "section 12 residuals",
+        "text": "Two residuals are not named: the CLI lock under app/worker/cli is outside the `npm audit` step of app.yml (line 54 audits app/ only) and outside Dependabot; core projects are never deleted (rule 6), so the folders under `orgs/<org_id>/` of the home grow without a bound (Q10, disk)."
+      },
+      {
+        "id": "15",
+        "severity": "Low",
+        "blocks": false,
+        "place": "G15 (line 757), section 4.14 code block (lines 624-629), section 4.7",
+        "text": "(a) The two new served files (project-events.js, build-limits.js) are read by check-public.js (the words `handoff`, `orch`, `decisions` as whole words, `Math.random`, `eval`, `new Function`, in any served file) and by import-boundaries `findings` for `public/shared/` (no `document`/`window`, no slash after `}` or `++`, only relative imports inside public/shared); G15 says only «the word ban of 0074». Name them: a comment in the new files must not cite `decisions/...`. (b) The Dockerfile block of 4.14 is the literal file text; the other sections hold shapes. Keep it as a table of the lines the test pins, or accept it as the pinned text and say so."
+      }
+    ],
+    "self_check": [
+      "sha256sum docs/design/M3BUILD-build-handler.md before (2026-12-14T19:58Z) and after (2026-12-14T20:09Z): 68827430d7fa6cf7c9f53983ecd88a7fd5cb6a4bc8880edadaa2df1556be35f9 (same, 973 lines). git status of d:/solution/sai before and after: only decisions/README.md, decisions/0152, the design and the handoffs folder (unchanged by this step).",
+      "git clone -c core.autocrlf=false -b base/M3BUILD-20261215-01 d:/solution/sai <scratchpad>/m3build-gate; git log --oneline -1 → b51fa39; git rev-parse base/M3BUILD-20261215-01^{commit} → b51fa39f710985701302d5ba44051e9c4a476fb0; git diff --stat base/M3BUILD-20261215-01 HEAD -- app tools in the project → empty. A first clone with core.autocrlf=true made WI-1 and WI-2 red on the unchanged baseline (CRLF), so it was removed and made again with autocrlf false; baseline then: worker-image WI-1..3 ok, import-boundaries IB-1..4 ok. cd app && npm ci → added 111 packages.",
+      "node <scratch>/gate-sketch/f7.mjs (Node 22.23.4): KINDS [interview_turn, spec_draft]; ru validate null render 2137 canon 3209 sha 98fc2805; en validate null render 2221 canon 2387 sha 96553a64; specSha256 returns a Promise.",
+      "env -i node --check on esm.js (with import and a file write), cjs.js, bad.js, mod.mjs, badmod.mjs → exit 0, 0, 1, 0, 1, no MARKER file; with a package.json {\"type\":\"commonjs\"} beside esm.js → exit 1.",
+      "npm view @anthropic-ai/claude-code dist-tags → stable 2.1.332, next 2.1.347, latest 2.1.346; @2.1.332 dist.integrity sha512-tvSh6bLvEbd97APD31AnojOrRC3AmcRj5R8sF8QIQitu3x2ucOb1kKmTkGDw41kjva+CGJfpkt+wYouk6yv56Q==, license SEE LICENSE IN README.md, engines node >=22.0.0, scripts.postinstall node install.cjs; time 2.1.332 2026-11-24T22:06:38.097Z.",
+      "app/worker/cli/package.json + package-lock.json created in the clone; node --test test/unit/import-boundaries.test.js → not ok 1 IB-1: `a file that is not .js: worker/cli/package-lock.json`, `... worker/cli/package.json`; IB-2..4 ok.",
+      "Dockerfile.worker of the design (cli stage first, COPY --from=cli, ln -s) in the clone; node --test test/unit/worker-image.test.js → not ok 1 WI-1 findings ['FROM','COPY sources','COPY target --from=cli','COPY target /cli/node_modules']; WI-2, WI-3 ok.",
+      "core-bridge.js replaced by one import of tools/src/team/index.js: vendored.test.js → VD-2 not ok `worker/core-bridge.js imports ../../tools/src/team/index.js, outside app/`; import-boundaries 4 ok; worker-image 3 ok; ci-workflow CIW-1..3 ok.",
+      "schemas.js with a minimal `build` kind (180000, 1, 5): ai-schemas AIS-1 and AIS-3 not ok, AIS-2, AIS-4, AIS-5 ok; body 4 pass; worker-provider-contract 6 pass; worker-provider-api 11 pass; worker-loop-safety 19 pass; worker-logging 2 pass; int/jobs.test.js 31 pass 0 fail. (WSC-4 and WG-3, WG-4, WG-7 are red on this Windows PC on the unchanged tree for POSIX reasons, not from the change.)",
+      "grep of existing test ids: WLS-1..16, AIS-1..5, JOB-1..31, IB-1..4, WI-1..3, CIW-1..3, NPM-1..7 exist (findings 4, 11).",
+      "tools/test/fixtures/team/scenario-site.json site files read: index.html has meta charset and no viewport (finding 12)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Environment limits of this check: the Windows PC has no POSIX modes (createProject refuses with E_HOME 0700), no WSL (HCS_E_HYPERV_NOT_INSTALLED) and no running Docker engine, so statements about the hosted engine, the guard on real files and the docker job were checked by reading code and by the guard tests that run here; the tests of the design run on GitHub only (0110). This is stated, not a PASS reason."
+      },
+      {
+        "id": "I2",
+        "kind": "QUESTION",
+        "text": "ORCH: finding 2 needs a decision before the next design pass: keep C12 (lockfile stage) and amend REQ-119's image criterion and REQ-124 guard row (5) by a WF-01 micro-amendment, or ask the designer for the one-line form and say how integrity is checked."
+      },
+      {
+        "id": "I3",
+        "kind": "DISCREPANCY",
+        "text": "The design and its handoff name the base as 17a9205; the tag base/M3BUILD-20261215-01 is b51fa39 (its parent). Docs-only difference, no code fact changes (finding 10)."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "The task asked for the replacement-table guard tests «after applying the replacements mentally/in the clone»: done for B1, B3, B10 as listed in self_check; B4 (WSC-3, WLG-2, WLS) cannot be applied without writing the code and was judged by reading the tests (WSC-3 asserts the whole body by deepEqual; worker-logging closed lists)."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
