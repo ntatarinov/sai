@@ -1,0 +1,151 @@
+{
+  "handoff_id": "step01h-r4-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "01h",
+  "round": 4,
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGN-VALIDATOR",
+  "file": "handoffs/M3BUILD-20261215-01/step-01h-code-design-validator-r4.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md (pass 4); handoffs/M3BUILD-20261215-01/step-01g-code-designer-r4.json; decisions/0152 Additions 1-6"
+    ],
+    "write_set": [
+      "handoffs/M3BUILD-20261215-01/step-01h-code-design-validator-r4.json (result only)"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 1b: gate pass 4 (allowed by the owner, decisions/0152 Addition 6). Check docs/design/M3BUILD-build-handler.md against REQ-124 as a whole, from the requirement first, then verify the 7 findings of step-01f are really fixed without breaking surrounding text; repeat design statements about today's system on a fresh clone of base/M3BUILD-20261215-01. Verdict PASS or FAIL with findings.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-15T04:58:16Z",
+  "started_at": "2026-12-15T04:58:16Z",
+  "completed_at": "2026-12-15T05:08:21Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "FAIL at gate pass 4. I formed my own view from REQ-124 first (17 criteria, 9 rules, 12 guard rows), then read the design in full (1685 lines, sha256 4e9e3dff...), then checked the seven findings of step-01f. ALL SEVEN ARE REALLY FIXED and the fixes did not break the surrounding text: (1) WSC-7: on a fresh clone of the tag `grep -rhoE 'WSC-[0-9]+' app/test` gives WSC-1..WSC-6 (WSC-5 is the configuration test, line 614), WSC-7 and WSC-8 occur nowhere in app, tools, docs, decisions; the id is used consistently in F25, section 7, G7, B4 (7 tests), M11, M12, M167, section 17; I also re-grepped every other new prefix and id (AIS-6/7, JOB-32, WLS-17..30, WI-4, CIW-4/5, IB-5, BH/BHM/BS/CK/OPR): all free. (2) order of the sub-steps: my own cross-check script (python, scratchpad) over sections 5.1, 7, 7.1, 8, 9, 10 finds 254 mutant rows with no gap and no duplicate, every id of section 7 that is new has a catching mutant, every id of a mutant row is described in 5/7/8, every new BH, BHM, BS, CK, OPR, WLS, AIS, JOB, WI, CIW id stands in exactly one build step (CIW-1 in B3 and B14 by design), no step has more than 10 new tests (B9c 10), the 22 sub-steps and the counts of section 0 (17 criteria, 27 failure rows, 20 replacement rows, 253 mutants + residual M85) are right; the new landing table of section 9 is coherent with the B9a-B11 rows (see low finding 6 for the pump). (3) the in-place edit: table 7.1.5, BHM-8, BH-3, M226, M227 are consistent with 4.5 (five rules, `readSpecState` always hashes). (4) BH-42: I read engine.js ask() and its call sites on the clone and ran the real engine on this PC (scratch clone, one patch, see finding 1): F42 is exact (PROJECT_WAITING alone for plan_failed, goal_check_failed, task_failed; TASK_WAITING_USER reason is approval or review_failed only; waiting_user leaves run() pending and requestStop settles it). (5) BS-7 and BH-7a/7b: the root rule of 4.10 has every case with both values of `final`. (6) signatures: F43 is exact (createProject returns {id, state, notices}, the folder is <home>/<id>, id p-YYYYMMDD-6hex; createEngine with the project's own folder as home -> E_NOT_FOUND, with the organisation's folder -> done: run on the scratch clone), and the workspace of 4.5 (SPEC.md 0444 and an empty work/site created after createProject) lets the real scripted engine finish `done` with SPEC.md unchanged (mode 444). (7) BHM-5, BH-29, BH-8 files/bytes, BH-43 and 4.9 are described and agree. WHY STILL FAIL: the whole-design pass found two blocking defects that earlier passes missed and one blocking coverage hole: (1) the design pins 5 spend entries (F28, BH-25, step C-7, CIW-5) but the real engine books 8 for the build fixture's plan (measured); (2) the AIS-6 table and row 1 put a missing `turn:` ref in the REFUSED column while the validator and criterion 1 ACCEPT it (measured), and the fixture AIS-6 accepts in B1 does not exist before B9a; (3) the projection table of 4.7 has no value assertion at all, so wrong `passed`/role/category mutants survive. Four Low findings are recorded and do not block. I would not build from this design without a choice to make or a test that fails on correct code, so no PASS. Nothing contradicts a decision in decisions/; all three blocking points are local text and test-table corrections (no new decision needed). Per decisions/0152 Addition 6 no fifth pass starts without the owner's new word.",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "Medium",
+        "blocks": true,
+        "item": "step 1b item 3 / item 8: facts about today's system repeated (Q3); the acceptance values are true (Q5); criterion 14 and 15",
+        "place": "docs/design/M3BUILD-build-handler.md F28 (line 95); section 7 row 14 (BH-25: 'the entries ... together are five', line 1059); section 4.14 step C-7 (the pinned `…|5|0.000000`) and the paragraph under the steps (line 931: 'pins the number of spend rows at 5, the number of runs of the fixture scenario'); CIW-5; mutants M120, M223, M225",
+        "text": "F28 says the model fixture `scenario-site.json` 'has 5 runs' and 'each run gives one BUDGET_SPENT', and the design pins 5 spend entries in BH-25 and 5 spend rows in the docker step C-7. 5 is the number of entries of the scenario's `runs` array. The scenario's `match` entries are patterns, not a script: `scripted.js` takes `scenario.runs.find(matches)` for every request, so an entry serves any number of runs. The engine runs one run per plan step, per review and for the goal check. I ran the real engine on a fresh clone of the tag, on this PC, with the scripted executor, the fixture as it is, mode start, parallel 1, SAI_TEAM_ROLE_PROFILE software (the only patch: `wider()` in tools/src/team/home.js returns false on win32 in the scratch clone, because Windows keeps mode 0666 and ensureHome refuses it, F43): the project ends `done` with 8 RUN_STARTED, 8 RUN_FINISHED and 8 BUDGET_SPENT (plan; work designer, developer, reviewer; review x3; goal_check). The build fixture is 'a copy with the viewport meta added and task texts that follow the fixture ТЗ': it keeps the plan of three tasks, so a correct build books 8 entries, not 5. As written BH-25 fails on a correct implementation, step C-7 loops 90 times and exits 1 (the job row ends with count 8), and CIW-5 stays green because it compares the pinned number with the length of the scenario's `runs` array (5), so the unit test does not prove what the docker step needs. A developer who reaches B9b with a red BH-25 must stop (WF-02 step 2: an expected green that cannot be green).",
+        "required_change": "State the true number and where it comes from: the number of engine runs of the build fixture (plan, one work run per task, one review run per task, goal check) as measured on a clone, not the length of `runs`; correct F28, BH-25, step C-7 and its explanatory paragraph, M223 and M225; make CIW-5 derive the number the way the docker step needs it (from the plan's task count of the fixture, or from a measured constant with a mutant for a fixture whose plan changes), and say in B9a/B13 which step measures it. If the design prefers 5, the fixture's plan must be changed to one task and that stated; the choice cannot stay with the developer."
+      },
+      {
+        "id": "2",
+        "severity": "Medium",
+        "blocks": true,
+        "item": "step 1b item 8 / item 6: criterion -> test (Q5); no test that fails on a correct implementation; the test of a step can be green when the step ends",
+        "place": "section 7.1.1 row `body` (line 1083: Refused column holds 'a `turn:` ref of a missing turn'); section 7 row 1, AIS-6 (line 1046: 'a `turn:` ref of a missing turn refused and the fixture accepted'); mutant M8 (line 1241); B1 in section 9",
+        "text": "The block (criterion 1) says the validator in its mode without a project's reference context ACCEPTS a body whose `turn:` ref names a turn that no context holds ('that mode checks the form of a ref, not its existence'). Checked on the clone: `app/public/shared/spec/schema.js` line 302 reads `context === null || projectRefExists(ref, context)`; a fixture body with one ref changed to `turn:77` gives `validateSpec(body, null)` -> `null`; a malformed ref (`turn:07x`) gives `{rule: \"form\"}`. The design lists the missing-turn ref in the REFUSED column of the AIS-6 table and in row 1 ('refused'), while its own mutant M8 treats 'refused' as the wrong behaviour ('the body validated with a context (a `turn:` ref of an absent turn refused)'). A test written from the table fails on the correct code and passes on the mutant M8. Second point in the same cell: 'the fixture accepted' in AIS-6 stands in B1, but the fixture `app/worker/fixtures/build/approved-spec.json` that criterion 1 names is created in B9a, so a B1 test cannot read it; criterion 1's 'accepts the fixture of app/worker/fixtures/build/' is therefore asserted by no test of B1 (CIW-5 in B13 validates the seed payload, but row 1 does not name it).",
+        "required_change": "Move the missing-turn ref to the Accepted column of 7.1.1 (and keep a malformed ref in Refused) and correct row 1 and M8's wording to match; name which fixture AIS-6 uses in B1 (an existing body) and which test asserts that the build fixture of B9a is accepted by `validatePayload` (and in which step), so criterion 1 is covered by a test that can be green where it stands."
+      },
+      {
+        "id": "3",
+        "severity": "Medium",
+        "blocks": true,
+        "item": "step 1b item 8 / AP-126 in the other direction: a mutant of a design rule survives; R2 (the office shows only the truth); criterion 5",
+        "place": "section 4.7 (the table of rows) against section 7 row 5 (OPR-1..OPR-8) and section 10",
+        "text": "The projection table of 4.7 fixes the value of every row (kind, role, category, `passed`, `task_no`, `progress_*`, `ts`), but no test asserts a value. OPR-1 compares type lists, OPR-2 searches bait strings, OPR-3 checks closed keys, `src_seq`, the 260-byte bound and one merge case, OPR-4 the twelve no-row types, OPR-5 the 5 s rule, OPR-6 the source scan, OPR-7 the role list and the `checks` source, OPR-8 the ordinals; section 7.1 has case tables for the payload, the organisation id, the scan, the checks and SPEC.md, and none for the projector. Mutants that survive every listed test (my own, by reading what each test asserts): REVIEW_RESULT and GOAL_CHECK_RESULT rows with `passed` always true; TASK_REASSIGNED with `role` = `from_role`; RUN_FINISHED with `category` taken from another field; TASK_FAILED with a fixed category; `waiting` with the reason of the previous wait; PROJECT_STOPPED as `done`; a row `ts` copied from the first event. Each shows the owner a false state in the office (a failed review as passed), which is exactly what R2 and the block's table 'for the 37 event types' are about; the test that fails when a type has no row (OPR-1) does not see a wrong row.",
+        "required_change": "Add a case table to 7.1 for the projector (one expected row, all eleven keys, for each of the 25 projected types, and the two merge rules), name the test that runs it in row 5 and in B2, and add its mutants to section 10 (a wrong `passed`, a wrong role mapping, a wrong category field, a wrong `ts`)."
+      },
+      {
+        "id": "4",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b item 8: criterion 14 clause without a test",
+        "place": "section 7 row 14 (BH-25)",
+        "text": "Criterion 14 also says 'the worker's own environment in the test holds no API key'. BH-25 asserts the engine environment read back and 'no claude start', not the worker's own environment (grep 'own environment' finds nothing in the design). The clause has no test and no mutant.",
+        "required_change": "Add the clause to BH-25 (or to BH-11) and a mutant (a planted ANTHROPIC_API_KEY in the worker's environment in mode fake must make the test red)."
+      },
+      {
+        "id": "5",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b item 6/8: BH-24b has no defined input; M79 names a test that checks something else",
+        "place": "section 7 row 13 (BH-24b: 'every reason a path can return is a member of BUILD_REASONS'); mutant M79 ('a category outside ARCH §8.5' caught by BH-24b); B9c",
+        "text": "How the test enumerates 'every reason a path can return' is not stated (the set of outcomes it walks, and in which step it grows: B9c lands before the waits of B10a and the upload reasons of B9b are earlier), so the developer chooses. M79 is about the CATEGORY, BH-24b is about the REASON, and the stub in the BH tests does not validate a category (only the real app's route and the DB check do), so a category outside the closed set is caught by no named test.",
+        "required_change": "Say what BH-24b walks (for example every `reason` and `category` of the outcomes produced by the cases of the file, or the closed tables of section 5) and make a test (BH-24b or another) check the category against the ten of ARCH §8.5; re-point M79."
+      },
+      {
+        "id": "6",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b item 3 / sub-steps: where the pump's own stop requests land",
+        "place": "section 4.6 step 6 (a) and (b); section 9 B9a, B10a, B11 and the table 'Where each branch of onEvent ... lands'",
+        "text": "The table of landing steps names the `onEvent` branches and the outbound halves but not the pump's two stop requests: (b) 'the gate said no and no run is open -> requestStop(\"signal\")' is needed by BH-10 (B9a: the gate says no for a tampered guard, the run does not settle by itself) and by the pause of BH-5 (B10a); (a) 'the signal aborted -> requestStop' is needed by the last three causes of BH-5 (B10a) while the `abort` listener lands only in B11. I checked on the real engine that a gate that says no leaves `run()` pending until `requestStop` (it writes one PROJECT_PAUSED and settles after the request), so (b) is real. A developer can land it anywhere before B9a's BH-10, so nothing is wrong, but the table claims to name the step of every branch.",
+        "required_change": "Add the two pump rules to the landing table (B9a for (b) and (a)); say that the `abort` listener of B11 only shortens the detection from the pump's turn to the same tick."
+      },
+      {
+        "id": "7",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b item 4: signatures complete",
+        "place": "section 4.10 `scanTree(fs, root, ...)`, section 4.5 `FsSync`",
+        "text": "The injectable file system of the scan is not listed (the scan reads by `open` with O_NOFOLLOW and compares an `fstat` with the earlier `lstat`; BS-3 plants a link between the two calls), while `prepareWorkspace` lists its `FsSync` members and has none of `fstat`, `read`, `close`. The test and the code agree only if both use the same member names.",
+        "required_change": "List the members of the scan's `fs` seam (and of the one `readSpecState` uses) next to the signature."
+      }
+    ],
+    "self_check": {
+      "design_hash": {
+        "before": "4e9e3dff58368b45595b6f6a6a6fb9630b150f78d12968e54154634c986bf2d9 (1685 lines)",
+        "after": "4e9e3dff58368b45595b6f6a6a6fb9630b150f78d12968e54154634c986bf2d9 (unchanged)"
+      },
+      "clone": "git -c core.autocrlf=false clone -b base/M3BUILD-20261215-01 d:/solution/sai <scratchpad>/g4/repo -> commit b51fa39 (the tag's own commit; the working tree of the project was not touched). Node 22.23.4 first on PATH. Only the scratch clone was edited, once: tools/src/team/home.js `wider()` returns false on win32 so that the real engine can run on this PC (it refuses the home with mode 0666); the project and the tag are unchanged.",
+      "commands_and_output": [
+        "F25: grep -rhoE 'WSC-[0-9]+' app/test (clone) -> WSC-1, WSC-2, WSC-3, WSC-4 (x2), WSC-5, WSC-6; grep -rn 'WSC-7\\|WSC-8' app tools docs decisions -> no hit. Per-prefix id census over app/test and tools/test: AIS 1-5, JOB 1-31, WLS 1-16, WLG 1-2, IB 1-4, WI 1-3, CIW 1-3, NPM 1-7, VD 1-4, OP 1-6, DF 1-2, WPC 1-6, WG 1-7, WCL 1-2; BH, BHM, BS, CK, OPR absent: no new id of the design collides.",
+        "F42: engine.js ask() 920-942 and call sites 470, 588, 765, 770, 795, 814, 847, 901, 911; schema.js TASK_WAITING_USER reason code(['approval','review_failed']) (363-366), PROJECT_WAITING reason list of six; finishReview and giveUp are the only writers of TASK_WAITING_USER -> as the design says.",
+        "F43: store.js createProject 581-683 returns { id, state, notices }; `node cp.mjs` on this PC (unpatched) -> E_HOME 'права 0700 не установились (сейчас 0666)' as the design says. With the one scratch patch: `node run3.mjs` (createProject, SPEC.md wx 0444, work/site mkdir 0700, createEngine(id,{home: organisation folder, software profile, parallel 1, isAuthorized true, onEvent})) -> status done, onEvent first saw seq 2 PROJECT_STARTED (so PROJECT_CREATED is not seen, as criterion 4 says), SPEC.md mode 444 after the run, site css/index.html/js written. `node run5.mjs`: createEngine with the project's own folder as home -> E_NOT_FOUND; with the organisation's folder -> done (mutants M237/M239 are real and are caught by an integration run).",
+        "F28 (FALSE): `node run1.mjs` -> status done; event counts {PROJECT_STARTED 1, PLANNING_STARTED 1, RUN_STARTED 8, AGENT_ACTIVITY 4, RUN_FINISHED 8, BUDGET_SPENT 8, PLAN_RECEIVED 1, TASK_STARTED 3, TASK_REVIEW 3, REVIEW_RESULT 3, TASK_DONE 3, GOAL_CHECK_STARTED 1, GOAL_CHECK_RESULT 1, PROJECT_DONE 1}; runs: plan:project_manager, work:designer, review:reviewer, work:developer, review:reviewer, work:reviewer, review:reviewer, goal_check:reviewer; 8 BUDGET_SPENT. scripted.js line 240: `scenario.runs.find((r) => matches(r.match, request))` (entries are reused, not consumed). The scenario has 5 entries and 3 planned tasks (look/designer, page/developer, check/reviewer).",
+        "Pump facts: `node run2.mjs`: isAuthorized false at once -> run() still pending after 3 s with exactly one PROJECT_PAUSED; after requestStop('signal') it settles `paused`, still one PROJECT_PAUSED (F13 and the design's pump rule (b) are right); stop at TASK_DONE through onEvent -> `paused` with 3 RUN_STARTED. `node run4.mjs` (scenario cost 0.40, budget 1.00): PROJECT_WAITING {reason:'budget'} after 3 runs, requestStop('signal') in onEvent settles `paused`, no RUN_STARTED after the wait (BH-14 is feasible as designed).",
+        "validateSpec: `node t2.mjs` -> fixture body null; the same body with `idea:v1` replaced by `turn:77`, context null -> null (ACCEPTED); `turn:07x` -> {path:'$.goals[0].source_refs[0]', rule:'form'}; schema.js line 302 `context === null || projectRefExists(...)`.",
+        "F10 and F36: `node t3.mjs` -> ru: validateSpec null, render 2137 code points, canonicalBytes 3209 (a number), sha256 98fc2805...; en: 2221, 2387, 96553a64...; the F36 manifest: canonicalJson length 214, createHash sha256 of its UTF-8 text ad882a7cd306ee828e266940c06cad07d3dfe2809f95bd6049504ba8d137d8af (the constant of BHM-7).",
+        "F2, F35, F37 spot reads: loop.js line 739 `if (!provider.kinds.includes(job.kind))`, client.js `WORKER_VERSION = \"m2.4\"`, STOP_GRACE_MS 100000, CONTACT_PAUSE_MS 60000, CONTACT_ABORT_MS 150000, HEARTBEAT_MS 20000, REQUEST_TIMEOUT_MS 15000, compose `stop_grace_period: 120s` -> 100 + 1 + 2 + 15 = 118 s as in 4.6. job-store.js claim SQL: a `fake` worker takes owner-organisation rows of any kind it names, a `build` row goes to an `api` worker of the owner or a `container` worker (the docker steps C-6/C-7 rely on the first). spend_ledger columns used by step C-7 exist (job_id, usd numeric(12,6), unique (job_id, ref)). Existing docker step texts read in app.yml (Start the worker, hardening, core bridge): the new steps C-6 and C-10 are derivable from them.",
+        "Replacement table: not rerun in full (pass 4 changed no replacement row; pass 3 ran them on a clone); I re-read G1-G20 against the pass-4 diff (`git diff -U0 HEAD -- docs/design/...`: 178 added, 72 removed lines, all inside F25, F42, F43, 3, 4.5, 4.6, 4.9, 4.10, 4.11, 4.12, 5, 5.1, 7, 7.1.5, 9, 10, 17): nothing outside the seven findings changed.",
+        "Own cross-check (python, <scratchpad>/xr.py): mutants 254, gaps [], duplicates []; new ids with no mutant []; mutant ids not described in sections 5, 7, 8 []; tests per step B1 3, B2 8, B3 1, B4 7, B5a 9, B5b 3, B6 5, B7a 7, B7b 8, B7c 8, B7d 5, B8 3, B9a 7, B9b 8, B9c 10, B10a 6, B10b 8, B11 3, B12 3, B13 2, B14 2; every BH 1-43, BHM 1-8, BS 1-7, CK 1-17, OPR 1-8, WLS 17-30, AIS 6-7, JOB 32, WI 4, CIW 4-5 in a step; 5.1 rows against their mutants: the tests of each mutant are in or beside the row's tests (no orphan)."
+      ],
+      "new_mutants": [
+        "N1 REVIEW_RESULT / GOAL_CHECK_RESULT row with `passed` hard-coded true -> survives OPR-1..8, BH-40 (finding 3)",
+        "N2 TASK_REASSIGNED row with role = from_role -> survives (finding 3)",
+        "N3 RUN_FINISHED row category from the wrong field, TASK_FAILED fixed category, wait category of the previous wait -> survive (finding 3)",
+        "N4 row `ts` copied from the first event -> survives; only the 5 s rule of OPR-5 uses ts (finding 3)",
+        "N5 handler books 5 entries (as the design says) for the build fixture -> BH-25 red on the CORRECT code: the test is wrong, not the mutant (finding 1)",
+        "N6 validatePayload refuses a `turn:` ref of a missing turn -> the table of 7.1.1 calls this correct; the real validator and criterion 1 say it is the mutant M8 (finding 2)",
+        "N7 a planted ANTHROPIC_API_KEY in the worker's own environment in mode fake -> survives BH-25 (finding 4)",
+        "N8 a category outside the ten of ARCH §8.5 returned by the handler -> survives every BH test whose stub does not validate the category (M79 names BH-24b, which checks reasons) (finding 5)",
+        "Killed as designed: sameSpec without the sha256 rule (BHM-8/BH-3 in-place case, 7.1.5); non-budget PROJECT_WAITING branch missing (BH-42); scan root followed as a link (BS-7); createEngine given the project's own folder (BH-4, real run: E_NOT_FOUND); WSC-7 absent (the claim test)."
+      ],
+      "note": "The Windows-PC limit stated by the designer (the real engine cannot run here) is only true without a scratch patch of the home check; with the patch the designer can measure the run counts and the spend list on this PC before the next pass."
+    },
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Gate pass 4 of 4: the owner allowed one more pass only (decisions/0152 Addition 6). With FAIL ORCH stops and asks the owner; no fifth pass without his new word. The three blocking findings are local (a number, a table column and the test that uses it, a case table with mutants); none asks to change a decision, and nothing contradicts decisions/0143 or 0152."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "AP candidate for DOC-UPDATER: a count taken from a fixture file (the length of `runs`) is not the count of runs of an engine that matches entries by pattern; measure the engine, not the fixture (finding 1). Second: a test table is written from the block's sentence, not from the validator's behaviour (finding 2): the column 'accepted' or 'refused' of a closed-rule table must be read off a run."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "Environment: no POSIX modes, no Docker, no WSL on this computer. Not repeated by me: the docker job steps C-1..C-11 as a whole, the image line (F26 was run in pass 3 and the line is unchanged), the npm registry facts F19 (unchanged since pass 3, which repeated them). Repeated by me: F2, F10, F25, F28, F35, F36, F37 (arithmetic), F42, F43, the claim SQL of F31, the engine's pause, wait and budget behaviour and the workspace of 4.5 against the real scripted engine."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

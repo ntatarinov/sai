@@ -103,3 +103,32 @@ By `CLAUDE.md` («Gate passes for one check — up to three. Then ORCH stops and
 owner's run, ORCH stops this gate and does not lower it. The question to the owner is in the report and in
 «Owner gates» of `docs/program/public-v1/PROGRESS.md` (row G23). The design, its three validator results and
 this record stay in the repository as they are; REQ-124 stays `in_progress`.
+
+## Addition 6 — the owner allows a fourth design pass, 2026-12-15
+
+The owner answered the question of Addition 5 in the same session: «да, слей, и дай четвёртый проход
+дизайна». The gate of the design of REQ-124 gets one more pass (pass 4) by the owner's word; the bar is
+not lowered. The designer corrects the seven findings of step 01f (six Medium, one Low) and nothing else;
+a validator that has not seen the earlier passes' reasoning checks the whole design again from the
+requirement. If pass 4 is not passed, ORCH stops again and asks the owner; no fifth pass is started
+without his new word.
+
+Basis: the owner's message of 2026-12-15 (answer to G23); `CLAUDE.md` («Gate passes for one check — up to
+three. Then ORCH stops and asks you»); the quality bar, which stays as it is.
+
+## Addition 7 — pass 4 of the design gate is not passed (step 01h), 2026-12-15
+
+CODE-DESIGN-VALIDATOR FAIL at pass 4 (`handoffs/M3BUILD-20261215-01/step-01h-code-design-validator-r4.json`):
+all 7 findings of pass 3 are really fixed and no fix broke the surrounding text. Three new Medium findings
+and four Low ones remain, again local, none contradicts a decision: (1) the design pins 5 spend entries for
+the fixture scenario, but the real engine ends it `done` with 8 runs and 8 `BUDGET_SPENT` (5 is only the
+length of the scenario's `runs` array), so BH-25 and docker step C-7 would fail on correct code; (2) a
+`turn:` reference to a missing turn is listed as refused, while `validateSpec(body, null)` accepts it (and
+criterion 1 says accepted), and the fixture used by AIS-6 in B1 is created only in B9a; (3) no test asserts
+a value of a projected row (section 4.7, OPR-1..8). Low: the "no API key in the worker's environment" half of
+criterion 14 is not asserted; BH-24b has no stated input and M79 has no catching test; two `requestStop`
+rules of the pump have no assigned step; the injectable fs seam of `scanTree` and `readSpecState` is not
+listed.
+
+By the owner's word (Addition 6) no fifth pass starts without his new word. ORCH stops the gate; REQ-124
+stays `in_progress`; no code is written. The question is in the report and in row G23 of `PROGRESS.md`.
