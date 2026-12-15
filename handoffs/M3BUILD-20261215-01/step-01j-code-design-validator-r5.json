@@ -1,0 +1,142 @@
+{
+  "handoff_id": "step01j-r5-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "01j",
+  "round": 5,
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGN-VALIDATOR",
+  "file": "handoffs/M3BUILD-20261215-01/step-01j-code-design-validator-r5.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md (pass 5); handoffs/M3BUILD-20261215-01/step-01i-code-designer-r5.json; decisions/0152 Additions 1-8"
+    ],
+    "write_set": [
+      "handoffs/M3BUILD-20261215-01/step-01j-code-design-validator-r5.json (result only)"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 1b: gate pass 5 (allowed by the owner, decisions/0152 Addition 8). Check docs/design/M3BUILD-build-handler.md against REQ-124 as a whole, from the requirement first, then verify the 7 findings of step-01h are really fixed without breaking surrounding text; repeat design statements about today's system on a fresh clone of base/M3BUILD-20261215-01. Verdict PASS or FAIL with findings.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-15T06:09:22Z",
+  "started_at": "2026-12-15T06:09:22Z",
+  "completed_at": "2026-12-15T06:19:54Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "PASS at gate pass 5. I formed my own view from REQ-124 first (17 criteria, nine rules, twelve guard rows), then read the design in full (1863 lines, sha256 c4060b72..., unchanged at the end), then checked the seven findings of step-01h one by one against the files and against my own runs on a fresh clone of the tag (git -c core.autocrlf=false clone -b base/M3BUILD-20261215-01, commit b51fa39, Node 22.23.4; one scratch patch in the clone only: wider() of tools/src/team/home.js returns false on win32). ALL SEVEN ARE REALLY FIXED and no fix broke the surrounding text. (1) Spend count: I ran the real scripted engine on tools/test/fixtures/team/scenario-site.json myself (mode start, parallel 1, software profile): status done, RUN_STARTED 8, RUN_FINISHED 8, BUDGET_SPENT 8; runs plan, work x3, review x3, goal_check; the scenario's runs array has 5 entries that are patterns reused for any number of runs. F28, BH-25, step C-7 (the pinned row ends 8|8|8|0.000000, the six fields read against the psql select), CIW-5 (derives 2 + 2 x tasks from the plan entry, sixth field of the pinned row), B9b, B13, M120, M223, M225, M276-M278 all say 8; no place still says five (grep). (2) Missing-turn ref: validateSpec(ru body of app/worker/fixtures/ai/scripted-spec-draft.json, null) with ref turn:77, turn:99, idea:v7, edit:v7 gives null (accepted); turn:100, turn:07x, turn:0, wat:1, assumption:a9 give rule form; assumption:A9 gives rule ref: exactly F44 and 7.1.1. The fixture used by AIS-6 in B1 exists on the base; the build fixture clause is asserted by BH-1 in B9a (the step that creates it) and by CIW-5 in B13; M8 reworded, M279 new. (3) Projector table 7.1.6 / OPR-9: I wrote my own projector from section 4.7 alone (not from the table), built Journal A as events and compared with the 44 expected rows parsed from the table by deep equality on all keys plus ts and src_seq: 0 mismatches of 50 events, and the checks row equals. Mutant trials on my projector (12, each changes the rows of the table): ordinals from 0 (18 events differ), no work row after retry/review/reassign (3), review merge missing (2), reassigned from_role (1), review passed hard-coded true (1), activity window opening at every seen event (1), window with <= (1), run_finished role from the task (4), run_finished category fixed (3), task_done progress_done = total (2), budget wait keeps category budget (1), result count from 0 (2): all killed, so the table does pin the values and the 4.7 text determines the table. (4) API key in the worker env: BH-25 precondition on workerEnv and process.env with the four names; the names are real (config.js line 15 and 161); the CI workflows set none; M280. (5) BH-24b: the collector plus the source scan are defined, categories are checked against RETRYABLE and NOT_RETRYABLE of limits.js (read: the ten of ARCH 8.5, F45); M79 re-pointed, M281 new. (6) The pump's rules: I ran the real engine with a gate that answers false at once and after two runs: run() stays pending after 2.5 s with one PROJECT_PAUSED and no open run, and after requestStop('signal') settles paused with still one PROJECT_PAUSED (so rule (b) is real); both rules are in the landing table and in B9a, B11 says the abort listener only shortens the detection; runs.open is an object (the developer reads 'empty' as no keys). (7) File-system seam: ReadFs (lstat, readdir, open, fstat, read, close) and FsSync are listed in 4.5 and in the scanTree signature, names equal the node:fs sync calls without the suffix, no readFile member; M283. WHOLE-DESIGN PASS: every criterion maps to a row of section 7 and to a test; my own cross-check script (python, scratchpad, read-only) over the file: CR count 0; mutants M1..M283 with no gap and no duplicate (282 with a catching test plus the residual M85, as section 0 says); 87 new BH/BHM/BS/CK/OPR ids and the 22 other new ids (AIS-6/7, JOB-32, WLS-17..30, WSC-7, WI-4, CIW-4/5, IB-5) each in a mutant row; every mutant test id described; every new id in exactly one build step; no step over 10 new tests (B9c 10, B2 9); 22 sub-steps and the counts of section 0 right; F-facts F1..F45 continuous; the pass-5 diff against HEAD (216 added, 38 removed lines) touches only the places the designer lists and no row of section 8, so the replacement table is unchanged since pass 3 (not rerun in full, as in pass 4; I did rerun F26: with the one RUN line added to a clone of the tag, worker-image.test.js and import-boundaries.test.js give 7 pass, 0 fail). No test id collides on the base (grep of the base: WSC-1..6, WLS-1..16 with 7a-7d, JOB-1..31, CIW-1..3, AIS-1..5, WI-1..3, IB-1..4; BH, BHM, BS, CK, OPR absent). Claim SQL read (job-store.js claimOne): a fake worker takes owner-organisation rows of any kind it names, so the docker steps C-6/C-7 hold; the shape of a spend entry (spendEntryRule) accepts the entries of 4.9; the longest possible row is 242 bytes (200 rows 48.6 KB under the 64 KiB body limit); the flags that step C-3 reads from claude-cli.js are really passed (R10 is the named residual that CI proves them on 2.1.332). Nothing contradicts a decisions/ record. I would build from this design without a choice that changes the product; seven Low remarks are recorded and do not block.",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b item 6/8: the handler's arguments of the checks row; example of 7.1.6",
+        "place": "section 4.6 step 8 ('the checks office row'), section 4.7 (row key text and the checksRow line), section 7.1.6 last row of Journal A",
+        "text": "4.7 says a checks row carries the seq of the last event of the journal, but 4.6 step 8 does not say where the handler takes srcSeq and ts, and the example of 7.1.6 calls checksRow with srcSeq 52 and a time after the last event, while the last event of Journal A is seq 51 at 51 s. No handler-level test asserts the src_seq or ts of the checks row (OPR-9 only echoes the arguments; CIW-4 V6 checks keys), so a handler that passes a made-up seq or the wall clock survives (R2: no row without a source).",
+        "required_change": "Say in 4.6 step 8 that srcSeq and ts are the seq and ts of the last event onEvent saw (PROJECT_DONE), make the 7.1.6 example agree (srcSeq 51, the last event's ts), and assert it in BH-25 or BH-8 with a mutant."
+      },
+      {
+        "id": "2",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b item 8 / Q5: wording of AIS-7 against criterion 1",
+        "place": "section 7 row 1, AIS-7 ('the four outcomes with the checks shape accepted ... an extra key refused'); section 4.1 table of BUILD_RESULT",
+        "text": "Criterion 1 says validateResult accepts each of built, paused, budget, failed 'with the checks shape'. The table of 4.1 gives only `built` the keys checks, manifest_sha256, files, bytes; `paused` and `budget` have no key and `failed` has reason. AIS-7 as worded can be read as 'paused with a checks object is accepted', which the same sentence ('an extra key refused') and the table refuse.",
+        "required_change": "List in AIS-7 the accepted body of each of the four outcomes and one refused body each (for example paused with a checks key), so the tester does not choose."
+      },
+      {
+        "id": "3",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b item 6: test fixture not named",
+        "place": "section 7 rows 9, 11, 13 (BH-9, BH-13, BH-16, BH-18, BH-20, BH-21, BH-36) and section 3 (file table)",
+        "text": "Eight api-mode tests need a fake `claude` binary that answers --version and plays plan, work, review and goal-check turns in the stream format of the core's claude-cli executor at a cost of 0.40 per run, and records argv, environment names and cwd. The design names no file for it, no stream it prints and no record format (section 3 lists only 'the tests the criteria name'); precedent exists (app/test/unit/worker-guard.test.js builds a shell fake behind guardScript with an injectable realBin; tools/test/fixtures/team/fake-claude.js plays the core's streams).",
+        "required_change": "Name the helper file under app/test/fixtures, say whether it reuses or copies the core's fake and stream fixtures, and the record format it writes."
+      },
+      {
+        "id": "4",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b item 8 / AP-126: changed existing tests without a mutant",
+        "place": "section 10 (no row names VD-2 or NPM-5); section 8 G6 and G9",
+        "text": "VD-2 (exactly one import leaves app/, the barrel, from core-bridge.js only) and NPM-5 (39 integration files) are changed by this design, and no mutant row names them (grep of section 10: VD-2 0, NPM-5 0), while CIW-1, IB-3, WSC-3, WLG-2 and AIS-3 each have one. The tests are cheap, but AP-126 asks for a catching mutant for every test.",
+        "required_change": "Add two mutants: the bridge keeps a second static import or imports from another file (VD-2), and build-handler.test.js is left out of INT_FILES (NPM-5)."
+      },
+      {
+        "id": "5",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b item 4/6: unspecified edge of the projector",
+        "place": "section 4.7 (AGENT_ACTIVITY, RUN_FINISHED and REVIEW_RESULT 'role by run_id'; task rows 'task_no')",
+        "text": "The design does not say what the projector does for an event whose run_id was never seen or whose task id is not in the plan list (role null? task_no null? no row?). The real engine always writes RUN_STARTED and PLAN_RECEIVED first (checked on the real journal), so no M3 path reaches it, and the Row type allows null for both keys, but it is a choice left to the developer.",
+        "required_change": "One sentence: such an event gives the row with the key null (or no row), and a case in OPR-9 or OPR-3."
+      },
+      {
+        "id": "6",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b item 6: undefined phrase",
+        "place": "section 7 row 6 (BS-2 'the fixture tree'), M144 ('the clean fixture tree')",
+        "text": "'The fixture tree' of BS-2 is not defined. The scenario site of app/worker/fixtures/build/ is created in B9a, after BS-2 lands in B7a, and the block says the result trees of the scan tests are built by those tests; the intended tree is therefore a literal tree inside the test (with a-b_c.html and a/b.css), but the text reads like the fixture file. Criterion 6's 'the fixture result tree passes with zero refusals' is covered in effect by BH-25 (built with 8 of 8 needs zero refusals).",
+        "required_change": "Say that BS-2's tree is a literal tree built by the test, and that the zero-refusal scan of the scenario's own site is asserted by BH-25."
+      },
+      {
+        "id": "7",
+        "severity": "Low",
+        "blocks": false,
+        "item": "step 1b item 3: a fact that is stale",
+        "place": "F43 (last sentence: 'The return value cannot be run on this PC')",
+        "text": "With the one scratch patch of wider() the design's own pass 5, the pass-4 validator and I ran createProject and the engine on this PC (id form p-YYYYMMDD-6hex, folder <home>/<id>, first event seen by onEvent is seq 2 PROJECT_STARTED). The sentence is true only for the unpatched machine and contradicts section 14, pass 5.",
+        "required_change": "Say 'cannot be run unpatched on Windows (E_HOME); run with the scratch patch, and on GitHub (B6)'."
+      }
+    ],
+    "self_check": {
+      "design_hash": {
+        "before": "c4060b727278b2888fdff632b3259fef2c8955a71ff7d4b763b11fdea267dcf3 (1863 lines, no CR)",
+        "after": "c4060b727278b2888fdff632b3259fef2c8955a71ff7d4b763b11fdea267dcf3 (unchanged)"
+      },
+      "clone": "git -c core.autocrlf=false clone -b base/M3BUILD-20261215-01 d:/solution/sai <scratchpad>/g5v/repo -> b51fa39; Node 22.23.4 first on PATH. Edits in the clone only: tools/src/team/home.js wider() returns false on win32 (so the real engine runs here), and for one run the one RUN line of 4.14 in app/Dockerfile.worker (restored afterwards). The project and the tag were not touched.",
+      "commands_and_output": [
+        "F28 (own run, run1.mjs): createProject(scenario_bytes of scenario-site.json) in <home>/orgs/<uuid>, createEngine(id, {home: org folder, mode: start, parallel: 1, env: software profile, web 0, run cap 0.50, isAuthorized true, onEvent}) -> 'done {PROJECT_STARTED 1, PLANNING_STARTED 1, RUN_STARTED 8, AGENT_ACTIVITY 4, RUN_FINISHED 8, BUDGET_SPENT 8, PLAN_RECEIVED 1, TASK_STARTED 3, TASK_REVIEW 3, REVIEW_RESULT 3, TASK_DONE 3, GOAL_CHECK_STARTED 1, GOAL_CHECK_RESULT 1, PROJECT_DONE 1}'; first seq seen 2 PROJECT_STARTED; runs plan:project_manager, work:designer, review:reviewer, work:developer, review:reviewer, work:reviewer, review:reviewer, goal_check:reviewer. The journal of this run is the real input of my projector trial.",
+        "F44 (t2.mjs): ru body of scripted-spec-draft.json valid (null); refs turn:77, turn:99, idea:v7, edit:v7 -> null; turn:100, turn:07x, turn:0, wat:1, assumption:a9 -> {rule: form}; assumption:A9 -> {rule: ref}; Object.keys(KINDS) on the base = interview_turn, spec_draft.",
+        "F45: app/public/shared/ai/limits.js RETRYABLE network, timeout, invalid_output, rate_limited; NOT_RETRYABLE refused, budget, mode_forbidden, invalid_input, version_mismatch, spec_tampered (read).",
+        "Pump rules (run2.mjs, gate false after 0 and after 2 runs): after 2.5 s run() pending, said no true, open runs [], PROJECT_PAUSED 1; after requestStop('signal') status paused, PROJECT_PAUSED 1, RUN_STARTED 0 and 2 respectively.",
+        "Projector (proj.mjs written from 4.7; cmp.mjs parses the expected rows of Journal A out of the design file): baseline 'mismatches 0 of 50 events', checks row {kind checks, src worker, src_seq 52, progress_total 8, passed false}; 12 mutants all give mismatches (ord0 18, nowork 3, revmerge 2, fromrole 1, passtrue 1, winseen 1, winle 1, rftask 4, rfok 3, donetotal 2, keepbudget 1, rc0 2).",
+        "F26: Dockerfile.worker with the one RUN line -> node --test test/unit/worker-image.test.js test/unit/import-boundaries.test.js: tests 7, pass 7, fail 0.",
+        "Cross-check (xr.py, read-only on the design): CR count 0; mutants 283, gaps [], dups []; new ids with no mutant []; mutant ids not described []; in two steps {}; new ids in no step []; F facts 1..45 continuous; tests per step B5a 9, B7c 8, B9b 8, B9c 10, B10b 8 (the others fewer).",
+        "git diff -U0 HEAD -- the design: 216 added, 38 removed lines, every hunk in header, section 0, F28/F44/F45, 4.1, 4.5, 4.7, 4.9, C-7, 5.1, 7, 7.1.1, 7.1.6, 9, 10, 14, 18; no hunk in section 8 (G1-G20 unchanged).",
+        "Base facts re-read: claimOne SQL (fake branch: owner organisation or fakeAllowed, any kind of the list), complete() (validateResult by the registry, demo equal to the worker's mode), spendEntryRule, verifyGuard (the 18-row table of 4.2 point 9 matches its rules), schema.js EVENT_TYPES and textFields, ARCH 11.2 (rows and the 'never in a row' list), app.yml steps 128-205 (SAI_CI_WORKER_TOKEN, hardening step, step order) and npmrc/package.json (globs, INT_FILES 38); the maximal row is 242 bytes (node: 200 rows 48 600 bytes); claude-cli.js flags read by step C-3 are all passed by the executor.",
+        "Not repeated by me: the docker job steps C-1..C-11 as a whole (no Docker engine here, 0110), the npm registry facts F19 and F32 (unchanged since pass 3), the loop facts F2-F4, F35, F37 (not touched by pass 5), the full run of the old tests after the replacement table (no row changed since pass 3). Whether claude 2.1.332 lists --restricted, --safe-mode and --permission-prompts in --help is proved only by step C-3 on GitHub (residual R10, named)."
+      ],
+      "new_mutants": [
+        "None survive in the parts pass 5 changed: the 12 projector mutants above, a handler booking 5 entries (M278/BH-25), a planted worker key (M280), a `reason:` literal outside BUILD_REASONS (M281), a missing pump rule (b) (M282). Survivors recorded as Low: handler passes a wrong srcSeq or ts to checksRow (finding 1); VD-2 and NPM-5 changed with no mutant (finding 4)."
+      ]
+    },
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Gate pass 5 of 5 (decisions/0152 Addition 8): PASS, so ORCH does not stop; the design may go to step 2. The seven Low remarks do not block; ORCH may pass them to the developers as clarifications (findings 1, 3 and 6 touch what the developer or tester builds first: B9b, B9a, B7a) or let DOC-UPDATER fix the text."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "Environment: no POSIX modes, no Docker, no WSL on this computer, so the image steps, the FIFO and mode cases and the 0700 check are not run here; the scratch patch of wider() in my clone is not a change to the project. The Windows-PC limit stated by the designer holds only without that patch."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "AP candidate for DOC-UPDATER: a design table of expected values (here 7.1.6) is proved by an independent implementation from the prose rules, not from the table: my projector written from 4.7 alone reproduced all 44 rows of Journal A (and the checks row), which shows the prose determines the values."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

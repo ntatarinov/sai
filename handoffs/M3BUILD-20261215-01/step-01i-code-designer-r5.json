@@ -1,0 +1,119 @@
+{
+  "handoff_id": "step01i-r5-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "01i",
+  "round": 5,
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGNER",
+  "file": "handoffs/M3BUILD-20261215-01/step-01i-code-designer-r5.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3BUILD-20261215-01/step-01h-code-design-validator-r4.json; decisions/0152 Additions 1-8; the current design"
+    ],
+    "write_set": [
+      "docs/design/M3BUILD-build-handler.md",
+      "handoffs/M3BUILD-20261215-01/step-01i-code-designer-r5.json (result only)"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01",
+    "rework_of": "handoffs/M3BUILD-20261215-01/step-01h-code-design-validator-r4.json"
+  },
+  "task": {
+    "description": "WF-02 step 1 rework (gate pass 5, allowed by the owner, decisions/0152 Addition 8): correct docs/design/M3BUILD-build-handler.md for ALL 7 findings of step-01h-code-design-validator-r4.json (3 Medium blocking, 4 Low) and nothing else. Read the findings in the validator result and follow their required changes. Measure the number of BUDGET_SPENT/runs of the fixture scenario on the real engine (the validator measured 8: plan, 3 work, 3 review, goal check; the scratch patch is skipping the mode-0700 check in home.js on Windows) and derive every place that says five (F28, BH-25, docker C-7, CIW-5, M120, M223, M225); a turn: ref to a missing turn is ACCEPTED by validateSpec(body, null) (schema.js ~302, criterion 1): fix 7.1.1, row 1 AIS-6, M8, and name which fixture AIS-6 uses in B1; add a case table for the projector (section 4.7, 25 projected types and the merge rules) with mutants for passed/role/category/ts; then the four Low findings. Keep M-numbering consistent and run your cross-check script. No home-path literals; npm run traces must return 0. Do NOT rewrite files with a text-mode Python write (it makes CRLF): use newline='' or edit tools. Add a section 'Changes of pass 5'.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-15T05:54:13Z",
+  "started_at": "2026-12-15T05:54:13Z",
+  "completed_at": "2026-12-15T06:08:29Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Gate pass 5: the design docs/design/M3BUILD-build-handler.md is corrected for exactly the seven findings of step 01h and nothing else (the passed text was not rewritten). (1) The number of spend entries of the build fixture is 8, measured on the real scripted engine (1 plan + 3 work + 3 review + 1 goal check = 2 + 2 x 3 tasks); 5 is only the length of the scenario's runs array. F28, C-7 (the pinned row now ends 8|8|8|0.000000) and its paragraph, BH-25, CIW-5, M120, M223, M225 say 8; CIW-5 derives the number from the fixture's plan and checks the review and goal-check answers, and BH-25 (B9b) measures it on the runner. (2) validateSpec(body, null) accepts turn:77, turn:99, idea:v7, edit:v7 (F44); 7.1.1, row 1 (AIS-6), M8 and 4.1 say so; AIS-6 uses the existing ru body of fixtures/ai/scripted-spec-draft.json in B1; the clause 'accepts the fixture of fixtures/build/' is asserted by BH-1 in B9a and CIW-5 in B13. (3) New case table 7.1.6 for the projector (three journals, 25 projected types, all eleven keys of each row, merge rules, 5 s window, role by run, passed, category, counts, ts) run by the new test OPR-9 (B2 now 9 tests); M255-M275 catch 21 deliberate breakages, each shown to change the rows by a sketch projector. (4) BH-25 asserts the worker's own environment holds no API key (M280). (5) BH-24b walks a collector of every outcome and a source scan of reason:/category: literals against BUILD_REASONS and RETRYABLE+NOT_RETRYABLE (F45); M79 re-pointed, M281 new. (6) The pump's stop requests (a) and (b) are rows of the landing table, both in B9a (M282; measured by run2.mjs). (7) The seam ReadFs (lstat, readdir, open, fstat, read, close) and FsSync are listed in 4.5 and the scanTree signature (M283). Section 18 'Changes of pass 5' added. The design is 1863 lines, no CRLF; 283 mutant rows without gap or duplicate.",
+    "changes": [
+      {
+        "remark": 1,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "F28 rewritten (8 runs, measured; 5 = length of runs); step C-7 command and the paragraph under the steps (8, where it is measured); section 7 row 14 BH-25 (eight entries, equal to the journal's BUDGET_SPENT count and to 2 + 2 x the plan's tasks) and row 15 CIW-5 (derives the count from the fixture plan, checks passed:true answers); B9b and B13 name who measures it; M120, M223, M225 reworded; M276-M278 new."
+      },
+      {
+        "remark": 2,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "F44 new; 4.1 row body; 7.1.1 row body (turn:77 accepted; turn:07x form and assumption:A9 ref refused); section 7 row 1 (AIS-6 wording, BH-1 clause added, also in row 2); M8 reworded; B1 and B9a name the fixtures; M279 new."
+      },
+      {
+        "remark": 3,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "New 7.1.6 (three journals, expected rows by value, six pinned rules) generated from a sketch projector; 4.7: the 5 s window opens at the last emitted row, the checks row's passed is passed === total, done tasks counted once; section 7 row 5 gains OPR-9; B2 9 tests; M255-M275 new."
+      },
+      {
+        "remark": 4,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Section 7 row 14 BH-25: precondition on the worker's own environment (workerEnv and process.env hold no key names); M280 new."
+      },
+      {
+        "remark": 5,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Section 7 row 13 BH-24b: collector plus source scan, categories against RETRYABLE and NOT_RETRYABLE; F45 new; M79 re-pointed; M281 new."
+      },
+      {
+        "remark": 6,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Section 9: two rows for the pump's stop requests (a) and (b) in the landing table, B9a Files cell, B11 note that the abort listener only shortens the detection; M282 new (added to row 14 of 5.1)."
+      },
+      {
+        "remark": 7,
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "4.5: ReadFs and FsSync listed with the paragraph 'The file-system seams'; 4.10 scanTree signature takes ReadFs; M283 new."
+      },
+      {
+        "remark": "all",
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Header (pass 5), section 0 numbers (282 mutants + residual M85, four gate maps), section 10 intro and closing count (M86-M283), section 14 (pass 5 sketch and script), new section 18 'Changes of pass 5'."
+      }
+    ],
+    "self_check": [
+      "fresh clone: git -c core.autocrlf=false clone -b base/M3BUILD-20261215-01 <sai root> <working folder>/g5/repo -> commit b51fa39; Node 22.23.4 first on PATH. The only edit in the clone is the scratch patch of wider() in tools/src/team/home.js (returns false on win32); nothing in the repository was patched.",
+      "node run1.mjs (real scripted engine, fixture scenario-site.json as it is, mode start, parallel 1, software profile, run cap 0.50): status done; RUN_STARTED 8, RUN_FINISHED 8, BUDGET_SPENT 8, TASK_STARTED 3, REVIEW_RESULT 3, GOAL_CHECK_RESULT 1; runs plan:project_manager, work:designer, review:reviewer, work:developer, review:reviewer, work:reviewer, review:reviewer, goal_check:reviewer. scripted.js 240: scenario.runs.find(matches) per request. The plan entry holds 3 tasks.",
+      "node t2.mjs: validateSpec on the ru body of app/worker/fixtures/ai/scripted-spec-draft.json -> null; ref idea:v1 replaced by turn:77, turn:99, idea:v7, edit:v7 -> null; turn:100, turn:07x, turn:0, wat:1, assumption:a9 -> rule form; assumption:A9 -> rule ref. schema.js 300-302 read.",
+      "node run2.mjs: a gate answering false at once or after two runs -> run() pending after 3 s, one PROJECT_PAUSED, settles paused after requestStop('signal') (the pump's rule (b)).",
+      "limits.js 33-50: RETRYABLE (4) and NOT_RETRYABLE (6) read: the ten of ARCH 8.5 (F45).",
+      "proj/: node run.mjs -> every event of the three journals passes checkEnvelope of the core; the rows of 7.1.6 are the output of gen2.mjs; node mut.mjs -> 22 of 22 deliberate breakages of the sketch projector change the rows (M255-M275 and the existing M47).",
+      "python xr5.py docs/design/M3BUILD-build-handler.md (scratchpad, section 14): 283 mutant rows, gaps [], duplicates []; new-prefix ids with no mutant []; mutant ids described nowhere []; step ids described nowhere []; ids in two steps {}; new ids in no step []; a test of a new file named before its step []; tests per step B1 3, B2 9, B3 1, B4 7, B5a 9, B5b 3, B6 5, B7a 7, B7b 8, B7c 8, B7d 5, B8 3, B9a 7, B9b 8, B9c 10, B10a 6, B10b 8, B11 3, B12 3, B13 2, B14 2 (none over 10); PROBLEMS 0. The row-by-row output of check (7) is identical to the one on the pass-4 file (informational lines only).",
+      "file docs/design/M3BUILD-build-handler.md -> UTF-8 text, no CRLF (grep -c CR = 0); the file was edited with the Edit tool and with python newline='' (explicit LF), never with text-mode write.",
+      "grep for home-path literals (greve, AppData, C:/Users) over the design: only the pre-existing pattern text of H3 (placeholders <name>), nothing of this computer.",
+      "cd tools && npm run traces -> exit 0; npm run handoffs-check -> exit 0, violations 0.",
+      "design sha256: before pass 5 4e9e3dff58368b45 (1685 lines); after c4060b727278b288 (1863 lines)."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Two points that the case table of 7.1.6 forced to be written down, both inside the finding-3 fix and neither a change of a decision: (a) the 5 s window of AGENT_ACTIVITY opens at the last EMITTED row of the role (a steady stream gives a row every 5 s; an event exactly 5 000 ms later is a row); (b) the row of checksRow has passed = (passed === total) and progress_total = total, the count of passed checks stays in the job's result (ARCH 11.2 says only 'passed, progress_total = total'). If the owner or the validator wants the count in the row (progress_done), it is one more key of one row and one more mutant."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "F43 still says the return value of createProject 'cannot be run on this PC'; with the scratch patch of wider() it can (the validator and I ran it). Not changed: it is outside the seven findings and the statement is true for the unpatched machine."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "text": "AP candidate for DOC-UPDATER (as the validator wrote): a count taken from a fixture file is not the count of runs of an engine that matches entries by pattern; the count is measured on the engine and then derived by a formula in the test (here 2 + 2 x tasks), with a mutant for a fixture whose plan changes."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "Gate pass 5 of 5 allowed by the owner (decisions/0152 Addition 8); if CODE-DESIGN-VALIDATOR fails it again ORCH stops and asks, no sixth pass without his word."
+      }
+    ],
+    "artifacts_out": [
+      "docs/design/M3BUILD-build-handler.md"
+    ],
+    "prototype": "<outside the project>, the working folder of the session, folder g5: the fresh clone repo (b51fa39, with the scratch patch of wider()), run1.mjs and run1b.mjs (the real engine on the fixture), run2.mjs (the gate), t2.mjs (validateSpec), proj/ (projector.mjs, fixtures.mjs, run.mjs, gen2.mjs, mut.mjs, the template and the generated table of 7.1.6), and ../xr5.py (the cross-check script)."
+  }
+}

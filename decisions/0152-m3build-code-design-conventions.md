@@ -132,3 +132,34 @@ listed.
 
 By the owner's word (Addition 6) no fifth pass starts without his new word. ORCH stops the gate; REQ-124
 stays `in_progress`; no code is written. The question is in the report and in row G23 of `PROGRESS.md`.
+
+## Addition 8 — the owner allows a fifth design pass, 2026-12-15
+
+The owner answered the question of Addition 7: «да, пятый проход, и запушь записи в main». The design of
+REQ-124 gets one more pass (pass 5) by his word; the bar is not lowered. The designer corrects the three
+Medium and four Low findings of step 01h (`handoffs/M3BUILD-20261215-01/step-01h-code-design-validator-r4.json`)
+and nothing else, deriving the count of spend entries from the real engine, not from a fixture file. The
+records of pass 4 were pushed to `main` fast-forward (1daa670, green). If pass 5 is not passed, ORCH stops
+again and asks; no sixth pass without his new word.
+
+Basis: the owner's message of 2026-12-15; `CLAUDE.md` (three passes, then ORCH asks the owner); the quality bar.
+
+## Addition 9 — the design gate of REQ-124 is passed at pass 5 (step 01j), 2026-12-15
+
+CODE-DESIGN-VALIDATOR PASS (`handoffs/M3BUILD-20261215-01/step-01j-code-design-validator-r5.json`): all 7
+findings of pass 4 are really fixed and no fix broke the surrounding text (spend count 8 measured on the real
+engine, a missing `turn:` ref accepted, projector table 7.1.6 with OPR-9, API key absent from the worker
+environment, BH-24b, the pump's two `requestStop` rules, the fs seam); 283 mutants with no gap; every
+criterion of REQ-124 has a test. Design: `docs/design/M3BUILD-build-handler.md` (1863 lines).
+
+Seven Low findings do not block and go to the developers as notes, not as a new design pass: (1) `srcSeq`
+and `ts` of the checks row (4.6 step 8; the 7.1.6 example uses 52 where the last event is 51); (2) the AIS-7
+wording «four outcomes with the checks shape» against the table in 4.1 (only `built` carries `checks`);
+(3) the fake `claude` binary of the eight api-mode tests has no named file or record format; (4) VD-2 and
+NPM-5 are changed tests without a mutant row; (5) the projector for an unknown run or task id; (6) «the
+fixture tree» in BS-2 and M144; (7) F43 «cannot be run on this PC» holds only without a patch of the mode
+check. TEST-DESIGNER settles 3, 4 and 6 in the test design (WF-02 step 3); the developer of B-step 9 takes 1
+and 5; ORCH corrects wording 2 and 7 by an amendment line, not by a new pass. REQ-124 stays `in_progress`;
+no code is written yet.
+
+Basis: the validator result above; the owner's word of 2026-12-15 (Additions 6 and 8).
