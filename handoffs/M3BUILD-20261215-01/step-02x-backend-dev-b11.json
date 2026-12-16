@@ -1,0 +1,88 @@
+{
+  "handoff_id": "step02x-b11-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02x",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02x-backend-dev-b11.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; step-02u developer result (gap 3: a halt stops the engine only at the pump's next turn)"
+    ],
+    "write_set": [
+      "app/worker/jobs/build.js; app/test/int/build-handler.test.js",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B11 (the stop path: afterAbort, the abort listener, the catch on the abandoned run(), pumpMs and afterAbortWaitMs from LIMITS; tests BH-29, BH-37, BH-41). WF-02 step 2: build exactly this sub-step of the passed design docs/design/M3BUILD-build-handler.md. Do not run any test or the check command on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T08:34:24Z",
+  "started_at": "2026-12-16T08:34:24Z",
+  "completed_at": "2026-12-16T08:42:22Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B11 is written: an abort listener asks the engine to stop in the same tick; one bound of LIMITS.afterAbortWaitMs from the abort covers every later wait on run(), the check run and the requests under way; what is given up on is left to end by itself, and its late rejection is handled; spend leaves the handler once. Tests BH-29, BH-37, BH-41 are written. No test and no check command was run (decisions/0110).",
+    "changes": [
+      {
+        "file": "app/worker/jobs/build.js",
+        "what": "Design 4.6 'The stop path and its time budget', section 5 row 26: stopBound/afterAbort (the injected timer started at the abort, closed when the engine host returns); the pump's turn, ctx.spend, ctx.send.events/file/artifact and runChecks go through it (a request given up on counts as aborted, a run() given up on as ended with no status); the abort listener for requestStop('signal'), removed when the pump ends; after an abort no further syntax process is started; header comment."
+      },
+      {
+        "file": "app/test/int/build-handler.test.js",
+        "what": "BH-29, BH-37 (POSIX), BH-41 before BH-24b; helpers heldTime and until. buildOnApp takes onRequest, records the time of each request, answers requests and again(key) (a new worker on a second queued build). Imports STOP_GRACE_MS and REQUEST_TIMEOUT_MS."
+      }
+    ],
+    "self_check": [
+      "Node 22, in app/: prettier --write (no further change on build.js), eslint --max-warnings 0 and node --check on the two files; npx tsc -p jsconfig.json -> clean; no CR byte in either",
+      "cd tools && npm run traces -> traces 0 (3625 files checked); npm run handoffs-check -> 0 violations",
+      "search for keys, skip, eslint-disable, ts-ignore in the added lines -> empty",
+      "a probe outside the project (own fake core and inputs, build.js only; run(), a spend post, a flush, a syntax process, a file request never ending, and a post that answers 0.5 s after the abort): each ends E_ABORTED about 2.0 s after the abort, no request after it, no unhandled rejection, the spend entry handed over once or confirmed",
+      "Tests and the check command: not run (decisions/0110)"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOT_VERIFIED",
+        "severity": "Medium",
+        "text": "BH-29, BH-37 and BH-41 have not run, nor have the earlier tests against the changed handler. BH-29 (real loop and app on the virtual clock of worldTimers) is the part most likely to need a correction. The stop of the real engine within the bound (BH-5, causes halt, 150 s, 409) is measured only on the Linux run of a ci/ branch."
+      },
+      {
+        "id": "I2",
+        "kind": "DESIGN_GAP",
+        "severity": "Medium",
+        "text": "Design 4.6 and section 5 row 26 do not say what becomes of the spend of a run that is still going when the handler gives up. The core sends SIGTERM, waits 3 s, then SIGKILL; a CLI that ignores SIGTERM ends after the 2 s bound, and its BUDGET_SPENT reaches onEvent after the entries were handed over: it is in the project's journal but never in the app's ledger. R14 names the process, not the money. Nothing was added: a late keepSpend would call the loop after the job ended, and after a stop the worker is exiting."
+      },
+      {
+        "id": "I3",
+        "kind": "DESIGN_GAP",
+        "severity": "Low",
+        "text": "Readings of 4.6: (a) 'every await of steps 6-8 that waits on something outside the handler' is applied to the pump's spend post and row flush too, although the list in brackets names only run(), runChecks and the upload; (b) there is one bound from the abort for all waits together, so the handler's share is 2 s, not 1 + 2 s; (c) added beyond the text: a check run that was given up on starts no further node --check. The one process already running ends by its own 10 s limit (syntax.js takes no signal and is not in the write set)."
+      },
+      {
+        "id": "I4",
+        "severity": "Low",
+        "text": "A spend post given up on may still reach the app; its entries also go to the loop, and the ledger keeps one row by job and ref. They are handed to the loop once."
+      },
+      {
+        "id": "I5",
+        "kind": "DISCREPANCY",
+        "severity": "Low",
+        "text": "Section 7, BH-29: 'the worker then claims and completes the next job'. A worker that was told to stop claims nothing more (the loop), so the test starts a new worker on the same app for the second job."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/jobs/build.js",
+      "app/test/int/build-handler.test.js"
+    ]
+  }
+}

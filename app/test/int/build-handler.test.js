@@ -35,7 +35,7 @@ import {
   readSpecState,
   sameSpec,
 } from "../../worker/build/workspace.js";
-import { createClient } from "../../worker/client.js";
+import { createClient, REQUEST_TIMEOUT_MS } from "../../worker/client.js";
 import { loadCore } from "../../worker/core-bridge.js";
 import { WorkerError } from "../../worker/errors.js";
 import { installGuard, verifyGuard } from "../../worker/guard/claude-guard.js";
@@ -47,6 +47,7 @@ import {
   CONTACT_ABORT_MS,
   CONTACT_PAUSE_MS,
   createWorker,
+  STOP_GRACE_MS,
 } from "../../worker/loop.js";
 import { blank } from "../fixtures/blank.js";
 import { APP, ROOT, tempDir } from "../fixtures/helpers.js";
@@ -3075,15 +3076,17 @@ function worldTimers(t, clock) {
 /**
  * One queued build of the owner organisation, run by a worker of mode fake against the app, on one clock. The routes
  * of the office rows and of the artifact, which the app does not have, are answered here. After `cutAfter`
- * heartbeats no further one reaches the app. A job that goes on for a minute of the real clock is halted.
+ * heartbeats no further one reaches the app. A job that goes on for a minute of the real clock is halted. `again` puts
+ * a second build in the queue and runs a new worker on it. `onRequest` sees every request before the app does.
  * @param {import("node:test").TestContext} t
  * @param {ReturnType<typeof createBuildHandler>} handler
- * @param {{ cutAfter?: number, mode?: "api" | "fake" }} [o]
+ * @param {{ cutAfter?: number, mode?: "api" | "fake",
+ *   onRequest?: (route: string, at: number, worker: { stop: () => void }) => void }} [o]
  */
 async function buildOnApp(
   t,
   handler,
-  { cutAfter = Infinity, mode = "fake" } = {},
+  { cutAfter = Infinity, mode = "fake", onRequest } = {},
 ) {
   const world = await workerWorld(t);
   const project = await world.project(world.OWNER);
@@ -3104,9 +3107,11 @@ async function buildOnApp(
   const claims = [];
   /** @type {Leased[]} */
   const beats = [];
-  /** @type {Array<{ route: string, status: number, body: any }>} */
+  /** @type {Array<{ route: string, status: number, body: any, at: number }>} */
   const requests = [];
   const started = Date.now();
+  /** @type {ReturnType<typeof createWorker>} */
+  let worker;
   const fetch = async (/** @type {string} */ url, /** @type {any} */ init) => {
     const route = new URL(url).pathname.split("/").reverse()[0];
     const body = init.body === undefined ? null : JSON.parse(init.body);
@@ -3116,14 +3121,15 @@ async function buildOnApp(
       throw new TypeError("fetch failed");
     if (route === "heartbeat" && Date.now() - started > 60000)
       return json({ control: "halt" });
+    const sent = world.clock.now;
+    onRequest?.(route, sent, worker);
     if (["events", "files", "artifact"].includes(route)) {
-      requests.push({ route, status: 200, body });
+      requests.push({ route, status: 200, body, at: sent });
       return json({});
     }
-    const sent = world.clock.now;
     const answer = await world.fetch(url, init);
     const received = world.clock.now;
-    requests.push({ route, status: answer.status, body });
+    requests.push({ route, status: answer.status, body, at: sent });
     if (answer.status === 200 && route === "claim")
       claims.push({ sent, received, lease: await leaseEnd() });
     if (answer.status === 200 && route === "heartbeat")
@@ -3131,7 +3137,7 @@ async function buildOnApp(
     return answer;
   };
   const home = homeWithLogs(fs.realpathSync(tempDir(t)));
-  const worker = createWorker({
+  const options = {
     config: {
       appUrl: "http://127.0.0.1:1",
       mode,
@@ -3165,14 +3171,26 @@ async function buildOnApp(
     log: createLog(() => {}),
     verifyGuard: async () => null,
     verifyGuardSync: () => null,
-    syncFs: { exists: (p) => fs.existsSync(p) },
+    syncFs: { exists: (/** @type {string} */ p) => fs.existsSync(p) },
     handlers: { build: handler },
-  });
-  const code = await worker.run();
+  };
+  const work = () => {
+    worker = createWorker(/** @type {any} */ (options));
+    return worker.run();
+  };
+  const code = await work();
+  const again = async (/** @type {string} */ key) => {
+    await world.job(world.OWNER, await world.project(world.OWNER), {
+      key,
+      kind: "build",
+      payload: await approvedPayload(),
+    });
+    return work();
+  };
   /** The requests of one route. */
   const of = (/** @type {string} */ route) =>
     requests.filter((r) => r.route === route);
-  return { code, world, claims, beats, of, home };
+  return { code, world, claims, beats, requests, of, home, again };
 }
 
 // ---- pause, halt, the waits of the engine and the wait for contact ----
@@ -4233,6 +4251,365 @@ test("BH-40 the rows go up in requests of at most 200, the rest every 2 s of the
     [4000, 200, 1],
   ]);
   assert.deepEqual(refused.lines, [rowLine("events_refused")]);
+});
+
+// ---- the stop path ----
+
+test("BH-29 the grace of a stop cuts a build: 100 s after the signal the handler sends nothing more, one fail timeout carries the spend not yet posted, the row is failed and never claimed again, and a new worker takes the next job", async (t) => {
+  let stopAt = 0;
+  let projects = 0;
+  let release = () => {};
+  const stopped = new Promise((resolve) => {
+    release = () => resolve(undefined);
+  });
+  const cost = (/** @type {number} */ seq) =>
+    spendEvent(seq, { cost_usd: seq / 10 });
+  const fake = fakeCore(async ({ onEvent }) => {
+    if (projects > 1) {
+      onEvent(waitEvent(1, "PROJECT_WAITING", "budget"));
+      return { status: "paused" };
+    }
+    onEvent(cost(1));
+    await stopped;
+    // the cost of the run that the stop cut is written as it ends
+    onEvent(cost(2));
+    onEvent(cost(3));
+    return { status: "paused" };
+  });
+  const core = {
+    ...fake,
+    createProject: (
+      /** @type {unknown} */ _input,
+      /** @type {{ home: string }} */ { home },
+    ) => {
+      const id = `p-20261216-00000${(projects += 1)}`;
+      fs.mkdirSync(path.join(home, id, "work"), { recursive: true });
+      return { id };
+    },
+    createEngine: (/** @type {string} */ id, /** @type {any} */ options) => ({
+      ...fake.createEngine(id, options),
+      requestStop: () => release(),
+    }),
+  };
+  const app = await buildOnApp(
+    t,
+    createBuildHandler({ loadCore: async () => core }),
+    {
+      mode: "api",
+      onRequest: (route, sent, worker) => {
+        // the signal comes once the first entry is under way
+        if (route === "spend" && stopAt === 0) {
+          stopAt = sent;
+          worker.stop();
+        }
+      },
+    },
+  );
+  assert.equal(app.code, 0);
+  const [failure, ...more] = app.of("fail");
+  assert.deepEqual(more, []);
+  assert.deepEqual([failure.status, failure.body.category], [200, "timeout"]);
+  const after = failure.at - stopAt;
+  assert.ok(
+    after >= STOP_GRACE_MS && after <= STOP_GRACE_MS + 3000,
+    `${after}`,
+  );
+  // nothing but that one request goes out from the end of the grace on
+  assert.deepEqual(
+    app.requests.filter((r) => r.at - stopAt >= STOP_GRACE_MS),
+    [failure],
+  );
+  assert.equal(app.of("complete").length, 0);
+  assert.deepEqual(
+    app.of("spend").map((r) => r.body.spend.map((e) => e.ref)),
+    [["build:1"]],
+  );
+  assert.deepEqual(
+    failure.body.spend.map((e) => e.ref),
+    ["build:2", "build:3"],
+  );
+  const ledger = await app.world.ledger("bh");
+  assert.deepEqual(
+    ledger.map((e) => e.ref),
+    ["build:1", "build:2", "build:3"],
+  );
+  assert.equal(
+    ledger.reduce((sum, e) => sum + Number(e.usd), 0).toFixed(6),
+    "0.600000",
+  );
+  const cut = async () => {
+    const row = await app.world.row("bh");
+    return [row.status, row.error_category, row.attempts];
+  };
+  assert.deepEqual(await cut(), ["failed", "timeout", 1]);
+
+  assert.equal(await app.again("bh2"), 0);
+  assert.equal(app.claims.length, 2);
+  assert.deepEqual(
+    app.of("complete").map((r) => [r.status, r.body.result]),
+    [[200, { outcome: "budget" }]],
+  );
+  assert.equal((await app.world.row("bh2")).status, "done");
+  assert.deepEqual(await cut(), ["failed", "timeout", 1]);
+});
+
+test("BH-37 when the loop ends the job and SPEC.md or the guard is seen changed at the same time, the abort wins: no outcome is answered and the spend goes with the abort (POSIX)", async (t) => {
+  const payload = await approvedPayload();
+  for (const what of ["spec", "guard"])
+    for (const order of ["no abort", "abort first", "change first"]) {
+      const name = `${what}, ${order}`;
+      const control = new AbortController();
+      /** @type {"guard_tampered" | null} */
+      let guard = null;
+      const core = fakeCore(async ({ home, onEvent }) => {
+        onEvent(spendEvent(1));
+        if (order === "abort first") control.abort();
+        if (what === "spec") {
+          const spec = path.join(home, FAKE_PROJECT, "work", "SPEC.md");
+          fs.chmodSync(spec, 0o644);
+          fs.appendFileSync(spec, "changed");
+          onEvent({
+            seq: 2,
+            ts: TS,
+            task: "t-0001",
+            type: "RUN_FINISHED",
+            data: { run_id: "r-00001", outcome: "ok" },
+          });
+        } else {
+          guard = "guard_tampered";
+          onEvent({
+            seq: 2,
+            ts: TS,
+            task: "t-0001",
+            type: "RUN_STARTED",
+            data: { run_id: "r-00002", role: "developer", purpose: "work" },
+          });
+        }
+        if (order === "change first") control.abort();
+        return { status: "paused" };
+      });
+      const given = contextOfTest(fs.realpathSync(tempDir(t)), {
+        signal: control.signal,
+        verifyGuardSync: () => guard,
+      });
+      const handler = createBuildHandler({ loadCore: async () => core });
+      if (order === "no abort") {
+        // the control: the change alone is seen and ends the build
+        const outcome = await hosted(handler, payload, given);
+        if (what === "guard") assert.equal(outcome.guardTampered, true, name);
+        else
+          assert.deepEqual(
+            [outcome.category, outcome.reason],
+            ["spec_tampered", "spec_changed"],
+            name,
+          );
+        continue;
+      }
+      await assert.rejects(handler.run(buildJob(payload), given.ctx), (err) => {
+        assert.ok(err instanceof WorkerError, name);
+        assert.equal(err.code, "E_ABORTED", name);
+        assert.deepEqual(
+          err.spend.map((e) => e.ref),
+          ["build:1"],
+          name,
+        );
+        return true;
+      });
+      assert.deepEqual(given.sent.spend, [], name);
+      assert.deepEqual(given.sent.kept, [], name);
+      assert.deepEqual(given.sent.other, [], name);
+    }
+});
+
+/** A clock that only the test moves on; a wait ends when the clock reaches it or its signal aborts. */
+function heldTime() {
+  let now = 0;
+  /** @type {Set<{ due: number, done: () => void }>} */
+  const waiting = new Set();
+  return {
+    clock: () => now,
+    timers: {
+      sleep: (/** @type {number} */ ms, /** @type {AbortSignal} */ signal) =>
+        new Promise((resolve) => {
+          if (signal.aborted) return resolve(undefined);
+          const w = {
+            due: now + ms,
+            done: () => {
+              signal.removeEventListener("abort", w.done);
+              waiting.delete(w);
+              resolve(undefined);
+            },
+          };
+          signal.addEventListener("abort", w.done, { once: true });
+          waiting.add(w);
+        }),
+    },
+    /** Moves the clock on by ms; the waits that become due end one by one, each with time to start the next. */
+    advance: async (/** @type {number} */ ms) => {
+      const to = now + ms;
+      for (;;) {
+        await delay(5);
+        let next = null;
+        for (const w of waiting)
+          if (w.due <= to && (next === null || w.due < next.due)) next = w;
+        if (next === null) break;
+        now = next.due;
+        next.done();
+      }
+      now = to;
+    },
+  };
+}
+
+/** Waits, on the real clock, until the test sees what it waits for; fails after 10 s. */
+async function until(/** @type {() => boolean} */ seen) {
+  const end = Date.now() + 10000;
+  while (!seen()) {
+    assert.ok(Date.now() < end, "what the test waits for did not come");
+    await delay(5);
+  }
+}
+
+test("BH-41 after an abort the engine is asked to stop at once and what never ends (run(), a check, an upload, a post) is given up on within one bound: no request follows, the spend leaves once, and the whole stop path ends inside the compose grace", async (t) => {
+  assert.ok(
+    STOP_GRACE_MS +
+      LIMITS.pumpMs +
+      LIMITS.afterAbortWaitMs +
+      REQUEST_TIMEOUT_MS <=
+      119000,
+  );
+  assert.match(
+    fs.readFileSync(path.join(APP, "compose.yaml"), "utf8"),
+    /^ +stop_grace_period: 120s$/m,
+  );
+  /** @type {unknown[]} */
+  const unhandled = [];
+  const note = (/** @type {unknown} */ reason) => unhandled.push(reason);
+  process.on("unhandledRejection", note);
+  t.after(() => {
+    process.off("unhandledRejection", note);
+  });
+  const payload = await approvedPayload();
+  /** @type {Array<[string, string[]]>} what never ends, and the spend that leaves with the abort */
+  const cases = [
+    ["run", ["build:1"]],
+    ["spend", ["build:1"]],
+    ["events", []],
+    ["checks", []],
+    ["upload", []],
+  ];
+  for (const [held, carried] of cases) {
+    const time = heldTime();
+    /** @type {string[]} */
+    const stops = [];
+    /** @type {string[]} */
+    const asked = [];
+    let checked = 0;
+    let played = false;
+    let waiting = false;
+    /** @type {{ resolve: (value: any) => void, reject: (err: Error) => void } | null} */
+    let late = null;
+    /** A promise that only the test settles. */
+    const never = () =>
+      new Promise((resolve, reject) => {
+        waiting = true;
+        late = { resolve, reject };
+      });
+    const finishes = held === "checks" || held === "upload";
+    const core = fakeCore(async ({ home, onEvent }) => {
+      played = true;
+      onEvent(spendEvent(1));
+      if (held === "events")
+        onEvent({
+          seq: 2,
+          ts: TS,
+          task: null,
+          type: "PROJECT_STARTED",
+          data: {},
+        });
+      if (finishes) {
+        const site = path.join(home, FAKE_PROJECT, "work", "site");
+        fs.writeFileSync(path.join(site, "index.html"), "<html></html>");
+        for (const script of ["a.js", "b.js"])
+          fs.writeFileSync(path.join(site, script), "let x = 1;");
+        onEvent({
+          seq: 2,
+          ts: TS,
+          task: null,
+          type: "PROJECT_DONE",
+          data: {},
+        });
+        return { status: "done" };
+      }
+      if (held === "run") return never();
+      return new Promise(() => {});
+    }, stops);
+    const request = (/** @type {string} */ route) => async () => {
+      asked.push(route);
+      return held === route ? never() : OK;
+    };
+    const given = contextOfTest(fs.realpathSync(tempDir(t)), {
+      clock: time.clock,
+      timers: time.timers,
+      send: {
+        events: request("events"),
+        file: request("upload"),
+        artifact: request("artifact"),
+      },
+      spend: request("spend"),
+    });
+    const handler = createBuildHandler({
+      loadCore: async () => core,
+      runProcess: async () => {
+        checked += 1;
+        if (held === "checks") await never();
+        return { status: 0, timedOut: false };
+      },
+    });
+    /** @type {any} */
+    let settled = null;
+    void handler.run(buildJob(payload), given.ctx).then(
+      (outcome) => {
+        settled = { outcome };
+      },
+      (error) => {
+        settled = { error };
+      },
+    );
+    await until(() => played);
+    // the pump posts the spend after 1 s and the rows after 2 s
+    if (held === "spend") await time.advance(1000);
+    if (held === "events") await time.advance(2000);
+    await until(() => waiting);
+    const before = [...asked];
+    assert.deepEqual(stops, [], held);
+    given.control.abort();
+    // at once, not at the pump's next turn
+    if (!finishes) assert.deepEqual(stops, ["signal"], held);
+    await time.advance(LIMITS.afterAbortWaitMs - 1);
+    assert.equal(settled, null, `${held}: given up too early`);
+    await time.advance(1 + LIMITS.pumpMs);
+    await until(() => settled !== null);
+    assert.ok(settled.error instanceof WorkerError, held);
+    assert.equal(settled.error.code, "E_ABORTED", held);
+    assert.deepEqual(
+      settled.error.spend.map((e) => e.ref),
+      carried,
+      held,
+    );
+    // what was given up on ends now: nothing comes of it
+    const { resolve, reject } = /** @type {NonNullable<typeof late>} */ (
+      /** @type {unknown} */ (late)
+    );
+    if (held === "checks") resolve(undefined);
+    else reject(new Error("late"));
+    await delay(50);
+    assert.deepEqual(asked, before, `${held}: a request after the abort`);
+    assert.deepEqual(given.sent.kept, [], held);
+    // no further process is started, also by the check run that was given up on
+    if (held === "checks") assert.equal(checked, 1);
+  }
+  assert.deepEqual(unhandled, []);
 });
 
 // Stays the last case of the file: it looks at what every case before it was answered.

@@ -175,3 +175,15 @@ row and the finish condition get «the status is not done».
 
 Basis: the developer's result `handoffs/M3BUILD-20261215-01/step-02u-backend-dev-b10a.json`; the owner's run
 brief of 2026-12-15 (no stop for a question: take the least breaking option and record it).
+
+## Addition 11 — a spend entry that arrives after the handler has stopped waiting, 2026-12-16
+
+The developer of sub-step B11 found: if a run is still going when the handler gives up after an abort (a CLI
+that ignores SIGTERM is killed after 3 s, longer than the 2 s bound), its spend entry arrives after the
+hand-over; it stays in the project journal and never reaches the app's ledger. ORCH records it as a named
+residual next to R14 and does not widen the stop budget (100+1+2+15 s of the 120 s grace). Today no real run
+exists (no API key, G2); before the first paid run the residual is looked at again (candidate: the next start of
+the worker posts the journal's unposted entries). SECURITY-REVIEWER and REVIEWER judge it at steps 3 and 4.
+
+Basis: the developer's result `handoffs/M3BUILD-20261215-01/step-02x-backend-dev-b11.json`; decisions/0152
+Addition 3.

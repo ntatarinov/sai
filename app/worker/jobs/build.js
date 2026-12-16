@@ -28,7 +28,12 @@ import { WorkerError } from "../errors.js";
 // task; the finish of a done project: the scan, the checks, the upload; every failure of the start and of the run
 // by its closed codes, among them a throw in the code the engine calls; a pause by the gate; a wait of the engine
 // for the user or for money; the wait for contact before any outcome; the rules of a post or a flush that the app did
-// not take. Not built yet: the time bound of a stop.
+// not take; the stop path.
+//
+// After the loop ends the job the handler sends no request and asks the engine to stop at once. For what it still
+// waits on (run(), the checks, a request under way) it has one bound, LIMITS.afterAbortWaitMs from the abort for all
+// of them together, so that the loop can hand the job back before the compose service is killed. What it gives up on
+// is left to end by itself.
 //
 // Nothing of the built files leaves the machine unless the final scan passed, and what goes up is what it read.
 //
@@ -81,6 +86,12 @@ const FIXTURES = Object.freeze({
       new URL("../fixtures/build/scenario-site.json", import.meta.url),
     ),
 });
+
+/** What a request given up on counts as: the answer of a job that the loop ended. */
+const ENDED_ANSWER = Object.freeze({ kind: /** @type {const} */ ("aborted") });
+
+/** @type {RunEnd} How a run() given up on counts. No outcome comes of it: the signal has aborted. */
+const ABANDONED = Object.freeze({ rejected: false, status: undefined });
 
 /**
  * A failed outcome with its closed category and reason, and no spend.
@@ -167,6 +178,42 @@ async function awaitContact(ctx, spend) {
 }
 
 /**
+ * The bound of the waits after the loop ended the job. `afterAbort` answers what the promise does, or `instead` once
+ * LIMITS.afterAbortWaitMs have passed since the abort and the promise has not settled; what it rejects with later is
+ * then dropped. `close` ends the timer.
+ * @param {HandlerContext} ctx
+ */
+function stopBound({ signal, timers }) {
+  const closed = new AbortController();
+  let expire = () => {};
+  /** @type {Promise<void>} */
+  const expired = new Promise((resolve) => {
+    expire = resolve;
+  });
+  const start = () => {
+    void timers.sleep(LIMITS.afterAbortWaitMs, closed.signal).then(expire);
+  };
+  if (signal.aborted) start();
+  else signal.addEventListener("abort", start, { once: true });
+  return {
+    /**
+     * @template T, U
+     * @param {Promise<T>} promise
+     * @param {U} instead
+     * @returns {Promise<T | U>}
+     */
+    afterAbort: (promise, instead) =>
+      Promise.race([promise, expired.then(() => instead)]),
+    close: () => {
+      signal.removeEventListener("abort", start);
+      closed.abort();
+    },
+  };
+}
+
+/** @typedef {ReturnType<typeof stopBound>["afterAbort"]} AfterAbort */
+
+/**
  * The bytes of a built file for the upload, opened as the scan opens (READ_FLAGS) and read from the one descriptor
  * that is compared with what lstat saw. Throws when the name holds something else; the upload compares the sha256 of
  * what comes back with the scan's and sends no other bytes.
@@ -210,22 +257,36 @@ function readBuilt(fs, file) {
  * @param {HandlerContext} o.ctx
  * @param {() => ReturnType<typeof scanTree>} o.finalScan
  * @param {(checks: Checks) => Promise<void>} o.report sends the office row of the checks
+ * @param {HandlerContext["send"]} o.send the requests, each bounded after an abort
+ * @param {AfterAbort} o.afterAbort
  * @returns {Promise<HandlerOutcome>}
  */
-async function finishBuild({ ws, fs, runProcess, ctx, finalScan, report }) {
+async function finishBuild(o) {
+  const { ws, fs, runProcess, ctx, finalScan, report, send, afterAbort } = o;
   const { files, refusals } = finalScan();
   if (refusals.length > 0)
     return failedBuild(ctx.config.mode, refusals[0].code);
-  const checks = await runChecks(files, {
-    checkSyntax: (file) => checkSyntax(file, { runProcess, clock: ctx.clock }),
-    root: ws.siteDir,
-    home: ctx.config.home,
-    clock: ctx.clock,
-  });
+  const checks = await afterAbort(
+    runChecks(files, {
+      // after an abort no further process is started, also by a check run that was given up on
+      checkSyntax: async (file) =>
+        ctx.signal.aborted
+          ? { ok: false, code: "not_run" }
+          : checkSyntax(file, { runProcess, clock: ctx.clock }),
+      root: ws.siteDir,
+      home: ctx.config.home,
+      clock: ctx.clock,
+    }),
+    null,
+  );
+  if (checks === null)
+    throw new WorkerError("E_ABORTED", "the loop ended the build");
   await report(checks);
   if (!sameSpec(ws.spec, readSpecState(fs, ws.specPath)))
     return failed("spec_tampered", "spec_changed");
-  const sent = await uploadTree(ctx, {
+  const { signal, timers } = ctx;
+  const upload = { signal, timers, send };
+  const sent = await uploadTree(upload, {
     files,
     readBytes: (relative) => readBuilt(fs, `${ws.siteDir}/${relative}`),
     checks,
@@ -254,10 +315,25 @@ async function finishBuild({ ws, fs, runProcess, ctx, finalScan, report }) {
  * @param {{ fs: FsSync, runProcess: ProcessFn }} io
  * @param {{ run_cap_cents: number }} payload
  * @param {HandlerContext} ctx
+ * @param {AfterAbort} afterAbort the bound of every wait below that is on something outside the handler
  * @returns {Promise<HandlerOutcome>}
  */
-async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
+async function hostEngine(core, ws, io, payload, ctx, afterAbort) {
+  const { fs, runProcess } = io;
   const { mode } = ctx.config;
+  /**
+   * The requests of the context, each bounded after an abort. One given up on may still reach the app: the spend it
+   * carried stays with the handler and goes to the loop, and the app books a ref of a job once.
+   * @type {HandlerContext["send"]}
+   */
+  const send = Object.freeze({
+    events: (/** @type {object} */ body) =>
+      afterAbort(ctx.send.events(body), ENDED_ANSWER),
+    file: (/** @type {object} */ body) =>
+      afterAbort(ctx.send.file(body), ENDED_ANSWER),
+    artifact: (/** @type {object} */ body) =>
+      afterAbort(ctx.send.artifact(body), ENDED_ANSWER),
+  });
   const projector = createProjector();
   const rows = createRowBuffer({ clock: ctx.clock });
   const spend = createSpendQueue();
@@ -398,7 +474,7 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
   const postSpend = async (size = LIMITS.spendBatch) => {
     const batch = spend.take(size);
     if (batch.length === 0) return null;
-    const answer = await ctx.spend(batch);
+    const answer = await afterAbort(ctx.spend(batch), ENDED_ANSWER);
     if (answer.kind === "ok") {
       spend.confirm(batch.length);
       refused = 0;
@@ -441,7 +517,7 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
       (rows.size >= LIMITS.eventsBatch || (all && rows.size > 0))
     ) {
       const batch = rows.take(LIMITS.eventsBatch);
-      const answer = await ctx.send.events({ events: batch });
+      const answer = await send.events({ events: batch });
       if (answer.kind === "ok") {
         rows.confirm(batch.length);
         refusedFlushes = 0;
@@ -482,6 +558,17 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
     }),
     (error) => ({ rejected: true, error }),
   );
+  // At once, not at the pump's next turn, which may stand behind a request.
+  const stopAtAbort = () => {
+    try {
+      stopEngine();
+    } catch {
+      // a throw out of a listener would end the process; the bound of the waits still holds
+      cause ??= "internal";
+    }
+  };
+  if (ctx.signal.aborted) stopAtAbort();
+  else ctx.signal.addEventListener("abort", stopAtAbort, { once: true });
 
   /**
    * How run() ended, once it has.
@@ -491,10 +578,13 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
   let flushedAt = ctx.clock();
   for (;;) {
     const turn = new AbortController();
-    end = await Promise.race([
-      ended,
-      ctx.timers.sleep(LIMITS.pumpMs, turn.signal).then(() => null),
-    ]);
+    end = await afterAbort(
+      Promise.race([
+        ended,
+        ctx.timers.sleep(LIMITS.pumpMs, turn.signal).then(() => null),
+      ]),
+      ABANDONED,
+    );
     turn.abort();
     if (end !== null) break;
     // After an abort the handler sends no request: it stops the engine and waits for it.
@@ -510,6 +600,7 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
     await flushRows(due);
     if (!ctx.signal.aborted) await pumpSpend();
   }
+  ctx.signal.removeEventListener("abort", stopAtAbort);
 
   // The last entries and rows, while the loop has not ended the job.
   let posted = true;
@@ -535,6 +626,8 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
         fs,
         runProcess,
         ctx,
+        send,
+        afterAbort,
         finalScan: () => scanSite(true),
         report: async ({ passed, total }) => {
           const srcSeq = last.seq;
@@ -637,7 +730,13 @@ export function createBuildHandler(options = {}) {
     } catch {
       return failed("refused", "workspace_write");
     }
-    return hostEngine(core, ws, { fs, runProcess }, payload, ctx);
+    const bound = stopBound(ctx);
+    try {
+      const io = { fs, runProcess };
+      return await hostEngine(core, ws, io, payload, ctx, bound.afterAbort);
+    } finally {
+      bound.close();
+    }
   }
 
   return Object.freeze({
