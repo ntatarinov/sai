@@ -6,6 +6,7 @@ import { specSha256 } from "../../public/shared/spec/canonical.js";
 import { runChecks } from "../build/checks.js";
 import { engineEnv } from "../build/env.js";
 import { createRowBuffer } from "../build/events.js";
+import { failureOf } from "../build/reasons.js";
 import { READ_FLAGS, scanTree } from "../build/scan.js";
 import { createSpendQueue, entryOf } from "../build/spend.js";
 import { checkSyntax, defaultRunProcess } from "../build/syntax.js";
@@ -24,10 +25,10 @@ import { WorkerError } from "../errors.js";
 // Built so far: the check of the payload and of the sha256 of its body, both before anything is written on the disk;
 // the workspace; the team core hosted in this process; while it runs, its office rows and its spend go up, the gate
 // asks the loop and the guard before work starts, SPEC.md is looked at after every run and the site after every done
-// task; the finish of a done project: the scan, the checks, the upload. Not built yet: the failures by their codes,
-// the waits and the pause, the rules of a request that the app did not take, and the time bound of a stop; until then
-// a run of the engine that ends neither done nor by a cause of the handler is failed engine_ended, and what was not
-// taken stays queued.
+// task; the finish of a done project: the scan, the checks, the upload; every failure of the start and of the run
+// by its closed codes, among them a throw in the code the engine calls. Not built yet: the waits and the pause, the
+// rules of a request that the app did not take, and the time bound of a stop; until then a run of the engine held by
+// the gate is failed engine_ended, and what was not taken stays queued.
 //
 // Nothing of the built files leaves the machine unless the final scan passed, and what goes up is what it read.
 //
@@ -42,6 +43,10 @@ import { WorkerError } from "../errors.js";
 /** @typedef {import("../build/syntax.js").ProcessFn} ProcessFn */
 /** @typedef {Awaited<ReturnType<typeof runChecks>>} Checks */
 /** @typedef {import("../core-bridge.js").Core} Core */
+/**
+ * How run() of the engine ended: what it threw, or the status it resolved with.
+ * @typedef {{ rejected: true, error: unknown } | { rejected: false, status: unknown }} RunEnd
+ */
 
 /**
  * What a test puts in place of the real parts; the worker gives none.
@@ -92,6 +97,28 @@ const failedBuild = (mode, reason) => ({
   demo: mode === "fake",
   spend: [],
 });
+
+/**
+ * A thrown error as a failed outcome: its closed codes, nothing of its text.
+ * @param {unknown} err
+ */
+const failedBy = (err) => {
+  const { category, reason } = failureOf(err);
+  return failed(category, reason);
+};
+
+/**
+ * The outcome of a run that no cause of the handler explains and that did not end done.
+ * @param {RunEnd} end
+ * @param {unknown} failedWith the reason of the PROJECT_FAILED of the run
+ */
+function endOfRun(end, failedWith) {
+  if (end.rejected) return failedBy(end.error);
+  if (end.status !== "failed") return failed("refused", "engine_ended");
+  return failedWith === "unrecoverable"
+    ? failed("invalid_output", "engine_failed")
+    : failed("refused", "engine_failed");
+}
 
 /**
  * The bytes of a built file for the upload, opened as the scan opens (READ_FLAGS) and read from the one descriptor
@@ -193,13 +220,15 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
     /** @type {null | "guard_tampered" | "spec_tampered" | "internal" | { scan: string }} */ (
       null
     );
-  /** The engine wrote PROJECT_DONE: only such a project is finished. */
-  let done = false;
+  /** The reason of the engine's PROJECT_FAILED. */
+  let failedWith = /** @type {unknown} */ (null);
   /** The last event of the journal: the office row of the checks carries its number and time. */
   let last = { seq: 0, ts: "" };
   /** The gate said no: the engine starts nothing more and does not end by itself. */
   let held = false;
   let stopAsked = false;
+  /** @type {any} */
+  let engine;
 
   const stopEngine = () => {
     if (stopAsked) return;
@@ -207,21 +236,33 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
     engine.requestStop("signal");
   };
 
+  /** A throw in the code the engine calls ends the build as a fault of the handler; the engine never sees it. */
+  const fault = () => {
+    cause ??= "internal";
+    stopEngine();
+  };
+
   /** Asked by the engine before work starts; it answers at once. */
   const isAuthorized = () => {
-    const view = ctx.view();
-    let may =
-      !ctx.signal.aborted &&
-      cause === null &&
-      !view.stopFile &&
-      !view.stopping &&
-      view.failingForMs < GATE_CONTACT_MS;
-    if (may && ctx.verifyGuardSync() !== null) {
-      cause = "guard_tampered";
-      may = false;
+    try {
+      const view = ctx.view();
+      let may =
+        !ctx.signal.aborted &&
+        cause === null &&
+        !view.stopFile &&
+        !view.stopping &&
+        view.failingForMs < GATE_CONTACT_MS;
+      if (may && ctx.verifyGuardSync() !== null) {
+        cause = "guard_tampered";
+        may = false;
+      }
+      if (!may) held = true;
+      return may;
+    } catch {
+      held = true;
+      fault();
+      return false;
     }
-    if (!may) held = true;
-    return may;
   };
 
   /** @param {boolean} final an empty tree is refused only at the end */
@@ -238,29 +279,37 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
    * @param {any} event
    */
   const onEvent = (event) => {
-    last = { seq: event.seq, ts: event.ts };
-    if (event.type === "BUDGET_SPENT")
-      spend.push(entryOf(event, { mode, model: ctx.providerConfig.model }));
-    rows.push(projector.push(event));
-    if (event.type === "RUN_STARTED") {
-      // the last moment before the process of this run starts
-      if (ctx.verifyGuardSync() !== null) {
-        cause ??= "guard_tampered";
-        stopEngine();
-      }
-    } else if (event.type === "RUN_FINISHED") {
-      if (!sameSpec(ws.spec, readSpecState(fs, ws.specPath))) {
-        cause ??= "spec_tampered";
-        stopEngine();
-      }
-    } else if (event.type === "TASK_DONE") {
-      // what a task left in the site is looked at before the next one starts
-      const refusal = cause === null ? scanSite(false).refusals[0] : undefined;
-      if (refusal !== undefined) {
-        cause = { scan: refusal.code };
-        stopEngine();
-      }
-    } else if (event.type === "PROJECT_DONE") done = true;
+    // A throw given to the engine would end its calls of this observer, and the spend of the run it then stops
+    // would be lost.
+    try {
+      last = { seq: event.seq, ts: event.ts };
+      if (event.type === "BUDGET_SPENT")
+        spend.push(entryOf(event, { mode, model: ctx.providerConfig.model }));
+      rows.push(projector.push(event));
+      if (event.type === "RUN_STARTED") {
+        // the last moment before the process of this run starts
+        if (ctx.verifyGuardSync() !== null) {
+          cause ??= "guard_tampered";
+          stopEngine();
+        }
+      } else if (event.type === "RUN_FINISHED") {
+        if (!sameSpec(ws.spec, readSpecState(fs, ws.specPath))) {
+          cause ??= "spec_tampered";
+          stopEngine();
+        }
+      } else if (event.type === "TASK_DONE") {
+        // what a task left in the site is looked at before the next one starts
+        const refusal =
+          cause === null ? scanSite(false).refusals[0] : undefined;
+        if (refusal !== undefined) {
+          cause = { scan: refusal.code };
+          stopEngine();
+        }
+      } else if (event.type === "PROJECT_FAILED")
+        failedWith = event.data.reason;
+    } catch {
+      fault();
+    }
   };
 
   /** One post of the oldest entries; true when the app took them. What it did not take stays queued. */
@@ -289,30 +338,38 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
     }
   };
 
-  const engine = core.createEngine(ws.projectId, {
-    home: ws.projectHome,
-    env: engineEnv({
-      mode,
-      runCapCents: payload.run_cap_cents,
-      workerEnv: ctx.env,
-      apiKey: ctx.providerConfig.apiKey,
-      model: ctx.providerConfig.model,
-      home: ctx.config.home,
-      claudeVersion: CLAUDE_VERSION,
-    }),
-    mode: "start",
-    parallel: 1,
-    isAuthorized,
-    onEvent,
-  });
+  try {
+    engine = core.createEngine(ws.projectId, {
+      home: ws.projectHome,
+      env: engineEnv({
+        mode,
+        runCapCents: payload.run_cap_cents,
+        workerEnv: ctx.env,
+        apiKey: ctx.providerConfig.apiKey,
+        model: ctx.providerConfig.model,
+        home: ctx.config.home,
+        claudeVersion: CLAUDE_VERSION,
+      }),
+      mode: "start",
+      parallel: 1,
+      isAuthorized,
+      onEvent,
+    });
+  } catch (err) {
+    return failedBy(err);
+  }
+  /** @type {Promise<RunEnd>} */
   const ended = new Promise((resolve) => resolve(engine.run())).then(
-    () => ({ rejected: false }),
-    () => ({ rejected: true }),
+    (result) => ({
+      rejected: false,
+      status: /** @type {any} */ (result)?.status,
+    }),
+    (error) => ({ rejected: true, error }),
   );
 
   /**
    * How run() ended, once it has.
-   * @type {{ rejected: boolean } | null}
+   * @type {RunEnd | null}
    */
   let end;
   let flushedAt = ctx.clock();
@@ -337,7 +394,6 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
     await flushRows(due);
     if (!ctx.signal.aborted) await postSpend();
   }
-  if (end.rejected) cause ??= "internal";
 
   // The last entries and rows, while the loop has not ended the job.
   let posted = true;
@@ -349,7 +405,12 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
   let finished = null;
   /** The upload saw that the loop ended the job. */
   let cut = false;
-  if (done && cause === null && !ctx.signal.aborted) {
+  if (
+    !end.rejected &&
+    end.status === "done" &&
+    cause === null &&
+    !ctx.signal.aborted
+  ) {
     try {
       finished = await finishBuild({
         ws,
@@ -389,7 +450,7 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
   if (cause !== null)
     return { ...failedBuild(mode, cause.scan), spend: carried };
   if (finished !== null) return { ...finished, spend: carried };
-  return { ...failed("refused", "engine_ended"), spend: carried };
+  return { ...endOfRun(end, failedWith), spend: carried };
 }
 
 /**

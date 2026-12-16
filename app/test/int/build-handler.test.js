@@ -44,13 +44,37 @@ import { createBuildHandler } from "../../worker/jobs/build.js";
 import { HANDLERS } from "../../worker/jobs/registry.js";
 import { createLog } from "../../worker/log.js";
 import { CONTACT_PAUSE_MS, createWorker } from "../../worker/loop.js";
+import { blank } from "../fixtures/blank.js";
 import { APP, ROOT, tempDir } from "../fixtures/helpers.js";
+import { jobsWorld } from "../fixtures/jobs.js";
 import { claim200, JOB_ID, JOB_ID_2, PLANTED } from "../fixtures/worker/kit.js";
 
 // REQ-124 (the code design M3BUILD, 4.6 and section 7): the handler of the job kind build. The expected answers are
 // literals of the tests.
 
 const ORG = "3f9a1c2e-7b4d-4a6f-9c1b-8e2d5a7f0b3c";
+
+/** Organisation ids that are not of their form: none names a folder of `orgs/`. */
+const HOSTILE_IDS = [
+  `../${ORG}`,
+  `${ORG}/..`,
+  `${ORG}/x`,
+  `${ORG}\\x`,
+  `/${ORG}`,
+  `${ORG}/`,
+  `.${ORG}`,
+  `${ORG}.`,
+  `%2e%2e/${ORG}`,
+  `${ORG}\n`,
+  `x${ORG}`,
+  `${ORG}x`,
+  ORG.toUpperCase(),
+  "",
+  ".",
+  "..",
+  [ORG],
+  undefined,
+];
 
 /** The ТЗ body of the worker's scripted draft, in ru. */
 const BODY = JSON.parse(
@@ -417,27 +441,7 @@ test("BHM-1 prepareWorkspace makes the organisation's folder, a project in it, S
       made += 1;
     },
   };
-  const hostile = [
-    `../${ORG}`,
-    `${ORG}/..`,
-    `${ORG}/x`,
-    `${ORG}\\x`,
-    `/${ORG}`,
-    `${ORG}/`,
-    `.${ORG}`,
-    `${ORG}.`,
-    `%2e%2e/${ORG}`,
-    `${ORG}\n`,
-    `x${ORG}`,
-    `${ORG}x`,
-    ORG.toUpperCase(),
-    "",
-    ".",
-    "..",
-    [ORG],
-    undefined,
-  ];
-  for (const orgId of hostile) {
+  for (const orgId of HOSTILE_IDS) {
     assert.throws(
       () =>
         prepareWorkspace(
@@ -1476,8 +1480,12 @@ const FAKE_CLAUDE = path.join(
  * A worker home with the real guard installed over the fake `claude`, and the folder of the user that holds the
  * fake's plan and log. The plan answers the version call with the pinned version and plays a build of three tasks.
  * @param {import("node:test").TestContext} t
+ * @param {{ version?: string, binary?: string }} [o] the answer to the version call, and the path the guard runs
  */
-async function guardedHome(t) {
+async function guardedHome(
+  t,
+  { version = "2.1.332 (Claude Code)\n", binary = FAKE_CLAUDE } = {},
+) {
   let home = "";
   // The after hooks run in the order they were registered: bin/ gets its write bit back before the folder of the
   // home is removed.
@@ -1490,21 +1498,24 @@ async function guardedHome(t) {
   const guardSha256 = await installGuard(
     GUARD_FS,
     home,
-    FAKE_CLAUDE,
+    binary,
     process.getuid?.() ?? -1,
   );
   const plan = { stream: "stream-engine-plan-three.jsonl" };
   const work = { stream: "stream-ok.jsonl" };
   const pass = { stream: "stream-engine-pass.jsonl" };
   fs.mkdirSync(path.join(user, "fake-claude"));
-  fs.writeFileSync(
-    path.join(user, "fake-claude", "plan.json"),
-    JSON.stringify({
-      record_env: ["ANTHROPIC_API_KEY"],
-      version: { stdout: "2.1.332 (Claude Code)\n" },
-      runs: [plan, work, pass, work, pass, work, pass, pass],
-    }),
-  );
+  /** @param {string} stdout what the fake answers to the version call */
+  const answerVersion = (stdout) =>
+    fs.writeFileSync(
+      path.join(user, "fake-claude", "plan.json"),
+      JSON.stringify({
+        record_env: ["ANTHROPIC_API_KEY"],
+        version: { stdout },
+        runs: [plan, work, pass, work, pass, work, pass, pass],
+      }),
+    );
+  answerVersion(version);
   const env = {
     PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`,
     HOME: user,
@@ -1518,6 +1529,7 @@ async function guardedHome(t) {
     env,
     deps,
     guardSha256,
+    answerVersion,
     /** What the fake recorded: one entry per start and per version call. */
     log: () => {
       const file = path.join(user, "fake-claude", "log.jsonl");
@@ -1744,9 +1756,45 @@ test("BH-11 mode fake: a build runs on the scripted executor and starts no claud
   assert.deepEqual(g.log(), []);
 });
 
+const TS = "2026-12-16T09:00:00.000Z";
+
+/** A BUDGET_SPENT of the engine. @param {number} seq @param {object} [data] */
+const spendEvent = (seq, data = {}) => ({
+  seq,
+  ts: TS,
+  task: null,
+  type: "BUDGET_SPENT",
+  data: { run_id: "r-00001", cost_usd: 0.01, accounted: "reported", ...data },
+});
+
+const FAKE_PROJECT = "p-20261216-000000";
+
+/**
+ * A core of the test's own: createProject makes the work folder and run() is `play`, given the options the engine
+ * was made with. Every requestStop is kept in `stops`.
+ * @param {(options: any) => Promise<unknown>} play
+ * @param {string[]} [stops]
+ */
+const fakeCore = (play, stops = []) =>
+  /** @type {any} */ ({
+    findSecrets: () => null,
+    createProject: (
+      /** @type {unknown} */ _input,
+      /** @type {{ home: string }} */ { home },
+    ) => {
+      fs.mkdirSync(path.join(home, FAKE_PROJECT, "work"), { recursive: true });
+      return { id: FAKE_PROJECT };
+    },
+    createEngine: (/** @type {string} */ _id, /** @type {any} */ options) => ({
+      run: async () => play(options),
+      state: () => ({ runs: { open: {} } }),
+      requestStop: (/** @type {string} */ why) => stops.push(why),
+    }),
+  });
+
 /**
  * A core whose engine writes `count` spend events in one tick and then does `after`. With `finishes` it then leaves
- * a page in work/site/ and writes PROJECT_DONE, so the handler goes on to the finish of the build.
+ * a page in work/site/, writes PROJECT_DONE and ends done, so the handler goes on to the finish of the build.
  * @param {number} count
  * @param {() => void} [after]
  * @param {boolean} [finishes]
@@ -1754,52 +1802,22 @@ test("BH-11 mode fake: a build runs on the scripted executor and starts no claud
 const spendingCore =
   (count, after = () => {}, finishes = false) =>
   async () =>
-    /** @type {any} */ ({
-      findSecrets: () => null,
-      createProject: (
-        /** @type {unknown} */ _input,
-        /** @type {{ home: string }} */ { home },
-      ) => {
-        const id = "p-20261216-000000";
-        fs.mkdirSync(path.join(home, id, "work"), { recursive: true });
-        return { id };
-      },
-      createEngine: (
-        /** @type {string} */ id,
-        /** @type {any} */ { home, onEvent },
-      ) => ({
-        run: async () => {
-          for (let seq = 1; seq <= count; seq += 1)
-            onEvent({
-              seq,
-              ts: "2026-12-16T09:00:00.000Z",
-              task: null,
-              type: "BUDGET_SPENT",
-              data: {
-                run_id: "r-00001",
-                cost_usd: 0.01,
-                accounted: "reported",
-              },
-            });
-          after();
-          if (finishes) {
-            fs.writeFileSync(
-              path.join(home, id, "work", "site", "index.html"),
-              "<html></html>",
-            );
-            onEvent({
-              seq: count + 1,
-              ts: "2026-12-16T09:00:00.000Z",
-              task: null,
-              type: "PROJECT_DONE",
-              data: {},
-            });
-          }
-          return { status: "done" };
-        },
-        state: () => ({ runs: { open: {} } }),
-        requestStop: () => {},
-      }),
+    fakeCore(async ({ home, onEvent }) => {
+      for (let seq = 1; seq <= count; seq += 1) onEvent(spendEvent(seq));
+      after();
+      if (!finishes) return { status: "stopped" };
+      fs.writeFileSync(
+        path.join(home, FAKE_PROJECT, "work", "site", "index.html"),
+        "<html></html>",
+      );
+      onEvent({
+        seq: count + 1,
+        ts: TS,
+        task: null,
+        type: "PROJECT_DONE",
+        data: {},
+      });
+      return { status: "done" };
     });
 
 /** The refs build:from to build:to. */
@@ -2008,8 +2026,18 @@ const walked = (dir) =>
  * @param {Array<Record<string, unknown>>} o.payloads
  * @param {(route: string, body: any, id: string) => { status: number, body: object } | null} [o.answer]
  * @param {Record<string, string>} [o.env] the worker's own environment
+ * @param {{ mode: string, model: string | null, apiKey: string | null }} [o.providerConfig] of mode fake by default
+ * @param {() => null | "guard_tampered"} [o.verifyGuardSync]
  */
-async function workerOnStub({ home, handler, payloads, answer, env = {} }) {
+async function workerOnStub({
+  home,
+  handler,
+  payloads,
+  answer,
+  env = {},
+  providerConfig = { mode: "fake", model: null, apiKey: null },
+  verifyGuardSync = () => null,
+}) {
   /** @type {Array<{ method: string, path: string, route: string, id: string, body: any, status: number }>} */
   const requests = [];
   /** @type {any[]} */
@@ -2063,11 +2091,11 @@ async function workerOnStub({ home, handler, payloads, answer, env = {} }) {
   worker = createWorker({
     config: {
       appUrl: "https://sai.example",
-      mode: "fake",
+      mode: /** @type {any} */ (providerConfig.mode),
       home,
       tokenFile: "/run/secrets/sai/worker_token",
       keyFile: null,
-      model: null,
+      model: providerConfig.model,
       idleExitMin: 5,
       allowFake: false,
       test: false,
@@ -2078,7 +2106,7 @@ async function workerOnStub({ home, handler, payloads, answer, env = {} }) {
       fetch: /** @type {any} */ (fetch),
     }),
     provider: /** @type {any} */ ({ kinds: ["interview_turn"] }),
-    providerConfig: { mode: "fake", model: null, apiKey: null },
+    providerConfig: /** @type {any} */ (providerConfig),
     fetch: async () => {
       throw new Error("no outbound call in this test");
     },
@@ -2094,7 +2122,7 @@ async function workerOnStub({ home, handler, payloads, answer, env = {} }) {
     },
     log: createLog((line) => lines.push(JSON.parse(line))),
     verifyGuard: async () => null,
-    verifyGuardSync: () => null,
+    verifyGuardSync,
     syncFs: { exists: (p) => fs.existsSync(p) },
     env,
     handlers: {
@@ -2557,4 +2585,484 @@ test("BH-33 a file changed after the scan is not sent: the build fails refused i
     "internal",
   );
   assert.equal(stub.of("complete", JOB_ID_2)[0].body.result.outcome, "built");
+});
+
+// ---- the failures of the start and of the run (section 5 of the design) ----
+
+/** A word that stands for the text of an error: no request and no line of the log may hold it. */
+const TEXT = "planted-error-text-4417";
+
+/** A loadCore that answers `first` for the first job and the real core after it. @param {() => unknown} first */
+const onceThenReal = (first) => {
+  let loads = 0;
+  return /** @type {any} */ (
+    async () => ((loads += 1) === 1 ? first() : loadCore())
+  );
+};
+
+const twoPayloads = async () => [
+  await approvedPayload(),
+  await approvedPayload(),
+];
+
+/**
+ * The first job of a stub worker failed with its category and its closed reason, nothing of a tree was asked of the
+ * app, no text of the error left the handler, and the worker went on: the second job is built.
+ * @param {Awaited<ReturnType<typeof workerOnStub>>} stub
+ * @param {string} category
+ * @param {string} reason
+ * @param {string} name
+ */
+function failedThenBuilt(stub, category, reason, name) {
+  assert.equal(stub.code, 0, name);
+  assert.deepEqual(
+    stub.of("fail").map((r) => [r.id, r.body.category]),
+    [[JOB_ID, category]],
+    name,
+  );
+  for (const route of ["complete", "files", "artifact"])
+    assert.equal(stub.of(route, JOB_ID).length, 0, `${name}: ${route}`);
+  assert.equal(
+    stub.lines.find((l) => l.event === "failed" && l.job_id === JOB_ID).reason,
+    reason,
+    name,
+  );
+  assert.equal(
+    JSON.stringify([stub.requests, stub.lines]).includes(TEXT),
+    false,
+    name,
+  );
+  const [next] = stub.of("complete", JOB_ID_2);
+  assert.equal(next.body.result.outcome, "built", name);
+}
+
+/** The refs of the spend entries a job sent, by its posts and on its failure. */
+const spendOf = (
+  /** @type {Awaited<ReturnType<typeof workerOnStub>>} */ stub,
+  /** @type {string} */ id,
+) =>
+  [...stub.of("spend", id), ...stub.of("fail", id)]
+    .flatMap((r) => r.body.spend)
+    .map((e) => e.ref);
+
+test("BH-19 the builds of two organisations stay in their own folders and nothing of one goes up with the other; an organisation id that is a path is refused; a host worker of mode api never claims a customer's build (POSIX)", async (t) => {
+  const other = "b7d21f08-93ac-4e15-8a6d-2c4f9e0b7a51";
+  const marker = "marker-of-the-first-organisation-7741";
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const body = { ...structuredClone(APPROVED), title: marker };
+  const first = contextOfTest(home);
+  const built = await hosted(
+    createBuildHandler({
+      fixtures: scenarioWith((site) => {
+        fileOf(site, "index.html").content += `<!-- ${marker} -->\n`;
+      }),
+    }),
+    await approvedPayload({ body, sha256: await specSha256(body) }),
+    first,
+  );
+  assert.equal(built.result.outcome, "built");
+  const core = await watchedCore();
+  const second = contextOfTest(home);
+  const next = await hosted(
+    createBuildHandler({ loadCore: core.load }),
+    await approvedPayload({ org_id: other }),
+    second,
+  );
+  assert.equal(next.result.outcome, "built");
+
+  /** Everything that was sent, the files as their text. */
+  const sentBy = (
+    /** @type {ReturnType<typeof contextOfTest>["sent"]} */ sent,
+  ) =>
+    JSON.stringify([
+      sent,
+      sent.files.map((f) =>
+        Buffer.from(f.content_b64, "base64").toString("utf8"),
+      ),
+    ]);
+  // the control: the marker of the first did go up with the first
+  assert.ok(sentBy(first.sent).includes(marker));
+  assert.equal(sentBy(second.sent).includes(marker), false);
+  assert.equal(sentBy(second.sent).includes(ORG), false);
+  assert.deepEqual(
+    second.sent.spend.flat().map((e) => e.ref),
+    spendRefs(core.journal()),
+  );
+  const orgs = path.join(home, "orgs");
+  assert.deepEqual(fs.readdirSync(orgs).sort(), [ORG, other].sort());
+  const [project, ...more] = fs.readdirSync(path.join(orgs, other));
+  assert.deepEqual(more, []);
+  assert.equal(
+    fs
+      .readFileSync(path.join(orgs, other, project, "work", "SPEC.md"), "utf8")
+      .includes(marker),
+    false,
+  );
+
+  // An organisation id that is not a uuid makes nothing.
+  const before = namesUnder(home);
+  const handler = createBuildHandler();
+  for (const orgId of HOSTILE_IDS) {
+    const payload = JSON.parse(
+      JSON.stringify(await approvedPayload({ org_id: orgId })),
+    );
+    assert.deepEqual(
+      await run(handler, home, payload),
+      { ok: false, category: "invalid_input", reason: "org_id", spend: [] },
+      JSON.stringify(orgId),
+    );
+    assert.deepEqual(namesUnder(home), before, JSON.stringify(orgId));
+  }
+
+  // With the app's own registry the row of a customer is never given to a worker on the host.
+  const w = await jobsWorld(t, { jobs: { allowFake: true } });
+  const api = await w.addWorker("api");
+  const claim = { version: "m3.3", kinds: ["build"] };
+  const job = { kind: "build", maxAttempts: 1, cap: 5 };
+  const theirs = await w.addJob({ ...job, org: w.customer, priority: 0 });
+  const ours = await w.addJob({ ...job, priority: 500 });
+  const got = await w.claim(api, claim);
+  assert.equal(got.id, ours, got.r.text);
+  assert.equal((await w.claim(api, claim)).r.status, 204);
+  assert.equal((await w.job(theirs)).status, "queued");
+});
+
+test("BH-20 a CLI of another version than the pinned one fails the build version_mismatch cli_version before any run, and the worker takes the next job (POSIX)", async (t) => {
+  const g = await guardedHome(t, { version: "2.0.0 (Claude Code)\n" });
+  const core = await watchedCore();
+  /** @type {any} what there was when the job was failed */
+  let atFail = null;
+  const stub = await workerOnStub({
+    home: g.home,
+    handler: createBuildHandler({ loadCore: core.load }),
+    payloads: await twoPayloads(),
+    providerConfig: API,
+    env: g.env,
+    answer: (route) => {
+      if (route !== "fail") return null;
+      atFail = {
+        calls: g.log().map((e) => e.event),
+        events: core.journal().map((e) => e.type),
+      };
+      g.answerVersion("2.1.332 (Claude Code)\n");
+      return null;
+    },
+  });
+  assert.deepEqual(atFail, {
+    calls: ["version"],
+    events: ["PROJECT_CREATED"],
+  });
+  assert.equal(stub.code, 0);
+  assert.deepEqual(
+    stub.of("fail").map((r) => [r.id, r.body.category, r.body.spend]),
+    [[JOB_ID, "version_mismatch", []]],
+  );
+  assert.equal(
+    stub.lines.find((l) => l.event === "failed" && l.job_id === JOB_ID).reason,
+    "cli_version",
+  );
+  assert.deepEqual(spendOf(stub, JOB_ID), []);
+  assert.equal(stub.of("artifact", JOB_ID).length, 0);
+  assert.equal(stub.of("complete", JOB_ID_2).length, 1);
+  assert.equal(g.log().filter((e) => e.event === "start").length, 8);
+});
+
+test("BH-21 a CLI that is not there fails the build version_mismatch cli_version, and the worker takes the next job (POSIX)", async (t) => {
+  const binary = path.join(fs.realpathSync(tempDir(t)), "claude");
+  const g = await guardedHome(t, { binary });
+  /** @type {any} */
+  let atFail = null;
+  const stub = await workerOnStub({
+    home: g.home,
+    handler: createBuildHandler(),
+    payloads: await twoPayloads(),
+    providerConfig: API,
+    env: g.env,
+    answer: (route) => {
+      if (route !== "fail") return null;
+      atFail = g.log();
+      fs.symlinkSync(FAKE_CLAUDE, binary);
+      return null;
+    },
+  });
+  assert.deepEqual(atFail, []);
+  assert.equal(stub.code, 0);
+  assert.deepEqual(
+    stub.of("fail").map((r) => [r.id, r.body.category, r.body.spend]),
+    [[JOB_ID, "version_mismatch", []]],
+  );
+  assert.equal(
+    stub.lines.find((l) => l.event === "failed" && l.job_id === JOB_ID).reason,
+    "cli_version",
+  );
+  assert.equal(stub.of("artifact", JOB_ID).length, 0);
+  assert.equal(stub.of("complete", JOB_ID_2).length, 1);
+});
+
+test("BH-22 a SPEC.md that cannot be written fails the build refused workspace_write with no engine, and the worker takes the next job (POSIX)", async (t) => {
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const core = await watchedCore();
+  let writes = 0;
+  const stub = await workerOnStub({
+    home,
+    handler: createBuildHandler({
+      loadCore: core.load,
+      fs: {
+        ...NODE_FS,
+        writeFile: (p, bytes, options) => {
+          if ((writes += 1) === 1) throw new Error(TEXT);
+          NODE_FS.writeFile(p, bytes, options);
+        },
+      },
+    }),
+    payloads: await twoPayloads(),
+  });
+  failedThenBuilt(stub, "refused", "workspace_write", "SPEC.md");
+  // the project that was made stays; only the second job had an engine
+  assert.equal(core.seen.engines.length, 1);
+  assert.equal(fs.readdirSync(path.join(home, "orgs", ORG)).length, 2);
+});
+
+test("BH-23 a project the engine ended failed fails the build engine_failed, unrecoverable as invalid_output and rejected by the user as refused, with its spend sent once (POSIX)", async (t) => {
+  for (const [why, category] of [
+    ["unrecoverable", "invalid_output"],
+    ["user_rejected", "refused"],
+  ]) {
+    const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+    // The engine of the core writes this event nowhere, so a core of the test does.
+    const core = fakeCore(async ({ onEvent }) => {
+      onEvent(spendEvent(1));
+      onEvent({
+        seq: 2,
+        ts: TS,
+        task: null,
+        type: "PROJECT_FAILED",
+        data: { reason: why, detail: TEXT },
+      });
+      return { status: "failed" };
+    });
+    const stub = await workerOnStub({
+      home,
+      handler: createBuildHandler({ loadCore: onceThenReal(() => core) }),
+      payloads: await twoPayloads(),
+    });
+    failedThenBuilt(stub, category, "engine_failed", why);
+    assert.deepEqual(spendOf(stub, JOB_ID), ["build:1"], why);
+  }
+});
+
+test("BH-27 a core that cannot be loaded fails the build refused core_unavailable with no folder made, and the worker takes the next job (POSIX)", async (t) => {
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  let orgsAtFail = null;
+  const stub = await workerOnStub({
+    home,
+    handler: createBuildHandler({
+      loadCore: onceThenReal(() => {
+        throw new Error(TEXT);
+      }),
+    }),
+    payloads: await twoPayloads(),
+    answer: (route) => {
+      if (route === "fail") orgsAtFail = fs.existsSync(path.join(home, "orgs"));
+      return null;
+    },
+  });
+  failedThenBuilt(stub, "refused", "core_unavailable", "no core");
+  assert.equal(orgsAtFail, false);
+});
+
+test("BH-28 an engine that ends neither done nor failed fails the build refused engine_ended, and the worker takes the next job (POSIX)", async (t) => {
+  for (const status of ["stopped", "paused", "waiting"]) {
+    const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+    const core = fakeCore(async ({ onEvent }) => {
+      onEvent(spendEvent(1));
+      return { status };
+    });
+    const stub = await workerOnStub({
+      home,
+      handler: createBuildHandler({ loadCore: onceThenReal(() => core) }),
+      payloads: await twoPayloads(),
+    });
+    failedThenBuilt(stub, "refused", "engine_ended", status);
+    assert.deepEqual(spendOf(stub, JOB_ID), ["build:1"], status);
+  }
+});
+
+test("BH-34 a throw in the code the engine calls is not given to the engine: the build stops it and fails refused internal, every spend entry is sent once, and the worker takes the next job (POSIX)", async (t) => {
+  // The real engine: the guard check of the second run throws inside the observer.
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  let started = 0;
+  let due = false;
+  const core = await watchedCore({
+    event: (event) => {
+      if (event.type === "RUN_STARTED" && (started += 1) === 2) due = true;
+    },
+  });
+  const stub = await workerOnStub({
+    home,
+    handler: createBuildHandler({ loadCore: core.load }),
+    payloads: await twoPayloads(),
+    verifyGuardSync: () => {
+      if (!due) return null;
+      due = false;
+      throw new Error(TEXT);
+    },
+  });
+  failedThenBuilt(stub, "refused", "internal", "the observer");
+  const journal = core.journal();
+  // a throw given to the engine stops it with no pause in the journal
+  assert.equal(ofType(journal, "PROJECT_PAUSED").length, 1);
+  assert.equal(ofType(journal, "RUN_STARTED").length, 2);
+  assert.deepEqual(spendOf(stub, JOB_ID), spendRefs(journal));
+
+  // An event that no entry can be made of: the entries after it are still taken.
+  /** @type {string[]} */
+  const stops = [];
+  const broken = fakeCore(async ({ onEvent }) => {
+    onEvent(spendEvent(1));
+    onEvent(spendEvent(2, { accounted: "nobody" }));
+    onEvent(spendEvent(3));
+    return { status: "done" };
+  }, stops);
+  const taken = contextOfTest(fs.realpathSync(tempDir(t)));
+  assert.deepEqual(
+    await hosted(
+      createBuildHandler({ loadCore: async () => broken }),
+      await approvedPayload(),
+      taken,
+    ),
+    { ok: false, category: "refused", reason: "internal", spend: [] },
+  );
+  assert.deepEqual(stops, ["signal"]);
+  assert.deepEqual(
+    taken.sent.spend.flat().map((e) => e.ref),
+    ["build:1", "build:3"],
+  );
+  assert.deepEqual(taken.sent.other, []);
+
+  // A throw where the engine asks before a run: the answer is no.
+  stops.length = 0;
+  let answered = null;
+  const asking = fakeCore(async ({ onEvent, isAuthorized }) => {
+    onEvent(spendEvent(1));
+    answered = isAuthorized();
+    return { status: "paused" };
+  }, stops);
+  const gated = contextOfTest(fs.realpathSync(tempDir(t)), {
+    view: () => {
+      throw new Error(TEXT);
+    },
+  });
+  assert.deepEqual(
+    await hosted(
+      createBuildHandler({ loadCore: async () => asking }),
+      await approvedPayload(),
+      gated,
+    ),
+    { ok: false, category: "refused", reason: "internal", spend: [] },
+  );
+  assert.equal(answered, false);
+  assert.deepEqual(stops, ["signal"]);
+  assert.deepEqual(
+    gated.sent.spend.flat().map((e) => e.ref),
+    ["build:1"],
+  );
+});
+
+test("BH-36 what the engine throws at its start or during its run fails the build by closed codes, none of its text, with its spend sent once, and the worker takes the next job (POSIX)", async (t) => {
+  const setting = `${TEXT} SAI_TEAM_CLAUDE_BIN`;
+  /** @type {Array<[string, Error, string]>} name, what run() throws, reason */
+  const cases = [
+    ["another setting", new TeamError("E_CONFIG", setting), "cli_refused"],
+    ["the disk", new TeamError("E_DISK", TEXT), "internal"],
+    ["the project is busy", new TeamError("E_PROJECT_BUSY", TEXT), "internal"],
+    ["a plain error", new Error(TEXT), "internal"],
+  ];
+  for (const [name, thrown, reason] of cases) {
+    const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+    const core = fakeCore(async ({ onEvent }) => {
+      onEvent(spendEvent(1));
+      onEvent(spendEvent(2));
+      throw thrown;
+    });
+    const stub = await workerOnStub({
+      home,
+      handler: createBuildHandler({ loadCore: onceThenReal(() => core) }),
+      payloads: await twoPayloads(),
+    });
+    failedThenBuilt(stub, "refused", reason, name);
+    assert.deepEqual(spendOf(stub, JOB_ID), ["build:1", "build:2"], name);
+  }
+
+  // The engine cannot even be made.
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const unmade = {
+    ...fakeCore(async () => ({ status: "done" })),
+    createEngine: () => {
+      throw new Error(TEXT);
+    },
+  };
+  const stub = await workerOnStub({
+    home,
+    handler: createBuildHandler({ loadCore: onceThenReal(() => unmade) }),
+    payloads: await twoPayloads(),
+  });
+  failedThenBuilt(stub, "refused", "internal", "no engine");
+  assert.deepEqual(spendOf(stub, JOB_ID), []);
+});
+
+// Stays the last case of the file: it looks at what every case before it was answered.
+test("BH-24b every outcome of the cases of this file, and every code written in the source of the handler, is of the closed lists", () => {
+  const categories = [...RETRYABLE, ...NOT_RETRYABLE];
+  assert.equal(categories.length, 10);
+  assert.ok(outcomes.length > 20);
+  for (const outcome of outcomes) {
+    // nothing is handed back for a changed guard
+    if (outcome.guardTampered === true) continue;
+    const name = JSON.stringify(outcome);
+    if (!outcome.ok) {
+      assert.ok(categories.includes(outcome.category), name);
+      assert.ok(BUILD_REASONS.includes(outcome.reason), name);
+    } else if (outcome.result.outcome === "failed")
+      assert.ok(BUILD_REASONS.includes(outcome.result.reason), name);
+    else assert.equal("reason" in outcome.result, false, name);
+  }
+
+  // The codes that no case may reach: the literals of the source, comments aside.
+  const written = {
+    category: /** @type {Set<string>} */ (new Set()),
+    reason: /** @type {Set<string>} */ (new Set()),
+  };
+  /** @type {Array<["category" | "reason", RegExp]>} the two helpers of the handler take the codes as arguments */
+  const places = [
+    ["category", /\bcategory:\s*"([^"]*)"/g],
+    ["category", /\bfailed\(\s*"([^"]*)"/g],
+    ["reason", /\breason:\s*"([^"]*)"/g],
+    ["reason", /\bfailed\(\s*(?:"[^"]*"|\w+),\s*"([^"]*)"/g],
+    ["reason", /\bfailedBuild\(\s*[\w.]+,\s*"([^"]*)"/g],
+  ];
+  for (const file of [
+    "jobs/build.js",
+    "build/reasons.js",
+    "build/upload.js",
+    "build/workspace.js",
+  ]) {
+    const source = fs.readFileSync(path.join(APP, "worker", file), "utf8");
+    const code = blank(source);
+    for (const [key, pattern] of places)
+      for (const found of source.matchAll(pattern))
+        if (code[found.index] !== " ") written[key].add(found[1]);
+  }
+  for (const code of ["invalid_output", "network", "version_mismatch"])
+    assert.ok(written.category.has(code), code);
+  for (const code of ["engine_failed", "engine_ended", "upload_failed"])
+    assert.ok(written.reason.has(code), code);
+  assert.deepEqual(
+    [...written.category].filter((c) => !categories.includes(c)),
+    [],
+  );
+  assert.deepEqual(
+    [...written.reason].filter((r) => !BUILD_REASONS.includes(r)),
+    [],
+  );
 });
