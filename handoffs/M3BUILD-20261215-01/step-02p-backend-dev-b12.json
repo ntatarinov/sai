@@ -1,0 +1,91 @@
+{
+  "handoff_id": "step02p-b12-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02p",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02p-backend-dev-b12.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md"
+    ],
+    "write_set": [
+      "app/Dockerfile.worker, app/test/unit/worker-image.test.js",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B12 (the one RUN line of the CLI in the worker image; WI-1 changed by its new finding, WI-2 swaps, WI-4; row G5). WF-02 step 2: build exactly this sub-step of the passed design docs/design/M3BUILD-build-handler.md. Do not run the check command or the test suite on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:38:59Z",
+  "started_at": "2026-12-16T07:38:59Z",
+  "completed_at": "2026-12-16T07:41:59Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "B12 built: the one RUN line of the claude CLI 2.1.332 in app/Dockerfile.worker (byte for byte the text of 4.14), WI-1 with the new finding 'CLI line', WI-2 with its damaged copies, new WI-4 for the pins. No test was run on this computer (decisions/0110) and no image was built.",
+    "changes": [
+      {
+        "file": "app/Dockerfile.worker",
+        "what": "one line added between 'RUN npm ci --omit=dev' and 'COPY app/worker ./worker' (C12, 4.14); nothing else changed; LF"
+      },
+      {
+        "file": "app/test/unit/worker-image.test.js",
+        "what": "imports CLAUDE_VERSION and CLAUDE_INTEGRITY; cliLine(version); imageFindings gains 'CLI line' (exactly one RUN line naming claude-code, equal to the pinned text, right after npm ci, no USER line before it) (G5)"
+      },
+      {
+        "file": "app/test/unit/worker-image.test.js",
+        "what": "WI-2: damaged copies red with 'CLI line' (latest, next, range, another version, no --ignore-scripts, line dropped, ln to the wrapper stub, line after COPY app/worker, line after USER node, USER before it, a second install line)"
+      },
+      {
+        "file": "app/test/unit/worker-image.test.js",
+        "what": "new WI-4: one claude-code line, version equals CLAUDE_VERSION and is exact, the ln path, CLAUDE_INTEGRITY has exactly wrapper and linux_x64 in sha512 form, malformed strings rejected"
+      }
+    ],
+    "self_check": [
+      "npm view dist.integrity of @anthropic-ai/claude-code@2.1.332 and of @anthropic-ai/claude-code-linux-x64@2.1.332 -> both equal CLAUDE_INTEGRITY.wrapper and .linux_x64 of app/worker/config.js",
+      "npm view dependencies -> wrapper {} and the linux-x64 package none; the 8 optionalDependencies of the wrapper are pinned to exactly 2.1.332; the only install script is the wrapper's postinstall, which --ignore-scripts keeps from running",
+      "npx prettier --check ../app/test/unit/worker-image.test.js -> All matched files use Prettier code style, exit 0",
+      "npx eslint ../app/test/unit/worker-image.test.js -> no output, exit 0",
+      "the added line compared as bytes with the row 'the one new line' of 4.14, <V> replaced by 2.1.332 -> equal; no CR in either changed file; git ls-files --eol: w/lf",
+      "npm run traces -> exit 0, 3614 files checked, 0 traces",
+      "secrets search over the diff (Q7): no key or token added; the integrity strings stay in config.js",
+      "tsc: app/jsconfig.json does not include test/**, so no type check applies to the changed test"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "severity": "Medium",
+        "text": "Not verified: WI-1, WI-2 and WI-4 were never executed (decisions/0110). Their clauses were checked by reading only; the run on GitHub is the first."
+      },
+      {
+        "id": "I2",
+        "severity": "Medium",
+        "kind": "DISCREPANCY",
+        "text": "4.14 says step C-2 and sub-step B12 measure the path of the platform binary on GitHub, but B12 adds no CI step: C-2 arrives at B14. 'ln -sf' exits 0 also when its target does not exist, and npm does not fail an install when an optional dependency is skipped, so a green 'docker build' does not prove that /usr/local/bin/claude runs. Until C-2 is green, the placement of the platform package, its exec bit and the run of the binary are unmeasured."
+      },
+      {
+        "id": "I3",
+        "severity": "Low",
+        "text": "The rules of WI-1 do not restrict other RUN lines that do not name claude-code (true before this work too; the design says nothing else of imageFindings changes). Nothing done."
+      },
+      {
+        "id": "I4",
+        "severity": "Low",
+        "text": "The comparison of the registry's integrity with the pins in CI (step C-1) arrives at B14; until then the match is only the npm view run recorded in self_check."
+      }
+    ],
+    "artifacts_out": [
+      "app/Dockerfile.worker",
+      "app/test/unit/worker-image.test.js"
+    ]
+  }
+}

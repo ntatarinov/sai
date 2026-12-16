@@ -3,12 +3,15 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { CLAUDE_INTEGRITY, CLAUDE_VERSION } from "../../worker/config.js";
 import { ROOT } from "../fixtures/helpers.js";
 
 // REQ-119 criterion 9 (the code design M2WORK, 4.11.1-4.11.3; decisions/0142 Addition 7 for the own network): the
 // static rules of app/Dockerfile.worker, its ignore file and the service `worker` of app/compose.yaml. The COPY
 // sources of tools/src are the import walk of every file of tools/src/team and of tools/src/pixel-office/mask.js,
 // computed here at test time (a copy of the algorithm of F7). Each rule has a damaged copy that is red (WI-2).
+// REQ-124 criterion 15 (the code design M3BUILD, 4.14; decisions/0152 Addition 1): the one RUN line of the claude
+// CLI, pinned to CLAUDE_VERSION of app/worker/config.js (WI-1, WI-2), and the pins themselves (WI-4).
 
 const read = (/** @type {string} */ rel) =>
   fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -50,6 +53,10 @@ function walkOutside() {
 
 const SECRET_NAME = /TOKEN|KEY|SECRET|PASSWORD|PEPPER|ANTHROPIC/i;
 
+/** The one install line of the claude CLI for a version (pinned text of the code design M3BUILD, 4.14). */
+const cliLine = (/** @type {string} */ version) =>
+  `RUN npm install --global --ignore-scripts --no-audit --no-fund @anthropic-ai/claude-code@${version} && ln -sf "$(npm root --global)/@anthropic-ai/claude-code-linux-x64/claude" /usr/local/bin/claude`;
+
 /**
  * The findings of the image rules. `walked`: the files of tools/src the walk reaches outside team/ and mask.js.
  * @param {{ docker: string, base: string, ignore: string, walked: string[] }} o
@@ -68,6 +75,17 @@ function imageFindings({ docker, base, ignore, walked }) {
     out.push("FROM");
   if (!lines.includes("WORKDIR /sai/app")) out.push("WORKDIR");
   if (!lines.includes("RUN npm ci --omit=dev")) out.push("npm ci");
+  const cli = lines.filter(
+    (l) => /^RUN\s/i.test(l) && l.includes("claude-code"),
+  );
+  const cliAt = lines.indexOf(cli[0]);
+  if (
+    cli.length !== 1 ||
+    cli[0] !== cliLine(CLAUDE_VERSION) ||
+    lines[cliAt - 1] !== "RUN npm ci --omit=dev" ||
+    lines.slice(0, cliAt).some((l) => /^USER\s/i.test(l))
+  )
+    out.push("CLI line");
   if (lines.some((l) => /^ADD\s/i.test(l))) out.push("ADD");
   const copies = lines
     .filter((l) => l.startsWith("COPY "))
@@ -304,6 +322,35 @@ test("WI-2 a damaged copy of each rule is red with its finding", () => {
     ["WORKDIR", swap("WORKDIR /sai/app", "WORKDIR /app")],
     ["npm ci", swap("RUN npm ci --omit=dev", "RUN npm ci")],
     ["npm ci", swap("RUN npm ci --omit=dev\n", "")],
+    ...[
+      swap(`claude-code@${CLAUDE_VERSION}`, "claude-code@latest"),
+      swap(`claude-code@${CLAUDE_VERSION}`, "claude-code@next"),
+      swap(`claude-code@${CLAUDE_VERSION}`, `claude-code@^${CLAUDE_VERSION}`),
+      swap(`claude-code@${CLAUDE_VERSION}`, "claude-code@0.0.1"),
+      swap(" --ignore-scripts", ""),
+      swap(`${cliLine(CLAUDE_VERSION)}\n`, ""),
+      swap(
+        "claude-code-linux-x64/claude",
+        "claude-code/bin/claude.exe", // the wrapper's stub, which exits 1
+      ),
+      // moved after the first COPY of the worker: no longer right after npm ci
+      swap(
+        `${cliLine(CLAUDE_VERSION)}\nCOPY app/worker ./worker\n`,
+        `COPY app/worker ./worker\n${cliLine(CLAUDE_VERSION)}\n`,
+      ),
+      // moved after USER node
+      swap(`${cliLine(CLAUDE_VERSION)}\n`, "").replace(
+        "USER node\n",
+        `USER node\n${cliLine(CLAUDE_VERSION)}\n`,
+      ),
+      // a USER line before it, while it still stands right after npm ci
+      swap("RUN npm ci --omit=dev\n", "USER node\nRUN npm ci --omit=dev\n"),
+      // a second install line
+      swap(
+        "ENV NODE_ENV=production",
+        "RUN npm install --global @anthropic-ai/claude-code@latest\nENV NODE_ENV=production",
+      ),
+    ].map((copy) => ["CLI line", copy]),
     [
       "COPY sources",
       swap(
@@ -556,4 +603,40 @@ test("WI-3 the two commands of the criterion print nothing: git ls-files app/wor
     "find-generic-password",
   ])
     assert.ok(keychain.test(planted), planted);
+});
+
+test("WI-4 the pins of the claude CLI: the version of the image line is CLAUDE_VERSION, an exact version; the ln points at the binary of the linux-x64 package; CLAUDE_INTEGRITY holds the two sha512 strings of the wrapper and of that package", () => {
+  const lines = read("app/Dockerfile.worker")
+    .split("\n")
+    .filter((l) => !l.startsWith("#") && l.includes("claude-code"));
+  assert.equal(lines.length, 1);
+  assert.match(CLAUDE_VERSION, /^\d+\.\d+\.\d+$/);
+  assert.deepEqual(
+    [...lines[0].matchAll(/@anthropic-ai\/claude-code@(\S+)/g)].map(
+      (m) => m[1],
+    ),
+    [CLAUDE_VERSION],
+  );
+  assert.ok(
+    lines[0].endsWith(
+      ' && ln -sf "$(npm root --global)/@anthropic-ai/claude-code-linux-x64/claude" /usr/local/bin/claude',
+    ),
+    lines[0],
+  );
+  const sha512 = /^sha512-[A-Za-z0-9+/]{86}==$/;
+  assert.deepEqual(Object.keys(CLAUDE_INTEGRITY).sort(), [
+    "linux_x64",
+    "wrapper",
+  ]);
+  for (const value of Object.values(CLAUDE_INTEGRITY))
+    assert.match(value, sha512);
+  const good = CLAUDE_INTEGRITY.wrapper;
+  for (const bad of [
+    "",
+    good.replace("sha512-", "sha1-"),
+    good.slice(0, -3),
+    `${good}=`,
+    `${good} ${good}`,
+  ])
+    assert.doesNotMatch(bad, sha512);
 });
