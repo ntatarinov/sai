@@ -1,0 +1,164 @@
+{
+  "handoff_id": "step05e-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "05e",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGN-VALIDATOR",
+  "file": "handoffs/M3BUILD-20261215-01/step-05e-test-design-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "step-05-test-designer.json (39 mutants in self_check); the design sections 7, 8, 10; app/test/**"
+    ],
+    "write_set": [
+      "the result of its own handoff; files outside the project for the mutant run"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 5b, gate: check the tests of REQ-124 and apply at least 20 mutants (from the design and the test designer's list, plus several of your own). Tests are not run on this computer: prepare a GitHub mutant run that ORCH pushes as a temporary branch.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T09:34:07Z",
+  "started_at": "2026-12-16T09:34:07Z",
+  "completed_at": "2026-12-16T10:07:21Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "FAIL (pass 1 of this gate). Blocking: F1 (High), F2 and F3 (Medium). F4 and F5 are Low. No product code defect found; all five findings are changes of app/test/int/build-handler.test.js (TEST-DESIGNER).\n\nMutants: 51 = 33 from the designer's list, 15 own, 3 own probes of suspected gaps. 47 killed, each by a named test; 4 survived: M07 (designer), M49, M50, M51 (own probes). M22 was killed by CK-6; CK-9, also named, stayed green because it holds no wa.me look-alike, which CK-6 covers: no finding. No mutant hung (longest job 225 s including setup).\n\nOwn coverage table, from the criteria (test files under app/test; mutants):\n1 kind build, handler not provider: AIS-1, AIS-6, AIS-7, JOB-32, WLS-17, WSC-7; M01-M03. Covered.\n2 workspace, SPEC.md: BHM-1, BH-1, BH-2; M04, M05. Covered.\n3 edited SPEC.md: BHM-8, BH-3, BH-7a; M06-M08. Covered; M07 see F4.\n4 engine, gate, onEvent: BHM-3, BH-4, BH-5, BH-6, BH-41, BH-44, BH-46; M09-M14. Covered.\n5 office projection without text: OPR-1..OPR-10; M15-M17. Covered.\n6 scan refusals: BS-1..BS-10, BH-7a, BH-7b, BH-25; M18-M21, M49, M50. NOT fully covered at the handler: F1, F3.\n7 checks C1-C8: CK-1..CK-21, BH-7; M22, M23, M51. Covered; F5 (design bound).\n8 upload: BHM-7, BH-8, BH-24, BH-32, BH-33; M24-M26. Covered.\n9 workspace guard: BH-9, BH-10, BH-10a, BH-11; M27-M29. Covered.\n10 lease and heartbeat: BH-12, WLS-30; M30. Covered.\n11 spend: BHM-5, BHM-6, BH-13..BH-18, BH-31, BH-43, WLS-21, WLS-23, WLS-31; M31-M36. Covered.\n12 isolation of organisations (Q8): BHM-1, BH-19, JOB-32; M37. Covered.\n13 failures (Q10): BHM-4, BH-20..BH-24, BH-27..BH-36; M38, M39. Covered.\n14 scripted chain, demo label: BHM-3, BH-25, BH-45; M40, M41. Covered.\n15 image in CI: CIW-1, CIW-2, CIW-4, CIW-5, WI-1..WI-4, docker job of app.yml (success on aa0707e); M42-M44. Covered.\n16 guard table, both checks: no test by design; CI and diffs checked (self_check).\n17 one process module: IB-1, IB-2, IB-3, IB-5, CK-10..CK-17, VD-2; M45-M48. Covered.\nQ11: no address set by a client or user is called by this change. R3: not applicable (decision 0033).\n\nOther role items: no skip or todo (CI: skipped 0); four new test files exist; runs: control of the 51 selections green, 3 series of the 4 new files 99/99 each, 20 rounds of the timing tests under 4 busy loops with 0 red, 124 tests alone with one red (BH-24b, F2). Earlier tests not weakened: 330 .js files of app/test and tools/test compared with base/M3BUILD-20261215-01, no test( or assert. count lower; rows G1-G20 of design section 8 compared with the files: consistent.\n\nRe-check after the rework: run M07, M49, M50, M51 against the new tests, the new and changed tests alone, and the whole handler file.",
+    "findings": [
+      {
+        "id": "F1",
+        "severity": "High",
+        "blocks": true,
+        "item": "role item 1 and 3; criterion 6; Q5, Q7",
+        "place": "app/test/int/build-handler.test.js (BH-7a, line 2251); code app/worker/jobs/build.js:420",
+        "text": "Mutant M49 survived: the handler gives the scan no secret finder (findSecrets: () => null) and all 58 tests of the handler file pass. BS tests cover scanTree alone; no test shows that the handler hands it the core's findSecrets and sends nothing when a built file holds a secret. A regression here would upload a secret of the built tree.",
+        "fix": "In BH-7a add a case that writes into work/site at PROJECT_DONE a page holding the marker and a secret built at run time (\"ghp_\" + \"a\".repeat(36)). Expected outcome { ok: true, result: { outcome: \"failed\", reason: \"secret\" }, demo: true, spend: [] }; the existing asserts (no file or artifact request, the marker in nothing sent, the spend refs) apply. The core of this case is watchedCore, so the real findSecrets is used. Must be red with M49."
+      },
+      {
+        "id": "F2",
+        "severity": "Medium",
+        "blocks": true,
+        "item": "role items 4 and 6; Q5 \"Tests do not depend on each other\"",
+        "place": "app/test/int/build-handler.test.js: BH-24b (line 4868) and the three places that fill the list `outcomes` (lines 140, 1194, 2208)",
+        "text": "BH-24b passes only after the other tests of the file: it asserts outcomes.length > 20 over a module-level list they fill. Run alone it fails (job alone of run 49767232574: `not ok 1 - BH-24b`, assert.ok(outcomes.length > 20); 123 of the 124 tests run alone pass, this one does not).",
+        "fix": "Move the closed-list check of one outcome into a function assertClosed(outcome) (same rules as the loop in BH-24b) and call it where each outcome is produced: in run() (line 140) and hosted() (line 1194) directly; in workerOnStub do not assert inside the handler wrapper (the loop would catch the failure) but keep the outcomes of that call in a local list and assert them after `await worker.run()`. Delete the module-level `outcomes`; BH-24b keeps only the check of the 10 categories and the source scan, and its title is changed to say so."
+      },
+      {
+        "id": "F3",
+        "severity": "Medium",
+        "blocks": true,
+        "item": "role items 1 and 3; criterion 6 (\"the worker home's own path in a text\")",
+        "place": "app/test/int/build-handler.test.js (BH-7a); code app/worker/jobs/build.js:419",
+        "text": "Mutant M50 survived: the handler gives the scan another home folder than the worker's and all 58 tests of the handler file pass.",
+        "fix": "In BH-7a add a case that writes into a page of work/site the worker home of the case (the realpath temp folder, which the patterns H1-H4 do not match, so only the worker-home pattern can refuse it); pass `home` to `plant`. Expected outcome { ok: true, result: { outcome: \"failed\", reason: \"home_path\" }, demo: true, spend: [] }. Must be red with M50."
+      },
+      {
+        "id": "F4",
+        "severity": "Low",
+        "blocks": false,
+        "item": "role item 3; criterion 3; design 4.6, row RUN_FINISHED",
+        "place": "app/test/int/build-handler.test.js (BH-3, line 1331); code app/worker/jobs/build.js:443-446",
+        "text": "Mutant M07 (designer's 10) survived: no requestStop at RUN_FINISHED with a changed SPEC.md. The outcome and \"no further RUN_STARTED\" still hold, because the gate answers no once a cause is set and the pump stops the engine one turn later (engine.js authorize). So criterion 3 is held; the design's immediate stop is not pinned.",
+        "fix": "Add a case with fakeCore: play() changes the mode of work/SPEC.md to 0644, calls onEvent with a RUN_FINISHED event and returns { status: \"stopped\" }. After the run assert outcome spec_tampered / spec_changed and stops deepEqual [\"signal\"] (assert outside play(), where a failure cannot be swallowed). Must be red with M07."
+      },
+      {
+        "id": "F5",
+        "severity": "Low",
+        "blocks": false,
+        "item": "role item 1; design 4.11 (bound of 90 s)",
+        "place": "app/test/int/build-handler.test.js; code app/worker/jobs/build.js:276",
+        "text": "Mutant M51 survived: the handler drops inTime() from mayStart. checks.js still starts no further file after the bound (CK-14), so the effect is at most one more process (the second parse of one file) past 90 s. The handler's wiring of the bound has no test.",
+        "fix": "A handler case with contextOfTest(home, { clock: () => now }) and createBuildHandler({ loadCore, runProcess }): a fake core leaves index.html and one a.js and ends done; runProcess counts its calls, adds 90000 to now and answers { status: 1, timedOut: false }. Expected: one call, outcome built with passed 7. With M51 there are two calls."
+      }
+    ],
+    "self_check": [
+      "Tests were not run on this computer (decisions/0110). Own runs are on GitHub: run 49767232574 (workflow mutants, branch ci/m3build-mutants, commit b33c1fa = parent 007c5bd plus .mutants/patches and .github/workflows/mutants.yml only).",
+      "Checked that b33c1fa holds exactly my files: `git diff --name-only 007c5bd b33c1fa` = 51 patches and mutants.yml; every patch and the yml are byte equal to my copies outside the project (0 differ). `git apply --check` of 51 patches on 007c5bd: 0 bad.",
+      "`gh api .../runs/49767232574/jobs`: 56 jobs, 51 success, 5 failure = mutant M07, M49, M50, M51 and alone. control, series, load, check: success.",
+      "control: 51 of 51 selections `exit 0`, tests > 0, pass = tests, fail 0.",
+      "series: `series 1|2|3: exit 0 tests 99 pass 99 fail 0 skipped 0 todo 0`.",
+      "load: `load series: 20 rounds of the timing tests under 4 busy loops; red rounds-selections: 0` (BH-5, BH-10a, BH-12, BH-29, BH-35, BH-41, BH-46; CK-14, CK-21).",
+      "alone: `run alone: 124 tests; failed alone: [BH-24b]`.",
+      "check job (`cd app && npm run check`): `# tests 357 # fail 0 # skipped 0` and `# tests 333 # fail 0 # skipped 0`.",
+      "tools: check.yml run 49767232476 on b33c1fa: success (`cd tools && npm run check`; first suite `# tests 2403 # fail 0 # skipped 0`).",
+      "Criterion 16: app.yml run 49763838821 on aa0707e: pg, docker, migration-rehearsal, e2e, check success; aa0707e..007c5bd differs in two handoff files only. `git diff --stat base/M3BUILD-20261215-01 007c5bd -- tools docs/uat`: empty.",
+      "Before: HEAD 007c5bd8c1d9d7d1bf0268ace90c40d4089360fe, `git ls-files -s | sha256sum` 57d3d78e68c992ef6f2e03b9621e9f85c00931e216881cf5fc1feb3c176b810d, `git status --porcelain` = this handoff (untracked). After: the same three; `git diff --quiet` exit 0. Mutants were made in a scratch clone, never in the working tree.",
+      "Mutant results:",
+      "M01 [designer 1, c1] KINDS.build.leaseMs is 60000 instead of 180000 -> KILLED by AIS-1, JOB-32",
+      "M02 [designer 2, c1] the payload rule run_cap_cents <= ceiling_cents is gone -> KILLED by AIS-6",
+      "M03 [designer 3, c1] a kind of a job handler goes to the provider unless the provider serves it (build reaches provider.run) -> KILLED by WLS-17",
+      "M04 [designer 6, c2] SPEC.md is written with mode 0644 -> KILLED by BH-1, BHM-1",
+      "M05 [designer 9, c2] the sha256 of the body is compared only after the core is loaded and the workspace is made -> KILLED by BH-2",
+      "M06 [designer 8, c3] sameSpec no longer compares the sha256 of SPEC.md -> KILLED by BH-3, BHM-8",
+      "M07 [designer 10, c3] RUN_FINISHED with a changed SPEC.md sets the cause but does not stop the engine -> SURVIVED (1 test(s) run, all passed)",
+      "M08 [own, c3] the look at SPEC.md right before the upload is gone -> KILLED by BH-7a",
+      "M09 [designer 11, c4] createEngine gets parallel 2 -> KILLED by BH-4",
+      "M10 [designer 12, c4] isAuthorized ignores the STOP file -> KILLED by BH-4, BH-44, BH-5",
+      "M11 [designer 13, c4] a STOP file cuts the run under way (the pump stops the engine on view().stopFile) -> KILLED by BH-5",
+      "M12 [designer 14, c4] a done project is finished (scan, upload) although the gate said no -> KILLED by BH-44",
+      "M13 [own, c4] the pump no longer looks at the guard after the gate's first no -> KILLED by BH-46",
+      "M14 [own, c4] the engine is not stopped at the moment of the abort (no abort listener) -> KILLED by BH-41",
+      "M15 [designer 35, c5] the run_finished row carries the cost of the event -> KILLED by OPR-10, OPR-9",
+      "M16 [designer 36, c5] the activity window is 4000 ms instead of 5000 -> KILLED by OPR-5",
+      "M17 [own, c5] the activity window is one for all roles, not one per role -> KILLED by OPR-5",
+      "M18 [designer 26, c6] both hard-link refusals of the scan are gone -> KILLED by BS-1",
+      "M19 [designer 27, c6] the worker token is not looked for -> KILLED by BS-10",
+      "M20 [own, c6] the pattern of the worker's own home is gone from the scan -> KILLED by BS-1, BS-5",
+      "M21 [own, c6] the scan of a finished task refuses an empty site as the final scan does -> KILLED by BH-25",
+      "M22 [designer 29, c7] the wa.me exception is a prefix test on the host -> KILLED by CK-6",
+      "M23 [designer 30, c7] no short reach after a slash with no end (quadratic reading) -> KILLED by CK-21",
+      "M24 [designer 31, c8] the sha256 of the bytes read again is not compared before the upload -> KILLED by BH-33, BHM-7",
+      "M25 [designer 32, c8] a failed file request is ignored and the artifact is still asked for -> KILLED by BH-24, BH-32",
+      "M26 [own, c8] the office row of the checks is not sent before the upload -> KILLED by BH-8",
+      "M27 [designer 18, c9] createEngine gets the whole environment of the worker under its own names -> KILLED by BH-9",
+      "M28 [designer 19, c9] the guard is not checked at RUN_STARTED -> KILLED by BH-10",
+      "M29 [designer 20, c9] a changed guard stops the engine only when no run is open -> KILLED by BH-10a",
+      "M30 [own, c10] an answer to a handler's request does not count for the contact -> KILLED by WLS-30",
+      "M31 [designer 5, c11] a spend post answered budget:true does not end the job -> KILLED by BH-16, WLS-23",
+      "M32 [designer 22, c11] the entries beyond 20 at the end are not given to keepSpend -> KILLED by BH-43",
+      "M33 [designer 24, c11] in mode fake usd is the cost of the event -> KILLED by BH-17, BHM-6",
+      "M34 [own, c11] the retry of a refused spend post takes a fresh batch, not the same entries -> KILLED by BH-31",
+      "M35 [own, c11] after a capped post the other entries of the job are not written to the unbooked file -> KILLED by WLS-31",
+      "M36 [own, c11] a spend answer 200 with no booked count is read as booked -> KILLED by WLS-21",
+      "M37 [designer 7, c12] the form test of the organisation id is gone from the workspace -> KILLED by BHM-1",
+      "M38 [designer 25, c13] a refused CLI version is mapped to refused/cli_refused -> KILLED by BH-20, BHM-4",
+      "M39 [own, c13] an outcome is answered while the requests to the app are failing (no wait for contact) -> KILLED by BH-35",
+      "M40 [designer 16, c14] completed() answers demo true always -> KILLED by BH-45",
+      "M41 [designer 23, c14] SAI_TEAM_BARE=1 also in mode fake -> KILLED by BH-25, BH-4, BHM-3",
+      "M42 [designer 37, c15] --ignore-scripts is removed from the install line of the image -> KILLED by WI-1",
+      "M43 [own, c15] the build worker of the docker job starts without --read-only -> KILLED by CIW-1",
+      "M44 [own, c15] the stub's --verify no longer holds the artifact to 8 of 8 checks -> KILLED by CIW-4",
+      "M45 [designer 33, c17] a .js file is checked by --check alone -> KILLED by CK-17",
+      "M46 [designer 34, c17] the syntax child inherits process.env -> KILLED by CK-19",
+      "M47 [designer 38, c17] a second import from tools/ in the core bridge -> KILLED by VD-2",
+      "M48 [own, c17] a second worker module imports node:child_process -> KILLED by IB-1, IB-5",
+      "M49 [own probe, c6] PROBE: the handler hands the scan no secret finder (a secret in a built file would be uploaded) -> SURVIVED (58 test(s) run, all passed)",
+      "M50 [own probe, c6] PROBE: the handler hands the scan another folder than the worker's home (a worker-home path would be uploaded) -> SURVIVED (58 test(s) run, all passed)",
+      "M51 [own probe, c7] PROBE: the handler drops the 90 s total bound of C7 for a second parse (mayStart ignores inTime) -> SURVIVED (58 test(s) run, all passed)"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "text": "Design docs/design/M3BUILD-build-handler.md (section 7, row 13) describes BH-24b as a list filled by the other tests of the file; that mechanism breaks Q5 (F2). With the fix the design line needs the same correction (ORCH decides who writes it, Q12)."
+      },
+      {
+        "id": "I2",
+        "text": "Role item 5 asks for an own run of the check in one's own turn; by decisions/0110 it was a GitHub run of files prepared by this role and pushed by ORCH."
+      },
+      {
+        "id": "I3",
+        "text": "The temporary branch ci/m3build-mutants can be removed by ORCH when the results are no longer needed; nothing of it belongs on main."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

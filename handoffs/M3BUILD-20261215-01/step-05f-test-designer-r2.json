@@ -1,0 +1,99 @@
+{
+  "handoff_id": "step05f-r2-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "05f",
+  "round": 2,
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGNER",
+  "file": "handoffs/M3BUILD-20261215-01/step-05f-test-designer-r2.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/M3BUILD-20261215-01/step-05e-test-design-validator.json",
+      "docs/design/M3BUILD-build-handler.md sections 7, 10"
+    ],
+    "write_set": [
+      "app/test/int/build-handler.test.js",
+      "docs/design/M3BUILD-build-handler.md (section 7 row 13, the test tables the change touches)",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 5 rework pass 1: step-05e FAILed. Make its findings F1-F5 pass (F2 also corrects design section 7 row 13).",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T10:07:44Z",
+  "started_at": "2026-12-16T10:07:44Z",
+  "completed_at": "2026-12-16T10:11:03Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Rework pass 1 of the test gate: findings F1-F5 of step 05e are closed by changes of tests and of the design tables only. Each expected value was read against app/worker/jobs/build.js, app/worker/build/checks.js, scan.js, syntax.js and the core's findSecrets; none contradicts the product code. Project tests were not run (decisions/0110): that the new cases are green, and red on M07, M49, M50, M51, is by reading and is for the re-check to show on GitHub. No new test id: the cases went into BH-3, BH-7 and BH-7a.",
+    "changes": [
+      {
+        "finding": "F1",
+        "file": "app/test/int/build-handler.test.js",
+        "what": "BH-7a: new case 'a secret in a page' - at PROJECT_DONE a page work/site/extra.html with the marker and \"ghp_\" + \"a\".repeat(36), put together at run time. Expected {ok:true, result:{outcome:failed, reason:secret}, demo:true, spend:[]}; the existing asserts of the loop apply."
+      },
+      {
+        "finding": "F2",
+        "file": "app/test/int/build-handler.test.js",
+        "what": "The module list `outcomes` is gone. New assertClosed(outcome) (the rules of the former loop of BH-24b) and the constant CATEGORIES; run() and hosted() call it; workerOnStub keeps a local list and asserts it after `await worker.run()`. BH-24b keeps the count of the 10 categories and the source scan; title changed; the comment that held it last in the file is gone."
+      },
+      {
+        "finding": "F2",
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Section 7 row 13 describes assertClosed and the source scan instead of the collector; M79 and M281 name them."
+      },
+      {
+        "finding": "F3",
+        "file": "app/test/int/build-handler.test.js",
+        "what": "BH-7a: new case 'the worker's home in a page'; `plant` gets `home`. Expected reason home_path. A precondition asserts that the temporary home is not under /home, /Users or /root, so only the worker-home pattern can refuse it."
+      },
+      {
+        "finding": "F4",
+        "file": "app/test/int/build-handler.test.js",
+        "what": "BH-3: after the control, a fake core changes work/SPEC.md to 0644, writes RUN_FINISHED and ends stopped; outcome spec_tampered/spec_changed and stops deepEqual [\"signal\"], asserted outside play(). Title extended."
+      },
+      {
+        "finding": "F5",
+        "file": "app/test/int/build-handler.test.js",
+        "what": "BH-7: second part with an injected clock and runProcess (adds 90000 ms, answers status 1) and a fake core that leaves index.html and a.js. Expected one process, outcome built, passed 7, the failing item C7 not_run, two file requests. Title extended."
+      },
+      {
+        "finding": "F1, F3, F4, F5",
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Section 7 rows 3, 6, 7 name the new cases; section 10 gains M313 (F1, designer-gate M49), M314 (F3, M50), M315 (F4, M07), M316 (F5, M51), count line 315; section 5.1 rows 12 and 13 name M313, M314 and M315."
+      }
+    ],
+    "self_check": [
+      "node 22.23.4: `node --check test/int/build-handler.test.js` exit 0.",
+      "`npx --no-install prettier --check test/int/build-handler.test.js`: All matched files use Prettier code style!",
+      "`npx --no-install eslint test/int/build-handler.test.js` exit 0, no output.",
+      "No CR in the two changed files (grep -c $'\\r' = 0). `git diff --stat`: only the test file and the design.",
+      "Not run by decisions/0110: any project test file, `npm run check`, `handoffs-check`, `traces`. No mutant was applied here."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "For the re-check (GitHub): mutants M07, M49, M50, M51 of run 49767232574 against BH-3, BH-7a, BH-7a and BH-7 (product code unchanged, so the patches still apply); BH-3, BH-7, BH-7a, BH-24b each alone, and every test alone once more since run(), hosted() and workerOnStub now assert; the whole handler file."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "`prettier --check` on the design document fails both at HEAD and after this change; docs/ is outside the app check, so it was not reformatted."
+      }
+    ],
+    "artifacts_out": [
+      "app/test/int/build-handler.test.js",
+      "docs/design/M3BUILD-build-handler.md"
+    ]
+  }
+}
