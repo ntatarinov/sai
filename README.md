@@ -366,7 +366,7 @@ defects, release reports, research) are still in Russian.
 
 ## What is not ready or not proven
 
-As of 2026-12-06T18:04:21Z, from `docs/requirements.yaml` and `docs/issues/`:
+As of 2026-12-16T11:37:52Z, from `docs/requirements.yaml` and `docs/issues/`:
 
 - **Demand is not tested.** Nobody has checked yet that businesses want a virtual team; this is
   an accepted risk (`decisions/0015`).
@@ -383,8 +383,8 @@ As of 2026-12-06T18:04:21Z, from `docs/requirements.yaml` and `docs/issues/`:
   The requirements for the core of Pixel Office (REQ-001, REQ-007, REQ-008) are `blocked`:
   they wait for one real Claude Code session that the owner allows and for his look at the
   office (criterion 16 of REQ-007).
-- **Requirements:** 126 in total — 54 done, 2 in progress, 3 blocked, 41 pending, 26 cancelled
-  (counted on 2026-12-06 from the status lines of `docs/requirements.yaml`; the order of work is the
+- **Requirements:** 126 in total — 55 done, 2 in progress, 3 blocked, 40 pending, 26 cancelled
+  (counted on 2026-12-16 from the status lines of `docs/requirements.yaml`; the order of work is the
   program PUBLIC-V1, `docs/program/public-v1/PLAN.md`).
   The requirements the program does not need now are deferred or cancelled with a pointer
   (`decisions/0099`). The requirements for a built-in Pixel Office guide (help panel,
@@ -392,7 +392,7 @@ As of 2026-12-06T18:04:21Z, from `docs/requirements.yaml` and `docs/issues/`:
 - **The team tools run on a single computer only.** The Pixel Office and team pages listen only on
   `127.0.0.1` and have no user accounts; their interface is in Russian only. The accounts are in the
   product site (`app/`), which is not yet deployed with them.
-- **Open defects: 87** in `docs/issues/` — 0 critical, 1 high, 5 of medium severity and 81 low (counted on 2026-12-06).
+- **Open defects: 89** in `docs/issues/` — 0 critical, 1 high, 7 of medium severity and 81 low (counted on 2026-12-16).
 - **A merge in a way other than the push to `main` needs the owner's confirmation** (R1). The
   repository exists on GitHub; the owner opened it to everyone on purpose (read on GitHub on
   2026-11-15, `decisions/0111`, which replaces the part of `decisions/0062` about a closed

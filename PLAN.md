@@ -12,6 +12,11 @@ Rules:
 
 The work goes by the program PUBLIC-V1 (`decisions/0091`, `decisions/0115`): the plan `docs/program/public-v1/PLAN.md` (milestone M0 — its §5: tasks M0.1–M0.14, acceptance AC0.1–AC0.9), the architecture `docs/program/public-v1/ARCHITECTURE.md`, the checkpoint `docs/program/public-v1/PROGRESS.md` («Now» — what runs and the next step). The owner sees the result in report #M0 (task M0.14).
 
+## Program tasks of M3 (the work runs ahead of the M0 heading above)
+
+- M3.3 (REQ-124, the build handler of the worker, R3.3): built and validated 2026-12-16, run `M3BUILD-20261215-01`, `done`; on the work line `m3-build` at this record, reaching `main` at step 11 of the run; not deployed, no real paid run. Before the first paid run: `docs/issues/ISS-0175-*.md`, part A.
+- Next: REQ-126 (closed-trial guests) by its own design and WF-02 run; M3.4 (the container guide); M4.1, whose requirement must hold the `org_id` check of `docs/program/public-v1/PROGRESS.md` («Plan amendments», 2026-12-16).
+
 ## Requirements of the iteration (ORCH adds each one after its check, WF-01 step 3)
 
 The requirements of the program that were checked for this iteration — the done ones stay as the record of what it built, their status is in the table — and REQ-102 (done in release 1 of M0, kept as the record of the iteration); the statuses are in `docs/requirements.yaml`.

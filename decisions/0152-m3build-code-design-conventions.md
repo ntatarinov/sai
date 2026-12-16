@@ -200,3 +200,14 @@ one absolute path inside the scanned tree. The flags exist on the pinned Node 22
 
 Basis: the result of step 04 (`handoffs/M3BUILD-20261215-01/step-04-reviewer.json`), finding 1; quality-bar
 (a check must not pass what is broken); decisions/0152 Addition 2.
+
+## Addition 13 — steps 7 and 8 of WF-02 are not run for REQ-124, 2026-12-16
+
+Recorded by DOC-UPDATER at step 10 (release validation finding F7; WF-02 asks the reason of a step that is not
+run). Step 7 (DESIGN-QA-VALIDATOR) is only for an interface made by an approved sample: REQ-124 makes no page and
+no look. Step 8 (acceptance on the running system) is for a change that has a running system and someone who uses
+it: nothing enqueues a job of kind `build` before M4 (the only enqueuer will be `app/server/services/sessions.js`),
+no page shows it, and a real run needs a key and the owner's consent (G2, G6). No criterion of REQ-124 is visible to
+a user. The build is proved by the tests and the docker job; the owner first sees it at M4's «В разработку».
+RELEASE-VALIDATOR agreed at both passes of step 9 (`handoffs/M3BUILD-20261215-01/step-09-release-validator.json`,
+`step-09b-release-validator-r2.json`).

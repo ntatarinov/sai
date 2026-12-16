@@ -1,6 +1,6 @@
 # ISS-0083 — Тесты по времени и нагрузке краснеют при 3–5 параллельных полных прогонах: PG-08, EN-60, HC-7a, TM-67, HK-26, HK-27
 
-Серьёзность: LOW (повысить до MEDIUM, если такое красное повторится в воротах работы или на GitHub: пункт Q4 «проходит одной командой» тогда нарушен). Статус: open. Найдено: ISSUE-FIXER (прогон `ISS-0075-20261021-01`, шаг 1, `handoffs/ISS-0075-20261021-01/step-01-issue-fixer.json`, I11), заведено DOC-UPDATER (шаг 10), 2026-10-21. Пункты планки: Q4, Q5 (тесты не зависят от нагрузки), Q3. Родственные: ISS-0004 (прежние тесты по времени под нагрузкой, open) и ISS-0017 (TM-67, open) — тот же класс; новый дефект не заменяет их, а собирает свежие измерения и показывает, что класс шире.
+Серьёзность: MEDIUM (была LOW; повышена 2026-12-16 прогоном `M3BUILD-20261215-01`: TM-67 был красным на GitHub, пункт Q4 «проходит одной командой» нарушен; см. «Обновление 2026-12-16»). Статус: open. Найдено: ISSUE-FIXER (прогон `ISS-0075-20261021-01`, шаг 1, `handoffs/ISS-0075-20261021-01/step-01-issue-fixer.json`, I11), заведено DOC-UPDATER (шаг 10), 2026-10-21. Пункты планки: Q4, Q5 (тесты не зависят от нагрузки), Q3. Родственные: ISS-0004 (прежние тесты по времени под нагрузкой, open) и ISS-0017 (TM-67, open) — тот же класс; новый дефект не заменяет их, а собирает свежие измерения и показывает, что класс шире.
 
 ## Что не так
 
@@ -29,3 +29,9 @@
 ## Маршрут
 
 ISSUE-FIXER → (решение, если правка меняет что-то кроме тестов) → TEST-DESIGNER → TEST-DESIGN-VALIDATOR → TEST-RUNNER → RELEASE-VALIDATOR → DOC-UPDATER → RELEASE-FINALIZER.
+
+## Обновление 2026-12-16: TM-67 red on GitHub
+
+`check.yml` 49745633044 (`ci/m3build-14`, commit 1e8093c), attempt 1: 1 of 2403 tests failed, TM-67 at `tools/test/team-recovery.test.js:1493`, «round 9: lock», `true !== false` (after the six openers ended, `writer.lock` still existed). Parallel on the same ubuntu-24.04 runner: the other test files of the same `node --test` process. `tools/` was equal to the base of the run (`git diff --name-status base/M3BUILD-20261215-01 1e8093c -- tools` empty), and TM-67 passed on the same tools tree in `check.yml` 49772169322 and 49772207167, so the red is not from that work (quality-bar §6 item 4). The run was not repeated. The full output is in `handoffs/M3BUILD-20261215-01/step-06-test-runner.json` (finding F1).
+
+This is the condition named in the severity line, so the defect is now MEDIUM. The symptom «round N: lock» differs from the one of `ISS-0017` and of the table above (`RUN_FINISHED 0 !== 1`). Cause not established: not reproduced. From reading the test, its own comment says that an opener that lost the race on a stale lock can leave its lock, while line 1493 requires that none is left. To do in the WF-03 run: decide by REQ-009 whether a left lock of a loser is allowed, then fix `lock.js` or the assertion, without weakening the check (Q6). The second flaky test of the same run is `ISS-0174` (EN-67).

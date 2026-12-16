@@ -38,3 +38,7 @@ WF-02 short path is not enough (a change of a check workflow): WF-03 with a deci
 
 - **Почему.** Предел задания `check` в `.github/workflows/app.yml` поднят с 15 до 25 минут (строка 32, коммит 1cf7d16, `decisions/0146` Addition 12); с тех пор ни один запуск этого задания не был остановлен пределом (последние зелёные `app.yml` 47652997999 и 47654880357 на `ci/aud003-3` и `ci/aud003-release-2`).
 - **Как проверено.** ORCH прочитал названные строки и коммиты в текущем дереве `m0-records` (2026-12-06).
+
+## Note of 2026-12-16 (the defect stays closed)
+
+In `app.yml` 49772169472 (attempt 1, run `M3BUILD-20261215-01`) the job `check` took about 16.7 of its 25 minutes, 911 s of them the int tests (`handoffs/M3BUILD-20261215-01/step-06-test-runner.json`, I4). The margin is about 8 minutes; the next large test file should be measured against it.
