@@ -1,0 +1,77 @@
+{
+  "handoff_id": "step02m-b7e-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02m",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02m-backend-dev-b7e.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md section 19; step-01l-code-design-validator-r6.json; step-02f and step-02h results"
+    ],
+    "write_set": [
+      "app/worker/build/scan.js, workspace.js; app/test/unit/build-scan.test.js; app/test/int/build-handler.test.js",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B7e (amendment 1: the secret search on the relative path, rule 9a, and READ_FLAGS with O_NONBLOCK; tests BS-8, BS-9, BHM-8 clause; mutants M289-M295 of this step). Validator note 2: add a case and a mutant so that dropping the findSecrets call on the WHOLE path is caught. WF-02 step 2: build exactly this sub-step. Do not run the check command or the test suite on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:26:55Z",
+  "started_at": "2026-12-16T07:26:55Z",
+  "completed_at": "2026-12-16T07:30:39Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B7e built by Amendment 1: rule (9a) of the scan (the relative path, and the path without its last extension, pass findSecrets before the file is opened, else 'secret') and the one exported constant READ_FLAGS with O_NONBLOCK, used by the scan and by readSpecState. BS-8 and BS-9 added, the flags clause of BHM-8 moved to the three-flag value (the test's own literal, so a constant without O_NONBLOCK is seen). Validator note 2: BS-8 has a case that only the whole path finds (two parts of the token shape and '.txt' as the third). No test was run on this computer (decisions/0110). The design's rule leaves some token-shaped names accepted: see I1.",
+    "changes": [
+      "app/worker/build/scan.js: export READ_FLAGS = O_RDONLY | O_NOFOLLOW | O_NONBLOCK (4.5); rule (9a) after the extension rule and before the open (4.10); the manifest path is the same string that was tested; comments",
+      "app/worker/build/workspace.js: readSpecState opens with READ_FLAGS of scan.js, the local OPEN_FLAGS and the import of constants removed (4.5)",
+      "app/test/unit/build-scan.test.js: BS-8 (7.1.3 and the extra whole-path case; also asserts the refused file is never opened) and BS-9 (FIFO made right after its lstat; the flags are asserted before the real open, so a missing flag fails and does not wait)",
+      "app/test/int/build-handler.test.js: BHM-8 pins O_RDONLY | O_NOFOLLOW | O_NONBLOCK"
+    ],
+    "self_check": [
+      "Node 22.23.4: node --check on the four changed files -> ok",
+      "npx prettier --check <the four files> -> All matched files use Prettier code style, exit 0",
+      "npx eslint --max-warnings 0 <the four files> -> exit 0",
+      "npx tsc --noEmit -p jsconfig.json (app) -> exit 0, with the parallel developer's files as they were at that moment",
+      "trial <outside the project>, not the test suite: the BS-8 cases on real files with the real findSecrets; built scan.js -> all cases pass; M289 (no path test) -> all five refusals fail; M290 (own name only) -> the folder case fails; M291 (whole path only) -> the three-part '.txt' case fails; proposed M296 (without the extension only) -> the extension-as-third-part case fails; M292 (path after content) -> all five fail",
+      "cd tools && npm run handoffs-check -> 0 violations, exit 0; npm run traces -> 0 traces, exit 0",
+      "secrets (Q7): the token-shaped values of the new tests are put together at run time and are not real; no skip, no disabled rule",
+      "line endings of the four files: LF, as in the index"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "severity": "Medium",
+        "kind": "DESIGN_GAP",
+        "text": "Rule (9a) as designed does not cover every token-shaped name (a three-part token beginning eyJ). Measured on the built scan, each ACCEPTED (so the name would go into the manifest): '<jwt>.min.js', '<jwt>.module.css' (validator finding 1, not named in section 12); 'v1.<jwt>.txt', 'backup-<jwt>.txt' (form F7 of the core needs no name character directly before eyJ, in content too); '<jwt>.bak/x.txt' (a folder with a suffix). The 80-sign bound of a segment limits this to short tokens. Keys with a known prefix (F5 and the like) are not affected by suffixes. Not changed: it would be a departure from the design. Proposed: CODE-DESIGNER either widens rule (9a) (test every dot-suffix cut of every segment) or names the residual in section 12."
+      },
+      {
+        "id": "I2",
+        "severity": "Low",
+        "kind": "DISCREPANCY",
+        "text": "The design is not in write_set, so the mutant asked by validator note 2 is not in the table of section 10. Proposed row: M296 | only the path without its extension is tested, not the whole path | BS-8 (the extension as the third part). Section 7.1.3 would gain that case."
+      },
+      {
+        "id": "I3",
+        "severity": "Low",
+        "text": "Not verified: no test run (decisions/0110), so BS-8, BS-9 and BHM-8 have not run as tests. O_NONBLOCK and mkfifo do not exist on this computer: BS-9, M293, M294 and the open of a real FIFO prove themselves only on Linux. M295 (the upload's readBytes) belongs to B9b, which has to open with READ_FLAGS."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/build/scan.js",
+      "app/worker/build/workspace.js",
+      "app/test/unit/build-scan.test.js",
+      "app/test/int/build-handler.test.js"
+    ]
+  }
+}

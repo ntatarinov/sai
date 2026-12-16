@@ -617,8 +617,9 @@ test("BHM-4 a failure of the engine and a wait of the engine become closed codes
 
 test("BHM-8 SPEC.md is the same only as a regular file, read only, with one name and the same bytes (POSIX)", (t) => {
   const text = "the approved text\n";
-  // never through a link
-  const openFlags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW;
+  // never through a link, and never waiting for the writer of a FIFO
+  const openFlags =
+    fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
   /** @type {number[]} */
   const flags = [];
   // the six reads of the seam and no other

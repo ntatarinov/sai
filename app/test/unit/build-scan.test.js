@@ -666,3 +666,83 @@ test("BS-7 the scan root: a link is not followed, a missing root or a file is no
     );
   }
 });
+
+test("BS-8 a secret in the path of a file is refused before the file is opened, and a like name passes", (t) => {
+  // the two first parts of the token of three parts, put together at run time
+  const two = `ey${"J"}hbGciOiJIUzI1NiJ9.ey${"J"}zdWIiOiIxIn0`;
+  const jwt = `${two}.c2lnbmF0dXJl`;
+
+  const names = [
+    "assets/main.3f9a2b8c4d5e6f708192a3b4c5d6e7f8.js",
+    "i18n/sk-SK.json",
+    "index.html",
+    "js/app.min.js",
+  ];
+  const clean = scan(
+    tree(t, Object.fromEntries(names.map((name) => [name, "x"]))).root,
+  );
+  assert.deepEqual(codes(clean), []);
+  assert.deepEqual(paths(clean), names);
+
+  for (const [label, name, content] of [
+    ["a token as the name of a file", `${TOKEN}.txt`, "x"],
+    ["a token as the name of a folder", `${TOKEN}/x.txt`, "x"],
+    // found only without the extension: with it there are three dots
+    ["a token of three parts", `${jwt}.txt`, "x"],
+    // found only in the whole path: the extension is the third part
+    ["the extension as the third part", `${two}.txt`, "x"],
+    [
+      "the path before the content",
+      `${TOKEN}.txt`,
+      Buffer.from([0x61, 0xff, 0x62]),
+    ],
+  ]) {
+    const { root } = tree(t, { "index.html": INDEX, [name]: content });
+    const opened = [];
+    const seam = {
+      ...realFs,
+      open: (p, f) => {
+        opened.push(path.basename(p));
+        return realFs.open(p, f);
+      },
+    };
+    const result = scan(root, {}, seam);
+    refusedAs(result, "secret", label);
+    assert.deepEqual(paths(result), ["index.html"], label);
+    assert.deepEqual(opened, ["index.html"], label);
+  }
+});
+
+test("BS-9 a FIFO put in the place of a file between lstat and open is refused and the scan does not wait", (t) => {
+  const { root } = tree(t, { "a.txt": "inside\n" });
+  const file = path.join(root, "a.txt");
+  const flags = [];
+  let done = false;
+  const seam = {
+    ...realFs,
+    lstat: (p) => {
+      const answer = realFs.lstat(p);
+      if (!done && p === file) {
+        done = true;
+        fs.rmSync(file);
+        execFileSync("mkfifo", [file]);
+      }
+      return answer;
+    },
+    open: (p, f) => {
+      flags.push(f);
+      // checked before the open: without O_NONBLOCK the open of a FIFO with no writer never returns
+      assert.equal(
+        f,
+        fs.constants.O_RDONLY |
+          fs.constants.O_NOFOLLOW |
+          fs.constants.O_NONBLOCK,
+      );
+      return realFs.open(p, f);
+    },
+  };
+  const result = scan(root, {}, seam);
+  assert.equal(flags.length, 1);
+  refusedAs(result, "symlink", "a FIFO");
+  assert.deepEqual(result.files, []);
+});

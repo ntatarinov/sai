@@ -4,10 +4,11 @@
 // read, so it is looked at again after every run.
 
 import { createHash } from "node:crypto";
-import fs, { constants } from "node:fs";
+import fs from "node:fs";
 import path from "node:path";
 import { renderSpec } from "../../public/shared/spec/render.js";
 import { GOAL } from "./goal.js";
+import { READ_FLAGS } from "./scan.js";
 
 /**
  * @typedef {import("./scan.js").ScanStats & { mode: number, uid?: number }} WorkStats
@@ -62,9 +63,6 @@ export const NODE_FS = Object.freeze({
   },
   writeFile: (p, bytes, options) => fs.writeFileSync(p, bytes, options),
 });
-
-/** Never through a link. */
-const OPEN_FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW;
 
 /** The form of an organisation id: it becomes a segment of a path. */
 const ORG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -146,7 +144,7 @@ export function readSpecState(io, specPath) {
   if (seen.isSymbolicLink()) return specState("link", seen);
   if (!seen.isFile()) return specState("other", seen);
   try {
-    const fd = io.open(specPath, OPEN_FLAGS);
+    const fd = io.open(specPath, READ_FLAGS);
     try {
       const now = io.fstat(fd);
       if (!now.isFile() || now.dev !== seen.dev || now.ino !== seen.ino)

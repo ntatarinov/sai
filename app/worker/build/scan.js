@@ -5,9 +5,10 @@ import { HOME_PATTERNS, SCAN } from "../../public/shared/ai/build-limits.js";
 
 // The scan of a result tree (REQ-124; the code design M3BUILD, 4.10): the border that keeps secrets, links and
 // paths of the machine from leaving it. The walk looks at every entry with lstat and follows no link; a file is
-// read once, through one descriptor that is compared with what lstat saw, and every rule is applied to those very
-// bytes. A refusal is a closed code: it holds no path, no name and no content, and neither does an error thrown
-// here. The module reads the disk only through the six members of the seam handed in, and imports nothing of tools/.
+// read once, through one descriptor that is compared with what lstat saw, and every rule of the content is applied to
+// those very bytes; the path, which is sent up too, is looked at before the file is opened. A refusal is a closed
+// code: it holds no path, no name and no content, and neither does an error thrown here. The module reads the disk only
+// through the six members of the seam handed in, and imports nothing of tools/.
 
 /**
  * @typedef {object} ScanStats
@@ -37,8 +38,13 @@ import { HOME_PATTERNS, SCAN } from "../../public/shared/ai/build-limits.js";
 /** The walk stops here: a cap against a hostile tree. */
 const MAX_REFUSALS = 50;
 
-/** Never through a link (where the platform has no O_NOFOLLOW the comparison of the inode still refuses). */
-const READ_FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW;
+/**
+ * How a file of a build is opened, by every reader of one. Never through a link (where the platform has no O_NOFOLLOW
+ * the comparison of the inode still refuses). Never waiting: the open of a FIFO put in the place of the file would
+ * block until somebody writes; with O_NONBLOCK it returns and fstat refuses it, and a regular file reads the same.
+ */
+export const READ_FLAGS =
+  constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
 /** A failure of the disk is not a verdict about the product; the error of node:fs holds a path and is not passed on. */
 const unreadable = () => new Error("scan: the result tree could not be read");
@@ -189,7 +195,7 @@ export function scanTree(fs, root, { final, home, findSecrets }) {
     return { files, refusals: [{ code: "no_site" }] };
 
   /**
-   * One file that passed the rules of its name: the bounds, the extension, then the bytes.
+   * One file that passed the rules of its name: the bounds, the extension, the path, then the bytes.
    * @param {string} file
    * @param {string[]} segments
    * @param {ScanStats} seen
@@ -205,6 +211,12 @@ export function scanTree(fs, root, { final, home, findSecrets }) {
     const dot = name.lastIndexOf(".");
     const extension = dot < 0 ? "" : name.slice(dot).toLowerCase();
     if (!SCAN.extensions.includes(extension)) return refuse("bad_extension");
+    // The path goes into the manifest and the upload. It is also looked at without the last extension: the token of
+    // three parts through dots is found by the count of its dots, and ".txt" after it adds one
+    const relative = segments.join("/");
+    const stem = relative.slice(0, relative.lastIndexOf("."));
+    if (findSecrets(relative) !== null || findSecrets(stem) !== null)
+      return refuse("secret");
     const read = readSame(fs, file, seen);
     if ("code" in read) return refuse(read.code);
     // O_NOFOLLOW guards the last name only: a folder on the way, swapped for a link, would lead outside
@@ -213,7 +225,7 @@ export function scanTree(fs, root, { final, home, findSecrets }) {
     const content = readContent(read.bytes, extension, findSecrets, homes);
     if ("code" in content) return refuse(content.code);
     files.push({
-      path: segments.join("/"),
+      path: relative,
       bytes: read.bytes.length,
       sha256: createHash("sha256").update(read.bytes).digest("hex"),
       text: content.text,
