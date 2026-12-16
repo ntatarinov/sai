@@ -6,9 +6,11 @@ type CoreFunction = (...args: any[]) => any;
 
 export interface Core {
   readonly createProject: CoreFunction;
-  readonly readProject: CoreFunction;
-  readonly readEvents: CoreFunction;
   readonly createEngine: CoreFunction;
+  readonly readEvents: CoreFunction;
+  readonly readProject: CoreFunction;
+  /** null when no form finds a secret in the text, otherwise the form that found one. */
+  readonly findSecrets: (text: string) => { readonly form: string } | null;
   readonly maskSecrets: (text: string) => string;
 }
 

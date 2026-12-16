@@ -47,17 +47,16 @@ test("VD-1 vendored.json lists exactly one entry; the sha256 of the copy, of its
 
 const SOURCE_EXT = /\.(?:js|mjs|cjs)$/;
 const ALLOWED_IMPORTERS = ["server/routes/demo.js"];
-// The three imports that leave app/ (REQ-119 criterion 11; guard row G27 of the code design M2WORK): the core
-// bridge of the worker and the exact texts of its three modules of tools/, compared as written.
+// The one import that leaves app/ (REQ-119 criterion 11; guard row G27 of the code design M2WORK; guard row G9 of
+// the code design M3BUILD): the core bridge of the worker and the exact text of the barrel of the team core,
+// compared as written.
 const OUTSIDE = Object.freeze([
-  ["worker/core-bridge.js", "../../tools/src/team/store.js"],
-  ["worker/core-bridge.js", "../../tools/src/team/engine/engine.js"],
-  ["worker/core-bridge.js", "../../tools/src/pixel-office/mask.js"],
+  ["worker/core-bridge.js", "../../tools/src/team/index.js"],
 ]);
 
 /**
  * The findings of VD-2 over the sources of app/ (path from app/ → text): the files that import the copy and
- * are not the demo code, and every relative import that leaves app/ but the three pairs of OUTSIDE.
+ * are not the demo code, and every relative import that leaves app/ but the one pair of OUTSIDE.
  * @param {Map<string, string>} files
  * @returns {string[]}
  */
@@ -80,7 +79,7 @@ function importFindings(files) {
   return out;
 }
 
-test("VD-2 server/vendor holds no other .js file; the copy is imported only by server/routes/demo.js, by no file of public, api or scripts, and no file imports from outside app/ except the three imports of the core bridge", () => {
+test("VD-2 server/vendor holds no other .js file; the copy is imported only by server/routes/demo.js, by no file of public, api or scripts, and no file imports from outside app/ except the one import of the core bridge", () => {
   const vendor = fs.readdirSync(path.join(APP, "server", "vendor")).sort();
   assert.deepEqual(vendor, ["picker-engine.d.ts", "picker-engine.js"]);
   assert.deepEqual(
@@ -117,6 +116,19 @@ test("VD-2 server/vendor holds no other .js file; the copy is imported only by s
     )
     .map(([rel]) => rel);
   assert.deepEqual(importers, ALLOWED_IMPORTERS);
+  // Exactly one import leaves app/ in the real sources: the bridge's import of the barrel, once.
+  const leaving = [...files].flatMap(([rel, src]) =>
+    specifiersOf(src)
+      .filter(
+        (s) =>
+          s.startsWith(".") &&
+          path
+            .relative(APP, path.resolve(APP, path.dirname(rel), s))
+            .startsWith(".."),
+      )
+      .map((s) => [rel, s]),
+  );
+  assert.deepEqual(leaving, OUTSIDE);
   // The planted imports are red, each with its finding; the twins are green.
   const demo = files.get("server/routes/demo.js") ?? "";
   /** @type {Array<[string, string, string, RegExp]>} the name, the file, its text, the finding */
@@ -169,24 +181,31 @@ test("VD-2 server/vendor holds no other .js file; the copy is imported only by s
       'import "../../../tools/src/pixel-office/public/layout.js";',
       /outside app\//,
     ],
-    // M2.4 (guard row G27): the exception is the three exact pairs of the core bridge and nothing more.
+    // M2.4 (guard row G27) and M3BUILD (G9): the exception is the one exact pair of the core bridge and nothing
+    // more.
     [
-      "the bridge importing a fourth outside file",
+      "the bridge importing a second outside file",
       "worker/core-bridge.js",
       `${files.get("worker/core-bridge.js") ?? ""}\nconst cli = () => import("../../tools/src/team/cli.js");`,
       /worker\/core-bridge\.js imports \.\.\/\.\.\/tools\/src\/team\/cli\.js, outside app\//,
     ],
     [
-      "another worker file importing the engine",
+      "the bridge importing a module behind the barrel",
+      "worker/core-bridge.js",
+      'const s = () => import("../../tools/src/team/store.js");',
+      /worker\/core-bridge\.js imports \.\.\/\.\.\/tools\/src\/team\/store\.js, outside app\//,
+    ],
+    [
+      "another worker file importing the barrel",
       "worker/loop.js",
-      'import { createEngine } from "../../tools/src/team/engine/engine.js";',
+      'import { createEngine } from "../../tools/src/team/index.js";',
       /worker\/loop\.js imports .*, outside app\//,
     ],
     [
       "the bridge spelling a target another way",
       "worker/core-bridge.js",
-      'const s = () => import("../../tools/src/team/./store.js");',
-      /imports \.\.\/\.\.\/tools\/src\/team\/\.\/store\.js, outside app\//,
+      'const s = () => import("../../tools/src/team/./index.js");',
+      /imports \.\.\/\.\.\/tools\/src\/team\/\.\/index\.js, outside app\//,
     ],
     [
       "a server file importing the store",

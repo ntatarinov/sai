@@ -196,7 +196,7 @@ const DOCKER_STEPS = [
   ],
   [
     "worker core bridge names",
-    `test "$out" = "$(printf '%s\\n%s' loadCore createEngine,createProject,maskSecrets,readEvents,readProject)"`,
+    `test "$out" = "$(printf '%s\\n%s' loadCore createEngine,createProject,findSecrets,maskSecrets,readEvents,readProject)"`,
   ],
   ["worker remove", "- name: Remove the worker"],
   [

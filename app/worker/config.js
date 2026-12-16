@@ -27,6 +27,21 @@ const SAFE_PATH = /^\/[A-Za-z0-9._/-]{1,200}$/;
 const MODES = Object.freeze(["api", "fake"]);
 const IDLE_DEFAULT_MIN = 60;
 
+/** The one version of the claude CLI the worker takes (the code design M3BUILD, 4.13 and C14). */
+export const CLAUDE_VERSION = "2.1.332";
+
+/**
+ * The registry's dist.integrity of the wrapper package @anthropic-ai/claude-code and of its linux-x64 package at
+ * CLAUDE_VERSION. A global install has no lock file, so these strings are the pin of the content; they change only
+ * together with the version.
+ */
+export const CLAUDE_INTEGRITY = Object.freeze({
+  wrapper:
+    "sha512-tvSh6bLvEbd97APD31AnojOrRC3AmcRj5R8sF8QIQitu3x2ucOb1kKmTkGDw41kjva+CGJfpkt+wYouk6yv56Q==",
+  linux_x64:
+    "sha512-f4JWhzwYutJIHScC7/dYOPX6s28tt7ZADhsOi8zwOHq5fFPEuUeChh2NMfinSg0GrUckYxaeebC4h0DqiKzLcw==",
+});
+
 /**
  * @typedef {object} WorkerConfig
  * @property {string} appUrl the origin of the app, without a trailing slash
