@@ -1,0 +1,91 @@
+{
+  "handoff_id": "step01l-r6-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "01l",
+  "round": 6,
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGN-VALIDATOR",
+  "file": "handoffs/M3BUILD-20261215-01/step-01l-code-design-validator-r6.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md section 19 Amendment 1; step-01k-code-designer-r6.json"
+    ],
+    "write_set": [
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Check only Amendment 1 of the design (capped spend entries, secrets in file names, O_NONBLOCK, the one-line corrections): each new rule is correct against the built code and the server, has a test, a mutant and a sub-step, breaks no earlier criterion, test or decision. PASS or FAIL with findings.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:12:50Z",
+  "started_at": "2026-12-16T07:12:50Z",
+  "completed_at": "2026-12-16T07:17:10Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "PASS for Amendment 1 only. No Critical, High or Medium finding; four Low ones that do not block. Gap a (capped): the server refusal is real (bookSpend run with a fake database on a job ended by its cap: a new entry above 0 USD -> invalid_spend, alone and next to a replay; a replay -> booked 0; a new entry of 0 USD -> booked), and the loss is real (the built loop: posts [a:1] then [k:1], no unbooked file). The B5c rule is buildable, has WLS-31 and M284-M288, and keeps WLS-23 green (its handler carries only the posted entry, so the filtered list is empty). Gap b (path): findSecrets returns null or {form}, the measured cases of section 19 repeat; rule (9a), BS-8, M289-M292 are buildable; no file name of BS-1..BS-7 that I tried is found as a secret. Gap c (O_NONBLOCK): a read-only open of a FIFO with it returns at once and fstat then says not a regular file, on a regular file it changes nothing (POSIX and Linux semantics, not run: this computer has neither the flag nor mkfifo); BS-9 asserts the flags before it opens, so a missing flag fails and does not hang; BS-3 reads only the O_NOFOLLOW bit and stays valid; M293-M295 have tests. The one-line corrections match the files (core-bridge.d.ts already types null or {form}; the scan calls findSecrets(text) !== null; AIS-7 wording and F43 follow decisions/0152 Addition 9 notes 2 and 7). Sub-steps: B5c before B9a and B7e after B6 and before B9b is the right order. Mutant table: rows M1-M295, no gap, M85 the residual. No conflict found with decisions/0142 or REQ-124: after capped the loop goes on, and the reason unposted is the one the unbooked file already has.",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "Low",
+        "blocks": false,
+        "place": "4.10, rule (9a); 7.1.3; section 10",
+        "text": "The rule does not find a JWT-shaped name with two suffixes. Measured: a three-part name beginning eyJ followed by .min.js or .module.css gives null for the path and for the path without its last extension, so it goes into the manifest. The bound of 80 signs of a segment limits this to short tokens (a typical HS256 token is 131 signs and is refused as bad_segment first). Needed: the rule holds for any number of suffixes, or the case is named as a residual in section 12."
+      },
+      {
+        "id": "2",
+        "severity": "Low",
+        "blocks": false,
+        "place": "4.10, rule (9a) 'Both calls are needed'; 7.1.3; M289-M292",
+        "text": "The call findSecrets(path) has no case and no mutant: a build that tests only the path without its extension gives the same answer on all four refused names of BS-8 (simulated). The one kind of name that only the whole path finds is one whose extension is the third part of the JWT shape. Needed: such a case in BS-8 and a mutant that drops the first call, or the first call is dropped from the rule."
+      },
+      {
+        "id": "3",
+        "severity": "Low",
+        "blocks": false,
+        "place": "4.2, point 6 (keyed on reason capped); 12, R15",
+        "text": "The new rule acts only when the reason of the job is capped. When the heartbeat answers 409 before the capped post is answered, the reason is lease_lost, the capped refs are not used, and the loop posts the entries the capped post did not carry. Run on the built loop: posts [a:1], then [a:1, e:1], 422, exit 5, an unbooked file 'refused' that also holds the booked a:1. The window is narrow, nothing is lost and the behaviour is the one B5a already has. Needed: the design says what happens then (the capped refs decide whenever the set is not empty), or names it as a residual."
+      },
+      {
+        "id": "4",
+        "severity": "Low",
+        "blocks": false,
+        "place": "section 7 row 11, WLS-31, second case",
+        "text": "'the handler returns the outcome paused with [a:1, e:1] instead: the file holds [e:1]' does not say that keepSpend([k:1]) is not called in this case. If it is called, as in the first case, the file is [k:1, e:1]. The B5c developer should take the second case without keepSpend; a wording line is enough."
+      }
+    ],
+    "self_check": [
+      "Node 22.23.4. Two scripts <outside the project> that only read the project: (1) runLoop of the test kit on the built loop, (2) the built bookSpend with a fake q",
+      "built loop, post [a:1] answered budget: true, keepSpend [k:1], E_ABORTED [a:1, e:1] -> /spend posts [[a:1],[k:1]], unbooked [], exit 0 (the author's measurement repeats)",
+      "built loop, heartbeat 409 released before the capped answer -> posts [[a:1],[a:1,e:1]], unbooked [['refused','spend',['a:1','e:1']]], exit 5",
+      "bookSpend, job failed with total 5.2 of cap 5: replay only -> {booked: 0}; replay + new 0.1 -> invalid_spend; new 0.1 -> invalid_spend; new 0 -> {booked: 1}",
+      "findSecrets on paths: ghp_ token as file and folder name -> F5; JWT-shaped folder -> F7; JWT-shaped name with .txt -> null, without the extension -> F7; with .min.js or .module.css -> null both ways; js/app.min.js, i18n/sk-SK.json, the 32-hex name, css/site.css -> null both ways",
+      "node:fs constants on this computer: O_NONBLOCK and O_NOFOLLOW are undefined (READ_FLAGS is 0 here), so BS-9 and the flag clauses prove something only on Linux",
+      "grep of the mutant rows: 295 rows, numbers 1-295, none missing; CR in the design: 0",
+      "sha256 of the design before and after the check: e2a8e412858eed4b8c7a32661e07a994cc185c12b07be131bb7c4413dbd2a32b",
+      "no test suite or check command run (decisions/0110); no fresh clone: the amendment was checked against the built code of the working tree, read and imported only"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "severity": "Low",
+        "text": "Not verified by a run: O_NONBLOCK on a FIFO (Windows); BS-9 runs it on GitHub."
+      },
+      {
+        "id": "I2",
+        "severity": "Low",
+        "text": "Outside the amendment, existing behaviour (read in loop.js and jobs.js, the replay answer run): when the answer of the post that ended the job by its cap is lost, the repeated post is answered booked without budget: true, the loop does not learn of the cap, the heartbeat then answers 409 and a new entry above 0 USD ends the worker with exit 5. It fails closed, the entries are in the unbooked file. Not for this run unless ORCH wants a defect."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

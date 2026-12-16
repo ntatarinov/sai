@@ -1,0 +1,71 @@
+{
+  "handoff_id": "step01k-r6-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "01k",
+  "round": 6,
+  "from_agent": "ORCH",
+  "to_agent": "CODE-DESIGNER",
+  "file": "handoffs/M3BUILD-20261215-01/step-01k-code-designer-r6.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; step-02e-backend-dev-b5a.json and step-02f-backend-dev-b7a.json (the gaps found while building)"
+    ],
+    "write_set": [
+      "docs/design/M3BUILD-build-handler.md",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 design amendment during the build (not a new gate round of the old findings): close three gaps the developers found, and nothing else. (a) Medium: on capped the loop keeps nothing (4.2 point 6) while 4.6 has the handler put unconfirmed entries on E_ABORTED, so entries added after the answered post are lost: neither posted nor written to the unbooked file. Decide the smallest correct rule and say in which sub-step (B5a is already built, B9a/B10a not yet) the code and its test land. (b) Medium: findSecrets runs on file content only, so a secret used as a file or folder name leaves the machine in the manifest: add a scan of each relative path (4.10) with a test case and a mutant; B7a is already built, so name it as a small follow-up of B7a. (c) Low: a FIFO swapped in between lstat and open would block the worker: decide about O_NONBLOCK (the design pins the open flags), with test or stated residual. Also add the one-line corrections already decided: 4.13 findSecrets returns null or {form}; 4.10 step (d) says findSecrets(text) !== null; decisions/0152 Addition 9 note 2 (AIS-7: only built carries checks) and note 7. Add a section 'Amendment 1'. Keep mutant numbering without gaps. No home-path literals. No CRLF.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:04:47Z",
+  "started_at": "2026-12-16T07:04:47Z",
+  "completed_at": "2026-12-16T07:12:09Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Amendment 1 of docs/design/M3BUILD-build-handler.md: the three gaps and the one-line corrections. (a) After capped the loop writes every entry the capped post did not carry to one unbooked file and posts nothing more (new follow-up sub-step B5c, test WLS-31). (b) The relative path of a file, and the path without its extension, pass findSecrets (rule 9a; follow-up B7e, test BS-8). (c) O_NONBLOCK in one constant READ_FLAGS for the scan, readSpecState and the upload read (B7e, test BS-9; clauses of BHM-8 and BH-8). Edited sections: 0 (one sentence on Amendment 1); 1 (fact F43); 2 (C6); 3 (file table: loop.js row, workspace row, scan row); 4.2 (points 5 and 6); 4.5 (the file-system seams paragraph, step 4 of the order in prepareWorkspace); 4.6 (first row of endOf, The ceiling and the cap); 4.10 (rule list with 9a, the open flags sentence, new paragraph Rule (9a), rule (10)(d)); 4.12 (readBytes comment, the upload order paragraph); 4.13 (findSecrets type); 5 (row 17); 5.1 (rows 12 and 17); 6 (row The scan and the upload read); 7 (intro id range WLS-17..31; rows 1, 3, 6, 8, 11); 7.1.3 (two new rows); 8 (G8); 9 (rows B5c and B7e, 24 sub-steps); 10 (intro sentence, M284-M295, total 294); 12 (R15); new section 19 Amendment 1.",
+    "changes": [
+      "Gap a: 4.2 points 5-6, 2 C6, 4.6, 5 row 17, 5.1 row 17, 7 row 11 (WLS-31), 8 G8, 9 (B5c, before B9a), 10 M284-M288, 12 R15",
+      "Gap b: 4.10 rule (9a), 7 row 6 and 7.1.3 (BS-8), 5.1 row 12, 9 (B7e), 10 M289-M292",
+      "Gap c: 4.5, 4.10, 4.12, 6, 7 rows 3, 6, 8 and 7.1.3 (BS-9, BHM-8 and BH-8 clauses), 9 (B7e, after B6), 10 M293-M295",
+      "One-line corrections: 4.13 (null or {form}); 4.10 (10)(d) (findSecrets(text) !== null); 7 row 1 (AIS-7: only built carries checks, decisions/0152 Addition 9 note 2); fact F43 (note 7)"
+    ],
+    "self_check": [
+      "Node 22.23.4, a script outside the project (<scratch>/am1/t.mjs) on the built loop: post [a:1] answered budget: true, keepSpend [k:1], E_ABORTED [a:1, e:1] -> /spend posts [[a:1],[k:1]], unbooked files 0 (e:1 lost, k:1 posted after the cap)",
+      "same script, findSecrets of the core on paths: ghp_ token as file and folder name -> F5; JWT-shaped folder -> F7; JWT-shaped file name with .txt -> null, without the extension -> F7; js/app.min.js, i18n/sk-SK.json, a 32-hex name, css/site.css -> null both ways",
+      "read, not run: server/services/jobs.js bookSpend and capStanding (a new entry with usd above 0 after the cap ended the job is 422 invalid_spend); the loop's table (spend 422 -> exit 5)",
+      "a script outside the project (<scratch>/am1/xr.mjs): 295 mutant rows M1-M295, no gap; WLS-31, BS-8, BS-9 each in section 7, section 9 and a mutant row; no CR in the design",
+      "cd tools && npm run traces -> exit 0, следов 0; npm run handoffs-check -> exit 0, нарушений 0",
+      "no test suite or check command run (decisions/0110); O_NONBLOCK on a FIFO cannot be run on this PC (Windows), BS-9 runs it on GitHub"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "severity": "Medium",
+        "text": "B6 (step 02h) was launched while this amendment was written and reads the same design. B6 is built as before (O_RDONLY | O_NOFOLLOW); B7e comes right after it and puts READ_FLAGS into readSpecState. If the B6 developer stops on the sentence about READ_FLAGS in 4.5: it is not part of B6."
+      },
+      {
+        "id": "I2",
+        "severity": "Low",
+        "text": "B5c and B7e are new sub-steps: ORCH creates their handoffs. B5c before B9a; B7e after B6."
+      },
+      {
+        "id": "I3",
+        "severity": "Low",
+        "text": "Outside the task, not changed: the comments of HandlerAnswer (design 4.2 and app/worker/jobs/contract.js) say aborted means a lost lease or token; a spend post that ended the job by its cap answers aborted too (B5a issue I4). The B5c developer can correct the comment of contract.js if it is put into the write set."
+      }
+    ],
+    "artifacts_out": [
+      "docs/design/M3BUILD-build-handler.md"
+    ]
+  }
+}
