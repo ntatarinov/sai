@@ -1,0 +1,98 @@
+{
+  "handoff_id": "step02-REQ124AMEND-20261216-01",
+  "run_id": "REQ124AMEND-20261216-01",
+  "workflow_id": "WF-01",
+  "step": "02",
+  "from_agent": "ORCH",
+  "to_agent": "REQ-VALIDATOR",
+  "file": "handoffs/REQ124AMEND-20261216-01/step-02-req-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "handoffs/REQ124AMEND-20261216-01/step-01-req-analyst.json; the last commit (diff)"
+    ],
+    "write_set": [
+      "the result of its own handoff"
+    ]
+  },
+  "task": {
+    "description": "WF-01 gate of the micro-amendment of REQ-124.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T11:19:17Z",
+  "started_at": "2026-12-16T11:19:17Z",
+  "completed_at": "2026-12-16T11:22:53Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "PASS. The micro-amendment (6b151c1) weakens no criterion and no rule of REQ-124 and blesses nothing the code does wrongly; every changed statement matches git and the code. The two points left outside do not block. Read-only check: no project test or app check was run. Meaning of the edits: (criterion 16, base) b51fa39 = base/M3BUILD-20261215-01 was set before the first change of the building run; `git diff --stat base/M3BUILD-20261215-01 HEAD -- tools/src tools/test` prints nothing; the commits under tools/ between a5a2b2d (REQ-125) and the tag are other work, none of REQ-124, so the new point still proves 'tools/ is not changed by this block' and the old one could never hold. (criterion 16, tests) 'no test file outside the named ones changes; a case already there only as a criterion or guard row says' is decisions/0152 O8 with a limit O8 did not set; the changed app tests against the tag conform (AIS-1/AIS-3 row 1, IB rows 3, WI row 5, NPM-5 row 6, WSC-3 row 8, VD row 9, WLG-2 row 10, CIW row 4 and criterion 15; worker-loop-safety and jobs.test only add; kit.js adds handler options, the events/file/artifact routes, the log key). (criterion 13) no file of tools/src writes PROJECT_FAILED (schema, reducer, language only); BH-23 gives it by a fake core and asserts the category, the reason, no complete/files/artifact and the next job built; a scenario could never do it. (rules 1, 2, 5, depends_on, files list) the claim answer has no org_id and build.js takes payload.org_id; the three argument lists equal syntax.js, the second parse only after the first fails; REQ-119 criterion 11 (already amended) says 'fixed arguments', no conflict; REQ-123 and REQ-125 are done; every file of the list exists and every changed product file of app/ is in it (decisions/0001 waits for step 10). (guard row 8) at the tag WSC-3 asserted m2.4 and [interview_turn, spec_draft]; now m3.3 in both modes; WSC-7 asserts the three kinds in both modes. (guard row 13) see finding 3. (design and PROGRESS) the two design lines and the ARCH 12.1 row are true: ARCH line 644 says stdin, the code passes a path, 10000 ms and 90000 ms in build-limits.js. Items: (a) checkability passed: 17 criteria, the two changed ones name BH-23 and exact git commands, which I ran (tools/src and tools/test empty, docs/uat empty, `grep -rlw child_process app/worker` = syntax.js only, the tools/ import grep empty, traces 0). (b) consistency passed: decisions/0152 O1, O3, O8, O9, O13, D1-D7, Addition 12 are reflected; Addition 11 see finding 2; no new module, command or address by this edit, so no new guard table. (c) dependencies passed: REQ-118, 119, 123, 125 done. (d) size passed: unchanged. (e) bar passed: Q8, Q10 criteria unchanged, no word about lowering. (f) owner's words passed: original_request is not in any hunk. The rest of docs/requirements.yaml (without the block and the new comment) is identical at base/M3BUILD-20261215-01, de4bc67 and HEAD.",
+    "findings": [
+      {
+        "id": 1,
+        "requirement": "REQ-124",
+        "item": "b",
+        "blocking": false,
+        "severity": "Low",
+        "text": "docs/design/M3BUILD-build-handler.md section 7 row 13 still says 'BH-23 (PROJECT_FAILED from a scenario; by a fake core also user_rejected)'. It is untrue: BH-23 gives both by a fake core, and criterion 13 now says no scenario can.",
+        "needed": "Correct the design line at step 10 (names and facts only). The requirement block, which step 9 checks, is right."
+      },
+      {
+        "id": 2,
+        "requirement": "REQ-124",
+        "item": "b",
+        "blocking": false,
+        "severity": "Low",
+        "text": "Rule (7) says every BUDGET_SPENT gives exactly one spend entry; decisions/0152 Addition 11 accepts that an event of a run still going after an abort stays in the journal and never reaches the ledger (R15: after a cap the entries are only in the unbooked file). The amendment neither made nor changed this. Criterion 11 states its checks on its own scripted scenarios and stays true there. Keeping the stricter text weakens nothing.",
+        "needed": "Not for this amendment. The release report and STATE.md should name both residuals as accepted shortfalls of rule (7), to be closed before the first paid run."
+      },
+      {
+        "id": 3,
+        "requirement": "REQ-124",
+        "item": "b",
+        "blocking": false,
+        "severity": "Low",
+        "text": "Guard row (13) lets DOC-UPDATER change one comment of a test fixture at step 10. It weakens no assertion. But .claude/agents/doc-updater.md says the role does not change code, the edit would come after the last test gate and the attested CI trees (AP-184), and the comment ('not a registered kind in M2') is still true of M2.",
+        "needed": "The permission is optional ('may'): ORCH best leaves the file alone. If it is edited, ORCH checks that `git diff base/M3BUILD-20261215-01 -- app/test/fixtures/jobs.js` shows that comment only and that the pushed snapshot with it gets green runs."
+      },
+      {
+        "id": 4,
+        "requirement": "REQ-124",
+        "item": "d",
+        "blocking": false,
+        "severity": "Low",
+        "text": "Rule (2): the claim filter controls which job row a worker gets, but nothing checks that payload.org_id equals the row's org_id (enqueue in app/server/services/jobs.js validates the form only). No enqueuer of build exists before M4, and spend is booked under the row's org_id. The sentence of the block is true; decisions/0152 O1 ('the control that the id belongs to the organisation') says more than the code does.",
+        "needed": "Carry into the M4 requirement of the enqueuer: org_id of the payload is the job's organisation, with a test (Q8)."
+      },
+      {
+        "id": 5,
+        "requirement": "REQ-124",
+        "item": "a",
+        "blocking": false,
+        "severity": "Low",
+        "text": "Criterion 16 allows test files 'that the criteria and the guard rows name'; the three new app/test/fixtures/ci/ files are named only in the files list of the description ('CI helpers of criterion 15, not product code').",
+        "needed": "Step 9 reads them as CI helpers of criterion 15, not as tests; no change needed now."
+      }
+    ],
+    "self_check": [
+      "git rev-parse base/M3BUILD-20261215-01^{commit} = b51fa39f710985701302d5ba44051e9c4a476fb0; git diff --stat base/M3BUILD-20261215-01 HEAD -- tools docs/uat: empty.",
+      "git log a5a2b2d..base/M3BUILD-20261215-01 --grep='REQ-124|M3BUILD': none.",
+      "sha256 of docs/requirements.yaml without the REQ-124 block and the new comment at base/M3BUILD-20261215-01, de4bc67, HEAD: 8c697988cb7922531d0697025ec706d3b492ab1b7cfda4aedb410ed50fba9090 (equal). The REQ-124 block differs between the tag and de4bc67 in the status line only.",
+      "sha256 of docs/requirements.yaml at the start and at the end of the check: 6890914c8e71ffd94ae72144e438c8ceeece03ad6e9a7ea545568d9fd500760b.",
+      "grep -rn PROJECT_FAILED tools/src: team/language.js:150, team/reducer.js:320, team/schema.js:241 only.",
+      "grep -rlw child_process app/worker: app/worker/build/syntax.js. grep -rnE \"from ['\\\"](\\.\\./)+tools/\" app/worker: nothing.",
+      "cd tools (Node 22.23.4): npm run handoffs-check: 1940 files, 0 violations; npm run traces: 3641 files, 0 traces (both before closing this handoff)."
+    ],
+    "issues": [
+      {
+        "severity": "Low",
+        "text": "This handoff has no context.base_tag and there is no tag base/REQ124AMEND-20261216-01. I compared with de4bc67 (parent of 6b151c1) and the run's building tag with my own hashes, so integrity does not rest on the author's report."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
