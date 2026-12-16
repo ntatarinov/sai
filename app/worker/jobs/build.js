@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
-import { LIMITS } from "../../public/shared/ai/build-limits.js";
+import { LIMITS, SCAN } from "../../public/shared/ai/build-limits.js";
 import { validatePayload } from "../../public/shared/ai/schemas.js";
 import { createProjector } from "../../public/shared/office/project-events.js";
 import { specSha256 } from "../../public/shared/spec/canonical.js";
+import { runChecks } from "../build/checks.js";
 import { engineEnv } from "../build/env.js";
 import { createRowBuffer } from "../build/events.js";
+import { READ_FLAGS, scanTree } from "../build/scan.js";
 import { createSpendQueue, entryOf } from "../build/spend.js";
+import { checkSyntax, defaultRunProcess } from "../build/syntax.js";
+import { uploadTree } from "../build/upload.js";
 import {
   NODE_FS,
   prepareWorkspace,
@@ -19,10 +23,13 @@ import { WorkerError } from "../errors.js";
 // The handler of the job kind build (REQ-124; the code design M3BUILD, 4.6): a job handler, not a model provider.
 // Built so far: the check of the payload and of the sha256 of its body, both before anything is written on the disk;
 // the workspace; the team core hosted in this process; while it runs, its office rows and its spend go up, the gate
-// asks the loop and the guard before work starts, and SPEC.md is looked at after every run. Not built yet: the
-// finish (checks and upload), the failures by their codes, the waits and the pause, and the rules of a request that
-// the app did not take; until then a run of the engine that ends without a cause of the handler is failed
-// engine_ended, and what was not taken stays queued.
+// asks the loop and the guard before work starts, SPEC.md is looked at after every run and the site after every done
+// task; the finish of a done project: the scan, the checks, the upload. Not built yet: the failures by their codes,
+// the waits and the pause, the rules of a request that the app did not take, and the time bound of a stop; until then
+// a run of the engine that ends neither done nor by a cause of the handler is failed engine_ended, and what was not
+// taken stays queued.
+//
+// Nothing of the built files leaves the machine unless the final scan passed, and what goes up is what it read.
 //
 // A spend entry is a record of money. It leaves the queue only when the post that carried it was confirmed, or once,
 // at the end: at most one batch on the outcome or on the abort error, all the others to the loop.
@@ -32,6 +39,8 @@ import { WorkerError } from "../errors.js";
 /** @typedef {import("./contract.js").HandlerOutcome} HandlerOutcome */
 /** @typedef {import("../build/workspace.js").FsSync} FsSync */
 /** @typedef {import("../build/workspace.js").Workspace} Workspace */
+/** @typedef {import("../build/syntax.js").ProcessFn} ProcessFn */
+/** @typedef {Awaited<ReturnType<typeof runChecks>>} Checks */
 /** @typedef {import("../core-bridge.js").Core} Core */
 
 /**
@@ -39,6 +48,7 @@ import { WorkerError } from "../errors.js";
  * @typedef {object} BuildOptions
  * @property {() => Promise<Readonly<Core>>} [loadCore]
  * @property {FsSync} [fs]
+ * @property {ProcessFn} [runProcess] the process of the syntax check
  * @property {{ scenarioBytes: () => Uint8Array }} [fixtures] the scenario of the scripted executor (mode fake)
  */
 
@@ -69,24 +79,124 @@ const failed = (category, reason) => ({
 });
 
 /**
- * Steps 5 to 7: the engine of the core in this process, run to its end, with what it writes sent up on the way.
+ * The outcome of a build that the handler itself ends without a result, with no spend: the job is done, the build
+ * failed.
+ * @param {"api" | "fake"} mode
+ * @param {string} reason one of BUILD_REASONS
+ * @returns {{ ok: true, result: Record<string, unknown>, demo: boolean,
+ *   spend: import("../providers/contract.js").SpendEntry[] }}
+ */
+const failedBuild = (mode, reason) => ({
+  ok: true,
+  result: { outcome: "failed", reason },
+  demo: mode === "fake",
+  spend: [],
+});
+
+/**
+ * The bytes of a built file for the upload, opened as the scan opens (READ_FLAGS) and read from the one descriptor
+ * that is compared with what lstat saw. Throws when the name holds something else; the upload compares the sha256 of
+ * what comes back with the scan's and sends no other bytes.
+ * @param {FsSync} fs
+ * @param {string} file
+ */
+function readBuilt(fs, file) {
+  const seen = fs.lstat(file);
+  const fd = fs.open(file, READ_FLAGS);
+  try {
+    const now = fs.fstat(fd);
+    if (
+      !now.isFile() ||
+      now.dev !== seen.dev ||
+      now.ino !== seen.ino ||
+      now.size > SCAN.maxFileBytes
+    )
+      throw new Error("build: a built file is not the one looked at");
+    // one byte more than expected, so a file that grew under the read is seen
+    const buffer = Buffer.alloc(now.size + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const got = fs.read(fd, buffer, length, buffer.length - length, length);
+      if (got === 0) break;
+      length += got;
+    }
+    return buffer.subarray(0, length);
+  } finally {
+    fs.close(fd);
+  }
+}
+
+/**
+ * Step 8, the finish of a done project: the final scan, the checks, their office row, SPEC.md once more, the upload.
+ * No file is sent before the scan and the checks end, and none when the scan refused. Answers the ending without
+ * spend; throws the E_ABORTED of the upload when the loop ended the job, also without spend.
+ * @param {object} o
+ * @param {Workspace} o.ws
+ * @param {FsSync} o.fs
+ * @param {ProcessFn} o.runProcess
+ * @param {HandlerContext} o.ctx
+ * @param {() => ReturnType<typeof scanTree>} o.finalScan
+ * @param {(checks: Checks) => Promise<void>} o.report sends the office row of the checks
+ * @returns {Promise<HandlerOutcome>}
+ */
+async function finishBuild({ ws, fs, runProcess, ctx, finalScan, report }) {
+  const { files, refusals } = finalScan();
+  if (refusals.length > 0)
+    return failedBuild(ctx.config.mode, refusals[0].code);
+  const checks = await runChecks(files, {
+    checkSyntax: (file) => checkSyntax(file, { runProcess, clock: ctx.clock }),
+    root: ws.siteDir,
+    home: ctx.config.home,
+    clock: ctx.clock,
+  });
+  await report(checks);
+  if (!sameSpec(ws.spec, readSpecState(fs, ws.specPath)))
+    return failed("spec_tampered", "spec_changed");
+  const sent = await uploadTree(ctx, {
+    files,
+    readBytes: (relative) => readBuilt(fs, `${ws.siteDir}/${relative}`),
+    checks,
+  });
+  if (!sent.ok) return { ...sent, spend: [] };
+  const { manifest_sha256, files: count, bytes } = sent;
+  return {
+    ok: true,
+    result: {
+      outcome: "built",
+      checks,
+      manifest_sha256,
+      files: count,
+      bytes,
+    },
+    demo: ctx.config.mode === "fake",
+    spend: [],
+  };
+}
+
+/**
+ * Steps 5 to 8: the engine of the core in this process, run to its end, with what it writes sent up on the way, and
+ * the finish of a done project.
  * @param {Readonly<Core>} core
  * @param {Workspace} ws
- * @param {FsSync} fs
+ * @param {{ fs: FsSync, runProcess: ProcessFn }} io
  * @param {{ run_cap_cents: number }} payload
  * @param {HandlerContext} ctx
  * @returns {Promise<HandlerOutcome>}
  */
-async function hostEngine(core, ws, fs, payload, ctx) {
+async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
   const { mode } = ctx.config;
   const projector = createProjector();
   const rows = createRowBuffer({ clock: ctx.clock });
   const spend = createSpendQueue();
-  /** Why the handler ends the build; the first cause stays. */
+  /** Why the handler ends the build; the first cause stays. `scan` is the code of a refusal of the site. */
   let cause =
-    /** @type {null | "guard_tampered" | "spec_tampered" | "internal"} */ (
+    /** @type {null | "guard_tampered" | "spec_tampered" | "internal" | { scan: string }} */ (
       null
     );
+  /** The engine wrote PROJECT_DONE: only such a project is finished. */
+  let done = false;
+  /** The last event of the journal: the office row of the checks carries its number and time. */
+  let last = { seq: 0, ts: "" };
   /** The gate said no: the engine starts nothing more and does not end by itself. */
   let held = false;
   let stopAsked = false;
@@ -114,12 +224,21 @@ async function hostEngine(core, ws, fs, payload, ctx) {
     return may;
   };
 
+  /** @param {boolean} final an empty tree is refused only at the end */
+  const scanSite = (final) =>
+    scanTree(fs, ws.siteDir, {
+      final,
+      home: ctx.config.home,
+      findSecrets: core.findSecrets,
+    });
+
   /**
    * Every event of the journal, once, in its order, called inside its write. A stop asked here is made before the
    * process of the run just started exists.
    * @param {any} event
    */
   const onEvent = (event) => {
+    last = { seq: event.seq, ts: event.ts };
     if (event.type === "BUDGET_SPENT")
       spend.push(entryOf(event, { mode, model: ctx.providerConfig.model }));
     rows.push(projector.push(event));
@@ -134,7 +253,14 @@ async function hostEngine(core, ws, fs, payload, ctx) {
         cause ??= "spec_tampered";
         stopEngine();
       }
-    }
+    } else if (event.type === "TASK_DONE") {
+      // what a task left in the site is looked at before the next one starts
+      const refusal = cause === null ? scanSite(false).refusals[0] : undefined;
+      if (refusal !== undefined) {
+        cause = { scan: refusal.code };
+        stopEngine();
+      }
+    } else if (event.type === "PROJECT_DONE") done = true;
   };
 
   /** One post of the oldest entries; true when the app took them. What it did not take stays queued. */
@@ -218,12 +344,39 @@ async function hostEngine(core, ws, fs, payload, ctx) {
   while (posted && !ctx.signal.aborted) posted = await postSpend();
   await flushRows(true);
 
+  // (8) The finish. Whatever it throws, the spend below still leaves the queue once.
+  /** @type {HandlerOutcome | null} */
+  let finished = null;
+  /** The upload saw that the loop ended the job. */
+  let cut = false;
+  if (done && cause === null && !ctx.signal.aborted) {
+    try {
+      finished = await finishBuild({
+        ws,
+        fs,
+        runProcess,
+        ctx,
+        finalScan: () => scanSite(true),
+        report: async ({ passed, total }) => {
+          const srcSeq = last.seq;
+          rows.push([
+            projector.checksRow({ passed, total, srcSeq, ts: last.ts }),
+          ]);
+          await flushRows(true);
+        },
+      });
+    } catch (err) {
+      if (err instanceof WorkerError && err.code === "E_ABORTED") cut = true;
+      else cause = "internal";
+    }
+  }
+
   // Every entry still held leaves the queue here, once: a batch on the outcome or on the error, the rest to the loop.
   const left = spend.rest();
   const carried = left.slice(0, LIMITS.spendBatch);
   if (left.length > carried.length) ctx.keepSpend(left.slice(carried.length));
   // No await from here on: an abort seen now is the loop's end of the job, and no outcome is answered.
-  if (ctx.signal.aborted)
+  if (cut || ctx.signal.aborted)
     throw new WorkerError("E_ABORTED", "the loop ended the build", {
       spend: carried,
     });
@@ -231,8 +384,12 @@ async function hostEngine(core, ws, fs, payload, ctx) {
     return { ok: false, guardTampered: true, spend: carried };
   if (cause === "spec_tampered")
     return { ...failed("spec_tampered", "spec_changed"), spend: carried };
-  const reason = cause === "internal" ? "internal" : "engine_ended";
-  return { ...failed("refused", reason), spend: carried };
+  if (cause === "internal")
+    return { ...failed("refused", "internal"), spend: carried };
+  if (cause !== null)
+    return { ...failedBuild(mode, cause.scan), spend: carried };
+  if (finished !== null) return { ...finished, spend: carried };
+  return { ...failed("refused", "engine_ended"), spend: carried };
 }
 
 /**
@@ -242,6 +399,7 @@ async function hostEngine(core, ws, fs, payload, ctx) {
 export function createBuildHandler(options = {}) {
   const load = options.loadCore ?? bridgeLoadCore;
   const fs = options.fs ?? NODE_FS;
+  const runProcess = options.runProcess ?? defaultRunProcess;
   const fixtures = options.fixtures ?? FIXTURES;
   return Object.freeze({
     kind: "build",
@@ -292,7 +450,7 @@ export function createBuildHandler(options = {}) {
       } catch {
         return failed("refused", "workspace_write");
       }
-      return hostEngine(core, ws, fs, payload, ctx);
+      return hostEngine(core, ws, { fs, runProcess }, payload, ctx);
     },
   });
 }

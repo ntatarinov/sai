@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -9,6 +10,7 @@ import { TeamError } from "../../../tools/src/team/errors.js";
 import { CHILD_ENV_ALLOW } from "../../../tools/src/team/config.js";
 import {
   BUILD_REASONS,
+  LIMITS,
   WAIT_REASONS,
 } from "../../public/shared/ai/build-limits.js";
 import { NOT_RETRYABLE, RETRYABLE } from "../../public/shared/ai/limits.js";
@@ -33,6 +35,7 @@ import {
   readSpecState,
   sameSpec,
 } from "../../worker/build/workspace.js";
+import { createClient } from "../../worker/client.js";
 import { loadCore } from "../../worker/core-bridge.js";
 import { WorkerError } from "../../worker/errors.js";
 import { installGuard, verifyGuard } from "../../worker/guard/claude-guard.js";
@@ -42,7 +45,7 @@ import { HANDLERS } from "../../worker/jobs/registry.js";
 import { createLog } from "../../worker/log.js";
 import { CONTACT_PAUSE_MS, createWorker } from "../../worker/loop.js";
 import { APP, ROOT, tempDir } from "../fixtures/helpers.js";
-import { claim200, PLANTED } from "../fixtures/worker/kit.js";
+import { claim200, JOB_ID, JOB_ID_2, PLANTED } from "../fixtures/worker/kit.js";
 
 // REQ-124 (the code design M3BUILD, 4.6 and section 7): the handler of the job kind build. The expected answers are
 // literals of the tests.
@@ -1125,6 +1128,8 @@ function contextOfTest(home, over = {}) {
     /** @type {any[][]} */ spend: [],
     /** @type {any[][]} */ kept: [],
     /** @type {string[]} */ other: [],
+    /** @type {any[]} the bodies of the file requests */ files: [],
+    /** @type {any[]} the bodies of the artifact requests */ artifacts: [],
   };
   const control = new AbortController();
   const ctx = {
@@ -1142,8 +1147,16 @@ function contextOfTest(home, over = {}) {
         sent.rows.push(...structuredClone(body.events));
         return OK;
       },
-      file: async () => (sent.other.push("file"), OK),
-      artifact: async () => (sent.other.push("artifact"), OK),
+      file: async (/** @type {any} */ body) => {
+        sent.other.push("file");
+        sent.files.push(structuredClone(body));
+        return OK;
+      },
+      artifact: async (/** @type {any} */ body) => {
+        sent.other.push("artifact");
+        sent.artifacts.push(structuredClone(body));
+        return OK;
+      },
     },
     spend: async (/** @type {any[]} */ entries) => {
       sent.spend.push(structuredClone(entries));
@@ -1355,7 +1368,7 @@ test("BH-3 a SPEC.md changed during a run ends the build spec_tampered after tha
     await approvedPayload(),
     contextOfTest(home),
   );
-  assert.notEqual(outcome.category, "spec_tampered");
+  assert.equal(outcome.result?.outcome, "built");
   assert.equal(ofType(core.journal(), "RUN_STARTED").length, 8);
   assert.equal(ofType(core.journal(), "PROJECT_DONE").length, 1);
 });
@@ -1401,6 +1414,9 @@ test("BH-4 the engine is opened on the returned project with one task at a time 
   const projector = createProjector();
   const rows = own.flatMap((e) => projector.push(e));
   assert.ok(rows.length > 10);
+  // after the journal's rows, the one row of the checks, with the number and the time of the journal's last event
+  const { seq: srcSeq, ts } = own[own.length - 1];
+  rows.push(projector.checksRow({ passed: 8, total: 8, srcSeq, ts }));
   assert.deepEqual(given.sent.rows, rows);
   const posted = given.sent.spend.flat();
   assert.equal(posted.length, 8);
@@ -1729,14 +1745,17 @@ test("BH-11 mode fake: a build runs on the scripted executor and starts no claud
 });
 
 /**
- * A core whose engine writes `count` spend events in one tick and then does `after`.
+ * A core whose engine writes `count` spend events in one tick and then does `after`. With `finishes` it then leaves
+ * a page in work/site/ and writes PROJECT_DONE, so the handler goes on to the finish of the build.
  * @param {number} count
  * @param {() => void} [after]
+ * @param {boolean} [finishes]
  */
 const spendingCore =
-  (count, after = () => {}) =>
+  (count, after = () => {}, finishes = false) =>
   async () =>
     /** @type {any} */ ({
+      findSecrets: () => null,
       createProject: (
         /** @type {unknown} */ _input,
         /** @type {{ home: string }} */ { home },
@@ -1746,8 +1765,8 @@ const spendingCore =
         return { id };
       },
       createEngine: (
-        /** @type {string} */ _id,
-        /** @type {any} */ { onEvent },
+        /** @type {string} */ id,
+        /** @type {any} */ { home, onEvent },
       ) => ({
         run: async () => {
           for (let seq = 1; seq <= count; seq += 1)
@@ -1763,6 +1782,19 @@ const spendingCore =
               },
             });
           after();
+          if (finishes) {
+            fs.writeFileSync(
+              path.join(home, id, "work", "site", "index.html"),
+              "<html></html>",
+            );
+            onEvent({
+              seq: count + 1,
+              ts: "2026-12-16T09:00:00.000Z",
+              task: null,
+              type: "PROJECT_DONE",
+              data: {},
+            });
+          }
           return { status: "done" };
         },
         state: () => ({ runs: { open: {} } }),
@@ -1860,4 +1892,669 @@ test("BH-43 the entries that wait at the end go once each: posted in batches of 
   assert.equal(failure.reason, "internal");
   assert.deepEqual(refs(failure.spend), refsFrom(1, 20));
   assert.deepEqual(refs(broken.given.sent.kept.flat()), refsFrom(21, 45));
+
+  // Nor does any end of the finish: the upload that the loop cut, the upload that was refused, the upload that was
+  // taken, a tree that cannot be read.
+  // the built page cannot be opened (a root that cannot be listed would be the refusal no_site, not a throw)
+  const unreadable = {
+    ...NODE_FS,
+    open: (/** @type {string} */ p, /** @type {number} */ flags) => {
+      if (p.endsWith("index.html")) throw new Error("injected");
+      return NODE_FS.open(p, flags);
+    },
+  };
+  /** @type {Array<[string, object, object | null, number]>} name, the handler's and the context's own, file requests */
+  const ends = [
+    ["cut", {}, { kind: "aborted" }, 1],
+    [
+      "refused",
+      {},
+      { kind: "refused", status: 422, code: "invalid_output" },
+      1,
+    ],
+    ["built", {}, OK, 1],
+    ["unreadable", { fs: unreadable }, OK, 0],
+  ];
+  for (const [name, options, answer, files] of ends) {
+    const home = fs.realpathSync(tempDir(t));
+    let asked = 0;
+    const given = contextOfTest(home, {
+      config: { home, mode: "api" },
+      providerConfig: API,
+      spend: async () => later,
+      send: {
+        events: async () => OK,
+        file: async () => ((asked += 1), answer),
+        artifact: async () => OK,
+      },
+    });
+    const handler = createBuildHandler({
+      loadCore: spendingCore(45, () => {}, true),
+      ...options,
+    });
+    const ran = hosted(handler, payload, given);
+    let carried;
+    if (name === "cut") {
+      await assert.rejects(ran, (err) => {
+        assert.ok(err instanceof WorkerError);
+        assert.equal(err.code, "E_ABORTED");
+        carried = [...err.spend];
+        return true;
+      });
+    } else {
+      const ending = await ran;
+      carried = ending.spend;
+      assert.deepEqual(
+        [ending.ok, ending.reason ?? ending.result.outcome],
+        {
+          refused: [false, "upload_refused"],
+          built: [true, "built"],
+          unreadable: [false, "internal"],
+        }[name],
+        name,
+      );
+    }
+    assert.equal(asked, files, name);
+    assert.deepEqual(refs(carried), refsFrom(1, 20), name);
+    assert.equal(given.sent.kept.length, 1, name);
+    assert.deepEqual(refs(given.sent.kept[0]), refsFrom(21, 45), name);
+  }
+});
+
+// ---- the finish of a build (step 8 of 4.6) ----
+
+/**
+ * The fixture scenario with the files its developer leaves in work/site/ changed by `edit`.
+ * @param {(site: Array<{ path: string, content: string }>) => void} edit
+ */
+function scenarioWith(edit) {
+  const scenario = JSON.parse(BUILD_SCENARIO.toString("utf8"));
+  edit(scenario.runs.find((r) => r.result.site !== undefined).result.site);
+  const bytes = Buffer.from(JSON.stringify(scenario));
+  return { scenarioBytes: () => bytes };
+}
+
+/** One file of a scenario's site. @param {Array<{ path: string, content: string }>} site @param {string} name */
+const fileOf = (site, name) => site.find((f) => f.path === name);
+
+/** The work/site/ of the one project of a watched core. @param {Awaited<ReturnType<typeof watchedCore>>} core */
+const siteOf = (core) => {
+  const { id, opts } = core.seen.engines[0];
+  return path.join(opts.home, id, "work", "site");
+};
+
+/** The test's own walk of a built tree: every file, sorted by the bytes of its path. @param {string} dir */
+const walked = (dir) =>
+  namesUnder(dir)
+    .filter((name) => fs.lstatSync(path.join(dir, name)).isFile())
+    .map((name) => {
+      const content = fs.readFileSync(path.join(dir, name));
+      return {
+        path: name.split(path.sep).join("/"),
+        bytes: fs.lstatSync(path.join(dir, name)).size,
+        sha256: createHash("sha256").update(content).digest("hex"),
+        content,
+      };
+    })
+    .sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
+
+/**
+ * A worker of mode fake over the app's routes: the real loop and the real client over a transport that keeps every
+ * request. It claims one build per payload and then ends. `answer` may answer a request otherwise than with 200; the
+ * route is the last part of the path.
+ * @param {object} o
+ * @param {string} o.home
+ * @param {ReturnType<typeof createBuildHandler>} o.handler
+ * @param {Array<Record<string, unknown>>} o.payloads
+ * @param {(route: string, body: any, id: string) => { status: number, body: object } | null} [o.answer]
+ * @param {Record<string, string>} [o.env] the worker's own environment
+ */
+async function workerOnStub({ home, handler, payloads, answer, env = {} }) {
+  /** @type {Array<{ method: string, path: string, route: string, id: string, body: any, status: number }>} */
+  const requests = [];
+  /** @type {any[]} */
+  const lines = [];
+  const ids = [JOB_ID, JOB_ID_2];
+  const claims = payloads.map((payload, i) =>
+    claim200({ id: ids[i], kind: "build", payload }),
+  );
+  /** @type {ReturnType<typeof createWorker> | null} */
+  let worker = null;
+  const fetch = async (/** @type {string} */ url, /** @type {any} */ init) => {
+    const { pathname } = new URL(url);
+    const [route, id = ""] = pathname.split("/").reverse();
+    const body = init.body === undefined ? null : JSON.parse(init.body);
+    /** @type {{ status: number, body: object } | null | undefined} */
+    let given;
+    if (route === "claim") {
+      given = claims.shift() ?? null;
+      if (given === null) {
+        worker?.stop();
+        requests.push({
+          method: init.method,
+          path: pathname,
+          route,
+          id,
+          body,
+          status: 204,
+        });
+        return new Response(null, { status: 204 });
+      }
+    } else given = answer?.(route, body, id) ?? null;
+    given ??= {
+      status: 200,
+      body:
+        route === "spend"
+          ? { booked: body.spend.length }
+          : route === "heartbeat"
+            ? { control: "continue" }
+            : {},
+    };
+    requests.push({
+      method: init.method,
+      path: pathname,
+      route,
+      id,
+      body,
+      status: given.status,
+    });
+    return new Response(JSON.stringify(given.body), { status: given.status });
+  };
+  worker = createWorker({
+    config: {
+      appUrl: "https://sai.example",
+      mode: "fake",
+      home,
+      tokenFile: "/run/secrets/sai/worker_token",
+      keyFile: null,
+      model: null,
+      idleExitMin: 5,
+      allowFake: false,
+      test: false,
+    },
+    client: createClient({
+      baseUrl: "https://sai.example",
+      token: PLANTED.token,
+      fetch: /** @type {any} */ (fetch),
+    }),
+    provider: /** @type {any} */ ({ kinds: ["interview_turn"] }),
+    providerConfig: { mode: "fake", model: null, apiKey: null },
+    fetch: async () => {
+      throw new Error("no outbound call in this test");
+    },
+    clock: Date.now,
+    timers: {
+      sleep: (ms, signal) =>
+        delay(ms, undefined, { signal }).catch(() => undefined),
+    },
+    fs: {
+      exists: async (p) => fs.existsSync(p),
+      writeNew: async (p, text) => fs.writeFileSync(p, text, { flag: "wx" }),
+      rename: async (from, to) => fs.renameSync(from, to),
+    },
+    log: createLog((line) => lines.push(JSON.parse(line))),
+    verifyGuard: async () => null,
+    verifyGuardSync: () => null,
+    syncFs: { exists: (p) => fs.existsSync(p) },
+    env,
+    handlers: {
+      build: {
+        kind: "build",
+        run: async (job, ctx) => {
+          const outcome = await handler.run(job, ctx);
+          outcomes.push(outcome);
+          return outcome;
+        },
+      },
+    },
+  });
+  const code = await worker.run();
+  /** The requests of one route, of one job when `id` is given. */
+  const of = (/** @type {string} */ route, /** @type {string=} */ id) =>
+    requests.filter(
+      (r) => r.route === route && (id === undefined || r.id === id),
+    );
+  return { code, requests, lines, of };
+}
+
+test("BH-7 a tree that fails C4 is still built: the checks say 7 of 8 and its files go up (POSIX)", async (t) => {
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const given = contextOfTest(home);
+  const outcome = await hosted(
+    createBuildHandler({
+      fixtures: scenarioWith((site) => {
+        const page = fileOf(site, "index.html");
+        page.content = page.content.replace(/<meta name="viewport"[^>]*>/, "");
+      }),
+    }),
+    await approvedPayload(),
+    given,
+  );
+  assert.equal(outcome.result.outcome, "built");
+  const { checks } = outcome.result;
+  assert.equal(checks.passed, 7);
+  assert.equal(checks.total, 8);
+  assert.deepEqual(
+    checks.items.filter((item) => !item.ok),
+    [{ id: "C4", ok: false, code: "no_viewport" }],
+  );
+  assert.equal(given.sent.files.length, 3);
+  assert.deepEqual(given.sent.artifacts[0].checks, checks);
+  const row = given.sent.rows[given.sent.rows.length - 1];
+  assert.deepEqual([row.kind, row.passed], ["checks", false]);
+});
+
+test("BH-7a a refusal of the final scan ends the build failed with its code and nothing of the tree is sent; neither is anything when SPEC.md was changed at the end (POSIX)", async (t) => {
+  const marker = "planted-marker-9931";
+  /** @type {Array<[string, (work: string, outside: string) => void, object]>} */
+  const cases = [
+    [
+      "a file of another extension",
+      (work) => fs.writeFileSync(path.join(work, "site", "notes.exe"), marker),
+      {
+        ok: true,
+        result: { outcome: "failed", reason: "bad_extension" },
+        demo: true,
+      },
+    ],
+    [
+      "site is a link to a folder outside",
+      (work, outside) => {
+        fs.writeFileSync(path.join(outside, `${marker}.txt`), marker);
+        fs.writeFileSync(path.join(outside, "index.html"), marker);
+        fs.rmSync(path.join(work, "site"), { recursive: true });
+        fs.symlinkSync(outside, path.join(work, "site"));
+      },
+      {
+        ok: true,
+        result: { outcome: "failed", reason: "symlink" },
+        demo: true,
+      },
+    ],
+    [
+      "SPEC.md changed after the last run",
+      (work) => fs.chmodSync(path.join(work, "SPEC.md"), 0o644),
+      { ok: false, category: "spec_tampered", reason: "spec_changed" },
+    ],
+  ];
+  for (const [name, plant, expected] of cases) {
+    const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+    const outside = fs.realpathSync(tempDir(t));
+    const core = await watchedCore({
+      event: (event, work) => {
+        if (event.type === "PROJECT_DONE") plant(work, outside);
+      },
+    });
+    const given = contextOfTest(home);
+    const outcome = await hosted(
+      createBuildHandler({ loadCore: core.load }),
+      await approvedPayload(),
+      given,
+    );
+    assert.deepEqual(outcome, { ...expected, spend: [] }, name);
+    assert.deepEqual(given.sent.other, [], name);
+    assert.equal(JSON.stringify(given.sent).includes(marker), false, name);
+    assert.deepEqual(
+      given.sent.spend.flat().map((e) => e.ref),
+      spendRefs(core.journal()),
+      name,
+    );
+  }
+});
+
+test("BH-7b a refusal at a task that is done ends the build at that task: no further run, nothing sent (POSIX)", async (t) => {
+  /** @type {Array<[string, (site: string) => void, string]>} */
+  const cases = [
+    [
+      "a file of another extension",
+      (site) => fs.writeFileSync(path.join(site, "notes.exe"), "x"),
+      "bad_extension",
+    ],
+    ["site removed", (site) => fs.rmSync(site, { recursive: true }), "no_site"],
+  ];
+  for (const [name, plant, reason] of cases) {
+    const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+    let planted = false;
+    const core = await watchedCore({
+      event: (event, work) => {
+        if (event.type !== "TASK_DONE" || planted) return;
+        planted = true;
+        plant(path.join(work, "site"));
+      },
+    });
+    const given = contextOfTest(home);
+    const outcome = await hosted(
+      createBuildHandler({ loadCore: core.load }),
+      await approvedPayload(),
+      given,
+    );
+    assert.deepEqual(
+      outcome,
+      {
+        ok: true,
+        result: { outcome: "failed", reason },
+        demo: true,
+        spend: [],
+      },
+      name,
+    );
+    const journal = core.journal();
+    const at = ofType(journal, "TASK_DONE")[0].seq;
+    assert.equal(ofType(journal, "TASK_DONE").length, 1, name);
+    assert.deepEqual(
+      ofType(journal, "RUN_STARTED").filter((e) => e.seq > at),
+      [],
+      name,
+    );
+    assert.equal(ofType(journal, "PROJECT_DONE").length, 0, name);
+    assert.deepEqual(given.sent.other, [], name);
+    assert.deepEqual(
+      given.sent.spend.flat().map((e) => e.ref),
+      spendRefs(journal),
+      name,
+    );
+  }
+});
+
+test("BH-8 the upload sends each scanned file once with its bytes, after the checks, then the manifest as ready, then the result built with the counts of what was sent (POSIX)", async (t) => {
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const core = await watchedCore();
+  const flags =
+    fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
+  /** @type {Array<[string, number]>} every open of the handler: the path and the flags */
+  const opened = [];
+  const recording = {
+    ...NODE_FS,
+    open: (/** @type {string} */ p, /** @type {number} */ f) => {
+      opened.push([p, f]);
+      return NODE_FS.open(p, f);
+    },
+  };
+  /** @type {Array<[string, number] | undefined>} the last open before each file request */
+  const before = [];
+  let refusedOnce = false;
+  const stub = await workerOnStub({
+    home,
+    handler: createBuildHandler({
+      loadCore: core.load,
+      fs: recording,
+      fixtures: scenarioWith((site) =>
+        site.push({
+          path: "a/b.css",
+          content: 'a {}\r\nb::after { content: "Сайт ✓"; }\r\n',
+        }),
+      ),
+    }),
+    payloads: [await approvedPayload()],
+    answer: (route) => {
+      if (route !== "files") return null;
+      before.push(opened[opened.length - 1]);
+      if (refusedOnce) return null;
+      refusedOnce = true;
+      return { status: 503, body: { error: "db_unavailable" } };
+    },
+  });
+  assert.equal(stub.code, 0);
+  const site = siteOf(core);
+  const own = walked(site);
+  assert.deepEqual(
+    own.map((f) => f.path),
+    ["a/b.css", "css/site.css", "index.html", "js/app.js"],
+  );
+
+  // The first request was not taken and is made again with the same body.
+  const puts = stub.of("files");
+  assert.deepEqual(puts[1].body, puts[0].body);
+  const taken = puts.filter((r) => r.status === 200);
+  assert.equal(puts.length, taken.length + 1);
+  assert.deepEqual(
+    taken.map((r) => [r.method, r.body.path, r.body.sha256]),
+    own.map((f) => ["PUT", f.path, f.sha256]),
+  );
+  let sent = 0;
+  taken.forEach((r, i) => {
+    const content = Buffer.from(r.body.content_b64, "base64");
+    assert.deepEqual(content, own[i].content, own[i].path);
+    assert.ok(content.length <= LIMITS.fileRawMax);
+    sent += content.length;
+  });
+  puts.forEach((r, i) => {
+    const [opens, given] = before[i] ?? ["", -1];
+    assert.deepEqual(
+      [path.normalize(opens), given],
+      [path.join(site, r.body.path), flags],
+      r.body.path,
+    );
+  });
+  assert.deepEqual(
+    opened.filter(([p, f]) => p.startsWith(site) && f !== flags),
+    [],
+  );
+
+  // The row of the checks goes up before the first file, the artifact after the last one, the result after that.
+  const at = (/** @type {(r: any) => boolean} */ is) =>
+    stub.requests.findIndex(is);
+  const checksRow = at(
+    (r) =>
+      r.route === "events" && r.body.events.some((e) => e.kind === "checks"),
+  );
+  assert.ok(checksRow >= 0);
+  assert.ok(checksRow < at((r) => r.route === "files"));
+  const artifacts = stub.of("artifact");
+  assert.equal(artifacts.length, 1);
+  assert.equal(
+    stub.requests.indexOf(artifacts[0]),
+    stub.requests.indexOf(puts[puts.length - 1]) + 1,
+  );
+  const manifest = own.map(({ path: p, bytes, sha256 }) => ({
+    path: p,
+    bytes,
+    sha256,
+  }));
+  assert.equal(artifacts[0].body.status, "ready");
+  assert.deepEqual(artifacts[0].body.manifest, manifest);
+
+  const completes = stub.of("complete");
+  assert.equal(completes.length, 1);
+  assert.ok(
+    stub.requests.indexOf(completes[0]) > stub.requests.indexOf(artifacts[0]),
+  );
+  assert.equal(stub.of("fail").length, 0);
+  const { result } = completes[0].body;
+  assert.equal(result.outcome, "built");
+  assert.deepEqual(result.checks, artifacts[0].body.checks);
+  assert.equal(result.manifest_sha256, await specSha256(manifest));
+  assert.equal(result.files, taken.length);
+  assert.equal(result.files, manifest.length);
+  assert.equal(result.bytes, sent);
+  assert.equal(
+    result.bytes,
+    own.reduce((n, f) => n + f.bytes, 0),
+  );
+  // the tree tells bytes from characters
+  assert.ok(
+    result.bytes >
+      own.reduce((n, f) => n + f.content.toString("utf8").length, 0),
+  );
+});
+
+test("BH-25 mode fake with no API key anywhere in the worker: the fixture build is built with 8 of 8 checks, eight spend entries of 0 USD, one per engine run, and no claude (POSIX)", async (t) => {
+  const g = await guardedHome(t);
+  const env = { PATH: g.env.PATH, HOME: g.env.HOME };
+  for (const name of [
+    "ANTHROPIC_API_KEY",
+    "SAI_TEAM_ANTHROPIC_API_KEY",
+    "SAI_ANTHROPIC_API_KEY_FILE",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+  ]) {
+    assert.equal(name in env, false, name);
+    assert.equal(name in process.env, false, name);
+  }
+  const core = await watchedCore();
+  const stub = await workerOnStub({
+    home: g.home,
+    handler: createBuildHandler({ loadCore: core.load }),
+    payloads: [await approvedPayload()],
+    env,
+  });
+  assert.equal(stub.code, 0);
+
+  const engineEnv = core.seen.engines[0].opts.env;
+  assert.equal(engineEnv.SAI_TEAM_ROLE_PROFILE, "software");
+  for (const name of [
+    "ANTHROPIC_API_KEY",
+    "SAI_WORKER_TOKEN",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "SAI_TEAM_HOME",
+    "CLAUDE_CONFIG_DIR",
+    "SAI_TEAM_ANTHROPIC_API_KEY",
+    "SAI_TEAM_AUTH",
+    "SAI_TEAM_BARE",
+    "SAI_TEAM_CLAUDE_BIN",
+    "SAI_TEAM_REAL_RUNS",
+  ])
+    assert.equal(name in engineEnv, false, name);
+
+  assert.equal(stub.of("fail").length, 0);
+  const completes = stub.of("complete");
+  assert.equal(completes.length, 1);
+  const { result, demo, spend } = completes[0].body;
+  assert.equal(result.outcome, "built");
+  assert.equal(demo, true);
+  assert.equal(result.checks.passed, 8);
+  assert.deepEqual(
+    result.checks.items.filter((item) => item.code !== "ok"),
+    [],
+  );
+
+  // One entry for each run of the engine: the plan, a work and a review of each task, the check of the goal.
+  const plan = JSON.parse(BUILD_SCENARIO.toString("utf8")).runs.find(
+    (r) => r.match.purpose === "plan",
+  );
+  const journal = core.journal();
+  const entries = [...stub.of("spend").flatMap((r) => r.body.spend), ...spend];
+  assert.equal(entries.length, 8);
+  assert.equal(entries.length, 2 + 2 * plan.result.answer.tasks.length);
+  assert.equal(ofType(journal, "BUDGET_SPENT").length, 8);
+  assert.deepEqual(
+    entries.map((e) => e.ref),
+    spendRefs(journal),
+  );
+  assert.equal(new Set(entries.map((e) => e.ref)).size, 8);
+  assert.ok(entries.every((e) => e.usd === 0 && e.model === "scripted"));
+
+  const own = walked(siteOf(core));
+  assert.deepEqual(
+    own.map((f) => f.path),
+    ["css/site.css", "index.html", "js/app.js"],
+  );
+  assert.equal(result.files, own.length);
+  assert.equal(
+    result.bytes,
+    own.reduce((n, f) => n + f.bytes, 0),
+  );
+  assert.ok(stub.of("events").length > 0);
+  assert.deepEqual(g.log(), []);
+  const route =
+    /^\/api\/worker\/(claim|jobs\/[0-9a-f-]{36}\/(heartbeat|complete|fail|spend|events|files|artifact))$/;
+  assert.deepEqual(
+    stub.requests.filter((r) => !route.test(r.path)),
+    [],
+  );
+});
+
+test("BH-26 the check of the syntax parses a built script and runs nothing of it (POSIX)", async (t) => {
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const marker = path.join(fs.realpathSync(tempDir(t)), "ran");
+  const core = await watchedCore();
+  const outcome = await hosted(
+    createBuildHandler({
+      loadCore: core.load,
+      fixtures: scenarioWith((site) => {
+        fileOf(site, "js/app.js").content =
+          `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "ran");\n`;
+      }),
+    }),
+    await approvedPayload(),
+    contextOfTest(home),
+  );
+  assert.equal(outcome.result.outcome, "built");
+  assert.deepEqual(
+    outcome.result.checks.items.find((item) => item.id === "C7"),
+    { id: "C7", ok: true, code: "ok" },
+  );
+  assert.equal(fs.existsSync(marker), false);
+  // the control: the same file, run, leaves the marker
+  execFileSync(process.execPath, [path.join(siteOf(core), "js", "app.js")], {
+    env: {},
+  });
+  assert.equal(fs.existsSync(marker), true);
+});
+
+test("BH-32 a refused file request or artifact request fails the build invalid_output upload_refused with no further request of the upload, and the worker takes the next job (POSIX)", async (t) => {
+  /** @type {Array<[string, number, number]>} the refused route, the file and the artifact requests of that job */
+  const cases = [
+    ["files", 1, 0],
+    ["artifact", 3, 1],
+  ];
+  for (const [refusedRoute, files, artifacts] of cases) {
+    const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+    const stub = await workerOnStub({
+      home,
+      handler: createBuildHandler(),
+      payloads: [await approvedPayload(), await approvedPayload()],
+      answer: (route, _body, id) =>
+        route === refusedRoute && id === JOB_ID
+          ? { status: 422, body: { error: "invalid_output" } }
+          : null,
+    });
+    assert.equal(stub.code, 0, refusedRoute);
+    assert.equal(stub.of("files", JOB_ID).length, files, refusedRoute);
+    assert.equal(stub.of("artifact", JOB_ID).length, artifacts, refusedRoute);
+    assert.equal(stub.of("complete", JOB_ID).length, 0, refusedRoute);
+    const [fail] = stub.of("fail", JOB_ID);
+    assert.equal(fail.body.category, "invalid_output", refusedRoute);
+    assert.equal(
+      stub.lines.find((l) => l.event === "failed" && l.job_id === JOB_ID)
+        .reason,
+      "upload_refused",
+      refusedRoute,
+    );
+    const [next] = stub.of("complete", JOB_ID_2);
+    assert.equal(next.body.result.outcome, "built", refusedRoute);
+  }
+});
+
+test("BH-33 a file changed after the scan is not sent: the build fails refused internal with no artifact request, and the worker takes the next job (POSIX)", async (t) => {
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const core = await watchedCore();
+  const planted = "changed-after-the-scan-5520";
+  const stub = await workerOnStub({
+    home,
+    handler: createBuildHandler({ loadCore: core.load }),
+    payloads: [await approvedPayload(), await approvedPayload()],
+    answer: (route, body, id) => {
+      // the row of the checks goes up after the final scan and before the first file
+      if (
+        route === "events" &&
+        id === JOB_ID &&
+        body.events.some((e) => e.kind === "checks")
+      )
+        fs.appendFileSync(path.join(siteOf(core), "index.html"), planted);
+      return null;
+    },
+  });
+  assert.equal(stub.code, 0);
+  assert.deepEqual(
+    stub.of("files", JOB_ID).map((r) => r.body.path),
+    ["css/site.css"],
+  );
+  assert.equal(stub.of("artifact", JOB_ID).length, 0);
+  assert.equal(stub.of("complete", JOB_ID).length, 0);
+  assert.equal(stub.of("fail", JOB_ID)[0].body.category, "refused");
+  assert.equal(
+    stub.lines.find((l) => l.event === "failed" && l.job_id === JOB_ID).reason,
+    "internal",
+  );
+  assert.equal(stub.of("complete", JOB_ID_2)[0].body.result.outcome, "built");
 });
