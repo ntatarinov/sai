@@ -1,0 +1,80 @@
+{
+  "handoff_id": "step02h-b6-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02h",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02h-backend-dev-b6.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md"
+    ],
+    "write_set": [
+      "app/worker/build/workspace.js, goal.js, env.js, reasons.js; the test file of BHM-1..4, BHM-8",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B6 (workspace, goal, env, reasons; tests BHM-1, BHM-2, BHM-3, BHM-4, BHM-8). WF-02 step 2: build exactly this sub-step of the passed design docs/design/M3BUILD-build-handler.md (section 9 row, sections 3, 4.5, 4.6, 7, 8 row G19, 10). Do not run the check command or the test suite on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:09:23Z",
+  "started_at": "2026-12-16T07:09:23Z",
+  "completed_at": "2026-12-16T07:15:33Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B6 is written: app/worker/build/workspace.js (prepareWorkspace, readSpecState, sameSpec), goal.js (GOAL), env.js (engineEnv, ENV_PASS: a closed list of names, the worker's environment is never copied) and reasons.js (failureOf, waitOutcomeOf), with the tests BHM-1, BHM-2, BHM-3, BHM-4 and BHM-8. By ORCH's message during the step, READ_FLAGS / O_NONBLOCK of Amendment 1 is not built here: readSpecState opens with O_RDONLY | O_NOFOLLOW and the change is left to B7e. The test suite has NOT been run (decisions/0110).",
+    "changes": [
+      "app/worker/build/workspace.js, new (design 4.5): prepareWorkspace in the order (1)-(5), the organisation id checked by its form before any folder; orgs/ and orgs/<org_id>/ made with 0700 or taken only as a real folder of the worker's user; readSpecState (never follows a link, compares dev and inode, hashes the bytes every time, in pieces, never throws); sameSpec with its five rules; NODE_FS, the default thin wrapper over node:fs that 4.5 names",
+      "app/worker/build/goal.js, new (design 4.5): the constant GOAL, 334 code points",
+      "app/worker/build/env.js, new (design 4.5): engineEnv builds a new object from the table of 4.5; from the worker's environment only the nine names of ENV_PASS; a mode other than api gets no key, no login, no real runs",
+      "app/worker/build/reasons.js, new (design 4.6): failureOf and waitOutcomeOf, closed codes only",
+      "app/test/int/build-handler.test.js: new BHM-1, BHM-2, BHM-3, BHM-4, BHM-8"
+    ],
+    "self_check": [
+      "Node 22.23.4, in app/: npx prettier on the 5 files; npx eslint --max-warnings 0 worker/build test/int/build-handler.test.js: exit 0; npx tsc --noEmit -p jsconfig.json: exit 0 (test/ is not in its include list); node scripts/check-public.js: app/public is clean",
+      "node --check on every file of worker/build and on the test file: exit 0",
+      "Throwaway trial in a fresh clone under <scratch> with the four new files and one patch of the clone only (the mode check of the core's home passes on Windows): a workspace of prepareWorkspace with engineEnv of the mode fake ran the scripted project to status done, 8 BUDGET_SPENT, site/ holds css, index.html, js; the journal's goal equals GOAL and its budget is 1; hostile organisation ids make no folder; readSpecState on in-memory doubles gives file, missing, link, other as expected: all assertions passed",
+      "Throwaway trial: the core's readConfig accepts engineEnv of the mode api (bare, api-key, real runs, run cap 0.5, the pinned version) and of the mode fake (no real runs, subscription, no version); without a key it refuses with E_CONFIG naming SAI_TEAM_ANTHROPIC_API_KEY",
+      "grep -c of CR on the new files and the test file: 0; grep -rlw child_process app/worker: nothing (syntax.js is B7b)",
+      "cd tools && npm run traces: files checked 3598, traces 0"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "severity": "Medium",
+        "text": "Left to B7e by ORCH's message (not a departure): READ_FLAGS with O_NONBLOCK. workspace.js holds a local constant OPEN_FLAGS = O_RDONLY | O_NOFOLLOW, and BHM-8 expects exactly those flags (the local openFlags of the test). B7e has to change both app/worker/build/workspace.js and app/test/int/build-handler.test.js besides scan.js; until then a FIFO put in the place of SPEC.md between its lstat and the open would block the worker, and mutant M294 has no catching test."
+      },
+      {
+        "id": "I2",
+        "severity": "Low",
+        "text": "The mode of SPEC.md is given at the create (the design: no chmod), so the umask applies: under a umask that takes away the group and other read bits (0077) the file is 0400, sameSpec answers false and every build ends spec_tampered after its first run. The default umask 022 of the container is not affected. Not changed: the design would have to allow it (a chmod, or a refusal at the workspace step)."
+      },
+      {
+        "id": "I3",
+        "severity": "Low",
+        "text": "Where the design is silent, chosen fail closed: engineEnv in the mode api with a key or a model that is null passes the empty text (the core refuses a missing key, measured); prepareWorkspace with a mode other than api takes the scripted executor. For B9a: io.scenarioBytes is the bytes themselves (handed to the core as a Buffer, which alone it takes), not the function of BuildOptions.fixtures."
+      },
+      {
+        "id": "I4",
+        "severity": "Low",
+        "text": "Not verified here: BHM-1, BHM-2, BHM-3, BHM-4, BHM-8 and the rest of the suite (they run on GitHub); the modes 0700 and 0444, real links, hard links, O_NOFOLLOW and the owner of a folder, which this Windows computer does not have; an engine run of the mode api (the core refuses its platform here)."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/build/workspace.js",
+      "app/worker/build/goal.js",
+      "app/worker/build/env.js",
+      "app/worker/build/reasons.js",
+      "app/test/int/build-handler.test.js"
+    ]
+  }
+}
