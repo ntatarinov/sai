@@ -1,0 +1,98 @@
+{
+  "handoff_id": "step06-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "06",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-RUNNER",
+  "file": "handoffs/M3BUILD-20261215-01/step-06-test-runner.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "GitHub runs check 49772169322 and app 49772169472 on ci/m3build-28 (656813c)"
+    ],
+    "write_set": [
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 6: attest the full check of the run from the GitHub record; analyse the two flaky reds seen on the way (TM-67, EN-67).",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T10:35:06Z",
+  "started_at": "2026-12-16T10:35:06Z",
+  "completed_at": "2026-12-16T10:38:59Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "PASS. Attested from the GitHub record of commit 656813c (branch ci/m3build-28), attempt 1 of each run, every job success, no job and no step skipped. check.yml 49772169322 (cd tools && npm run check: format:check, lint, traces, handoffs-check, test, e2e): node --test 2403 tests, 2403 pass, 0 fail, 0 cancelled, 0 skipped, 0 todo; e2e 36 of 36 (picker 9, pixel-office 7, smoke 13, team-web 7), 0 fail, 0 skipped, 0 todo, exit 0. app.yml 49772169472, five jobs: check (unit 357 of 357, int 333 of 333; npm audit 0 vulnerabilities), pg 45 of 45, e2e 22 of 22, all with 0 fail, 0 skipped, 0 todo; docker 44 steps success (fake build done with 8 of 8 checks and zero spend); migration-rehearsal 26 steps success. HEAD 45102c6 differs from 656813c by one added file, handoffs/M3BUILD-20261215-01/step-05g-test-design-validator-r2.json. Two earlier pushes of this run were red on one flaky test each (TM-67, EN-67), both proven not to come from this work; they were not re-run and need defect records (I1, I2). The other three red runs of ci/m3build-* are explained (self_check).",
+    "findings": [
+      {
+        "id": "F1",
+        "severity": "Low",
+        "file": "tools/test/team-recovery.test.js:1493 (test TM-67, declared at line 1382)",
+        "kind": "flaky test, not from this work",
+        "note": "Severity is for this gate (it does not block). Recommended severity of the defect: see I1. The only change to the block: the runner checkout prefix is removed from the paths.",
+        "run": "check.yml 49745633044, ci/m3build-14, commit 1e8093c, 1 of 2403 failed; the result line was printed at 2026-12-16T07:42:22Z; in parallel: the other test files of the same node --test process on one ubuntu-24.04 runner",
+        "output": "# Subtest: TM-67 a race of openers after a crash: the recovery is written exactly once, nothing stays open\nnot ok 1863 - TM-67 a race of openers after a crash: the recovery is written exactly once, nothing stays open\n  ---\n  duration_ms: 7768.694873\n  type: 'test'\n  location: 'tools/test/team-recovery.test.js:1382:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    round 9: lock\n    \n    true !== false\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: false\n  actual: true\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (tools/test/team-recovery.test.js:1493:14)\n    process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    async Test.run (node:internal/test_runner/test:1054:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...",
+        "evidence": "quality-bar section 6 item 4, \"the work did not touch the test\": git rev-parse <commit>:tools gives ade70f0d0765dc409d5fda86d7298b8adf35d3c0 for base/M3BUILD-20261215-01, 1e8093c, 656813c and 45102c6, and git diff --name-status base/M3BUILD-20261215-01 <commit> -- tools is empty for each, so the test file, every module it imports (tools/src/team, tools/test helpers) and tools/package-lock.json are those of the base; .github/workflows/check.yml is unchanged too. Not a repeat of the same run: TM-67 passed in the other check.yml runs of the same tools tree, 49772169322 and 49772207167 among them (\"ok 1863\").",
+        "diagnosis": "Cause not established (not reproduced). Round 9 of 20: after the six openers ended, writer.lock still existed. From reading the test: its own comment says an opener that lost the race on a stale lock (F6, S6) can leave its lock, while line 1493 requires that no lock is left. ISS-0017 and ISS-0083 record TM-67 as load-sensitive with another symptom (round 17, RUN_FINISHED 0 !== 1); they are a hint only, not evidence.",
+        "fix": "WF-03: decide by REQ-009 whether a left lock of a loser is allowed; then fix lock.js or the assertion."
+      },
+      {
+        "id": "F2",
+        "severity": "Low",
+        "file": "tools/test/team-recovery.test.js:2035 (test EN-67 (race) resume, declared at line 1998)",
+        "kind": "flaky test, not from this work",
+        "note": "Severity is for this gate (it does not block). Recommended severity of the defect: see I2. The only change to the block: the runner checkout prefix is removed from the paths.",
+        "run": "check.yml 49772207167, ci/m3build-mutants, commit 76989ab, 1 of 2403 failed; the result line was printed at 2026-12-16T10:17:30Z; in parallel: the other test files of the same node --test process on one ubuntu-24.04 runner",
+        "output": "# Subtest: EN-67 (race) four resume at once: one engine, the others refused, one PROJECT_RESUMED; senders of say to the opening engine never get E_DISK\nnot ok 1874 - EN-67 (race) four resume at once: one engine, the others refused, one PROJECT_RESUMED; senders of say to the opening engine never get E_DISK\n  ---\n  duration_ms: 313.075239\n  type: 'test'\n  location: 'tools/test/team-recovery.test.js:1998:3'\n  failureType: 'testCodeFailure'\n  error: |-\n    The input did not match the regular expression /^E_(ENGINE_RUNNING|ALREADY_RUNNING|PROJECT_BUSY): /. Input:\n    \n    'E_CHANNEL_DROPPED: Сообщение не выполнено: проект перезапускался. Повторите команду\\n'\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected:\n  actual: |-\n    E_CHANNEL_DROPPED: Сообщение не выполнено: проект перезапускался. Повторите команду\n    \n  operator: 'match'\n  stack: |-\n    TestContext.<anonymous> (tools/test/team-recovery.test.js:2035:16)\n    process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    async Test.run (node:internal/test_runner/test:1054:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...",
+        "evidence": "quality-bar section 6 item 4, \"the work did not touch the test\": git rev-parse <commit>:tools gives ade70f0d0765dc409d5fda86d7298b8adf35d3c0 for base/M3BUILD-20261215-01 and for 76989ab, git diff --name-status base/M3BUILD-20261215-01 76989ab -- tools is empty. EN-67 resume passed on the same tools tree in 49772169322 and 49745633044 (\"ok 1874\").",
+        "diagnosis": "From reading the code, not reproduced: line 2035 checks the three LOSING resume processes, not the senders of say. resumeCommand (tools/src/team/cli.js) goes through the channel when it already sees the winner holding the lock; a message that lies in the inbox when the engine opens it is answered E_CHANNEL_DROPPED (tools/src/team/engine/channel.js, about line 804). The test allows that code for senders of say (SENDER_REFUSALS) but not for a losing resume (only ENGINE_RUNNING, ALREADY_RUNNING, PROJECT_BUSY). This path exists only in resume mode.",
+        "fix": "WF-03: decide by the requirement whether E_CHANNEL_DROPPED is a lawful refusal of a losing resume; then fix the assertion or cli.js."
+      }
+    ],
+    "self_check": [
+      "Tests were not run on this computer (decisions/0110, STATE.md). Runs and logs read with gh from ntatarinov/sai; full logs saved <outside the project>.",
+      "gh run view 49772169322: check, ci/m3build-28, headSha 656813c119863c8adc44b6415ba0c347eea2fb45, attempt 1, success, 2026-12-16T10:11:59Z to 10:21:32Z; job check: 8 steps, none non-success.",
+      "gh run view 49772169472: app, same branch and sha, attempt 1, success, 10:11:59Z to 10:28:45Z; jobs pg, docker, migration-rehearsal, check, e2e all success, no step non-success.",
+      "tools log: \"All matched files use Prettier code style!\"; \"traces: файлов проверено 3636, следов 0, пропущено 231\"; \"handoffs-check: файлов проверено 1935, нарушений 0, исключений использовано 110 из 110\"; \"# tests 2403 # pass 2403 # fail 0 # cancelled 0 # skipped 0 # todo 0 # duration_ms 293752.065597\"; \"e2e: browser=Chrome/158.0.8127.88\"; \"e2e: command=npm run e2e selection=all exit=0 duration_ms=218930\".",
+      "app log duration_ms: unit 54661, int 910627, pg 30629, e2e 576740. \"build-stub: the record keeps V1 to V7\"; \"found 0 vulnerabilities\".",
+      "Tree: git diff --name-status 656813c HEAD (45102c6) = one line, A handoffs/M3BUILD-20261215-01/step-05g-test-design-validator-r2.json. git status --porcelain: only this handoff.",
+      "That record is read by traces and handoffs-check, which the run did not see, so both were run here on HEAD (Node 22.23.4): traces exit 0, 3638 files, 0 traces found; handoffs-check exit 0, 1937 files, 0 violations.",
+      "No check weakened by the work: of package.json, eslint and jsconfig files, app/scripts, tools and .github only .github/workflows/app.yml changed; its one removed line is replaced by the same test with findSecrets added to the expected exports; added skip/todo/only lines in app/test: 0; no app test file lies outside the four globs.",
+      "gh run list, branches ci/m3build-*: 61 runs, all completed, all attempt 1 (no re-run); 5 red. check.yml: 30 runs, all on tools tree ade70f0d, 28 success, 2 failure (F1, F2).",
+      "Red 49749365830 (ci/m3build-19, face1da) and 49751213890 (ci/m3build-20, 6705214), app.yml, job docker, step \"The CLI in the image prints the pinned version\": exec \"/usr/local/bin/claude\": no such file or directory; the later steps of that job were skipped. A defect of the work, fixed by 885eacd (B12 fix, platform binary nested under the wrapper package); app.yml on ci/m3build-21 (885eacd) and on ci/m3build-28 is green.",
+      "Red 49767232574 (mutants, b33c1fa): jobs M07, M49, M50, M51 \"SURVIVED\" and job alone \"failed alone: [BH-24b]\". These are the findings of the test design gate (step 05e), fixed in 656813c; run 49772207282 on 76989ab is green."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "severity": "Medium",
+        "text": "Defect needed (flaky, F1): TM-67 red on GitHub in check.yml 49745633044. TM-67 is already in ISS-0017 and ISS-0083 (both open, Low); ISS-0083 says to raise it to Medium if such a red repeats in work gates or on GitHub, which has now happened. ORCH: raise and extend that record, or open a new one for the symptom \"round N: lock\"; record it for step 10 and tell the owner (decisions/0079 item 2)."
+      },
+      {
+        "id": "I2",
+        "severity": "Medium",
+        "text": "Defect needed (flaky, F2): EN-67 (race) resume, E_CHANNEL_DROPPED, check.yml 49772207167. No record of EN-67 found in docs/issues or docs/anti-patterns.md. It can turn a release check red."
+      },
+      {
+        "id": "I3",
+        "kind": "DISCREPANCY",
+        "text": "step-05g-test-design-validator-r2.json says a sender of say got E_CHANNEL_DROPPED in EN-67. The stack points at line 2035, the assertion over the losing resume processes; senders of say are allowed that code. The defect record should follow F2."
+      },
+      {
+        "id": "I4",
+        "severity": "Low",
+        "text": "Outside this gate: in app.yml 49772169472 the job check took about 16.7 of its 25 minutes, the int tests 911 s of them. A note for ISS-0162."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
