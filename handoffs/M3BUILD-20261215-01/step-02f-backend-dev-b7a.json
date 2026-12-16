@@ -1,0 +1,88 @@
+{
+  "handoff_id": "step02f-b7a-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02f",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02f-backend-dev-b7a.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; step-02c-backend-dev-b3.json (findSecrets returns null or {form})"
+    ],
+    "write_set": [
+      "app/worker/build/scan.js, app/test/unit/build-scan.test.js",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B7a (the scan; tests BS-1..BS-7). Note: the core findSecrets returns null when nothing is found, else { form }; so the secret test is findSecrets(text) !== null, never a length. WF-02 step 2: build exactly the sub-step of the passed design docs/design/M3BUILD-build-handler.md (section 9 row, section 3 files, section 4 interfaces, sections 7 and 7.1 tests, section 8 rows of this step, section 10 mutants of its tests). Write the code and the new tests listed for this sub-step; begin with the greps of section 8 last paragraph for your files. Do not run the check command or the test suite on this computer (decisions/0110): ORCH pushes a temporary branch and the tests run on GitHub. No commit, no push. A departure from the design is a stop: report it, do not improvise.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T06:56:14Z",
+  "started_at": "2026-12-16T06:56:14Z",
+  "completed_at": "2026-12-16T07:04:27Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B7a is built: scanTree (design 4.10, 4.5 seam ReadFs) and the seven tests BS-1..BS-7. The secret rule is findSecrets(text) !== null. Two choices stand beyond the design text (I1, I2). The test suite and the check command were not run here (decisions/0110): BS-1..BS-7 are proved only on GitHub.",
+    "changes": [
+      "app/worker/build/scan.js (new): lstat walk in code-point order, the root rule, rules 1-10 in the order of 4.10, one descriptor per read (O_RDONLY | O_NOFOLLOW, fstat compared by dev, ino, size; nlink and file kind checked again on the descriptor), bytes hashed from that one read, H1-H4 compiled from HOME_PATTERNS and W built from the home, at most 50 refusals, a refusal is { code } only",
+      "app/test/unit/build-scan.test.js (new): BS-1..BS-7 on real files of the runner with the real findSecrets of the core; home paths and the token are put together at run time"
+    ],
+    "self_check": [
+      "node --check on both files -> exit 0; prettier --check -> All matched files use Prettier code style!; eslint --max-warnings 0 -> exit 0; tsc --noEmit --allowJs --checkJs --strict on app/worker/build/scan.js alone -> exit 0",
+      "throwaway probe outside the project (not the test file): scan.js on real files with the real findSecrets gave the expected answer for every bound (depth 8/9, 300/301 files, 2 MiB and +1, 8 MiB and +1, segment 80/81), the extension and content cases, every accepted and refused home-path example of 4.10 (no wrong answer), the walk order, the cap of 50, empty_tree; on an in-memory seam: links, the root cases (one lstat only), swaps of a file and of a folder, FIFO, disk errors (fixed message, no path)",
+      "R8 measured: a scan of 4 files of 2 MiB took about 0.2 s once the files had been read before (findSecrets 197 ms); the first pass over freshly written files took 11.7 s, of which 11.4 s in open, read and close (the cause was not established)",
+      "the home-path rules of the traces command run on both new files -> no hit; cd tools && npm run traces -> следов 0; npm run handoffs-check -> нарушений 0",
+      "no CR in either file; no skip, no disabled rule; secrets search by reading: the only token is built at run time and is a made-up value"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "severity": "Medium",
+        "text": "Beyond the text of 4.10, inside its intent («a link planted after the lstat is refused as symlink»): O_NOFOLLOW guards only the last name, so a folder swapped for a link between its lstat and the lstat of a file inside would let an outside file be read with matching dev and inode. scan.js therefore looks again at the folder after readdir and at every folder from the root after each file read (same dev and inode, still a real folder), else symlink. BS-3 has the case. A swap made and undone within one read stays undetectable (node:fs has no openat); folders above the scan root are not checked (the design checks the root)."
+      },
+      {
+        "id": "I2",
+        "kind": "DISCREPANCY",
+        "severity": "Low",
+        "text": "The design is silent on two cases; chosen fail closed: (a) an error of the disk below the root (lstat, readdir, open other than ELOOP, fstat, read) throws Error with a fixed message and no path or cause, so the handler of B9 ends the build as internal and uploads nothing; a root that cannot be listed is no_site; a listed name that is not found and does not match the segment rule (a name that is not UTF-8) is bad_segment. (b) a worker home that normalises to less than 2 characters throws TypeError instead of dropping the pattern W."
+      },
+      {
+        "id": "I3",
+        "kind": "SECURITY_GAP",
+        "severity": "Medium",
+        "text": "Design 4.10 applies findSecrets to the content only. A file or folder name of the allowed characters (for example a token followed by .txt) passes the scan and leaves the machine in the manifest and in PUT /files. Proposal: run findSecrets on each relative path too (code secret); it needs a line in the design. Not built."
+      },
+      {
+        "id": "I4",
+        "kind": "OUT_OF_SCOPE",
+        "severity": "Low",
+        "text": "The design pins the flags O_RDONLY | O_NOFOLLOW. A FIFO put in the place of a file between its lstat and the open would block the synchronous open, and with it the worker. Adding O_NONBLOCK closes this and changes nothing for a regular file. The engine has no Bash tool, so it cannot make a FIFO today. Not built."
+      },
+      {
+        "id": "I5",
+        "kind": "OUT_OF_SCOPE",
+        "severity": "Low",
+        "text": "scan.js exports no default ReadFs: the wrapper over node:fs of 4.5 belongs to the caller (B6 or B9). BS-2 uses its own inline tree: the build fixture of B9a does not exist yet (0152 Addition 9, note 6, for TEST-DESIGNER)."
+      },
+      {
+        "id": "I6",
+        "kind": "NOT_VERIFIED",
+        "text": "Not run here: BS-1..BS-7 and the whole suite, IB-1 and the other source guards over the new file, the project tsc. Real symbolic links, FIFO, O_NOFOLLOW (absent on Windows) and a name that is not UTF-8 are exercised only by the tests on Linux; here links were simulated by an in-memory seam."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/build/scan.js",
+      "app/test/unit/build-scan.test.js"
+    ]
+  }
+}
