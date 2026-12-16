@@ -1,0 +1,113 @@
+{
+  "handoff_id": "step09-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "09",
+  "from_agent": "ORCH",
+  "to_agent": "RELEASE-VALIDATOR",
+  "file": "handoffs/M3BUILD-20261215-01/step-09-release-validator.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "the run's handoffs steps 01-06",
+      "GitHub runs of ci/m3build-29 (check.yml, app.yml)"
+    ],
+    "write_set": [
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 9: release validation of REQ-124, all 17 criteria.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T10:39:53Z",
+  "started_at": "2026-12-16T10:39:53Z",
+  "completed_at": "2026-12-16T11:14:02Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "FAIL, on one point of criterion 16 only. The code, the tests and the GitHub checks are good; I found no product code defect. Criterion 16 names a command, `git diff --stat <C> HEAD -- tools/src tools/test` with <C> the release commit of REQ-125, that must print nothing. On the current files it prints 47 changed files, all from other work committed between REQ-125 and the start of this run. The check is written wrongly, and a wrong check is not bypassed (quality-bar section 6 item 5). The fix is text only: a WF-01 micro-amendment of REQ-124, then step 9 again for criterion 16. No code change.\n\nCriteria (my own reading of code, tests and GitHub logs, and my own probes on a fresh clone outside the project):\n\n1 met - KINDS.build is 180000 ms, 1 attempt, 5 USD, frozen; own probe of validatePayload/validateResult/apiSchema; AIS, JOB-32, WLS-17..19 green on GitHub; loop.js claims provider kinds plus handler kinds.\n\n2 met - own probe: SPEC.md equals render.js byte for byte, mode 444, site/ empty, one hex digit off gives spec_tampered/sha_mismatch with no journal; BH-2, BHM-1.\n\n3 met - BH-3, BHM-8 (link, removed, mode 0644 included); own probe: SPEC.md appended mid-run, removed mid-run, appended after the last run each give spec_tampered with no file or artifact request.\n\n4 met - BH-4, BH-5; grep for static imports of tools/ in app/worker prints nothing; own probe of STOP, 60 s failing and loop abort.\n\n5 met - OPR-1..10; own bait probe over all 37 event types: 414 rows, 0 leaks, no extra key.\n\n6 met - BS-1..10, BH-7a; own probe of 23 trees (bounds, names, secrets, worker token, home paths, empty).\n\n7 met - CK-1..21, BH-7; own probe: each of C1..C8 fails on a tree of mine, C6 evasions are caught, wa.me/mailto/tel pass, a broken module script fails C7, a marker file never appears.\n\n8 met - BH-8, BH-32, BH-33, BH-24; own probe: the manifest and its sha256 equal my own walk of work/site/.\n\n9 met, on GitHub only (the guard is a POSIX script) - BH-9, BH-10, BH-10a, BH-11 ok in the app job check.\n\n10 met - BH-12 ok; constants read.\n\n11 met - BH-13..18 ok; own probe: 8 spend entries for 8 BUDGET_SPENT, 0 USD in mode fake, ceiling 0.01 gives outcome budget.\n\n12 met - BH-19 ok; own probe: a path as organisation id gives invalid_input.\n\n13 met - BH-20..24, BH-27, BH-28 ok. PROJECT_FAILED comes from a core of the test, not from a scenario: the engine writes no PROJECT_FAILED, so no scenario can (F4).\n\n14 met - BH-25 ok; own probe: 8 of 8, demo, 0 USD; 30 of 30 builds in a row gave the same manifest.\n\n15 met for every assertion of the docker job (44 of 44 steps success): pinned version, long flags and --bare, key list of the bridge, fake build 8/8, SPEC.md 1000 444, no token in logs or inspect. The short flag -p is not asserted by the step (F5). Own check: the npm package of the pinned 2.1.332 (win32-x64, the registry's integrity string matched) prints '2.1.332 (Claude Code)' and its --help lists '-p, --print' and every long flag of the executor.\n\n16 NOT MET - F1. The other parts hold: guard rows done, no changed test file outside the named list, check.yml green on HEAD, app.yml green on identical code, the four named test files with fail 0, docs/uat diff empty, traces exit 0, no open Critical or High finding of SECURITY-REVIEWER (steps 03, 03b, 05c PASS).\n\n17 met - grep prints exactly app/worker/build/syntax.js (nothing on the base); CK-12, CK-13, CK-19, IB tests ok.\n\nGitHub evidence. check.yml 49777300522, ci/m3build-29, 97f54f4 = HEAD, attempt 1, success: 2403 of 2403, 0 fail, 0 skipped, 0 todo; e2e 36 of 36, exit 0; TM-67 and EN-67 green this time. The re-run of app.yml 49772169472 that ORCH started for me never started (queued since 10:40:22Z, no attempt 2 job) - see I1. Instead I read app.yml 49772207183 (ci/m3build-mutants, 76989ab), whose app/, tools/ and app.yml trees are the same objects as HEAD: all five jobs success, unit 357/357, int 333/333, pg 45/45, e2e 22/22, 0 skipped, 0 todo, npm audit 0 vulnerabilities, no non-success step. I also read the job logs of attempt 1 of 49772169472: the same counts.\n\nQuality bar: Q1 PASS (REQ-124, each criterion names its check; one check is wrong, F1). Q2 PASS (own runs, reading and probes). Q3 PASS (nothing claimed without output; what I did not run is named). Q4 PASS (tools check on HEAD, app check on identical code). Q5 PASS (every criterion has a test). Q6 PASS (no skip or todo, counts of test and assert in changed test files not lower than at the tag, check commands unchanged but for the one compare line that gained findSecrets). Q7 PASS (no key or token pattern in the added lines; own probe: planted key and token in no outcome, row, file or log line). Q8 PASS (BH-19, JOB-32, own probe). Q9 PASS (no SQL in product code of the run; the CI seed passes a quoted psql variable). Q10 PASS (criterion 13). Q11 not applicable (no address set by a user is visited; external URLs in a result are only flagged). Q12 PASS for the choices made (decisions/0152); the planned micro-amendment is still open (F4). Q13 open for step 10: TM-67 and EN-67 have no updated or new defect record yet (F6). Q14 open for step 10: F3, F4, F7. R1 PASS (origin/main is d93927a, nothing merged or deployed). R2 PASS (every office row names its source event; the checks row is the worker's). R3 not applicable (decision 0033).\n\nStep 7 does not apply. Skipping step 8 is right under WF-02: step 8 is for a change with a running system and someone who uses it; no module enqueues a build job before M4, no page shows it, and a real run needs a key and the owner's consent. No criterion of REQ-124 is user-visible. The skip and its reason are not yet written in the run's records (F7).\n\nNot done: no mutants of my own against the project's tests and no run of the project's tests here (tests of app/ run only on GitHub and I may not push). The mutants of steps 05e-05g were not repeated by me.",
+    "findings": [
+      {
+        "id": "F1",
+        "severity": "Medium",
+        "file": "docs/requirements.yaml, REQ-124, acceptance criterion 16; also docs/design/M3BUILD-build-handler.md line 244 and row 16 of section 7",
+        "evidence": "`git diff --stat a5a2b2d HEAD -- tools/src tools/test` (a5a2b2d = 'Team core changes released to the work line: REQ-125 done') prints 47 files, 1722 insertions, 150 deletions; the criterion says it prints nothing. The commits are of 2026-12-06 to 2026-12-15 (for example 46f5b85, 7e44015, cab1b8d), none of this run. `git diff --stat base/M3BUILD-20261215-01 HEAD -- tools` prints nothing: this work did not change tools/.",
+        "fix": "WF-01 micro-amendment (REQ-ANALYST, checked by REQ-VALIDATOR): <C> is the tag base/<RUN-ID> of this run (tools/ unchanged by this block). Not weaker: the block's own sentence is 'Not changed by this block: tools/'. Do it together with the micro-amendment of F4, then WF-02 step 9 again for criterion 16 and anything the amendment touches.",
+        "return_to": "WF-01, REQ-ANALYST (no code step)"
+      },
+      {
+        "id": "F3",
+        "severity": "Low",
+        "file": "decisions/0001-product-stack-and-check-command.md",
+        "evidence": "Rule (9) of REQ-124 and its file list ask for an Addition with the licence of the CLI in the image; the run changes no line of 0001. The design (sub-step B15) gives it to DOC-UPDATER at step 10, as with REQ-119 criterion 12.",
+        "fix": "Step 10 writes the Addition (licence text 'SEE LICENSE IN README.md') before REQ-124 is set done.",
+        "return_to": "step 10, DOC-UPDATER"
+      },
+      {
+        "id": "F4",
+        "severity": "Low",
+        "file": "docs/requirements.yaml REQ-124; docs/program/public-v1/PROGRESS.md 'Plan amendments'",
+        "evidence": "decisions/0152 plans one WF-01 micro-amendment of REQ-124 (D1-D7) 'after the gates' and a dated row for ARCH 12.1; neither is made (the run changes only the status line of requirements.yaml).",
+        "fix": "Make it with F1. Add the wording of criterion 13: PROJECT_FAILED is given by a core of the test, the engine never writes it.",
+        "return_to": "WF-01, REQ-ANALYST"
+      },
+      {
+        "id": "F5",
+        "severity": "Low",
+        "file": ".github/workflows/app.yml, step 'The flags of the core are in the help of the CLI'",
+        "evidence": "The step takes the flags with grep -o '\"--[A-Za-z-]*\"', so `-p`, which buildArgs passes first, is not looked for. Own check: the npm package of the pinned 2.1.332 (win32-x64, the registry's integrity string matched) prints '2.1.332 (Claude Code)' and its --help lists '-p, --print' and every long flag of the executor.",
+        "fix": "Add -p to the list of the step at the next change of app.yml, or say 'every long flag' in the micro-amendment. Does not block.",
+        "return_to": "note for the next change"
+      },
+      {
+        "id": "F6",
+        "severity": "Low",
+        "file": "docs/issues/",
+        "evidence": "Step 06 asked for defect records of the two flaky reds (TM-67: ISS-0017/ISS-0083; EN-67: none). None is changed or added by the run yet.",
+        "fix": "Record them at step 10 and tell the owner (decisions/0079 item 2).",
+        "return_to": "ORCH / step 10"
+      },
+      {
+        "id": "F7",
+        "severity": "Low",
+        "file": "handoffs/M3BUILD-20261215-01/",
+        "evidence": "WF-02 says a step that is not needed is recorded with the reason; no record of the run says why steps 7 and 8 are skipped.",
+        "fix": "Write one line in the records of the run (step 10).",
+        "return_to": "ORCH / step 10"
+      }
+    ],
+    "changes": [],
+    "self_check": [
+      "git rev-parse HEAD = 97f54f4a8efd49f682b37ec55d31ac5855eec2ee; origin/main d93927a00d25d3127431fc4d5cefbf92a540f95c is an ancestor. git diff --stat 656813c HEAD -- app tools .github prints nothing.",
+      "gh run view 49777300522: success, headSha 97f54f4, attempt 1, every step success. Log: '# tests 2403 # pass 2403 # fail 0 # cancelled 0 # skipped 0 # todo 0'; 'traces: ... 0'; e2e 9+7+13+7, all fail 0; 'e2e: command=npm run e2e selection=all exit=0 duration_ms=219605'.",
+      "gh api .../actions/runs/49772169472 at 11:06:41Z: status queued, conclusion null, run_attempt 1, updated_at 10:40:22Z; jobs?filter=all: 5 (attempt 1 only). githubstatus: All Systems Operational.",
+      "git rev-parse <c>:app, <c>:tools, <c>:.github/workflows/app.yml for HEAD, 656813c, 76989ab: 0d4f10c2..., ade70f0d..., 159f8798... each, the same for all three.",
+      "gh run view 49772207183: success, five jobs success, 101 steps, none non-success; logs: check 357/357 and 333/333, pg 45/45, e2e 22/22, 'build-stub: the record keeps V1 to V7'.",
+      "git diff --stat a5a2b2d HEAD -- tools/src tools/test: 47 files changed; git diff --stat base/M3BUILD-20261215-01 HEAD -- tools docs/uat app/server app/db app/public/office app/worker/providers: empty.",
+      "grep -rlw child_process app/worker: app/worker/build/syntax.js. grep -rnE \"from ['\\\"](\\.\\./)+tools/\" app/worker: no match.",
+      "Own probes (Node 22.23.4, scripts and a clone of HEAD outside the project). The team core refuses Windows file modes, so the handler probes ran with my own stand-in of stat modes; POSIX facts rest on GitHub. Probes of projection, scan, checks, schema, and of the whole handler with the real core and the scripted executor: results in the summary.",
+      "cd tools && npm run traces (Node 22.23.4): 3639 files, 0 traces, exit 0.",
+      "Working tree: only this handoff (untracked). No commit, no push, no change on GitHub."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "severity": "Low",
+        "text": "Environment: the re-run of app.yml 49772169472 is stuck as 'queued' with no job, and it replaced the run's status, so gh run view no longer shows that run as success. The records of steps 6 to 11 should not cite it as green without saying that attempt 1 was; 49772207183 (identical code) is green, and the push to main will give a fresh app run. ORCH may cancel the stuck re-run."
+      },
+      {
+        "id": "I2",
+        "severity": "Low",
+        "text": "Residual seen by me and already recorded in decisions/0152 (Addition 11): a spend entry made after the handler stopped waiting does not reach the app's ledger. To be looked at again before the first paid run."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
