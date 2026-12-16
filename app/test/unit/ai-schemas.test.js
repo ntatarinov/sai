@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
+import {
+  BUILD_REASONS,
+  CHECK_CODES,
+} from "../../public/shared/ai/build-limits.js";
 import { KIND_NAMES } from "../../public/shared/ai/limits.js";
 import {
   KINDS,
@@ -10,7 +15,8 @@ import {
   validateResult,
 } from "../../public/shared/ai/schemas.js";
 import { spendEntryRule } from "../../public/shared/ai/spend.js";
-import { smallBody } from "../fixtures/spec.js";
+import { renderSpec } from "../../public/shared/spec/render.js";
+import { addSigns, baseBody, smallBody } from "../fixtures/spec.js";
 
 // REQ-118 criterion 8 (the code design M2WORK, 4.7, F14; 7.1 c8 AIS-1…AIS-3) and the one spend-entry rule of
 // public/shared/ai/spend.js (the row REVIEWER 5 of «Changes after the reviews (step 05a)» and the row «the storable
@@ -33,28 +39,41 @@ const good = () => ({
   question_count: 1,
 });
 
-test("AIS-1 KINDS holds exactly interview_turn and spec_draft, frozen, interview_turn with a lease of 60 s, 3 attempts and a cap of 1.5 and spec_draft with a lease of 60 s, 3 attempts and a cap of 1; every kind name is one of KIND_NAMES", () => {
-  assert.deepEqual(Object.keys(KINDS), ["interview_turn", "spec_draft"]);
+test("AIS-1 KINDS holds exactly interview_turn, spec_draft and build, frozen, interview_turn with a lease of 60 s, 3 attempts and a cap of 1.5, spec_draft with a lease of 60 s, 3 attempts and a cap of 1 and build with a lease of 180 s, 1 attempt and a cap of 5; every kind name is one of KIND_NAMES", () => {
+  assert.deepEqual(Object.keys(KINDS), [
+    "interview_turn",
+    "spec_draft",
+    "build",
+  ]);
   assert.ok(Object.isFrozen(KINDS));
   assert.ok(Object.isFrozen(KINDS.interview_turn));
   assert.ok(Object.isFrozen(KINDS.spec_draft));
+  assert.ok(Object.isFrozen(KINDS.build));
   assert.equal(KINDS.interview_turn.leaseMs, 60000);
   assert.equal(KINDS.interview_turn.maxAttempts, 3);
   assert.equal(KINDS.interview_turn.capUsd, 1.5);
   assert.equal(KINDS.spec_draft.leaseMs, 60000);
   assert.equal(KINDS.spec_draft.maxAttempts, 3);
   assert.equal(KINDS.spec_draft.capUsd, 1);
+  assert.equal(KINDS.build.leaseMs, 180000);
+  assert.equal(KINDS.build.maxAttempts, 1);
+  assert.equal(KINDS.build.capUsd, 5);
   for (const k of Object.keys(KINDS)) assert.ok(KIND_NAMES.includes(k), k);
   assert.deepEqual(
     [...KIND_NAMES],
     ["interview_turn", "spec_draft", "spec_revise", "build"],
   );
-  for (const k of ["spec_revise", "build", "", "toString", "__proto__"])
+  for (const k of ["spec_revise", "", "toString", "__proto__"])
     assert.equal(isKind(k), false, k);
   assert.equal(isKind("interview_turn"), true);
   assert.equal(isKind("spec_draft"), true);
+  assert.equal(isKind("build"), true);
+  // build has a payload rule of its own, not the refusal of a kind.
+  assert.deepEqual(validatePayload("build", {}), {
+    path: "$.org_id",
+    rule: "missing_key",
+  });
   // A kind outside the registry is refused by both validators as a kind.
-  assert.deepEqual(validatePayload("build", {}), { path: "$", rule: "kind" });
   assert.deepEqual(validatePayload("spec_revise", {}), {
     path: "$",
     rule: "kind",
@@ -306,8 +325,17 @@ test("AIS-3 apiSchema has additionalProperties false on every object, requires e
   );
   // No address and no schema identifier in the schema (check-public reads the served file).
   assert.ok(!/https?:|\$schema|\$id/.test(JSON.stringify(schema)));
-  for (const k of ["build", "spec_revise", "nonsense"])
-    assert.throws(() => apiSchema(k), RangeError, k);
+  for (const k of ["spec_revise", "nonsense"])
+    assert.throws(
+      () => apiSchema(k),
+      { name: "RangeError", message: /^not a registered kind/ },
+      k,
+    );
+  // build is registered but is never a model call: its own refusal.
+  assert.throws(() => apiSchema("build"), {
+    name: "RangeError",
+    message: "no API schema for this kind",
+  });
 });
 
 test("AIS-4 spendEntryRule on a literal table of good and bad entries: the rule each bad entry breaks", () => {
@@ -479,4 +507,301 @@ test("AIS-5 resultFinding (the code design M3IV, 4.5.7; decisions/0146 Addition 
     path: "$",
     rule: "kind",
   });
+});
+
+// REQ-124 criterion 1 (the code design M3BUILD, 4.1, 7.1.1, 7.1.2): the payload and the result of the kind build.
+// The expected answers are literals of the tests; the valid body is the ru body of the worker's scripted ТЗ draft.
+
+const ORG = "3f9a1c2e-7b4d-4a6f-9c1b-8e2d5a7f0b3c";
+const DIGEST = "0123456789abcdef".repeat(4);
+const scriptedDraft = JSON.parse(
+  fs.readFileSync(
+    new URL(
+      "../../worker/fixtures/ai/scripted-spec-draft.json",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
+
+/** A good payload of build, with overrides. @param {Record<string, unknown>} [o] */
+const buildPayload = (o = {}) => ({
+  org_id: ORG,
+  start: "start",
+  version: 1,
+  sha256: DIGEST,
+  body: structuredClone(scriptedDraft.ru),
+  ceiling_cents: 500,
+  run_cap_cents: 1,
+  ...o,
+});
+
+test("AIS-6 the payload of build: every bound and hostile form of every key, the cap rule, a missing and an unknown key, the ТЗ body by the validator without a context", () => {
+  assert.equal(validatePayload("build", buildPayload()), null);
+  /** @type {Array<[string, unknown[], string]>} the key, its refused values, the broken rule */
+  const refused = [
+    [
+      "org_id",
+      [
+        "",
+        ORG.toUpperCase(),
+        `a${ORG}`,
+        `${ORG}a`,
+        ORG.slice(1),
+        ORG.slice(0, -1),
+        `${ORG}\n`,
+        `${ORG} `,
+        `../${ORG}`,
+        `${ORG}/..`,
+        `${ORG}/x`,
+        `${ORG}\\x`,
+        `/${ORG}`,
+        `${ORG}/`,
+        `.${ORG}`,
+        `${ORG}.`,
+        `%2e%2e/${ORG}`,
+        `x${ORG}`,
+        `${ORG}x`,
+        ".",
+        "..",
+      ],
+      "form",
+    ],
+    ["org_id", [null, 7], "type"],
+    ["start", ["resume", ""], "value"],
+    ["start", [null, 1], "type"],
+    ["version", [0, -1, 100000], "range"],
+    ["version", [1.5, "1", null], "type"],
+    [
+      "sha256",
+      [
+        DIGEST.slice(1),
+        `${DIGEST}0`,
+        DIGEST.toUpperCase(),
+        `g${DIGEST.slice(1)}`,
+      ],
+      "form",
+    ],
+    ["sha256", [null], "type"],
+    ["ceiling_cents", [0, -1, 501], "range"],
+    ["ceiling_cents", [1.5, "100", null], "type"],
+    ["run_cap_cents", [0, -1, 501], "range"],
+    ["run_cap_cents", [1.5, "100", null], "type"],
+  ];
+  for (const [key, values, rule] of refused)
+    for (const value of values)
+      assert.deepEqual(
+        validatePayload("build", buildPayload({ [key]: value })),
+        { path: `$.${key}`, rule },
+        `${key} ${JSON.stringify(value)}`,
+      );
+  /** @type {Array<Record<string, unknown>>} */
+  const accepted = [
+    { version: 1 },
+    { version: 99999 },
+    { ceiling_cents: 1 },
+    { ceiling_cents: 500 },
+    { run_cap_cents: 1 },
+    { run_cap_cents: 500 },
+    { ceiling_cents: 100, run_cap_cents: 100 },
+  ];
+  for (const o of accepted)
+    assert.equal(
+      validatePayload("build", buildPayload(o)),
+      null,
+      JSON.stringify(o),
+    );
+  // The one cross rule: a run's cap is not above the ceiling.
+  for (const o of [
+    { ceiling_cents: 100, run_cap_cents: 101 },
+    { ceiling_cents: 1, run_cap_cents: 2 },
+  ])
+    assert.deepEqual(
+      validatePayload("build", buildPayload(o)),
+      { path: "$.run_cap_cents", rule: "range" },
+      JSON.stringify(o),
+    );
+  for (const key of Object.keys(buildPayload())) {
+    const without = /** @type {Record<string, unknown>} */ (buildPayload());
+    delete without[key];
+    assert.deepEqual(
+      validatePayload("build", without),
+      { path: `$.${key}`, rule: "missing_key" },
+      key,
+    );
+  }
+  assert.deepEqual(validatePayload("build", buildPayload({ colour: 1 })), {
+    path: "$.colour",
+    rule: "unknown_key",
+  });
+  // The body: the whole validator of a ТЗ body, without a project's reference context.
+  /** @param {(b: any) => void} change */
+  const changed = (change) => {
+    const body = structuredClone(scriptedDraft.ru);
+    change(body);
+    return validatePayload("build", buildPayload({ body }));
+  };
+  assert.deepEqual(
+    changed((b) => (b.colour = 1)),
+    { path: "$.body.colour", rule: "unknown_key" },
+  );
+  const at = "$.body.goals[0].source_refs[0]";
+  for (const ref of ["turn:07x", "turn:0", "turn:100", "wat:1"])
+    assert.deepEqual(
+      changed((b) => (b.goals[0].source_refs = [ref])),
+      { path: at, rule: "form" },
+      ref,
+    );
+  assert.deepEqual(
+    changed((b) => (b.goals[0].source_refs = ["assumption:A9"])),
+    { path: at, rule: "ref" },
+  );
+  // No context holds these: the form of the ref is checked, not its existence.
+  for (const ref of ["turn:77", "turn:99", "idea:v7", "edit:v7"])
+    assert.equal(
+      changed((b) => (b.goals[0].source_refs = [ref])),
+      null,
+      ref,
+    );
+  // The render limit: 40 000 code points accepted, one more refused.
+  const length = (/** @type {any} */ b) => [...renderSpec(b)].length;
+  const room = 40000 - length(baseBody("ru"));
+  const exact = addSigns(baseBody("ru"), room);
+  const over = addSigns(baseBody("ru"), room + 1);
+  assert.equal(length(exact), 40000);
+  assert.equal(length(over), 40001);
+  assert.equal(validatePayload("build", buildPayload({ body: exact })), null);
+  assert.deepEqual(validatePayload("build", buildPayload({ body: over })), {
+    path: "$.body",
+    rule: "render",
+  });
+});
+
+const REASONS = [
+  ...["symlink", "hardlink", "special_file", "too_deep", "bad_segment"],
+  ...["too_many_files", "file_too_big", "tree_too_big", "bad_extension"],
+  ...["bad_utf8", "nul_byte", "html_bom", "secret", "home_path", "no_site"],
+  ...["empty_tree", "plan_failed", "task_failed", "review_failed", "approval"],
+  ...["goal_check_failed", "payload", "sha_mismatch", "org_id"],
+  ...["spec_changed", "core_unavailable", "cli_version", "cli_refused"],
+  ...["workspace_write", "engine_failed", "engine_ended", "internal"],
+  ...["upload_failed", "upload_refused"],
+];
+const FAILED_CODES = [
+  ...["limits", "path_rule", "secret", "no_index", "no_charset"],
+  ...["no_viewport", "broken_ref", "external_url", "syntax_error", "bad_json"],
+  ...["timed_out", "not_run", "no_html_tags"],
+];
+
+/**
+ * Checks of a built tree, all passed, with `change` applied.
+ * @param {(c: any) => void} [change]
+ */
+const checksOf = (change = () => {}) => {
+  const checks = {
+    passed: 8,
+    total: 8,
+    items: ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"].map((id) => ({
+      id,
+      ok: true,
+      code: "ok",
+    })),
+  };
+  change(checks);
+  return checks;
+};
+
+test("AIS-7 the result of build: the four outcomes accepted, built with its checks shape; another outcome, an empty result, an extra or missing key and checks that disagree refused", () => {
+  const built = (/** @type {Record<string, unknown>} */ o = {}) => ({
+    outcome: "built",
+    checks: checksOf(),
+    manifest_sha256: DIGEST,
+    files: 3,
+    bytes: 4096,
+    ...o,
+  });
+  assert.deepEqual([...BUILD_REASONS].sort(), [...REASONS].sort());
+  assert.deepEqual([...CHECK_CODES], ["ok", ...FAILED_CODES]);
+  /** @type {unknown[]} */
+  const accepted = [
+    built(),
+    built({ files: 1, bytes: 1 }),
+    built({ files: 300, bytes: 8388608 }),
+    ...FAILED_CODES.map((code) =>
+      built({
+        checks: checksOf((c) => {
+          c.passed = 7;
+          c.items[3] = { id: "C4", ok: false, code };
+        }),
+      }),
+    ),
+    { outcome: "paused" },
+    { outcome: "budget" },
+    ...REASONS.map((reason) => ({ outcome: "failed", reason })),
+  ];
+  for (const value of accepted)
+    assert.equal(
+      validateResult("build", value),
+      null,
+      JSON.stringify(value).slice(0, 200),
+    );
+  /** @type {Array<[unknown, string, string]>} the result, the finding's path and rule */
+  const refused = [
+    [{ outcome: "partial" }, "$.outcome", "value"],
+    [{}, "$.outcome", "missing_key"],
+    [{ outcome: "paused", note: "x" }, "$.note", "unknown_key"],
+    [{ outcome: "budget", checks: checksOf() }, "$.checks", "unknown_key"],
+    [{ outcome: "failed" }, "$.reason", "missing_key"],
+    [{ outcome: "failed", reason: "because" }, "$.reason", "value"],
+    [built({ extra: 1 }), "$.extra", "unknown_key"],
+    [
+      built({ manifest_sha256: DIGEST.toUpperCase() }),
+      "$.manifest_sha256",
+      "form",
+    ],
+    [built({ files: 0 }), "$.files", "range"],
+    [built({ files: 301 }), "$.files", "range"],
+    [built({ bytes: 0 }), "$.bytes", "range"],
+    [built({ bytes: 8388609 }), "$.bytes", "range"],
+    ...["checks", "manifest_sha256", "files", "bytes"].map(
+      (key) =>
+        /** @type {[unknown, string, string]} */ ([
+          Object.fromEntries(
+            Object.entries(built()).filter(([k]) => k !== key),
+          ),
+          `$.${key}`,
+          "missing_key",
+        ]),
+    ),
+  ];
+  /** @type {Array<[(c: any) => void, string, string]>} the damage, the path under checks, the rule */
+  const damaged = [
+    [(c) => (c.passed = 7), ".passed", "total"],
+    [
+      (c) => (c.items[0] = { id: "C1", ok: false, code: "limits" }),
+      ".passed",
+      "total",
+    ],
+    [(c) => (c.total = 7), ".total", "range"],
+    [(c) => c.items.pop(), ".items", "count"],
+    [(c) => c.items.push({ ...c.items[7] }), ".items", "count"],
+    [(c) => c.items.reverse(), ".items[0].id", "value"],
+    [(c) => (c.items[7].id = "C9"), ".items[7].id", "value"],
+    [(c) => (c.items[0].code = "secret"), ".items[0].code", "value"],
+    [(c) => (c.items[0].ok = false), ".items[0].code", "value"],
+    [(c) => (c.items[0].code = "oops"), ".items[0].code", "value"],
+    [(c) => (c.items[0].file = "a.js"), ".items[0].file", "unknown_key"],
+  ];
+  for (const [change, path, rule] of damaged)
+    refused.push([
+      built({ checks: checksOf(change) }),
+      `$.checks${path}`,
+      rule,
+    ]);
+  for (const [value, path, rule] of refused)
+    assert.deepEqual(
+      validateResult("build", value),
+      { path, rule },
+      JSON.stringify(value).slice(0, 200),
+    );
 });

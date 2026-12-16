@@ -1656,3 +1656,33 @@ test("JOB-31 a late spend post of the last epoch that takes a requeued job exact
   assert.equal((await w.claim(b)).r.status, 204);
   assert.equal((await w.job(j)).status, "failed");
 });
+
+// REQ-124 criterion 1 (the code design M3BUILD, 4.1 and 7, row 1): the registry's own kind build, no planted one.
+test("JOB-32 with the real registry an api worker on a host claims the owner organisation's build row with a lease of 180 s and never a customer organisation's", async (t) => {
+  const w = await jobsWorld(t);
+  const api = await w.addWorker("api");
+  const build = { version: "m2.4", kinds: ["build"] };
+  const theirs = await w.addJob({
+    org: w.customer,
+    kind: "build",
+    priority: 0,
+    maxAttempts: 1,
+    cap: 5,
+  });
+  assert.equal((await w.claim(api, build)).r.status, 204);
+  const ours = await w.addJob({
+    kind: "build",
+    priority: 500,
+    maxAttempts: 1,
+    cap: 5,
+  });
+  const got = await w.claim(api, build);
+  assert.equal(got.id, ours, got.r.text);
+  assert.equal(got.r.json.job.kind, "build");
+  assert.equal(got.r.json.job.org_kind, "owner");
+  assert.equal(got.r.json.lease_expires_at, ISO(w.h.now() + 180000));
+  assert.equal(ms((await w.job(ours)).lease_expires_at), w.h.now() + 180000);
+  assert.equal((await w.claim(api, build)).r.status, 204);
+  assert.equal((await w.job(theirs)).status, "queued");
+  assert.equal((await w.job(theirs)).attempts, 0);
+});

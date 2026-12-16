@@ -4,12 +4,15 @@
 // and every result a worker hands back with these shapes, and the worker asks the model for the JSON Schema
 // that apiSchema derives from the same shape. A value is checked whole: an unknown key, a missing key, a wrong
 // type, a text over its limit or holding a control or invisible sign, a count outside its range is a finding.
-// The shapes and their one walker stand in shape.js (the code design M3IV, 4.5.1). Two kinds are registered,
-// interview_turn and spec_draft (the code design M3IV, 4.5.7); a kind that is not here is never enqueued, claimed or
-// completed. resultFinding adds the check of a ТЗ body against the refs its spec_draft payload holds.
+// The shapes and their one walker stand in shape.js (the code design M3IV, 4.5.1). Three kinds are registered,
+// interview_turn, spec_draft (the code design M3IV, 4.5.7) and build (the code design M3BUILD, 4.1); a kind that
+// is not here is never enqueued, claimed or completed. resultFinding adds the check of a ТЗ body against the refs
+// its spec_draft payload holds. A build is run by a handler of the worker, never by a model call, so it has no JSON
+// Schema for the model.
 
 import { OPTIONS } from "../project/quick-facts.js";
 import { draftContext, SPEC_BODY, validateSpec } from "../spec/schema.js";
+import { BUILD_REASONS, CHECK_CODES, CHECK_IDS } from "./build-limits.js";
 import { TEXT } from "./limits.js";
 import { checkShape, jsonSchemaOf } from "./shape.js";
 
@@ -130,6 +133,119 @@ const SPEC_DRAFT_PAYLOAD = Object.freeze({
   }),
 });
 
+const SHA256_HEX = Object.freeze({ type: "form", re: /^[0-9a-f]{64}$/ });
+
+/** The session ceiling and the cap of one run of a build, in cents. */
+const CENTS = Object.freeze({ type: "int", min: 1, max: 500 });
+
+/** @type {Shape} */
+const BUILD_PAYLOAD_KEYS = Object.freeze({
+  type: "object",
+  keys: Object.freeze({
+    org_id: Object.freeze({
+      type: "form",
+      re: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    }),
+    start: Object.freeze({ type: "enum", values: Object.freeze(["start"]) }),
+    version: Object.freeze({ type: "int", min: 1, max: 99999 }),
+    sha256: SHA256_HEX,
+    body: SPEC_BODY,
+    ceiling_cents: CENTS,
+    run_cap_cents: CENTS,
+  }),
+});
+
+/**
+ * The payload of a build (the code design M3BUILD, 4.1): the organisation, the start mode, the approved ТЗ version
+ * with its sha256 and body, and the money limits. The keys first, then the one cross rule: a run's cap is not above
+ * the ceiling.
+ * @type {Shape}
+ */
+const BUILD_PAYLOAD = Object.freeze({
+  type: "custom",
+  check: (/** @type {unknown} */ value, /** @type {string} */ path) => {
+    const found = checkShape(value, BUILD_PAYLOAD_KEYS, path);
+    if (found !== null) return found;
+    const v = /** @type {any} */ (value);
+    return v.run_cap_cents > v.ceiling_cents
+      ? { path: `${path}.run_cap_cents`, rule: "range" }
+      : null;
+  },
+  schema: BUILD_PAYLOAD_KEYS,
+});
+
+/** @type {Shape} */
+const CHECKS_KEYS = Object.freeze({
+  type: "object",
+  keys: Object.freeze({
+    passed: Object.freeze({ type: "int", min: 0, max: 8 }),
+    total: Object.freeze({ type: "int", min: 8, max: 8 }),
+    items: Object.freeze({
+      type: "array",
+      min: 8,
+      max: 8,
+      items: Object.freeze({
+        type: "object",
+        keys: Object.freeze({
+          id: Object.freeze({ type: "enum", values: CHECK_IDS }),
+          ok: Object.freeze({ type: "bool" }),
+          code: Object.freeze({ type: "enum", values: CHECK_CODES }),
+        }),
+      }),
+    }),
+  }),
+});
+
+/**
+ * The checks of a built tree (the code design M3BUILD, 4.1): the eight items in the order of CHECK_IDS, the code ok
+ * exactly for a passed one, and passed the number of passed items.
+ * @type {Shape}
+ */
+const CHECKS = Object.freeze({
+  type: "custom",
+  check: (/** @type {unknown} */ value, /** @type {string} */ path) => {
+    const found = checkShape(value, CHECKS_KEYS, path);
+    if (found !== null) return found;
+    const v = /** @type {any} */ (value);
+    for (let i = 0; i < v.items.length; i += 1) {
+      const item = v.items[i];
+      if (item.id !== CHECK_IDS[i])
+        return { path: `${path}.items[${i}].id`, rule: "value" };
+      if (item.ok !== (item.code === "ok"))
+        return { path: `${path}.items[${i}].code`, rule: "value" };
+    }
+    const passed = v.items.filter(
+      (/** @type {{ ok: boolean }} */ item) => item.ok,
+    ).length;
+    return v.passed === passed
+      ? null
+      : { path: `${path}.passed`, rule: "total" };
+  },
+  schema: CHECKS_KEYS,
+});
+
+/** @type {Shape} */
+const BUILD_RESULT = Object.freeze({
+  type: "variants",
+  tag: "outcome",
+  variants: Object.freeze({
+    built: Object.freeze({
+      checks: CHECKS,
+      manifest_sha256: SHA256_HEX,
+      files: Object.freeze({ type: "int", min: 1, max: 300 }),
+      bytes: Object.freeze({ type: "int", min: 1, max: 8388608 }),
+    }),
+    paused: Object.freeze({}),
+    budget: Object.freeze({}),
+    failed: Object.freeze({
+      reason: Object.freeze({ type: "enum", values: BUILD_REASONS }),
+    }),
+  }),
+});
+
+/** The kinds that are never a model call: apiSchema refuses them, as a schema would invite one. */
+const NO_API_SCHEMA = Object.freeze(["build"]);
+
 /** The registered kinds. */
 export const KINDS = Object.freeze({
   interview_turn: Object.freeze({
@@ -145,6 +261,13 @@ export const KINDS = Object.freeze({
     leaseMs: 60000,
     maxAttempts: 3,
     capUsd: 1,
+  }),
+  build: Object.freeze({
+    payload: BUILD_PAYLOAD,
+    result: BUILD_RESULT,
+    leaseMs: 180000,
+    maxAttempts: 1,
+    capUsd: 5,
   }),
 });
 
@@ -208,7 +331,7 @@ export function resultFinding(kind, result, payload, kinds = KINDS) {
 
 /**
  * The JSON Schema of the result of a kind of the registry, for the structured answer of the model. A name that
- * is not a kind of the registry throws a RangeError.
+ * is not a kind of the registry, or a kind of NO_API_SCHEMA, throws a RangeError.
  * @param {string} kind
  * @param {KindRegistry} [kinds]
  * @returns {Record<string, unknown>}
@@ -216,5 +339,7 @@ export function resultFinding(kind, result, payload, kinds = KINDS) {
 export function apiSchema(kind, kinds = KINDS) {
   if (!isKind(kind, kinds))
     throw new RangeError(`not a registered kind: ${kind}`);
+  if (NO_API_SCHEMA.includes(kind))
+    throw new RangeError("no API schema for this kind");
   return jsonSchemaOf(kinds[kind].result);
 }
