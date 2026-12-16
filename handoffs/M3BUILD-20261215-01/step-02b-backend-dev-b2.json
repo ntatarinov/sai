@@ -1,0 +1,82 @@
+{
+  "handoff_id": "step02b-b2-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02b",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02b-backend-dev-b2.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; decisions/0152 Addition 9 (Low notes 1 and 5)"
+    ],
+    "write_set": [
+      "app/public/shared/office/project-events.js",
+      "app/test/unit/office-project-events.test.js",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B2 (the projector; tests OPR-1...OPR-9, case table 7.1.6). The test file name is the one the design names; if the design names another path than the write set, use the design's and say so. WF-02 step 2: build exactly the sub-step of the passed design docs/design/M3BUILD-build-handler.md (section 9 row, section 3 files, section 4 interfaces, sections 7 and 7.1 tests, section 8 rows of this step, section 10 mutants of its tests). Write the code and the new tests listed for this sub-step; begin with the greps of section 8 last paragraph for your files. Do not run the check command or the test suite on this computer (decisions/0110): ORCH pushes a temporary branch and the tests run on GitHub. No commit, no push. A departure from the design is a stop: report it, do not improvise.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T06:13:35Z",
+  "started_at": "2026-12-16T06:13:35Z",
+  "completed_at": "2026-12-16T06:19:38Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B2 is written: the pure projector app/public/shared/office/project-events.js (design 4.7) and app/test/unit/office-projection.test.js with OPR-1...OPR-9 (table 7.1.6 as data in the file). The tests have NOT been run (decisions/0110: they run on GitHub from a temporary branch). A throwaway script that parses table 7.1.6 from the design text, independently of the test file, matched all 55 lines against the projector.",
+    "changes": [
+      "app/public/shared/office/project-events.js (new; design 4.7): createProjector() with push(event) and checksRow({passed,total,srcSeq,ts}); PROJECTED_TYPES (25) and DROPPED_TYPES (12), frozen; eleven keys in the design's order; time from the ts digits by civil-date arithmetic, no Date; imports only ../ai/build-limits.js (ACTIVITIES, LIMITS.activityGapMs, ROLE_CODES, ROW_CATEGORIES)",
+      "app/test/unit/office-projection.test.js (new; design section 7 row 5, table 7.1.6): OPR-1...OPR-9; inside OPR-2 also out-of-list values in copied code fields, inside OPR-3 also unknown run and task ids and a count above 99; inside OPR-5 also the gap across year, leap-day and month ends"
+    ],
+    "artifacts_out": [
+      "app/public/shared/office/project-events.js",
+      "app/test/unit/office-projection.test.js"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "text": "context.write_set names app/test/unit/office-project-events.test.js; the design (section 7) names app/test/unit/office-projection.test.js. The design's name is used, as the task description says."
+      },
+      {
+        "id": "I2",
+        "severity": "Low",
+        "text": "0152 Addition 9 note 5 (design silent): an unknown run id gives role null, an unknown task id gives task_no null; the row is still given; an unknown task is not counted as done. A value outside its closed list (role, category, activity, passed) is null."
+      },
+      {
+        "id": "I3",
+        "severity": "Low",
+        "text": "0152 Addition 9 note 1: checksRow puts the given srcSeq and ts as they are. Which values the handler passes (the last event of the journal) is decided in step B9b."
+      },
+      {
+        "id": "I4",
+        "severity": "Low",
+        "text": "Design 4.7 gives task_no 1..99 and progress_done/progress_total 0..99, but the running count of RESULT_FILE (up to 300 files) and the cumulative task list can pass 99. A larger value is null, not cut to 99. For the owner of the design and for the M4 route."
+      },
+      {
+        "id": "I5",
+        "severity": "Low",
+        "text": "Not verified here: OPR-1...OPR-9 were not executed, the mutants of section 10 were not run, the rules of import-boundaries IB-1 were not run as a test (only scan() of fixtures/blank.js: no ambiguous slash, no backslash in code, one import of a shared module, no document/window)."
+      }
+    ],
+    "self_check": {
+      "node_check": "node --check of both files -> 0",
+      "format_lint_types_own_files": "prettier --check (both files) -> All matched files use Prettier code style; eslint --max-warnings 0 (both files) -> 0; tsc --noEmit --strict --checkJs on project-events.js alone -> 0; no CR in either file",
+      "table_7_1_6": "throwaway script outside the project, events and expected rows parsed from the design text -> table 7.1.6 rows matched: 55",
+      "probes": "checkText of scripts/check-public.js on the new served file -> []; 473780 time pairs (1971-2399) with gaps of 4999 and 5000 ms -> 0 wrong; bait lines of the test accepted by checkEnvelope, 25 rows, no bait mark; 25 + 12 = the core's 37 types",
+      "traces": "npm run traces -> 0 traces (3579 files)",
+      "handoffs_check": "npm run handoffs-check -> 0 violations",
+      "secrets": "search over project-events.js for secret/token/password/api_key -> empty; no skip and no disabled linter rule in either file",
+      "check_command": "not run on this computer (decisions/0110)"
+    }
+  }
+}
