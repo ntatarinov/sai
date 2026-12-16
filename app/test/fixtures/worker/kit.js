@@ -215,8 +215,9 @@ export const fakeSeams = (over = {}) => ({
 /**
  * @typedef {object} LoopOptions
  * @property {Record<string, any[]>} [answers] per route («claim», «heartbeat», «complete», «fail», «spend»,
- *   «health») a queue of answers; the last one repeats; a function is called with `{ body, h, n }` (n: the number
- *   of requests of the route so far, this one included) and answers the answer
+ *   «events», «file», «artifact», «health») a queue of answers; the last one repeats; a function is called with
+ *   `{ body, h, n }` (n: the number of requests of the route so far, this one included) and answers the answer, or a
+ *   promise of it (an answer still under way)
  * @property {any} [provider]
  * @property {any} [first] the first claim of the start checks (default claim200(); null: none)
  * @property {number} [idle] SAI_WORKER_IDLE_EXIT_MIN (default 5)
@@ -302,6 +303,12 @@ export async function runLoop(o = {}) {
       reply("fail", id, b),
     spend: async (/** @type {string} */ id, /** @type {any} */ b) =>
       reply("spend", id, b),
+    events: async (/** @type {string} */ id, /** @type {any} */ b) =>
+      reply("events", id, b),
+    file: async (/** @type {string} */ id, /** @type {any} */ b) =>
+      reply("file", id, b),
+    artifact: async (/** @type {string} */ id, /** @type {any} */ b) =>
+      reply("artifact", id, b),
     health: async () => reply("health", null, null),
   });
   const provider = o.provider ?? okProvider();

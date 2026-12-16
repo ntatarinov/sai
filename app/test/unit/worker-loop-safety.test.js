@@ -1224,3 +1224,500 @@ test("WLS-29 a loop with a handler and without syncFs or without verifyGuardSync
   assert.ok(claims.length > 0);
   for (const c of claims) assert.deepEqual(c.body.kinds, ["interview_turn"]);
 });
+
+// REQ-124 (the code design M3BUILD, 4.2): what the loop gives to a handler for one job. A handler here is a script of
+// the test on the injected transport and clock: no engine runs.
+
+/** The default answer of a handler's script: a paused build with no spend. */
+const paused = (spend = []) => ({
+  ok: true,
+  result: { outcome: "paused" },
+  demo: true,
+  spend,
+});
+
+/** The entries of a job that ends by the abort of its signal. */
+const aborted = (spend = []) =>
+  new WorkerError("E_ABORTED", "aborted", { spend });
+
+/** Lets every wait that is already due end, the loop's own wait among them. */
+const settle = async () => {
+  for (let i = 0; i < 3; i += 1)
+    await new Promise((resolve) => setImmediate(resolve));
+};
+
+/**
+ * One owner's build job run by a handler whose run is `script(ctx, h, job)` (h: the handle of runLoop).
+ * @param {(ctx: any, h: any, job: any) => Promise<any>} script
+ * @param {Record<string, any>} [options] the options of runLoop
+ */
+async function buildRun(script, options = {}) {
+  /** @type {any} */
+  let h = null;
+  return runLoop({
+    idle: 1,
+    first: claim200({ kind: "build" }),
+    handlers: {
+      build: Object.freeze({
+        kind: "build",
+        run: (/** @type {any} */ job, /** @type {any} */ ctx) =>
+          script(ctx, h, job),
+      }),
+    },
+    // The loop asks its guard before every run: the handle of the run is taken there.
+    verifyGuard: async (handle) => {
+      h = handle;
+      return null;
+    },
+    ...fakeSeams(),
+    ...options,
+  });
+}
+
+/** The four requests of a handler's context, each with the route it goes to. */
+const REQUESTS = [
+  ["events", (ctx) => ctx.send.events({ events: [] })],
+  ["file", (ctx) => ctx.send.file({ path: "index.html" })],
+  ["artifact", (ctx) => ctx.send.artifact({ manifest: [] })],
+  ["spend", (ctx) => ctx.spend([fakeEntry()])],
+];
+
+/** A 200 that each of the four requests reads as ok. */
+const stored = { status: 200, body: { booked: 1 } };
+
+test("WLS-20 the context of a handler holds the loop's own parts, and its view reads the STOP file, the stop and the failing time at the moment it is asked", async () => {
+  let stop = false;
+  /** @type {string[]} */
+  const asked = [];
+  const verifyGuardSync = () => null;
+  const env = { PATH: "/usr/bin" };
+  const r = await buildRun(
+    async (ctx, h, job) => {
+      assert.equal(job.id, JOB_ID);
+      assert.equal(ctx.signal.aborted, false);
+      assert.equal(ctx.config.home, HOME);
+      assert.equal(ctx.providerConfig.mode, "fake");
+      assert.deepEqual(ctx.env, env);
+      assert.equal(ctx.verifyGuardSync, verifyGuardSync);
+      assert.equal(ctx.clock(), h.now);
+      assert.equal(typeof ctx.timers.sleep, "function");
+      assert.equal(typeof ctx.log.line, "function");
+      assert.deepEqual(ctx.view(), {
+        stopFile: false,
+        stopping: false,
+        failingForMs: 0,
+      });
+      stop = true;
+      assert.equal(ctx.view().stopFile, true);
+      stop = false;
+      assert.equal(ctx.view().stopFile, false);
+      await ctx.send.events({ events: [] });
+      h.now += 5000;
+      assert.equal(ctx.view().failingForMs, 5000);
+      h.now += 1000;
+      assert.equal(ctx.view().failingForMs, 6000);
+      h.stop();
+      assert.equal(ctx.view().stopping, true);
+      return paused();
+    },
+    {
+      env,
+      verifyGuardSync,
+      syncFs: {
+        exists: (/** @type {string} */ p) => {
+          asked.push(p);
+          return stop;
+        },
+      },
+      answers: { events: [refused(503, "db_unavailable")] },
+    },
+  );
+  assert.equal(r.code, 0);
+  assert.equal(r.n("complete"), 1);
+  assert.ok(asked.length > 0);
+  assert.ok(asked.every((p) => p === `${HOME}/STOP`));
+  // With no env the handler gets an empty one.
+  const none = await buildRun(
+    async (ctx) => {
+      assert.deepEqual(ctx.env, {});
+      return paused();
+    },
+    { env: undefined },
+  );
+  assert.equal(none.n("complete"), 1);
+});
+
+test("WLS-21 a request of a handler is read as ok, retry or refused by its status, goes out with the job's lease and ends nothing", async () => {
+  const rows = [
+    [stored, { kind: "ok", status: 200, body: { booked: 1 } }],
+    [
+      refused(0, "network"),
+      { kind: "retry", status: 0, code: "network", waitMs: 2000 },
+    ],
+    [
+      refused(0, "timeout"),
+      { kind: "retry", status: 0, code: "timeout", waitMs: 2000 },
+    ],
+    [
+      refused(500, "server_error"),
+      { kind: "retry", status: 500, code: "server_error", waitMs: 2000 },
+    ],
+    [
+      refused(503, "db_unavailable"),
+      { kind: "retry", status: 503, code: "db_unavailable", waitMs: 2000 },
+    ],
+    [
+      refused(429, "rate_limited", { retryAfterMs: 3000 }),
+      { kind: "retry", status: 429, code: "rate_limited", waitMs: 3000 },
+    ],
+    ...[
+      [400, "bad_body"],
+      [403, "other"],
+      [404, "not_found"],
+      [413, "body_too_large"],
+      [415, "unsupported_type"],
+      [422, "invalid_output"],
+    ].map(([status, code]) => [
+      refused(status, code),
+      { kind: "refused", status, code },
+    ]),
+  ];
+  for (const [route, request] of REQUESTS) {
+    for (const [answer, expected] of rows) {
+      const label = `${route} ${answer.status}`;
+      let seen = 0;
+      const r = await buildRun(
+        async (ctx) => {
+          assert.deepEqual(await request(ctx), expected, label);
+          assert.equal(ctx.signal.aborted, false, label);
+          seen += 1;
+          return paused();
+        },
+        { answers: { [route]: [answer] } },
+      );
+      assert.equal(seen, 1, label);
+      assert.equal(r.code, 0, label);
+      assert.equal(r.n(route), 1, `${label}: one request`);
+      assert.equal(r.n("complete"), 1, label);
+      assert.ok(!r.events.some((e) => e.startsWith("refused")), label);
+    }
+  }
+  // The bodies: the lease token and the epoch of the job over whatever the handler wrote; a spend post has the
+  // epoch only.
+  const r = await buildRun(async (ctx) => {
+    await ctx.send.events({ events: [], lease_token: "x", epoch: 9 });
+    await ctx.send.file({ path: "index.html" });
+    await ctx.send.artifact({ manifest: [] });
+    await ctx.spend([fakeEntry()]);
+    return paused();
+  });
+  const sent = (route) => r.calls.find((c) => c.route === route);
+  const lease = { lease_token: "L".repeat(43), epoch: 1 };
+  assert.deepEqual(sent("events").body, { events: [], ...lease });
+  assert.deepEqual(sent("file").body, { path: "index.html", ...lease });
+  assert.deepEqual(sent("artifact").body, { manifest: [], ...lease });
+  assert.deepEqual(sent("spend").body, { epoch: 1, spend: [fakeEntry()] });
+  for (const [route] of REQUESTS) assert.equal(sent(route).id, JOB_ID);
+  assert.ok(r.events.includes("spend_posted:booked"));
+  // A spend post answered 200 with no count of the booked entries is not read as booked.
+  const bare = await buildRun(
+    async (ctx) => {
+      assert.deepEqual(await ctx.spend([fakeEntry()]), {
+        kind: "refused",
+        status: 200,
+        code: "other",
+      });
+      return paused();
+    },
+    { answers: { spend: [{ status: 200, body: {} }] } },
+  );
+  assert.ok(!bare.events.some((e) => e.startsWith("spend_posted")));
+});
+
+test("WLS-22 a 409 on a request of a handler ends the job as lease_lost and a 401 ends the run with 4: the signal is aborted, nothing is completed or failed, no heartbeat follows and the spend is kept", async () => {
+  for (const [route, request] of REQUESTS) {
+    for (const ending of ["throws", "returns"]) {
+      const label = `${route} ${ending}`;
+      const r = await buildRun(
+        async (ctx) => {
+          assert.deepEqual(await request(ctx), { kind: "aborted" }, label);
+          assert.equal(ctx.signal.aborted, true, label);
+          // The handler takes a while: the loop's wait ends first.
+          await settle();
+          if (ending === "throws") throw aborted([fakeEntry("abort:1")]);
+          return paused([fakeEntry("abort:1")]);
+        },
+        {
+          answers: {
+            [route]: [
+              refused(409, "lease_lost"),
+              { status: 200, body: { booked: 1 } },
+            ],
+          },
+        },
+      );
+      assert.equal(r.code, 0, label);
+      assert.equal(r.n("complete") + r.n("fail"), 0, label);
+      assert.equal(r.n("heartbeat"), 0, label);
+      assert.equal(
+        r.events.filter((e) => e === "lease_lost:lease_lost").length,
+        1,
+        label,
+      );
+      const posts = r.calls.filter((c) => c.route === "spend");
+      assert.deepEqual(
+        posts.at(-1).body,
+        { epoch: 1, spend: [fakeEntry("abort:1")] },
+        label,
+      );
+      assert.equal(posts.length, route === "spend" ? 2 : 1, label);
+    }
+    const token = await buildRun(
+      async (ctx) => {
+        assert.deepEqual(await request(ctx), { kind: "aborted" }, route);
+        assert.equal(ctx.signal.aborted, true, route);
+        throw aborted([fakeEntry("abort:1")]);
+      },
+      { answers: { [route]: [refused(401, "auth_required")] } },
+    );
+    assert.equal(token.code, 4, route);
+    assert.equal(token.n("complete") + token.n("fail"), 0, route);
+    assert.equal(token.n("claim"), 0, route);
+    assert.equal(token.lines.at(-1).code, "token_refused", route);
+    assert.deepEqual(
+      token.unbooked[0].json.spend,
+      [fakeEntry("abort:1")],
+      route,
+    );
+  }
+});
+
+test("WLS-23 a spend post of a handler answered budget: true ends the job as capped: the post is answered aborted, nothing is completed, failed or posted again, and the loop goes on", async () => {
+  const budget = { status: 200, body: { booked: 1, budget: true } };
+  for (const ending of ["throws", "returns"]) {
+    const r = await buildRun(
+      async (ctx) => {
+        assert.deepEqual(await ctx.spend([fakeEntry()]), { kind: "aborted" });
+        assert.equal(ctx.signal.aborted, true, ending);
+        await settle();
+        if (ending === "throws") throw aborted([fakeEntry()]);
+        return paused([fakeEntry()]);
+      },
+      { answers: { spend: [budget] } },
+    );
+    assert.equal(r.code, 0, ending);
+    assert.equal(r.n("complete") + r.n("fail"), 0, ending);
+    assert.equal(r.n("heartbeat"), 0, ending);
+    assert.equal(r.n("spend"), 1, ending);
+    assert.equal(r.unbooked.length, 0, ending);
+    assert.ok(r.events.includes("spend_posted:capped"), ending);
+    assert.ok(r.n("claim") > 0, `${ending}: the loop goes on`);
+  }
+  // The heartbeat that is under way when the cap ends the job answers 409 afterwards: the cap stays the reason.
+  /** @type {((a: any) => void) | null} */
+  let release = null;
+  const late = await buildRun(
+    async (ctx) => {
+      while (release === null) await settle();
+      await ctx.spend([fakeEntry()]);
+      release(refused(409, "lease_lost"));
+      await settle();
+      throw aborted([fakeEntry()]);
+    },
+    {
+      answers: {
+        spend: [budget],
+        heartbeat: [
+          () =>
+            new Promise((resolve) => {
+              release = resolve;
+            }),
+        ],
+      },
+    },
+  );
+  assert.equal(late.code, 0);
+  assert.equal(late.n("heartbeat"), 1);
+  assert.equal(late.n("spend"), 1);
+  assert.equal(late.n("complete") + late.n("fail"), 0);
+  assert.ok(!late.events.includes("lease_lost:lease_lost"));
+  // The control: budget: false ends nothing.
+  const under = await buildRun(
+    async (ctx) => {
+      const a = await ctx.spend([fakeEntry()]);
+      assert.equal(a.kind, "ok");
+      assert.equal(ctx.signal.aborted, false);
+      return paused();
+    },
+    { answers: { spend: [{ status: 200, body: { booked: 1 } }] } },
+  );
+  assert.equal(under.n("complete"), 1);
+});
+
+test("WLS-24 an outcome guardTampered ends the run with 3: nothing is handed back or claimed, and the spend of the outcome and the entries left to the loop are kept", async () => {
+  const r = await buildRun(async (ctx) => {
+    ctx.keepSpend([fakeEntry("kept:1")]);
+    return {
+      ok: false,
+      guardTampered: true,
+      spend: [fakeEntry("guard:1")],
+    };
+  });
+  assert.equal(r.code, 3);
+  assert.equal(r.calls.length, 0, "no request");
+  const line = r.lines.find((l) => l.event === "guard_tampered");
+  assert.equal(line.level, "error");
+  assert.equal(r.lines.at(-1).exit_code, 3);
+  assert.deepEqual(
+    r.unbooked.map((f) => [f.json.reason, f.json.spend]),
+    [
+      ["unposted", [fakeEntry("kept:1")]],
+      ["unposted", [fakeEntry("guard:1")]],
+    ],
+  );
+  // Entries left to the loop by a job that completes are posted by the loop, 20 to a post.
+  const left = await buildRun(async (ctx) => {
+    ctx.keepSpend(entries(21));
+    return paused();
+  });
+  assert.equal(left.code, 0);
+  assert.deepEqual(
+    left.calls.filter((c) => c.route === "spend").map((c) => c.body),
+    [
+      { epoch: 1, spend: entries(20) },
+      { epoch: 1, spend: [fakeEntry("scripted:21")] },
+    ],
+  );
+});
+
+test("WLS-25 the closed reason of a failed build is on its failed or completed line, never in the body of a fail and never on another line", async () => {
+  const fail = (reason) => ({
+    ok: false,
+    category: "spec_tampered",
+    reason,
+    spend: [],
+  });
+  const failedResult = {
+    ok: true,
+    result: { outcome: "failed", reason: "plan_failed" },
+    demo: true,
+    spend: [],
+  };
+  const reasons = (r) =>
+    r.lines.filter((l) => "reason" in l).map((l) => [l.event, l.reason]);
+  const failed = await buildRun(async () => fail("spec_changed"));
+  assert.deepEqual(reasons(failed), [["failed", "spec_changed"]]);
+  assert.deepEqual(failed.calls.find((c) => c.route === "fail").body, {
+    lease_token: "L".repeat(43),
+    epoch: 1,
+    category: "spec_tampered",
+    spend: [],
+  });
+  const completed = await buildRun(async () => failedResult);
+  assert.deepEqual(reasons(completed), [["completed", "plan_failed"]]);
+  const capped = await buildRun(async () => failedResult, {
+    answers: {
+      complete: [{ status: 200, body: { ok: true, budget: true } }],
+    },
+  });
+  assert.deepEqual(reasons(capped), [["failed", "plan_failed"]]);
+  for (const outcome of [
+    paused(),
+    fail(undefined),
+    fail("a code outside the list"),
+  ]) {
+    const r = await buildRun(async () => outcome);
+    assert.equal(r.code, 0);
+    assert.deepEqual(reasons(r), []);
+    assert.equal(r.n("complete") + r.n("fail"), 1);
+  }
+});
+
+test("WLS-27 after the grace of a stop the loop hands back one fail timeout with the handler's spend, at most 103 s after the signal when the handler needs 3 s to end", async () => {
+  for (const [ends, needsMs] of [
+    ["at once", 0],
+    ["in 3 s", 3000],
+    ["with an outcome", 0],
+  ]) {
+    let stopAt = 0;
+    let abortedAt = 0;
+    const r = await buildRun(async (ctx, h) => {
+      stopAt = h.now;
+      h.stop();
+      await new Promise((resolve) =>
+        ctx.signal.addEventListener("abort", resolve),
+      );
+      abortedAt = h.now;
+      if (needsMs > 0)
+        await ctx.timers.sleep(needsMs, new AbortController().signal);
+      if (ends === "with an outcome") return paused([fakeEntry("abort:1")]);
+      throw aborted([fakeEntry("abort:1")]);
+    });
+    assert.equal(r.code, 0, ends);
+    assert.equal(abortedAt - stopAt, 100000, ends);
+    assert.equal(r.n("complete"), 0, ends);
+    assert.equal(r.n("fail"), 1, ends);
+    const sent = r.calls.find((c) => c.route === "fail");
+    assert.equal(sent.body.category, "timeout", ends);
+    assert.deepEqual(sent.body.spend, [fakeEntry("abort:1")], ends);
+    assert.equal(sent.at - stopAt, 100000 + needsMs, ends);
+    assert.ok(sent.at - stopAt <= 103000, ends);
+  }
+});
+
+test("WLS-28 the outcome of a handler is handed back again while the requests have been failing for less than 60 s, and after that its spend is kept for /spend", async () => {
+  const outcome = paused([fakeEntry()]);
+  const down = refused(503, "db_unavailable");
+  const r = await buildRun(async () => outcome, {
+    answers: { complete: [down] },
+  });
+  assert.equal(r.code, 0);
+  const sent = r.calls.filter((c) => c.route === "complete");
+  assert.ok(sent.length > 1, "sent again");
+  assert.ok(sent.at(-2).at - sent[0].at < 60000);
+  assert.ok(sent.at(-1).at - sent[0].at >= 60000);
+  assert.deepEqual(r.calls.find((c) => c.route === "spend").body, {
+    epoch: 1,
+    spend: [fakeEntry()],
+  });
+  // The requests of the handler count for the same window: after 61 s of failing the outcome is sent once.
+  const late = await buildRun(
+    async (ctx, h) => {
+      await ctx.send.events({ events: [] });
+      h.now += 61000;
+      return outcome;
+    },
+    { answers: { events: [down], complete: [down] } },
+  );
+  assert.equal(late.code, 0);
+  assert.equal(late.n("complete"), 1);
+  assert.deepEqual(late.calls.find((c) => c.route === "spend").body, {
+    epoch: 1,
+    spend: [fakeEntry()],
+  });
+});
+
+test("WLS-30 every request of a handler counts for the contact: a failing one starts the failing time, a good one ends it", async () => {
+  for (const [route, request] of REQUESTS) {
+    const down = refused(503, "db_unavailable");
+    let done = false;
+    const r = await buildRun(
+      async (ctx, h) => {
+        await request(ctx);
+        h.now += 5000;
+        assert.equal(ctx.view().failingForMs, 5000, route);
+        await request(ctx);
+        h.now += 1000;
+        assert.equal(ctx.view().failingForMs, 6000, route);
+        await request(ctx);
+        h.now += 1000;
+        assert.equal(ctx.view().failingForMs, 0, route);
+        done = true;
+        return paused();
+      },
+      { answers: { [route]: [down, down, stored] } },
+    );
+    assert.ok(done, route);
+    assert.equal(r.code, 0, route);
+  }
+});

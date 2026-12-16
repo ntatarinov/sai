@@ -1,3 +1,4 @@
+import { BUILD_REASONS } from "../public/shared/ai/build-limits.js";
 import { KINDS, resultFinding } from "../public/shared/ai/schemas.js";
 import {
   APP_CODES,
@@ -14,7 +15,9 @@ import { spendRecordOf } from "./providers/contract.js";
 // The loop of the worker (REQ-119 criteria 2 and 3; the code design M2WORK, 4.10.4; decisions/0142 Addition 3). One
 // job at a time: claim with the kinds of the mode's provider and of the job handlers, run it (a handler's kind by its
 // handler, the code design M3BUILD, 4.2) with a heartbeat, hand back the result or the failure with its spend, post
-// the spend of a lost lease to /spend. Each turn runs the same checks in a fixed order,
+// the spend of a lost lease to /spend. A handler gets from the loop a context of its job: the signal, the loop's state,
+// the guard check, and requests that go through the loop, so their answers count for the contact and a lost lease, a
+// refused token or the job's cap ends the job here. Each turn runs the same checks in a fixed order,
 // also while spend is pending: (1) the guard, (2) the idle exit, (3) the contact rule (no claim and no post while
 // the requests to the app have been failing for CONTACT_PAUSE_MS; a health probe instead), (4) the pending spend
 // post, (5) the STOP file, (6) the claim, sent only with nothing pending. Every answer of the app is read by one
@@ -76,7 +79,8 @@ const REFUSED = Object.freeze([400, 404, 413, 415]);
 /**
  * One row of the table of the app's answers.
  * @typedef {object} AnswerRow
- * @property {"any" | "claim" | "heartbeat" | "complete" | "fail" | "spend"} route
+ * @property {"any" | "claim" | "heartbeat" | "complete" | "fail" | "spend" | "send"} route "send": a request of a
+ *   job handler (events, files, artifact)
  * @property {readonly number[] | "server" | "other"} statuses "server": a 5xx or status 0 (no answer)
  * @property {string | null} appCode the error code of the body the row asks for, or any
  * @property {"exit" | "retry_after" | "backoff" | "ok" | "lease_lost" | "unbookable" | "refuse"} action
@@ -100,7 +104,8 @@ const row = (route, statuses, appCode, action, event, code, exit) =>
 
 /**
  * The answers of the app (the table of 4.10.4), read from the top: the first row of the route (or of "any")
- * whose statuses and code match decides. The last row of each route is «any other status».
+ * whose statuses and code match decides. The last row of each route is «any other status». On the route "send" a
+ * refusal logs no line and ends nothing: the handler that sent the request decides.
  */
 export const ANSWERS = Object.freeze([
   row("any", Object.freeze([401]), null, "exit", "exit", "token_refused", 4),
@@ -202,6 +207,17 @@ export const ANSWERS = Object.freeze([
     "spend_refused",
     5,
   ),
+  row("send", Object.freeze([200]), null, "ok", null, null, null),
+  row(
+    "send",
+    Object.freeze([409]),
+    null,
+    "lease_lost",
+    "lease_lost",
+    "lease_lost",
+    null,
+  ),
+  row("send", "other", null, "refuse", null, null, null),
   row("claim", "other", null, "refuse", "refused", "request_refused", 7),
   row("heartbeat", "other", null, "refuse", "refused", "request_refused", 7),
   row("complete", "other", null, "refuse", "refused", "result_refused", 6),
@@ -218,11 +234,17 @@ export const ANSWERS = Object.freeze([
 /** @typedef {import("./jobs/contract.js").JobHandler} JobHandler */
 /** @typedef {import("./jobs/contract.js").HandlerContext} HandlerContext */
 /** @typedef {import("./jobs/contract.js").HandlerOutcome} HandlerOutcome */
+/** @typedef {import("./jobs/contract.js").HandlerAnswer} HandlerAnswer */
+
+/**
+ * Why the loop ends a running job before its handler or provider answers.
+ * @typedef {"lease_lost" | "halt" | "contact" | "token" | "refused" | "grace" | "capped"} EndReason
+ */
 
 /**
  * The row of the table that decides an answer. `malformed` (a 200 whose body is not of its form) reads the
  * answer as «any other status» of its route.
- * @param {"claim" | "heartbeat" | "complete" | "fail" | "spend"} route
+ * @param {"claim" | "heartbeat" | "complete" | "fail" | "spend" | "send"} route
  * @param {Answer} answer
  * @param {boolean} [malformed]
  * @returns {Readonly<AnswerRow>}
@@ -274,6 +296,7 @@ export function decide(route, answer, malformed = false) {
  * @property {{ exists: (p: string) => boolean }} [syncFs] whether a name exists, answered at once (the STOP file);
  *   needed with a handler
  * @property {() => null | "guard_tampered"} [verifyGuardSync] the guard check, answered at once; needed with a handler
+ * @property {Record<string, string>} [env] the environment a handler gets; empty by default
  */
 
 /**
@@ -636,6 +659,136 @@ export function createWorker(deps) {
   }
 
   /**
+   * The answer to one request of the running job's handler (the code design M3BUILD, 4.2): counted for the contact
+   * like every answer, then read by the table. A lost lease (409) or a refused token (401) ends the job: `end` sets
+   * its reason, once, and aborts its signal.
+   * @param {"send" | "spend"} route
+   * @param {Answer} a
+   * @param {Job} job
+   * @param {(why: EndReason) => boolean} end
+   * @param {boolean} [malformed]
+   * @returns {HandlerAnswer}
+   */
+  function handlerAnswer(route, a, job, end, malformed = false) {
+    note(a);
+    const r = decide(route, a, malformed);
+    switch (r.action) {
+      case "ok":
+        return {
+          kind: "ok",
+          status: a.status,
+          body: /** @type {any} */ (a).body,
+        };
+      case "retry_after":
+        return {
+          kind: "retry",
+          status: a.status,
+          code: "rate_limited",
+          waitMs: rateLimited(a),
+        };
+      case "backoff":
+        return {
+          kind: "retry",
+          status: a.status,
+          code: codeOf(a),
+          waitMs: backoff(a),
+        };
+      case "exit":
+        end("token");
+        return { kind: "aborted" };
+      case "lease_lost":
+      case "unbookable":
+        if (end("lease_lost"))
+          log.line({
+            level: "warn",
+            event: "lease_lost",
+            job_id: job.id,
+            code: "lease_lost",
+          });
+        return { kind: "aborted" };
+      default:
+        return { kind: "refused", status: a.status, code: codeOf(a) };
+    }
+  }
+
+  /**
+   * What the loop gives to a handler for one job (the code design M3BUILD, 4.2). The lease token and the epoch of the
+   * job are added here; a handler never holds them. A spend post answered `budget: true` booked its entries and ended
+   * the job by its cap.
+   * @param {Job} job
+   * @param {{ lease_token: string, epoch: number }} lease
+   * @param {AbortSignal} signal
+   * @param {(why: EndReason) => boolean} end
+   * @returns {HandlerContext}
+   */
+  function contextOf(job, lease, signal, end) {
+    /** @param {(id: string, body: object) => Promise<Answer>} request */
+    const sendBy = (request) => async (/** @type {object} */ body) =>
+      handlerAnswer(
+        "send",
+        await request(job.id, { ...body, ...lease }),
+        job,
+        end,
+      );
+    return Object.freeze({
+      signal,
+      config,
+      providerConfig: deps.providerConfig,
+      env: deps.env ?? {},
+      clock,
+      timers: deps.timers,
+      log,
+      view: () => ({
+        stopFile: /** @type {NonNullable<LoopDeps["syncFs"]>} */ (
+          deps.syncFs
+        ).exists(stopFile),
+        stopping,
+        failingForMs: failingSince === null ? 0 : clock() - failingSince,
+      }),
+      verifyGuardSync: /** @type {() => null | "guard_tampered"} */ (
+        deps.verifyGuardSync
+      ),
+      send: Object.freeze({
+        events: sendBy(client.events),
+        file: sendBy(client.file),
+        artifact: sendBy(client.artifact),
+      }),
+      /** @returns {Promise<HandlerAnswer>} */
+      spend: async (/** @type {SpendEntry[]} */ entries) => {
+        const a = await client.spend(job.id, {
+          epoch: lease.epoch,
+          spend: entries,
+        });
+        const body = a.status === 200 ? /** @type {any} */ (a).body : undefined;
+        const answer = handlerAnswer(
+          "spend",
+          a,
+          job,
+          end,
+          a.status === 200 && !wholeIn(body?.booked, 0, SPEND_PER_POST),
+        );
+        if (answer.kind !== "ok") return answer;
+        const capped = body.budget === true;
+        log.line({
+          level: capped ? "warn" : "info",
+          event: "spend_posted",
+          job_id: job.id,
+          code: capped
+            ? "capped"
+            : body.booked === entries.length
+              ? "booked"
+              : "spend_replay",
+        });
+        if (!capped) return answer;
+        end("capped");
+        return { kind: "aborted" };
+      },
+      keepSpend: (/** @type {SpendEntry[]} */ entries) =>
+        keep(job.id, lease.epoch, entries),
+    });
+  }
+
+  /**
    * Hands a job back by complete or fail, by the table: retried on 5xx and no answer while the contact is fresh,
    * after a 429 as it asks; a 409 keeps the spend for /spend; a refusal writes the spend to the unbooked file and
    * ends the run. After a stop a 5xx, no answer or a 429 is not retried: the spend is kept (the exit writes it to
@@ -644,9 +797,10 @@ export function createWorker(deps) {
    * @param {Job} job
    * @param {{ lease_token: string, epoch: number }} lease
    * @param {Record<string, unknown> & { spend: SpendEntry[] }} body
+   * @param {string} [reason] the closed code of a failed build, for the log line; never sent to the app
    * @returns {Promise<{ exit?: number }>}
    */
-  async function handBack(route, job, lease, body) {
+  async function handBack(route, job, lease, body, reason) {
     const payload = { ...lease, ...body };
     for (;;) {
       const a = await client[route](job.id, payload);
@@ -662,15 +816,22 @@ export function createWorker(deps) {
               job_id: job.id,
               kind: job.kind,
               code: "budget",
+              reason,
             });
           else if (route === "complete")
-            log.line({ event: "completed", job_id: job.id, kind: job.kind });
+            log.line({
+              event: "completed",
+              job_id: job.id,
+              kind: job.kind,
+              reason,
+            });
           else
             log.line({
               event: "failed",
               job_id: job.id,
               kind: job.kind,
               code: /** @type {string} */ (body.category),
+              reason,
             });
           return {};
         case "retry_after": {
@@ -769,13 +930,21 @@ export function createWorker(deps) {
         return { exit: await finish(3) };
       }
       const control = new AbortController();
-      // A kind that a handler serves goes to the handler, never to the provider. The handler's context holds the
-      // signal of the job; its views and requests are not built yet (the code design M3BUILD, 4.2).
+      let reason = /** @type {EndReason | null} */ (null);
+      // Ends the job from a request of its handler: the first reason of a job stays.
+      const end = (/** @type {EndReason} */ why) => {
+        if (reason !== null) return false;
+        reason = why;
+        control.abort();
+        return true;
+      };
+      // A kind that a handler serves goes to the handler, never to the provider.
+      const handled = Object.hasOwn(handlers, job.kind);
       /** @type {Promise<HandlerOutcome>} */
-      const work = Object.hasOwn(handlers, job.kind)
+      const work = handled
         ? handlers[job.kind].run(
             job,
-            /** @type {HandlerContext} */ ({ signal: control.signal }),
+            contextOf(job, lease, control.signal, end),
           )
         : provider.run(job, {
             signal: control.signal,
@@ -788,8 +957,6 @@ export function createWorker(deps) {
         (outcome) => ({ outcome, error: null }),
         (/** @type {unknown} */ error) => ({ outcome: null, error }),
       );
-      /** @type {null | "lease_lost" | "halt" | "contact" | "token" | "refused" | "grace"} */
-      let reason = null;
       let nextBeat = clock() + HEARTBEAT_MS;
       /** @type {{ outcome: any, error: unknown } | null} */
       let settled = null;
@@ -811,6 +978,8 @@ export function createWorker(deps) {
           settled = /** @type {{ outcome: any, error: unknown }} */ (first);
           break;
         }
+        // A request of the handler ended the job while the loop waited.
+        if (reason !== null) break;
         if (failingFor(CONTACT_ABORT_MS)) {
           reason = "contact";
           break;
@@ -830,6 +999,7 @@ export function createWorker(deps) {
         }
         const a = await client.heartbeat(job.id, lease);
         note(a);
+        if (reason !== null) break;
         const control2 =
           a.status === 200 ? /** @type {any} */ (a).body?.control : undefined;
         const r = decide(
@@ -906,6 +1076,14 @@ export function createWorker(deps) {
         )
       )
         throw done.error;
+      // A handler that found the workspace guard changed: nothing is handed back, as at the loop's own check.
+      if (done.outcome?.guardTampered === true) {
+        keep(job.id, lease.epoch, spend);
+        log.line({ level: "error", event: "guard_tampered" });
+        return { exit: await finish(3) };
+      }
+      // The job's cap ended the job at a spend post, which booked its entries: nothing is kept or handed back.
+      if (reason === "capped") return {};
       if (
         reason === "lease_lost" ||
         reason === "halt" ||
@@ -929,6 +1107,15 @@ export function createWorker(deps) {
           spend,
         });
       const outcome = done.outcome;
+      const said = !handled
+        ? undefined
+        : !outcome.ok
+          ? outcome.reason
+          : outcome.result.outcome === "failed"
+            ? outcome.result.reason
+            : undefined;
+      // Only a code of the closed list reaches a line.
+      const why = BUILD_REASONS.includes(said) ? said : undefined;
       if (outcome.ok) {
         const found = resultFinding(
           job.kind,
@@ -949,11 +1136,13 @@ export function createWorker(deps) {
             spend,
           });
         }
-        return await handBack("complete", job, lease, {
-          result: outcome.result,
-          demo: outcome.demo,
-          spend,
-        });
+        return await handBack(
+          "complete",
+          job,
+          lease,
+          { result: outcome.result, demo: outcome.demo, spend },
+          why,
+        );
       }
       /** @type {Record<string, unknown> & { spend: SpendEntry[] }} */
       const failBody = { category: outcome.category, spend };
@@ -962,7 +1151,7 @@ export function createWorker(deps) {
           Math.ceil(outcome.retryAfterMs / 1000),
           3600,
         );
-      const r = await handBack("fail", job, lease, failBody);
+      const r = await handBack("fail", job, lease, failBody, why);
       // The Messages API refused the key (401 or 403): exit 4 like a refused worker token, with its own code.
       if (r.exit === undefined && outcome.stopWorker === true)
         return { exit: await finish(4, "key_refused") };
