@@ -1,0 +1,73 @@
+{
+  "handoff_id": "step05a-guard-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "05a",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-FIXER",
+  "file": "handoffs/M3BUILD-20261215-01/step-05a-code-fixer-guard.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "step-04c-reviewer-r2.json (I1); step-03b-security-reviewer-r2.json (L5); step-05-test-designer.json (I3)"
+    ],
+    "write_set": [
+      "app/worker/jobs/build.js; app/test/int/build-handler.test.js; docs/design/M3BUILD-build-handler.md (the lines this changes)",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Fix one gap: a guard changed during a paused run (STOP file or 60 s without contact) is not noticed, so the job completes paused while the run goes on; rule (3) of REQ-124 asks guard_tampered to end the running process group. The pump checks ctx.verifyGuardSync() itself (bounded frequency is fine if the rule allows; say what you chose), with a test case that fails without the fix and a mutant. Nothing else. Do not run the project tests or check command on this computer. No commit, no push.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T09:22:56Z",
+  "started_at": "2026-12-16T09:22:56Z",
+  "completed_at": "2026-12-16T09:25:38Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Fixed the guard change during a paused run (step-04c I1, step-05 I3): once the gate has said no and no cause is set, the pump asks ctx.verifyGuardSync() itself, at most once a turn (pumpMs 1 s), also at the turn that sees run() ended; a non-null answer is guard_tampered and the run in work is cut by the existing stop rule. New case BH-46, mutants M311 and M312. No test of the project and no npm run check was run (decisions/0110), so BH-46 is NOT run as a project test.",
+    "changes": [
+      {
+        "finding": "04c-I1 / 05-I3",
+        "file": "app/worker/jobs/build.js",
+        "what": "hostEngine, pump loop: the guard check after turn.abort() and before the break on an ended run(), only while gateSaidNo and cause === null"
+      },
+      {
+        "finding": "04c-I1 / 05-I3",
+        "file": "app/test/int/build-handler.test.js",
+        "what": "BH-46 new (before BH-24b): run goes on (cut, guard_tampered); run ends by itself before the next turn (guard_tampered); guard unchanged (paused, no stop). Fake core, not POSIX-only"
+      },
+      {
+        "finding": "04c-I1 / 05-I3",
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "4.6 step 6 and the isAuthorized paragraph; row 14 of 5.1; mutants M311, M312 and the count 311; BH-1..BH-46"
+      }
+    ],
+    "self_check": "Frequency choice: rule (3) of REQ-124 sets no latency, so one check a turn and only during a pause (the gate already checks about 10 times a second otherwise). Own probe outside the project (fake core, the three cases of BH-46) on a copy of app/worker and app/public: fixed -> guard_tampered, guard_tampered, paused; build.js of HEAD (M311) -> paused, paused, paused; the check moved after the break (M312) -> the second case paused. In app/: prettier --check and eslint --max-warnings 0 on the two files, tsc --noEmit -p jsconfig.json: exit 0. cd tools && npm run traces: 0 traces. git diff --check: clean; line endings LF.",
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOT_VERIFIED",
+        "severity": "Low",
+        "text": "BH-46 and the rest of build-handler.test.js have not run as project tests; they need a ci/ branch run."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "The pump may stand behind a rows or spend request (without contact it can last up to the request timeout), so the cut can be later than pumpMs by that; a run that ends meanwhile still answers guard_tampered. A change after the loop has left the pump is caught by the loop's own check before the next job, as before."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/jobs/build.js",
+      "app/test/int/build-handler.test.js",
+      "docs/design/M3BUILD-build-handler.md"
+    ]
+  }
+}

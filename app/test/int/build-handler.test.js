@@ -4783,6 +4783,87 @@ test("BH-45 an outcome says demo exactly in mode fake: a built, a failed and a p
     }
 });
 
+test("BH-46 a guard changed after the gate said no is still seen: a run in work is cut and the job answers guard_tampered, also when the run ends by itself first; with the guard unchanged the run ends and the job completes paused", async (t) => {
+  /** @type {Array<[string, boolean, boolean]>} name, the guard changes, the run ends before the pump's next turn */
+  const cases = [
+    ["the run goes on", true, false],
+    ["the run ends by itself", true, true],
+    ["the guard unchanged", false, false],
+  ];
+  for (const [name, changes, atOnce] of cases) {
+    /** @type {null | "guard_tampered"} */
+    let guard = null;
+    /** @type {string[]} */
+    const stops = [];
+    let release = () => {};
+    const released = new Promise((resolve) => {
+      release = () => resolve(undefined);
+    });
+    let turns = 0;
+    const core = fakeCore(async ({ isAuthorized }) => {
+      assert.equal(isAuthorized(), false, name);
+      if (changes) guard = "guard_tampered";
+      if (!atOnce) await released;
+      return { status: "paused" };
+    });
+    const home = fs.realpathSync(tempDir(t));
+    const given = contextOfTest(home, {
+      view: () => ({ stopFile: true, stopping: false, failingForMs: 0 }),
+      verifyGuardSync: () => guard,
+      timers: {
+        sleep: async (
+          /** @type {number} */ ms,
+          /** @type {AbortSignal} */ signal,
+        ) => {
+          // the run that ends at once is seen by the first turn: no turn of the pump comes before that one
+          if (atOnce)
+            return new Promise((resolve) =>
+              signal.addEventListener("abort", () => resolve(undefined)),
+            );
+          // a run that nothing stops ends by itself after 20 turns of the pump
+          if ((turns += 1) === 20) release();
+          await shortSleep(ms, signal);
+        },
+      },
+    });
+    const outcome = await hosted(
+      createBuildHandler({
+        loadCore: async () =>
+          /** @type {any} */ ({
+            ...core,
+            createEngine: (
+              /** @type {string} */ id,
+              /** @type {any} */ options,
+            ) => ({
+              ...core.createEngine(id, options),
+              // a run is open, so the pause alone stops nothing
+              state: () => ({ runs: { open: { "r-00001": {} } } }),
+              requestStop: (/** @type {string} */ why) => {
+                stops.push(why);
+                release();
+              },
+            }),
+          }),
+      }),
+      await approvedPayload(),
+      given,
+    );
+    assert.deepEqual(stops, changes && !atOnce ? ["signal"] : [], name);
+    assert.deepEqual(
+      outcome,
+      changes
+        ? { ok: false, guardTampered: true, spend: [] }
+        : {
+            ok: true,
+            result: { outcome: "paused" },
+            demo: true,
+            spend: [],
+          },
+      name,
+    );
+  }
+});
+
 // Stays the last case of the file: it looks at what every case before it was answered.
 test("BH-24b every outcome of the cases of this file, and every code written in the source of the handler, is of the closed lists", () => {
   const categories = [...RETRYABLE, ...NOT_RETRYABLE];

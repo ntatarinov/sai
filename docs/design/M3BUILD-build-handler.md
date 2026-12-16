@@ -522,7 +522,10 @@ BuildOptions = { loadCore?, fs?: FsSync, runProcess?: ProcessFn, fixtures?: { sc
    was asked → `engine.requestStop("signal")` (the same call is also made at once by an `abort` listener on `ctx.signal`, so
    the pump is the fallback and the detection takes at most `pumpMs`); (b) if `cause === "guard_tampered"`, whatever runs are open, or the gate said no (a pause) and
    `engine.state().runs.open` is empty, and no stop was asked → `engine.requestStop("signal")`; (c) a flush of rows (4.8) when 2 s of the injected clock passed or
-   200 rows wait; (d) a drain of the spend queue (4.9), one post of ≤ 20.
+   200 rows wait; (d) a drain of the spend queue (4.9), one post of ≤ 20. At the start of every turn, the one that sees
+   `runPromise` settled included, once the gate has said no and no cause is set, the pump asks `ctx.verifyGuardSync()`
+   itself (`isAuthorized()` below is never asked again); a non-null answer sets `cause = "guard_tampered"`, and (b) cuts
+   the run. At most one check a turn: a change is seen within `pumpMs` plus the request the turn may stand behind.
 7. **After `run()`.** A rejection → `failureOf(err)` (below). A resolution → `endOf(state, cause)` (below).
 8. **Finish** (only status `done` and no cause): final scan (`final: true`, root `ws.siteDir`), `runChecks(files, { checkSyntax, root: ws.siteDir, home, clock })` (4.11; `checkSyntax` is bound to `runProcess` and `clock`), the `checks` office row, the
    SPEC.md check once more, `uploadTree`, then `{ok:true, result:{outcome:"built", …}, demo: mode === "fake", spend}`.
@@ -533,7 +536,8 @@ BuildOptions = { loadCore?, fs?: FsSync, runProcess?: ProcessFn, fixtures?: { sc
 !view.stopFile && !view.stopping && view.failingForMs < CONTACT_PAUSE_MS && ctx.verifyGuardSync() === null`. A non-null
 answer of the guard check sets `cause = "guard_tampered"` (the block's rule 3: «the guard hash changed»; no new run
 starts, the journal has no `RUN_STARTED` for it). The core asks on every tick, also with a run under way: rule (b) of
-step 6 then cuts that run. Any other first false sets `gateSaidNo`. The guard is checked a second
+step 6 then cuts that run. Any other first false sets `gateSaidNo`; the engine then holds for its life and asks no
+more, so from there on the pump looks at the guard (step 6). The guard is checked a second
 time at `RUN_STARTED` (below), the last point before the run's process starts.
 
 **`onEvent(event)`** (synchronous; the whole body is inside a try, a failure sets `cause = "internal"` and calls
@@ -1049,7 +1053,7 @@ Rows 5-7, 13, 20-23 and 26 name `fail`; the loop writes the closed `failed` log 
 | 11 | BH-15 (`TASK_WAITING_USER` `review_failed`), BH-42 (`PROJECT_WAITING` alone: `plan_failed`, `goal_check_failed`, `task_failed`), BHM-4 (the pure mapping) | M133, M228, M229, M230, M231 |
 | 12 | BH-7a (final, and `work/site` replaced by a link), BH-7b (mid-run, and `work/site` removed), BS-1, BS-6 (the first refusal decides), BS-7 (the root: a link, absent, a regular file), BS-8 (a secret in a path), BS-9 (a FIFO between `lstat` and `open`) | M87, M106, M232, M233, M234, M235, M236, M289, M290, M291, M292, M293 |
 | 13 | BH-3 (six tamperings, among them the in-place edit with size and mode unchanged) | M27, M28, M29, M30, M226, M227 |
-| 14 | BH-10 (both points: `isAuthorized` and `RUN_STARTED`), BH-10a (a run in work is cut), WLS-24 | M20, M39, M40, M41, M173, M174, M282, M296 |
+| 14 | BH-10 (both points: `isAuthorized` and `RUN_STARTED`), BH-10a (a run in work is cut), BH-46 (changed during a pause), WLS-24 | M20, M39, M40, M41, M173, M174, M282, M296, M311, M312 |
 | 15 | BH-5 (STOP file, 60 s failing, `SIGTERM`), BH-35 | M36, M37, M38, M86 |
 | 16 | BH-5 (`halt`, 150 s, 409), BH-37 (a signal and a SPEC.md or guard change together: the abort wins, no hand-back), WLS-22 | M16, M19, M91 |
 | 17 | BH-16, WLS-23, WLS-31 (the entries the capped post did not carry) | M17, M18, M284, M285, M286, M287, M288 |
@@ -1091,7 +1095,7 @@ JOB-32), `WLS-n` in `worker-loop-safety.test.js` (existing WLS-1..16; new WLS-17
 `import-boundaries.test.js` (existing IB-1..4; the new cases go **inside** IB-2 and IB-3, new IB-5), `WI-n` in
 `worker-image.test.js` (existing WI-1..3; new WI-4), `CIW-n` in `ci-workflow.test.js` (existing CIW-1..3; the pinned list
 of CIW-1 and the damaged copies of CIW-2 grow, new CIW-4, CIW-5), `NPM-5` in `npmrc.test.js`, and in the four files
-this work creates: `BHM-n` (module cases, the functions called directly) and `BH-n` (the handler, BH-1..BH-45; BH-44 and BH-45 are of step 5) in
+this work creates: `BHM-n` (module cases, the functions called directly) and `BH-n` (the handler, BH-1..BH-46; BH-44 and BH-45 are of step 5, BH-46 of step 05a) in
 `int/build-handler.test.js`, `OPR-n` in `unit/office-projection.test.js`, `BS-n` in `unit/build-scan.test.js`, `CK-n` in
 `unit/checks.test.js` (all four prefixes are unused: F25). Every test file is under `app/test/`. «On the base» names the
 red-before check (AP-071).
@@ -1701,8 +1705,10 @@ the ordinals, the wiring, the file-URL home path) and from the new rows (the has
 | M308 | the reader of scripts looks from every `/` to the end of a long line (no short reach) | CK-21 |
 | M309 | `core-bridge.js` gets a second import that leaves `app/` (`../../tools/src/team/store.js`) | VD-2 |
 | M310 | `app/test/int/build-handler.test.js` is removed or renamed | NPM-5 |
+| M311 | the pump does not look at the guard after the gate's no: a guard changed during a paused run is not seen, the run ends by itself and the job completes `paused` | BH-46 |
+| M312 | the pump looks at the guard only after the turn that sees `run()` ended has left the loop: a change just before the run's end is answered `paused` | BH-46 (the run ends by itself) |
 
-Mutants M1-M84 and M86-M310 (309 in all) each have a catching test; M85 is the named residual (kept in the list so nobody
+Mutants M1-M84 and M86-M312 (311 in all) each have a catching test; M85 is the named residual (kept in the list so nobody
 counts it as covered).
 
 ## 11. Quality bar (Q1-Q14, R1-R3)

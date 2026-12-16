@@ -588,6 +588,10 @@ async function hostEngine(core, ws, io, payload, ctx, afterAbort) {
       ABANDONED,
     );
     turn.abort();
+    // After its first no the engine never asks the gate again, so nothing else looks at the guard: the pump does,
+    // once a turn, also at the turn that sees run() ended.
+    if (gateSaidNo && cause === null && ctx.verifyGuardSync() !== null)
+      cause = "guard_tampered";
     if (end !== null) break;
     // After an abort the handler sends no request: it stops the engine and waits for it.
     if (ctx.signal.aborted) {
