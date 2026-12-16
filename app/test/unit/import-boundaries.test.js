@@ -766,7 +766,8 @@ export function vendoredFiles(app) {
  * narrow rows of the worker package (guard row G9 of the code design M2WORK), each a plain file: the
  * declaration `worker/core-bridge.d.ts` when its twin `worker/core-bridge.js` is a plain file among the
  * entries, a prompt `worker/prompts/<name>.md` and a recorded answer `worker/fixtures/ai/<name>.json`, one
- * level deep (the worker reads them as data; they load no code).
+ * level deep (the worker reads them as data; they load no code). One more row of the same kind for the build
+ * handler (guard row G3 of the code design M3BUILD): its data `worker/fixtures/build/<name>.json`, one level deep.
  * @param {Array<[string, boolean]>} entries
  * @param {readonly string[]} [vendored]
  * @returns {string[]}
@@ -786,6 +787,8 @@ export function fileFindings(entries, vendored = []) {
         continue;
       if (/^worker\/prompts\/[a-z0-9][a-z0-9-]*\.md$/.test(rel)) continue;
       if (/^worker\/fixtures\/ai\/[a-z0-9][a-z0-9-]*\.json$/.test(rel))
+        continue;
+      if (/^worker\/fixtures\/build\/[a-z0-9][a-z0-9-]*\.json$/.test(rel))
         continue;
       out.push(`a file that is not .js: ${rel}`);
     }
@@ -1636,13 +1639,15 @@ test("IB-2 every planted twin that breaks a rule is red with its own finding", (
     ]),
     [],
   );
-  // The three narrow rows of the worker package (guard row G9): the declaration of the core bridge beside its
-  // plain twin, a prompt and a recorded answer one level deep are green; each damaged copy is red.
+  // The narrow rows of the worker package (guard row G9, and G3 of the code design M3BUILD): the declaration of
+  // the core bridge beside its plain twin, a prompt, a recorded answer and a build fixture one level deep are
+  // green; each damaged copy is red.
   const bridge = /** @type {Array<[string, boolean]>} */ ([
     ["worker/core-bridge.d.ts", false],
     ["worker/core-bridge.js", false],
     ["worker/prompts/interview-turn.md", false],
     ["worker/fixtures/ai/api-refusal.json", false],
+    ["worker/fixtures/build/approved-spec.json", false],
   ]);
   assert.deepEqual(fileFindings(bridge), []);
   /** @type {Array<[string, Array<[string, boolean]>, string[]]>} */
@@ -1695,6 +1700,21 @@ test("IB-2 every planted twin that breaks a rule is red with its own finding", (
       "a recorded answer in another folder",
       [["worker/fixtures/a.json", false]],
       ["a file that is not .js: worker/fixtures/a.json"],
+    ],
+    [
+      "a build fixture one level deeper",
+      [["worker/fixtures/build/x/a.json", false]],
+      ["a file that is not .js: worker/fixtures/build/x/a.json"],
+    ],
+    [
+      "a build fixture of another suffix",
+      [["worker/fixtures/build/a.txt", false]],
+      ["a file that is not .js: worker/fixtures/build/a.txt"],
+    ],
+    [
+      "a build fixture that is a link",
+      [["worker/fixtures/build/a.json", true]],
+      ["a link: worker/fixtures/build/a.json"],
     ],
     [
       "a .md of the server",

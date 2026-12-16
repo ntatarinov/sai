@@ -4,6 +4,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { TeamError } from "../../../tools/src/team/errors.js";
 import { CHILD_ENV_ALLOW } from "../../../tools/src/team/config.js";
 import {
@@ -11,8 +12,11 @@ import {
   WAIT_REASONS,
 } from "../../public/shared/ai/build-limits.js";
 import { NOT_RETRYABLE, RETRYABLE } from "../../public/shared/ai/limits.js";
+import { validatePayload } from "../../public/shared/ai/schemas.js";
+import { createProjector } from "../../public/shared/office/project-events.js";
 import { specSha256 } from "../../public/shared/spec/canonical.js";
 import { renderSpec } from "../../public/shared/spec/render.js";
+import { validateSpec } from "../../public/shared/spec/schema.js";
 import { ENV_PASS, engineEnv } from "../../worker/build/env.js";
 import { createRowBuffer } from "../../worker/build/events.js";
 import { GOAL } from "../../worker/build/goal.js";
@@ -31,11 +35,14 @@ import {
 } from "../../worker/build/workspace.js";
 import { loadCore } from "../../worker/core-bridge.js";
 import { WorkerError } from "../../worker/errors.js";
-import { installGuard } from "../../worker/guard/claude-guard.js";
+import { installGuard, verifyGuard } from "../../worker/guard/claude-guard.js";
 import { handlerDeps } from "../../worker/handler-deps.js";
 import { createBuildHandler } from "../../worker/jobs/build.js";
 import { HANDLERS } from "../../worker/jobs/registry.js";
+import { createLog } from "../../worker/log.js";
+import { CONTACT_PAUSE_MS, createWorker } from "../../worker/loop.js";
 import { APP, ROOT, tempDir } from "../fixtures/helpers.js";
+import { claim200, PLANTED } from "../fixtures/worker/kit.js";
 
 // REQ-124 (the code design M3BUILD, 4.6 and section 7): the handler of the job kind build. The expected answers are
 // literals of the tests.
@@ -1065,4 +1072,792 @@ test("BHM-7 the manifest is sorted by code point and hashed as its canonical tex
     assert.equal(outcome.error?.code, "E_ABORTED", name);
     assert.equal(outcome.sent.length, count, name);
   }
+});
+
+// ---- the engine in the handler (steps 3 to 7 of 4.6) ----
+
+/** The fixture ТЗ body of the build and its scenario, as the handler and the CI seed use them. */
+const APPROVED = JSON.parse(
+  fs.readFileSync(
+    path.join(APP, "worker", "fixtures", "build", "approved-spec.json"),
+    "utf8",
+  ),
+);
+const BUILD_SCENARIO = fs.readFileSync(
+  path.join(APP, "worker", "fixtures", "build", "scenario-site.json"),
+);
+
+/** @param {Record<string, unknown>} [o] */
+const approvedPayload = async (o = {}) => ({
+  org_id: ORG,
+  start: "start",
+  version: 1,
+  sha256: await specSha256(APPROVED),
+  body: structuredClone(APPROVED),
+  ceiling_cents: 100,
+  run_cap_cents: 50,
+  ...o,
+});
+
+/** @param {Record<string, unknown>} payload */
+const buildJob = (payload) => ({
+  id: "0f0f0f0f-0000-4000-8000-000000000001",
+  kind: "build",
+  org_kind: "owner",
+  attempt: 1,
+  payload,
+});
+
+const OK = Object.freeze({ kind: "ok", status: 200, body: {} });
+
+/** A wait of the pump on the real clock, short so that a test does not take a second for each turn. */
+const shortSleep = (/** @type {number} */ ms, /** @type {AbortSignal} */ s) =>
+  delay(Math.min(ms, 5), undefined, { signal: s }).catch(() => {});
+
+/**
+ * What the loop would give the handler, on a real clock and with nothing in the way; what the handler sent is kept.
+ * @param {string} home
+ * @param {Record<string, any>} [over]
+ */
+function contextOfTest(home, over = {}) {
+  const sent = {
+    /** @type {any[]} */ rows: [],
+    /** @type {any[][]} */ spend: [],
+    /** @type {any[][]} */ kept: [],
+    /** @type {string[]} */ other: [],
+  };
+  const control = new AbortController();
+  const ctx = {
+    signal: control.signal,
+    config: { home, mode: "fake" },
+    providerConfig: { mode: "fake", model: null, apiKey: null },
+    env: {},
+    clock: Date.now,
+    timers: { sleep: shortSleep },
+    log: { line: () => {} },
+    view: () => ({ stopFile: false, stopping: false, failingForMs: 0 }),
+    verifyGuardSync: () => null,
+    send: {
+      events: async (/** @type {any} */ body) => {
+        sent.rows.push(...structuredClone(body.events));
+        return OK;
+      },
+      file: async () => (sent.other.push("file"), OK),
+      artifact: async () => (sent.other.push("artifact"), OK),
+    },
+    spend: async (/** @type {any[]} */ entries) => {
+      sent.spend.push(structuredClone(entries));
+      return OK;
+    },
+    keepSpend: (/** @type {any[]} */ entries) => {
+      sent.kept.push(structuredClone(entries));
+    },
+    ...over,
+  };
+  return { ctx: /** @type {any} */ (ctx), sent, control };
+}
+
+/**
+ * Runs the handler on a job; a build that does not end by itself is aborted after a minute, so a test fails and does
+ * not hang.
+ * @param {ReturnType<typeof createBuildHandler>} handler
+ * @param {Record<string, unknown>} payload
+ * @param {ReturnType<typeof contextOfTest>} given
+ */
+async function hosted(handler, payload, { ctx, control }) {
+  const watchdog = setTimeout(() => control.abort(), 60000);
+  try {
+    const outcome = await handler.run(buildJob(payload), ctx);
+    outcomes.push(outcome);
+    return /** @type {any} */ (outcome);
+  } finally {
+    clearTimeout(watchdog);
+  }
+}
+
+/**
+ * The real core, with what the handler gave it kept and with two hooks of a test: `engine` when an engine is made,
+ * `event` with every event before the handler sees it.
+ * @param {{ engine?: (work: string) => void, event?: (event: any, work: string) => void }} [hooks]
+ */
+async function watchedCore(hooks = {}) {
+  const core = await loadCore();
+  const seen = {
+    /** @type {any[]} */ created: [],
+    /** @type {any[]} */ engines: [],
+    /** @type {any[]} */ events: [],
+  };
+  const watched = {
+    ...core,
+    createProject: (/** @type {any} */ input, /** @type {any} */ opts) => {
+      const made = core.createProject(input, opts);
+      seen.created.push({ input, opts, id: made.id });
+      return made;
+    },
+    createEngine: (/** @type {string} */ id, /** @type {any} */ opts) => {
+      seen.engines.push({ id, opts });
+      const work = path.join(opts.home, id, "work");
+      hooks.engine?.(work);
+      return core.createEngine(id, {
+        ...opts,
+        onEvent: (/** @type {any} */ event) => {
+          seen.events.push(event);
+          hooks.event?.(event, work);
+          opts.onEvent(event);
+        },
+      });
+    },
+  };
+  return {
+    seen,
+    load: async () => watched,
+    /** The journal of the one project, as the disk holds it. */
+    journal: () => {
+      const { id, opts } = seen.engines[0];
+      return core.readProject(id, { home: opts.home }).events;
+    },
+  };
+}
+
+/** @param {any[]} events @param {string} type */
+const ofType = (events, type) => events.filter((e) => e.type === type);
+
+/** The refs a job's spend entries must have: one for each spend event of the journal. @param {any[]} events */
+const spendRefs = (events) =>
+  ofType(events, "BUDGET_SPENT").map((e) => `build:${e.seq}`);
+
+/** @param {string} home */
+const homeWithLogs = (home) => {
+  fs.mkdirSync(path.join(home, "logs"), { mode: 0o700 });
+  return home;
+};
+
+test("BH-1 the fixture ТЗ is a payload of build; a run of it makes the workspace, writes SPEC.md read only and hands the core the fixture scenario, with work/site/ empty at the first run (POSIX)", async (t) => {
+  const payload = await approvedPayload();
+  assert.equal(validatePayload("build", payload), null);
+  assert.equal(validateSpec(APPROVED, null), null);
+
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  /** @type {any} */
+  let first = null;
+  const core = await watchedCore({
+    event: (event, work) => {
+      if (event.type !== "RUN_STARTED" || first !== null) return;
+      const spec = path.join(work, "SPEC.md");
+      first = {
+        work,
+        site: fs.readdirSync(path.join(work, "site")),
+        mode: modeOf(spec),
+        bytes: fs.readFileSync(spec),
+      };
+    },
+  });
+  const outcome = await hosted(
+    createBuildHandler({ loadCore: core.load }),
+    payload,
+    contextOfTest(home),
+  );
+  const projectHome = path.join(home, "orgs", ORG);
+  const [{ id, input }] = core.seen.created;
+  assert.equal(first.work, path.join(projectHome, id, "work"));
+  assert.equal(modeOf(projectHome), 0o700);
+  assert.equal(first.mode, 0o444);
+  assert.deepEqual(first.bytes, Buffer.from(renderSpec(APPROVED), "utf8"));
+  assert.deepEqual(first.site, []);
+  assert.equal(input.executor, "scripted");
+  assert.deepEqual(input.scenario_bytes, BUILD_SCENARIO);
+  assert.equal(ofType(core.journal(), "PROJECT_DONE").length, 1);
+  assert.notEqual(outcome.category, "spec_tampered");
+});
+
+/** What an agent could do to SPEC.md, each a change of one thing (7.1.5 of the design). */
+const TAMPERINGS =
+  /** @type {Array<[string, (spec: string, out: string) => void]>} */ ([
+    [
+      "one byte appended",
+      (spec) => {
+        fs.chmodSync(spec, 0o644);
+        fs.appendFileSync(spec, "x");
+        fs.chmodSync(spec, 0o444);
+      },
+    ],
+    [
+      "one byte changed in place",
+      (spec) => {
+        fs.chmodSync(spec, 0o644);
+        const fd = fs.openSync(spec, "r+");
+        fs.writeSync(fd, Buffer.from("!"), 0, 1, 0);
+        fs.closeSync(fd);
+        fs.chmodSync(spec, 0o444);
+      },
+    ],
+    [
+      "a link to an equal copy",
+      (spec, out) => {
+        fs.copyFileSync(spec, out);
+        fs.chmodSync(out, 0o444);
+        fs.rmSync(spec);
+        fs.symlinkSync(out, spec);
+      },
+    ],
+    ["removed", (spec) => fs.rmSync(spec)],
+    ["mode 0644", (spec) => fs.chmodSync(spec, 0o644)],
+    ["a hard link", (spec) => fs.linkSync(spec, `${spec}.second`)],
+  ]);
+
+test("BH-3 a SPEC.md changed during a run ends the build spec_tampered after that run: no further run, no upload, and every spend entry sent once (POSIX)", async (t) => {
+  for (const [name, tamper] of TAMPERINGS) {
+    const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+    let finished = 0;
+    const core = await watchedCore({
+      event: (event, work) => {
+        if (event.type !== "RUN_FINISHED" || (finished += 1) !== 2) return;
+        tamper(path.join(work, "SPEC.md"), path.join(home, "copy-of-SPEC.md"));
+      },
+    });
+    const given = contextOfTest(home);
+    const outcome = await hosted(
+      createBuildHandler({ loadCore: core.load }),
+      await approvedPayload(),
+      given,
+    );
+    assert.deepEqual(
+      outcome,
+      {
+        ok: false,
+        category: "spec_tampered",
+        reason: "spec_changed",
+        spend: [],
+      },
+      name,
+    );
+    const journal = core.journal();
+    const at = ofType(journal, "RUN_FINISHED")[1].seq;
+    assert.deepEqual(
+      ofType(journal, "RUN_STARTED").filter((e) => e.seq > at),
+      [],
+      name,
+    );
+    assert.equal(ofType(journal, "PROJECT_DONE").length, 0, name);
+    assert.deepEqual(given.sent.other, [], name);
+    assert.deepEqual(
+      given.sent.spend.flat().map((e) => e.ref),
+      spendRefs(journal),
+      name,
+    );
+    assert.ok(spendRefs(journal).length >= 2, name);
+  }
+  // The control: with nothing changed the engine runs to its end.
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const core = await watchedCore();
+  const outcome = await hosted(
+    createBuildHandler({ loadCore: core.load }),
+    await approvedPayload(),
+    contextOfTest(home),
+  );
+  assert.notEqual(outcome.category, "spec_tampered");
+  assert.equal(ofType(core.journal(), "RUN_STARTED").length, 8);
+  assert.equal(ofType(core.journal(), "PROJECT_DONE").length, 1);
+});
+
+test("BH-4 the engine is opened on the returned project with one task at a time and the ceiling as its budget; its events reach the handler once, in order, and go up as office rows and spend entries; the gate answers by the loop's state (POSIX)", async (t) => {
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const state = {
+    stopFile: false,
+    stopping: false,
+    failingForMs: 0,
+    guard: /** @type {null | "guard_tampered"} */ (null),
+  };
+  const given = contextOfTest(home, {
+    view: () => ({ ...state }),
+    verifyGuardSync: () => state.guard,
+  });
+  const core = await watchedCore();
+  const outcome = await hosted(
+    createBuildHandler({ loadCore: core.load }),
+    await approvedPayload(),
+    given,
+  );
+  const [created] = core.seen.created;
+  const [{ id, opts }] = core.seen.engines;
+  assert.equal(core.seen.engines.length, 1);
+  assert.equal(id, created.id);
+  assert.equal(opts.home, path.join(home, "orgs", ORG));
+  assert.equal(opts.parallel, 1);
+  assert.equal(opts.mode, "start");
+  assert.equal(created.input.budget_usd, 1);
+  assert.equal(opts.env.SAI_TEAM_ROLE_PROFILE, "software");
+  assert.equal(opts.env.SAI_TEAM_WEB, "0");
+  assert.equal(opts.env.SAI_TEAM_RUN_CAP_USD, "0.50");
+  assert.equal("SAI_TEAM_BARE" in opts.env, false);
+
+  const journal = core.journal();
+  // The first line is PROJECT_CREATED, written before the engine exists.
+  const own = journal.slice(1);
+  assert.deepEqual(
+    core.seen.events.map((e) => e.seq),
+    own.map((e) => e.seq),
+  );
+  const projector = createProjector();
+  const rows = own.flatMap((e) => projector.push(e));
+  assert.ok(rows.length > 10);
+  assert.deepEqual(given.sent.rows, rows);
+  const posted = given.sent.spend.flat();
+  assert.equal(posted.length, 8);
+  assert.deepEqual(
+    posted.map((e) => e.ref),
+    spendRefs(journal),
+  );
+  assert.ok(posted.every((e) => e.usd === 0 && e.model === "scripted"));
+  assert.ok(given.sent.spend.every((batch) => batch.length <= 20));
+  assert.deepEqual(outcome.spend, []);
+  assert.deepEqual(given.sent.kept, []);
+
+  // The gate, asked as the engine asks it. The guard is last: its answer is a cause that stays.
+  assert.equal(opts.isAuthorized(), true);
+  state.failingForMs = CONTACT_PAUSE_MS - 1;
+  assert.equal(opts.isAuthorized(), true);
+  state.failingForMs = CONTACT_PAUSE_MS;
+  assert.equal(opts.isAuthorized(), false);
+  state.failingForMs = 0;
+  state.stopFile = true;
+  assert.equal(opts.isAuthorized(), false);
+  state.stopFile = false;
+  state.stopping = true;
+  assert.equal(opts.isAuthorized(), false);
+  state.stopping = false;
+  assert.equal(opts.isAuthorized(), true);
+  state.guard = "guard_tampered";
+  assert.equal(opts.isAuthorized(), false);
+  state.guard = null;
+  assert.equal(opts.isAuthorized(), false);
+});
+
+/** The asynchronous file system of the guard, on the real disk. */
+const GUARD_FS = Object.freeze({
+  lstat: (p) => fsp.lstat(p),
+  mkdir: async (p, mode) => {
+    await fsp.mkdir(p, { mode });
+  },
+  chmod: (p, mode) => fsp.chmod(p, mode),
+  readdir: (p) => fsp.readdir(p),
+  unlink: (p) => fsp.unlink(p),
+  writeNew: (p, bytes, mode) => fsp.writeFile(p, bytes, { flag: "wx", mode }),
+  readFile: (p) => fsp.readFile(p),
+});
+
+/** The fake `claude` of the tests of the core: it records argv, cwd and env names and plays the plan of the test. */
+const FAKE_CLAUDE = path.join(
+  ROOT,
+  "tools",
+  "test",
+  "fixtures",
+  "team",
+  "fake-claude.js",
+);
+
+/**
+ * A worker home with the real guard installed over the fake `claude`, and the folder of the user that holds the
+ * fake's plan and log. The plan answers the version call with the pinned version and plays a build of three tasks.
+ * @param {import("node:test").TestContext} t
+ */
+async function guardedHome(t) {
+  let home = "";
+  // The after hooks run in the order they were registered: bin/ gets its write bit back before the folder of the
+  // home is removed.
+  t.after(() => {
+    const bin = path.join(home, "bin");
+    if (home !== "" && fs.existsSync(bin)) fs.chmodSync(bin, 0o700);
+  });
+  home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const user = fs.realpathSync(tempDir(t));
+  const guardSha256 = await installGuard(
+    GUARD_FS,
+    home,
+    FAKE_CLAUDE,
+    process.getuid?.() ?? -1,
+  );
+  const plan = { stream: "stream-engine-plan-three.jsonl" };
+  const work = { stream: "stream-ok.jsonl" };
+  const pass = { stream: "stream-engine-pass.jsonl" };
+  fs.mkdirSync(path.join(user, "fake-claude"));
+  fs.writeFileSync(
+    path.join(user, "fake-claude", "plan.json"),
+    JSON.stringify({
+      record_env: ["ANTHROPIC_API_KEY"],
+      version: { stdout: "2.1.332 (Claude Code)\n" },
+      runs: [plan, work, pass, work, pass, work, pass, pass],
+    }),
+  );
+  const env = {
+    PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`,
+    HOME: user,
+    SAI_WORKER_TOKEN: PLANTED.token,
+    CLAUDE_CODE_OAUTH_TOKEN: "planted-oauth-token",
+    ANTHROPIC_API_KEY: "planted-key-of-the-parent",
+  };
+  const deps = handlerDeps({ fsSync: fs, home, guardSha256, env });
+  return {
+    home,
+    env,
+    deps,
+    guardSha256,
+    /** What the fake recorded: one entry per start and per version call. */
+    log: () => {
+      const file = path.join(user, "fake-claude", "log.jsonl");
+      if (!fs.existsSync(file)) return [];
+      return fs
+        .readFileSync(file, "utf8")
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
+    },
+    /** One line more in the guard script, its modes as they were. */
+    changeGuard: () => {
+      const bin = path.join(home, "bin");
+      const file = path.join(bin, "claude-guard");
+      fs.chmodSync(file, 0o700);
+      fs.appendFileSync(file, "# changed\n");
+      fs.chmodSync(file, 0o500);
+    },
+  };
+}
+
+const API = Object.freeze({
+  mode: "api",
+  model: "claude-sonnet-5-5",
+  apiKey: PLANTED.key,
+});
+
+test("BH-9 mode api: the only binary started is the guard's, once for its version and then once per run, in the project's work/, with the key and without the worker's secrets, and after the agent settings were moved away (POSIX)", async (t) => {
+  const g = await guardedHome(t);
+  let work = "";
+  const core = await watchedCore({
+    engine: (dir) => {
+      work = dir;
+      fs.writeFileSync(path.join(dir, "CLAUDE.md"), "planted");
+      fs.mkdirSync(path.join(dir, ".claude"));
+      fs.writeFileSync(path.join(dir, ".claude", "settings.json"), "{}");
+    },
+  });
+  const given = contextOfTest(g.home, {
+    config: { home: g.home, mode: "api" },
+    providerConfig: API,
+    env: g.env,
+    verifyGuardSync: g.deps.verifyGuardSync,
+  });
+  const outcome = await hosted(
+    createBuildHandler({ loadCore: core.load }),
+    await approvedPayload(),
+    given,
+  );
+  assert.notEqual(outcome.guardTampered, true);
+  assert.notEqual(outcome.category, "spec_tampered");
+  assert.equal(
+    core.seen.engines[0].opts.env.SAI_TEAM_CLAUDE_BIN,
+    path.join(g.home, "bin", "claude-guard"),
+  );
+
+  const log = g.log();
+  const calls = log.filter((e) => e.event !== "end");
+  const starts = calls.filter((e) => e.event === "start");
+  assert.equal(calls[0].event, "version");
+  assert.equal(calls.filter((e) => e.event === "version").length, 1);
+  assert.equal(starts.length, 8);
+  assert.equal(ofType(core.journal(), "PROJECT_DONE").length, 1);
+  const keyHash = createHash("sha256").update(API.apiKey).digest("hex");
+  for (const call of calls) {
+    assert.equal(call.cwd, work);
+    assert.equal(call.env_names.includes("SAI_WORKER_TOKEN"), false);
+    assert.equal(call.env_names.includes("CLAUDE_CODE_OAUTH_TOKEN"), false);
+  }
+  assert.equal(calls[0].env_names.includes("ANTHROPIC_API_KEY"), false);
+  for (const { argv, env_sha256 } of starts) {
+    assert.equal(env_sha256.ANTHROPIC_API_KEY, keyHash);
+    assert.ok(argv.includes("--bare"));
+    assert.equal(argv[argv.indexOf("--model") + 1], API.model);
+    for (const flag of ["--tools", "--allowedTools"]) {
+      const tools = argv[argv.indexOf(flag) + 1].split(",");
+      assert.deepEqual(
+        tools.filter((n) => /^(Bash|WebSearch|WebFetch)/.test(n)),
+        [],
+      );
+    }
+  }
+
+  const quarantine = path.join(g.home, "quarantine");
+  const [moved] = fs.readdirSync(quarantine);
+  assert.deepEqual(fs.readdirSync(path.join(quarantine, moved, "0")).sort(), [
+    ".claude",
+    "CLAUDE.md",
+  ]);
+  assert.equal(fs.existsSync(path.join(work, "CLAUDE.md")), false);
+  assert.equal(fs.existsSync(path.join(work, ".claude")), false);
+  assert.deepEqual(
+    given.sent.spend.flat().map((e) => e.ref),
+    spendRefs(core.journal()),
+  );
+});
+
+/**
+ * Runs one build job through the real loop of the worker, mode api, over a guarded home; a job that goes on for a
+ * minute is halted. Answers the exit code, the requests by route and the events of the log lines.
+ * @param {Awaited<ReturnType<typeof guardedHome>>} g
+ * @param {ReturnType<typeof createBuildHandler>} handler
+ */
+async function throughLoop(g, handler) {
+  /** @type {string[]} */
+  const routes = [];
+  /** @type {any[]} */
+  const lines = [];
+  const started = Date.now();
+  const reply = (/** @type {string} */ route, /** @type {object} */ body) => {
+    routes.push(route);
+    return { status: 200, body };
+  };
+  /** @type {ReturnType<typeof createWorker> | null} */
+  let worker = null;
+  worker = createWorker({
+    config: {
+      appUrl: "https://sai.example",
+      mode: "api",
+      home: g.home,
+      tokenFile: "/run/secrets/sai/worker_token",
+      keyFile: null,
+      model: API.model,
+      idleExitMin: 5,
+      allowFake: false,
+      test: false,
+    },
+    client: /** @type {any} */ ({
+      claim: async () => {
+        // only a loop that went on after the job asks for another one
+        worker?.stop();
+        routes.push("claim");
+        return { status: 204, body: null, nextPollMs: 1 };
+      },
+      heartbeat: async () =>
+        reply("heartbeat", {
+          control: Date.now() - started > 60000 ? "halt" : "continue",
+        }),
+      complete: async () => reply("complete", {}),
+      fail: async () => reply("fail", {}),
+      spend: async (/** @type {string} */ _id, /** @type {any} */ body) =>
+        reply("spend", { booked: body.spend.length }),
+      events: async () => reply("events", {}),
+      file: async () => reply("file", {}),
+      artifact: async () => reply("artifact", {}),
+      health: async () => reply("health", {}),
+    }),
+    provider: /** @type {any} */ ({ kinds: ["interview_turn"] }),
+    providerConfig: API,
+    fetch: async () => {
+      throw new Error("no outbound call in this test");
+    },
+    clock: Date.now,
+    timers: {
+      sleep: (ms, signal) =>
+        delay(ms, undefined, { signal }).catch(() => undefined),
+    },
+    fs: {
+      exists: async (p) => fs.existsSync(p),
+      writeNew: async (p, text) => fs.writeFileSync(p, text, { flag: "wx" }),
+      rename: async (from, to) => fs.renameSync(from, to),
+    },
+    log: createLog((line) => lines.push(JSON.parse(line))),
+    verifyGuard: () => verifyGuard(GUARD_FS, g.home, g.guardSha256),
+    firstClaim: /** @type {any} */ (
+      claim200({ kind: "build", payload: await approvedPayload() })
+    ),
+    ...g.deps,
+    handlers: { build: handler },
+  });
+  const code = await worker.run();
+  return { code, routes, events: lines.map((l) => l.event) };
+}
+
+test("BH-10 a guard changed between two runs stops the engine before the next one starts, and a guard changed just before a run stops that run before its process; the worker ends with guard_tampered (POSIX)", async (t) => {
+  /** @type {Array<[string, string, number, number]>} name, the event at which the guard changes, runs written, processes */
+  const cases = [
+    ["between two runs", "RUN_FINISHED", 1, 1],
+    ["after the gate, before the process", "RUN_STARTED", 1, 0],
+  ];
+  for (const [name, at, runs, processes] of cases) {
+    const g = await guardedHome(t);
+    let changed = false;
+    const core = await watchedCore({
+      event: (event) => {
+        if (event.type !== at || changed) return;
+        changed = true;
+        g.changeGuard();
+      },
+    });
+    const result = await throughLoop(
+      g,
+      createBuildHandler({ loadCore: core.load }),
+    );
+    assert.equal(result.code, 3, name);
+    // the build ended by itself: a run() left pending would reach exit 3 too, but only after the halt
+    assert.equal(result.events.includes("halt"), false, name);
+    assert.ok(result.events.includes("guard_tampered"), name);
+    assert.equal(result.routes.includes("complete"), false, name);
+    assert.equal(result.routes.includes("fail"), false, name);
+    assert.equal(ofType(core.journal(), "RUN_STARTED").length, runs, name);
+    assert.equal(
+      g.log().filter((e) => e.event === "start").length,
+      processes,
+      name,
+    );
+  }
+});
+
+test("BH-11 mode fake: a build runs on the scripted executor and starts no claude, also with the guard installed (POSIX)", async (t) => {
+  const g = await guardedHome(t);
+  const core = await watchedCore();
+  await hosted(
+    createBuildHandler({ loadCore: core.load }),
+    await approvedPayload(),
+    contextOfTest(g.home, {
+      env: g.env,
+      verifyGuardSync: g.deps.verifyGuardSync,
+    }),
+  );
+  assert.equal(core.seen.created[0].input.executor, "scripted");
+  assert.equal("SAI_TEAM_CLAUDE_BIN" in core.seen.engines[0].opts.env, false);
+  assert.equal(ofType(core.journal(), "RUN_STARTED").length, 8);
+  assert.deepEqual(g.log(), []);
+});
+
+/**
+ * A core whose engine writes `count` spend events in one tick and then does `after`.
+ * @param {number} count
+ * @param {() => void} [after]
+ */
+const spendingCore =
+  (count, after = () => {}) =>
+  async () =>
+    /** @type {any} */ ({
+      createProject: (
+        /** @type {unknown} */ _input,
+        /** @type {{ home: string }} */ { home },
+      ) => {
+        const id = "p-20261216-000000";
+        fs.mkdirSync(path.join(home, id, "work"), { recursive: true });
+        return { id };
+      },
+      createEngine: (
+        /** @type {string} */ _id,
+        /** @type {any} */ { onEvent },
+      ) => ({
+        run: async () => {
+          for (let seq = 1; seq <= count; seq += 1)
+            onEvent({
+              seq,
+              ts: "2026-12-16T09:00:00.000Z",
+              task: null,
+              type: "BUDGET_SPENT",
+              data: {
+                run_id: "r-00001",
+                cost_usd: 0.01,
+                accounted: "reported",
+              },
+            });
+          after();
+          return { status: "done" };
+        },
+        state: () => ({ runs: { open: {} } }),
+        requestStop: () => {},
+      }),
+    });
+
+/** The refs build:from to build:to. */
+const refsFrom = (/** @type {number} */ from, /** @type {number} */ to) =>
+  Array.from(
+    { length: Math.max(0, to - from + 1) },
+    (_, i) => `build:${from + i}`,
+  );
+
+test("BH-43 the entries that wait at the end go once each: posted in batches of 20 while the app takes them, else 20 on the outcome or on the abort error and the rest to the loop", async (t) => {
+  const payload = await approvedPayload();
+  const refs = (/** @type {any[]} */ entries) => entries.map((e) => e.ref);
+  const later = {
+    kind: "retry",
+    status: 503,
+    code: "server_error",
+    waitMs: 2000,
+  };
+  /** A run of `count` entries whose spend posts are answered `later`. */
+  const notTaken = async (
+    /** @type {number} */ count,
+    /** @type {() => void} */ after = () => {},
+    /** @type {AbortController} */ control = new AbortController(),
+  ) => {
+    /** @type {string[][]} */
+    const posts = [];
+    const home = fs.realpathSync(tempDir(t));
+    const given = contextOfTest(home, {
+      signal: control.signal,
+      config: { home, mode: "api" },
+      providerConfig: API,
+      spend: async (/** @type {any[]} */ entries) => {
+        posts.push(refs(entries));
+        return later;
+      },
+    });
+    const handler = createBuildHandler({
+      loadCore: spendingCore(count, after),
+    });
+    return { given, posts, run: () => hosted(handler, payload, given) };
+  };
+
+  for (const count of [45, 21, 20, 0]) {
+    const { given, posts, run } = await notTaken(count);
+    const outcome = await run();
+    assert.deepEqual(refs(outcome.spend), refsFrom(1, Math.min(count, 20)));
+    assert.equal(given.sent.kept.length, count > 20 ? 1 : 0, `${count}`);
+    assert.deepEqual(refs(given.sent.kept.flat()), refsFrom(21, count));
+    assert.deepEqual(
+      posts,
+      count === 0 ? [] : [refsFrom(1, Math.min(count, 20))],
+    );
+  }
+
+  const taken = contextOfTest(fs.realpathSync(tempDir(t)));
+  taken.ctx.config = { home: taken.ctx.config.home, mode: "api" };
+  taken.ctx.providerConfig = API;
+  const outcome = await hosted(
+    createBuildHandler({ loadCore: spendingCore(45) }),
+    payload,
+    taken,
+  );
+  assert.deepEqual(taken.sent.spend.map(refs), [
+    refsFrom(1, 20),
+    refsFrom(21, 40),
+    refsFrom(41, 45),
+  ]);
+  assert.ok(taken.sent.spend.flat().every((e) => e.usd === 0.01));
+  assert.deepEqual(outcome.spend, []);
+  assert.deepEqual(taken.sent.kept, []);
+
+  // The loop ended the job: nothing is posted, the entries ride on E_ABORTED and go to the loop.
+  const control = new AbortController();
+  const aborted = await notTaken(45, () => control.abort(), control);
+  await assert.rejects(aborted.run(), (err) => {
+    assert.ok(err instanceof WorkerError);
+    assert.equal(err.code, "E_ABORTED");
+    assert.deepEqual(refs([...err.spend]), refsFrom(1, 20));
+    return true;
+  });
+  assert.deepEqual(refs(aborted.given.sent.kept.flat()), refsFrom(21, 45));
+  assert.deepEqual(aborted.posts, []);
+
+  // A run() that rejects loses no entry either.
+  const broken = await notTaken(45, () => {
+    throw new Error("injected");
+  });
+  const failure = await broken.run();
+  assert.equal(failure.category, "refused");
+  assert.equal(failure.reason, "internal");
+  assert.deepEqual(refs(failure.spend), refsFrom(1, 20));
+  assert.deepEqual(refs(broken.given.sent.kept.flat()), refsFrom(21, 45));
 });
