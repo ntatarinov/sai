@@ -403,6 +403,10 @@ const pkgOf = (spec) =>
     ? spec.split("/").slice(0, 2).join("/")
     : spec.split("/")[0];
 
+// The one file of the worker package that may start a process (REQ-124 criterion 17; guard row G3 of the code
+// design M3BUILD): a literal path, never a pattern.
+const PROCESS_IMPORTER = "worker/build/syntax.js";
+
 /**
  * @param {string} rel the path under app/, with "/" separators
  * @param {string} raw
@@ -476,11 +480,14 @@ export function findings(rel, raw) {
       continue;
     }
     // A worker file imports one package, the SDK of the Messages API, and the core modules of Node outside
-    // BANNED_NODE (no process, no network module, no code runner).
+    // BANNED_NODE (no process, no network module, no code runner); PROCESS_IMPORTER alone also imports
+    // node:child_process.
     if (inWorker) {
       if (spec.startsWith("node:")) {
         const mod = spec.slice(5).split("/")[0];
-        if (BANNED_NODE.includes(mod) || mod.startsWith("_"))
+        const theOne =
+          rel === PROCESS_IMPORTER && spec === "node:child_process";
+        if (!theOne && (BANNED_NODE.includes(mod) || mod.startsWith("_")))
           out.push(`import ${spec}`);
       } else if (pkgOf(spec) !== "@anthropic-ai/sdk")
         out.push(`import ${spec}`);
@@ -1446,6 +1453,16 @@ const RED = [
     'import { spawn } from "node:child_process";',
     "import node:child_process",
   ],
+  [
+    "worker/build/checks.js",
+    'import { execFile } from "node:child_process";',
+    "import node:child_process",
+  ],
+  [
+    "worker/build/syntax2.js",
+    'import { execFile } from "node:child_process";',
+    "import node:child_process",
+  ],
   ["worker/a.js", 'import https from "node:https";', "import node:https"],
   ["worker/a.js", 'import net from "node:net";', "import node:net"],
   ["worker/a.js", 'import vm from "node:vm";', "import node:vm"],
@@ -1490,6 +1507,8 @@ const RED = [
 ];
 
 const GREEN = [
+  // The one file of the worker that may start a process (guard row G3 of the code design M3BUILD).
+  ["worker/build/syntax.js", 'import { execFile } from "node:child_process";'],
   // The worker package (guard row G9): its own files, the shared modules, the SDK and Node's own modules, and
   // the three outside modules of the core bridge.
   [
@@ -1595,7 +1614,7 @@ const GREEN = [
 ];
 
 test("IB-2 every planted twin that breaks a rule is red with its own finding", (t) => {
-  assert.equal(RED.length, 180);
+  assert.equal(RED.length, 182);
   for (const [rel, text, label] of RED)
     assert.ok(
       findings(rel, text).includes(label),
@@ -1989,4 +2008,23 @@ test("IB-4 the blanking: comments, strings and template text are blank, ${…} c
     scan("{} /a/;\nx++ / 2;\nfor (y of /b/);").slashes,
     [3, 12, 27],
   );
+});
+
+test("IB-5 one file of app/worker imports child_process, and no other file holds the word", () => {
+  const files = walk(path.join(APP, "worker"), "worker", []).map(([f]) => f);
+  const read = (/** @type {string} */ f) =>
+    fs.readFileSync(path.join(APP, f), "utf8");
+  const importers = files.filter(
+    (f) =>
+      f.endsWith(".js") &&
+      importsOf(read(f)).some((x) =>
+        /^(node:)?child_process(\/|$)/.test(x.spec),
+      ),
+  );
+  assert.deepEqual(importers, [PROCESS_IMPORTER]);
+  // What `grep -rlw child_process app/worker` prints: every file, of any kind, a comment included.
+  const holders = files.filter((f) =>
+    /(?<![A-Za-z0-9_])child_process(?![A-Za-z0-9_])/.test(read(f)),
+  );
+  assert.deepEqual(holders, [PROCESS_IMPORTER]);
 });

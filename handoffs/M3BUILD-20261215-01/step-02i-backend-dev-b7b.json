@@ -1,0 +1,76 @@
+{
+  "handoff_id": "step02i-b7b-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02i",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02i-backend-dev-b7b.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md"
+    ],
+    "write_set": [
+      "app/worker/build/syntax.js, app/test/unit/import-boundaries.test.js, app/test/unit/checks.test.js",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B7b (the one module that starts a process, and its guard; tests CK-11, CK-12, CK-13, CK-17, IB-5, changed IB-1 with new cases of IB-2/IB-3; row G3 first rule only, the fixtures row stays for B9a). WF-02 step 2: build exactly this sub-step of the passed design docs/design/M3BUILD-build-handler.md. Do not run the check command or the test suite on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:15:56Z",
+  "started_at": "2026-12-16T07:15:56Z",
+  "completed_at": "2026-12-16T07:20:23Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B7b is written: app/worker/build/syntax.js (SYNTAX_ARGS, defaultRunProcess, checkSyntax), the guard row G3 (first rule) with its red and green twins and IB-5, and app/test/unit/checks.test.js with CK-11, CK-12, CK-13, CK-17 in the form that calls checkSyntax. The exception of the guard is one literal file path and the one module text node:child_process. The test suite has NOT been run (decisions/0110): no CK or IB test has run through node --test; the module and the guard helpers were tried outside the project on Windows.",
+    "changes": [
+      "app/worker/build/syntax.js, new (design 4.11, C7): checkSyntax calls the process function with process.execPath, [\"--check\", path] and exactly {env: {}, shell: false, timeout: LIMITS.syntaxTimeoutMs, windowsHide: true}; it maps the answer by the table of 4.11 and never rejects. defaultRunProcess is execFile; it rejects only when the process has no pid, with its own error (the one of node holds the path and the printed lines); the printed output is never read; maxBuffer 16 MiB (I2)",
+      "app/test/unit/import-boundaries.test.js (design section 8 row G3, first rule): PROCESS_IMPORTER = \"worker/build/syntax.js\"; findings() lets that file alone import node:child_process (a bare child_process stays red there too); RED gains worker/build/checks.js and worker/build/syntax2.js (180 -> 182); GREEN gains worker/build/syntax.js; new IB-5 (the importers and the files holding the word are that one file). The fileFindings row of G3 is not touched (B9a)",
+      "app/test/unit/checks.test.js, new (design 7.1.4): CK-11 (a recorder answering timedOut; and the real function with a 1 ms bound), CK-12 (the recorder is given the exact program, arguments and options), CK-13 (a rejecting and a throwing recorder; and the real function for a program that is not there), CK-17 (real node on a temporary tree: both module forms pass, syntax errors among them one line of 1.5 MiB, two files whose top level would write a marker do not run, with a control run without --check)"
+    ],
+    "self_check": [
+      "Node 22.23.4, in app/: npx prettier --check on the three files: All matched files use Prettier code style; npx eslint --max-warnings 0 on the three files: no output; node --check on each: ok; npx tsc --noEmit -p jsconfig.json: exit 0 (test/ is not in its include list); node scripts/check-public.js: app/public is clean",
+      "grep -rlw child_process app/worker: worker/build/syntax.js only; no CR byte in the three files (counted by node)",
+      "Trial outside the project with the real module: ESM .mjs, CommonJS .js, ESM .js -> ok; a syntax error, one line of 1.5 MiB with an error and 2 MiB of non-UTF-8 bytes with an error -> syntax_error; a file that would write a marker -> ok and no marker; a 1 ms bound -> {status: null, timedOut: true}; an absent program -> rejects with its own message",
+      "Trial outside the project of the changed guard helpers (its tests switched off): RED 182, not caught 0; GREEN not green 0; the import is green in worker/build/syntax.js and red in checks.js, syntax2.js and syntax.mjs; findings on the real tree of app/: none",
+      "cd tools && npm run traces: files checked 3602, traces 0"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "severity": "Low",
+        "text": "Section 7 and 7.1.4 describe CK-12 (and part of CK-13) through runChecks: relative paths joined with root, a .json starts no process, the other checks are still reported. runChecks does not exist before B7c/B7d, while section 9 lists these ids in B7b as the cases that call checkSyntax. Built in the checkSyntax form only. B7d has to add those clauses to CK-12 and CK-13 (mutant M241 is caught by CK-12 alone); section 9 does not name them in B7d, so ORCH should put it into the B7d task."
+      },
+      {
+        "id": "I2",
+        "severity": "Low",
+        "text": "Inside defaultRunProcess the execFile call has, besides the four options of the design, maxBuffer 16 MiB (8 x SCAN.maxFileBytes) and encoding buffer. Without it (default 1 MiB) a minified file with a syntax error ends as ERR_CHILD_PROCESS_STDIO_MAXBUFFER (measured), that is not_run instead of syntax_error. The options checkSyntax hands over are exactly the design's. execFile cannot discard without buffering: the output sits in memory until the callback and is never read; measured most for a 2 MiB file: 6.3 MiB. CK-17 pins the case. Candidate for docs/anti-patterns.md (Q13): execFile's default maxBuffer turns a verdict by exit status into a killed child."
+      },
+      {
+        "id": "I3",
+        "severity": "Medium",
+        "text": "For SECURITY-REVIEWER and ORCH. defaultRunProcess is exported (design 4.11) and starts whatever program and arguments it is given; the guard reads only imports of child_process, so another worker file that imports defaultRunProcess from syntax.js could start any program and IB-1, IB-5 and the grep of criterion 17 stay green. Not narrowed here, as the design fixes the export and its contract. Proposal: defaultRunProcess refuses anything but process.execPath with [\"--check\", one absolute path], or a guard rule that names the only importers of defaultRunProcess."
+      },
+      {
+        "id": "I4",
+        "severity": "Low",
+        "text": "Not checked here: the run on Linux (CK-17, the 1 ms kill of CK-11) and the tests under node --test. During the step the tree also held changes of another run (B5c: app/worker/loop.js, app/worker/jobs/contract.js, app/test/unit/worker-loop-safety.test.js); they are not part of B7b and were not touched."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/build/syntax.js",
+      "app/test/unit/import-boundaries.test.js",
+      "app/test/unit/checks.test.js"
+    ]
+  }
+}
