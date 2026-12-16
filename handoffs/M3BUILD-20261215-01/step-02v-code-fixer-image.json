@@ -1,0 +1,82 @@
+{
+  "handoff_id": "step02v-image-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02v",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-FIXER",
+  "file": "handoffs/M3BUILD-20261215-01/step-02v-code-fixer-image.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md 4.14, F32; app.yml run 49749365830 (step «The CLI in the image prints the pinned version»: /usr/local/bin/claude: no such file or directory)"
+    ],
+    "write_set": [
+      "app/Dockerfile.worker, app/test/unit/worker-image.test.js, .github/workflows/app.yml and app/test/unit/ci-workflow.test.js only if they name the path, docs/design/M3BUILD-build-handler.md (the path lines and F32)",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Fix one defect found by the first docker run: a global npm install nests the optional platform package under the wrapper (<npm root -g>/@anthropic-ai/claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude), so the symlink of the CLI RUN line points at nothing. Correct the path in every place that names it; nothing else. Do not run any test or the check command on this computer (decisions/0110). No commit, no push.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T08:17:13Z",
+  "started_at": "2026-12-16T08:17:13Z",
+  "completed_at": "2026-12-16T08:19:57Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "The symlink of the CLI RUN line now points at the platform binary where a global install puts it: $(npm root --global)/@anthropic-ai/claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude. The pinned text of WI-1/WI-4 and the design (4.14, C12, F32) say the same. No test was run (decisions/0110); step C-2 is proved only by the next docker run on GitHub.",
+    "changes": [
+      {
+        "file": "app/Dockerfile.worker",
+        "what": "line 5: the ln target nested under claude-code/node_modules; LF kept"
+      },
+      {
+        "file": "app/test/unit/worker-image.test.js",
+        "what": "cliLine (line 58) and the endsWith of WI-4 (line 622): the nested path; the WI-2 damaged copy (line 333): its `from` is the nested path, so the copy still points the ln at the wrapper's stub claude-code/bin/claude.exe and is red with CLI line"
+      },
+      {
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "4.14 image line and the paragraph under it, C12 text, fact F32: the lock-file layout (beside the wrapper) is that of a project install only; what was measured is stated; the exec bit stays to be measured by C-2"
+      }
+    ],
+    "self_check": [
+      "failing command, before: app.yml run 49749365830 (gh run view): conclusion failure, one failed step «The CLI in the image prints the pinned version», branch ci/m3build-19. After: not run, needs a new run on a ci/ branch",
+      "cause reproduced, Node 22.23.4 / npm 10.9.9, outside the project: npm install --global --ignore-scripts --prefix <outside the project> pg@8.23.1 -> exit 0; the optional dependency is at node_modules/pg/node_modules/pg-cloudflare, the top level of the global root holds only pg. The 400 MB package of the CLI was not downloaded",
+      "node --check test/unit/worker-image.test.js -> exit 0; eslint --max-warnings 0 of it -> exit 0; prettier --check of it -> no warning; prettier warns on the design file, and so does its HEAD version (docs/ is outside both check commands)",
+      "cd tools && npm run traces -> 3623 files checked, 0 traces; npm run handoffs-check -> 0 violations",
+      "git ls-files --eol: i/lf w/lf for the three changed files; a search of app, docs/design and .github finds no `ln` with the old path"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOT_VERIFIED",
+        "severity": "Medium",
+        "text": "No test and no npm run check was run (decisions/0110). That the nested binary is executable in the image and prints 2.1.332 (C-2) and lists the flags of C-3 is measured only by the next docker run."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "Other docker steps: C-3 runs the CLI through the same link /usr/local/bin/claude and reads the flag list from tools/src/team/executors/claude-cli.js of the checkout; C-4 to C-11 name no CLI file. CLAUDE_BIN of claude-guard.js is the link too. app.yml and ci-workflow.test.js name the platform package only for the integrity comparison (C-1), so they are unchanged."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "Left as written, outside the listed places of the design: O4 of section 17 still calls the path of the platform binary the one thing the sketch could not measure; the sketch list calls cli-lock/ the source of the facts about the package layout."
+      }
+    ],
+    "artifacts_out": [
+      "app/Dockerfile.worker",
+      "app/test/unit/worker-image.test.js",
+      "docs/design/M3BUILD-build-handler.md"
+    ]
+  }
+}

@@ -55,7 +55,7 @@ const SECRET_NAME = /TOKEN|KEY|SECRET|PASSWORD|PEPPER|ANTHROPIC/i;
 
 /** The one install line of the claude CLI for a version (pinned text of the code design M3BUILD, 4.14). */
 const cliLine = (/** @type {string} */ version) =>
-  `RUN npm install --global --ignore-scripts --no-audit --no-fund @anthropic-ai/claude-code@${version} && ln -sf "$(npm root --global)/@anthropic-ai/claude-code-linux-x64/claude" /usr/local/bin/claude`;
+  `RUN npm install --global --ignore-scripts --no-audit --no-fund @anthropic-ai/claude-code@${version} && ln -sf "$(npm root --global)/@anthropic-ai/claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude" /usr/local/bin/claude`;
 
 /**
  * The findings of the image rules. `walked`: the files of tools/src the walk reaches outside team/ and mask.js.
@@ -330,7 +330,7 @@ test("WI-2 a damaged copy of each rule is red with its finding", () => {
       swap(" --ignore-scripts", ""),
       swap(`${cliLine(CLAUDE_VERSION)}\n`, ""),
       swap(
-        "claude-code-linux-x64/claude",
+        "claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude",
         "claude-code/bin/claude.exe", // the wrapper's stub, which exits 1
       ),
       // moved after the first COPY of the worker: no longer right after npm ci
@@ -619,7 +619,7 @@ test("WI-4 the pins of the claude CLI: the version of the image line is CLAUDE_V
   );
   assert.ok(
     lines[0].endsWith(
-      ' && ln -sf "$(npm root --global)/@anthropic-ai/claude-code-linux-x64/claude" /usr/local/bin/claude',
+      ' && ln -sf "$(npm root --global)/@anthropic-ai/claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude" /usr/local/bin/claude',
     ),
     lines[0],
   );

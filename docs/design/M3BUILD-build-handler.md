@@ -97,7 +97,7 @@ at the base commit. Nothing here ran a test suite (0110); the sketches are small
 | F29 | The shared files are read by `app/scripts/check-public.js` (whole words `handoff`, `handoffs`, `orch`, `decisions` in any served file, `eval(`, `new Function`, `Math.random`) and, for `public/shared/`, by `import-boundaries.test.js` (no `document` or `window`; relative imports only inside `public/shared`; no regular expression literal or division right after `}`, `++`, `--` or `of`, the finding «a slash after }, ++, -- or of»). | read `check-public.js` 23, 49, 101-102; `import-boundaries.test.js` 413-460, 591-592, 648 |
 | F30 | `ciFindings` over `app.yml`: the docker steps are checked as a subsequence of exact lines (new steps may stand between pinned ones); every `docker run` needs the local tag `sai-worker:ci`, `--pull=never` and the build line before it in the job; the text must hold none of `||`, `continue-on-error`, `set +e`, a line starting with `! `; the job list is fixed (`check, pg, docker, migration-rehearsal, e2e`); every `node:` or `postgres:` image text carries a digest; each job has `timeout-minutes: <number>`. The new steps of 4.14 obey these rules. | read `ci-workflow.test.js` 54-736 |
 | F31 | `readWorkerConfig` accepts `http://127.0.0.1:<port>` as `SAI_APP_URL` only with `NODE_ENV=test`. The claim statement lets a `fake` worker take a row of the owner organisation (any kind of its list) and a customer row only with `fakeAllowed`; a `build` row goes only to an `api` worker of the owner organisation or of a container. `complete` validates the result by the registry's schema and `demo` equal to the worker's mode. `jsconfig.json` (tsc) includes `api server scripts public worker eslint.config.js`, not `test/`; the walks of `import-boundaries.test.js` and VD-2 skip `app/test`. | read `config.js` 95-101, `job-store.js` 36-60, `services/jobs.js` 440-450, `jsconfig.json`, the walks |
-| F32 | The platform package `@anthropic-ai/claude-code-linux-x64@2.1.332` holds one file, `package/claude`, mode 0755, 402 325 736 bytes (the wrapper's `PLATFORMS` table names the binary `claude` at the package root); the wrapper's `bin/claude.exe` is a 500-byte shell stub that prints an error and exits 1 when the postinstall did not run; the lock file made in pass 1 lists the platform packages as optional entries at `node_modules/@anthropic-ai/claude-code-linux-x64`, beside the wrapper. | `curl -r 0-4000000` of the tarball and `tar -tv` (header of the first entry), 2026-12-15; read `install.cjs`, `bin/claude.exe` |
+| F32 | The platform package `@anthropic-ai/claude-code-linux-x64@2.1.332` holds one file, `package/claude`, mode 0755, 402 325 736 bytes (the wrapper's `PLATFORMS` table names the binary `claude` at the package root); the wrapper's `bin/claude.exe` is a 500-byte shell stub that prints an error and exits 1 when the postinstall did not run; the lock file made in pass 1 lists the platform packages as optional entries at `node_modules/@anthropic-ai/claude-code-linux-x64`, beside the wrapper. That is the layout of a project install only: a global install nests the dependencies under the installed package, so in the image the binary is at `$(npm root --global)/@anthropic-ai/claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude`. | `curl -r 0-4000000` of the tarball and `tar -tv` (header of the first entry), 2026-12-15; read `install.cjs`, `bin/claude.exe`. The global layout, 2026-12-16: npm 10.9.9 (Node 22.23.4), `npm install --global --ignore-scripts --prefix <outside the project> pg@8.23.1` puts the optional dependency at `pg/node_modules/pg-cloudflare`, not beside `pg`; `app.yml` run 49749365830, step C-2, with the `ln` beside the wrapper: `/usr/local/bin/claude: no such file or directory` |
 | F33 | `.github/` holds only `workflows/`: there is no `dependabot.yml`; the `npm audit` step of `app.yml` runs in `app/` (line 56). | `ls .github`, read `app.yml`, 2026-12-15 |
 | F34 | The integration file list is `INT_FILES` in `app/test/unit/npmrc.test.js` (line 43; NPM-5 asserts 38); the unit file list is `UNIT_FILES` in `app/test/int/node-main.test.js` (line 18; NM-5, «25 named test files», presence only). | read both files, 2026-12-15 |
 | F35 | The loop's constants: `HEARTBEAT_MS` 20 000, `CONTACT_PAUSE_MS` 60 000, `CONTACT_ABORT_MS` 150 000, `STOP_GRACE_MS` 100 000, `REQUEST_TIMEOUT_MS` 15 000 (`loop.js` 40-54, `client.js` 33); the core's default task timeout is 1 200 000 ms (`tools/src/team/config.js` 8). On the grace (`reason === "grace"`) the loop calls `handBack("fail", …, category "timeout")` (loop.js 893-897); a job claimed after the stop began is handed back the same way. A lease that expires makes a `build` row `interrupted` with the category `timeout` (`job-store.js` 29). | read `loop.js`, `job-store.js`, `config.js` |
@@ -180,11 +180,12 @@ and the artifact are not best effort. [P]
 lock-file stage of pass 1.) The image keeps its single `FROM`, its exact `COPY` lines and gains exactly one `RUN` line,
 placed right after `RUN npm ci --omit=dev` and before the first `COPY app/worker`: a global `npm install` of the exact
 version `@anthropic-ai/claude-code@<CLAUDE_VERSION>` with `--ignore-scripts` (no package script runs, so the package's
-postinstall does not place the platform binary) and a `ln -sf` of the platform package's own binary to
-`/usr/local/bin/claude` (F19, F32). No file under `app/worker/cli/` exists, no `.dockerignore` row and no `COPY` line
-changes (F26: the image rules and the import walk stay green with the line). npm has no lock file for a global install, so
-the integrity of the package is not pinned by npm: the pin is `CLAUDE_INTEGRITY` in `app/worker/config.js` (the registry's
-`dist.integrity` of the wrapper and of `@anthropic-ai/claude-code-linux-x64` at the pinned version) and one docker-job
+postinstall does not place the platform binary) and a `ln -sf` of the platform package's own binary, which a global
+install nests under the wrapper's `node_modules`, to `/usr/local/bin/claude` (F19, F32). No file under
+`app/worker/cli/` exists, no `.dockerignore` row and no `COPY` line changes (F26: the image rules and the import walk
+stay green with the line). npm has no lock file for a global install, so the integrity of the package is not pinned by
+npm: the pin is `CLAUDE_INTEGRITY` in `app/worker/config.js` (the registry's `dist.integrity` of the wrapper and of
+`@anthropic-ai/claude-code-linux-x64` at the pinned version) and one docker-job
 step compares the registry's value with it (4.14, step C-1). The residual is named (section 12, R7 and R12) and is small in
 M3: no real build runs before M4 (only the scripted executor and the `fake` mode), so the CLI of the image meets no
 customer. [R 0152 Addition 1]
@@ -879,7 +880,7 @@ other event the build needs — `claimed`, `completed`, `failed`, `lease_lost`, 
 
 | What | Text |
 | --- | --- |
-| the one new line | `RUN npm install --global --ignore-scripts --no-audit --no-fund @anthropic-ai/claude-code@<V> && ln -sf "$(npm root --global)/@anthropic-ai/claude-code-linux-x64/claude" /usr/local/bin/claude` |
+| the one new line | `RUN npm install --global --ignore-scripts --no-audit --no-fund @anthropic-ai/claude-code@<V> && ln -sf "$(npm root --global)/@anthropic-ai/claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude" /usr/local/bin/claude` |
 
 The `FROM` line (the node digest), the five `COPY` groups, `WORKDIR`, `RUN install -d …`, `ENV`, `USER` and `CMD` are
 unchanged, and so is the ignore file: measured on a fresh clone with the line added, `worker-image.test.js` WI-1, WI-2,
@@ -887,14 +888,15 @@ WI-3 and `import-boundaries.test.js` IB-1..IB-4 are green (F26). So the done cri
 one of `app/Dockerfile`, the `COPY` sources are the description's list plus the import walk) is **not touched**: no
 amendment of REQ-119's image criterion is needed, and REQ-124 guard row (5) («the one CLI line of the design, pinned to the
 exact version; the `COPY` rule unchanged in form») is met as written. What the line does: `npm install --global` puts the
-wrapper and, because the platform is `linux`/`x64`/glibc, the one optional platform package beside it under
-`$(npm root --global)`; `--ignore-scripts` keeps the package's postinstall from running; the wrapper's `bin/claude.exe`
-is a stub that exits 1 (F32), so the `ln -sf` replaces npm's own link at `/usr/local/bin/claude` (the `CLAUDE_BIN` of
-`claude-guard.js`) by a link to the real binary. The platform package holds one file, `claude`, mode 0755, 402 325 736
-bytes (F32). Not measurable here (no Docker engine, 0110): that npm places the platform package beside the wrapper and
-keeps the exec bit. The lock file made in pass 1 puts it at `node_modules/@anthropic-ai/claude-code-linux-x64` beside the
-wrapper, and the tar header says mode 0755; step C-2 and sub-step B12 measure it on GitHub. If the path differs, the path
-in the `ln` of the line and in WI-4 change together and nothing else moves.
+wrapper under `$(npm root --global)` and, because the platform is `linux`/`x64`/glibc, the one optional platform package
+under the wrapper's own `node_modules`; `--ignore-scripts` keeps the package's postinstall from running; the wrapper's
+`bin/claude.exe` is a stub that exits 1 (F32), so the `ln -sf` replaces npm's own link at `/usr/local/bin/claude` (the
+`CLAUDE_BIN` of `claude-guard.js`) by a link to the real binary. The platform package holds one file, `claude`, mode 0755,
+402 325 736 bytes (F32). The place of the platform package is measured (F32): the first docker run found that a `ln` to
+the package beside the wrapper, the layout of the lock file of pass 1, points at nothing (`ln -sf` itself succeeds, so the
+image builds and step C-2 is what fails). Not measurable here (no Docker engine, 0110): that the nested binary keeps the
+exec bit in the image; the tar header says mode 0755, and step C-2 measures it on GitHub. If the path differs, the path in
+the `ln` of the line and in WI-4 change together and nothing else moves.
 
 **What WI-1 gains.** One finding, `CLI line`, and nothing else of `imageFindings` changes (`FROM`, `WORKDIR`, `npm ci`,
 `ADD`, `COPY sources`, `COPY target`, `home folder`, `NODE_ENV`, `USER`, `CMD`, `secret name`, `LF`, `ignore` read as before).
