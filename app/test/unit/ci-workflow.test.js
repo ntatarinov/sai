@@ -19,7 +19,8 @@ import { APP, readRoot, tempDir } from "../fixtures/helpers.js";
 // criteria 11 and 12 (the e2e job, the paths of the picker, the layout and the sim of the office, the demo
 // step of the docker job; code design 4.13), REQ-115 guard row (3) (the docker step of the migration rows)
 // and REQ-120 criterion 3 (the job migration-rehearsal; the code design M2AUTH, 6.3 and the guard edits A12,
-// A13). Line rules over .github/workflows/app.yml.
+// A13) and REQ-124 criterion 15 (the fake build of the docker job; the code design M3BUILD, 4.14, steps C-1 to
+// C-11). Line rules over .github/workflows/app.yml.
 //
 // The named limit (the scope decided for this round by the session that leads the program in ORCH's role).
 // The rules guard the forms an author writes in good faith; deliberate obfuscation is outside what text
@@ -62,8 +63,12 @@ const CHROME_STEP = [
 // the number of engine runs of the build fixture; CIW-5 derives it from the fixture's plan.
 const BUILD_ROW = "done|t|built|8|8|8|0.000000";
 
+// A line that stands in more than one step is not searched for: it is the line right after the entry before it.
+const EXIT_LINE = "exit 1";
+
 // The steps of the docker job (REQ-108 criterion 12, REQ-109 criterion 6), each an exact line of the job,
-// in this order: the build and `up --wait`, then every check of the running containers, the smoke last.
+// in this order: the build and `up --wait`, then every check of the running containers, the smoke last; then
+// the worker container (REQ-119) and the fake build (REQ-124).
 const DOCKER_STEPS = [
   ["docker build", "run: docker compose -f app/compose.yaml build"],
   ["docker up", "run: docker compose -f app/compose.yaml up -d --wait"],
@@ -163,7 +168,7 @@ const DOCKER_STEPS = [
     "worker job done",
     `for i in $(seq 1 60); do test "$(docker compose -f app/compose.yaml exec -T db psql -U postgres -d sai -Atc "select j.status, j.demo, j.result->>'kind', (select count(*) from spend_ledger s where s.job_id = j.id and s.epoch = j.lease_epoch), (select coalesce(sum(s.usd), 0) from spend_ledger s where s.job_id = j.id) from jobs j where j.idempotency_key = 'ci:worker:1'")" = "done|t|question|1|0.000000" && exit 0; sleep 2; done`,
   ],
-  ["worker job done exit", "exit 1"],
+  ["worker job done exit", EXIT_LINE],
   [
     "worker running",
     `run: test "$(docker inspect -f '{{.State.Running}}' sai-worker-ci)" = "true"`,
@@ -215,6 +220,111 @@ const DOCKER_STEPS = [
     "worker core bridge names",
     `test "$out" = "$(printf '%s\\n%s' loadCore createEngine,createProject,findSecrets,maskSecrets,readEvents,readProject)"`,
   ],
+  [
+    "build pin version",
+    `ver="$(node --input-type=module -e 'import { CLAUDE_VERSION } from "./app/worker/config.js"; process.stdout.write(CLAUDE_VERSION)')"`,
+  ],
+  [
+    "build pin version env",
+    'echo "SAI_CI_CLAUDE_VERSION=$ver" >> "$GITHUB_ENV"',
+  ],
+  [
+    "build pin wrapper",
+    `test "$(npm view "@anthropic-ai/claude-code@$ver" dist.integrity)" = "$(node --input-type=module -e 'import { CLAUDE_INTEGRITY } from "./app/worker/config.js"; process.stdout.write(CLAUDE_INTEGRITY.wrapper)')"`,
+  ],
+  [
+    "build pin platform",
+    `test "$(npm view "@anthropic-ai/claude-code-linux-x64@$ver" dist.integrity)" = "$(node --input-type=module -e 'import { CLAUDE_INTEGRITY } from "./app/worker/config.js"; process.stdout.write(CLAUDE_INTEGRITY.linux_x64)')"`,
+  ],
+  [
+    "build cli version",
+    `run: test "$(docker run --rm --pull=never --read-only --tmpfs /tmp --cap-drop ALL -e HOME=/tmp --entrypoint /usr/local/bin/claude sai-worker:ci --version | cut -d' ' -f1)" = "$SAI_CI_CLAUDE_VERSION"`,
+  ],
+  [
+    "build cli help",
+    'docker run --rm --pull=never --read-only --tmpfs /tmp --cap-drop ALL -e HOME=/tmp --entrypoint /usr/local/bin/claude sai-worker:ci --help > "$RUNNER_TEMP/claude-help.txt"',
+  ],
+  [
+    "build cli flags",
+    `flags="$(grep -o '"--[A-Za-z-]*"' tools/src/team/executors/claude-cli.js | tr -d '"' | sort -u)"`,
+  ],
+  ["build cli flags found", 'test -n "$flags"'],
+  [
+    "build cli flags listed",
+    'for f in $flags --bare; do grep -qF -- "$f" "$RUNNER_TEMP/claude-help.txt"; done',
+  ],
+  [
+    "build stub start",
+    'nohup node app/test/fixtures/ci/build-stub.js --listen 127.0.0.1:18081 --target http://127.0.0.1:8080 --record "$RUNNER_TEMP/build-stub.jsonl" > "$RUNNER_TEMP/build-stub.log" 2>&1 &',
+  ],
+  ["build stub pid", 'echo "$!" > "$RUNNER_TEMP/build-stub.pid"'],
+  [
+    "build stub up",
+    "for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:18081/stub/health && exit 0; sleep 1; done",
+  ],
+  ["build stub up exit", EXIT_LINE],
+  [
+    "build seed",
+    'run: docker compose -f app/compose.yaml exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d sai -v payload="$(node app/test/fixtures/ci/build-payload.js)" -f - < app/test/fixtures/ci/build-job.sql',
+  ],
+  [
+    "build worker start",
+    'run: docker run -d --name sai-worker-build-ci --pull=never --network host --read-only --tmpfs /tmp --cap-drop ALL --security-opt=no-new-privileges:true --pids-limit 256 --mount type=volume,src=sai-worker-build-ci-home,dst=/var/lib/sai-worker -v "$RUNNER_TEMP/sai-secrets:/run/secrets/sai:ro" -e SAI_APP_URL=http://127.0.0.1:18081 -e NODE_ENV=test -e SAI_WORKER_MODE=fake -e SAI_WORKER_HOME=/var/lib/sai-worker -e SAI_WORKER_TOKEN_FILE=/run/secrets/sai/worker_token -e SAI_WORKER_IDLE_EXIT_MIN=5 sai-worker:ci',
+  ],
+  [
+    "build done",
+    `for i in $(seq 1 90); do test "$(docker compose -f app/compose.yaml exec -T db psql -U postgres -d sai -Atc "select j.status, j.demo, j.result->>'outcome', j.result->'checks'->>'passed', j.result->'checks'->>'total', (select count(*) from spend_ledger s where s.job_id = j.id), (select coalesce(sum(s.usd), 0) from spend_ledger s where s.job_id = j.id) from jobs j where j.idempotency_key = 'ci:build:1'")" = "${BUILD_ROW}" && exit 0; sleep 2; done`,
+  ],
+  ["build done exit", EXIT_LINE],
+  [
+    "build stub verify",
+    'run: node app/test/fixtures/ci/build-stub.js --verify "$RUNNER_TEMP/build-stub.jsonl"',
+  ],
+  [
+    "build spec file",
+    `test "$(docker exec sai-worker-build-ci sh -c 'stat -c "%u %a %h" /var/lib/sai-worker/orgs/c2000000-0000-4000-8000-000000000001/*/work/SPEC.md')" = "1000 444 1"`,
+  ],
+  [
+    "build site file",
+    "docker exec sai-worker-build-ci sh -c 'test -f /var/lib/sai-worker/orgs/c2000000-0000-4000-8000-000000000001/*/work/site/index.html'",
+  ],
+  ["build uid", 'test "$(docker exec sai-worker-build-ci id -u)" = "1000"'],
+  [
+    "build hardening",
+    `test "$(docker inspect -f '{{json .HostConfig.CapDrop}} {{.HostConfig.ReadonlyRootfs}} {{json .HostConfig.SecurityOpt}} {{.HostConfig.PidsLimit}}' sai-worker-build-ci)" = '["ALL"] true ["no-new-privileges:true"] 256'`,
+  ],
+  [
+    "build env file",
+    `docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' sai-worker-build-ci > "$RUNNER_TEMP/build-env.txt"`,
+  ],
+  [
+    "build log file",
+    'docker logs sai-worker-build-ci > "$RUNNER_TEMP/build-log.txt" 2>&1',
+  ],
+  [
+    "build env control",
+    `grep -qx 'SAI_WORKER_MODE=fake' "$RUNNER_TEMP/build-env.txt"`,
+  ],
+  [
+    "build log control",
+    `grep -qF '"event":"completed"' "$RUNNER_TEMP/build-log.txt"`,
+  ],
+  [
+    "build no token in env",
+    'if grep -qF "$SAI_CI_WORKER_TOKEN" "$RUNNER_TEMP/build-env.txt"; then exit 1; fi',
+  ],
+  [
+    "build no token in log",
+    'if grep -qF "$SAI_CI_WORKER_TOKEN" "$RUNNER_TEMP/build-log.txt"; then exit 1; fi',
+  ],
+  [
+    "build no token in record",
+    'if grep -qF "$SAI_CI_WORKER_TOKEN" "$RUNNER_TEMP/build-stub.jsonl"; then exit 1; fi',
+  ],
+  [
+    "build no token in stub log",
+    'if grep -qF "$SAI_CI_WORKER_TOKEN" "$RUNNER_TEMP/build-stub.log"; then exit 1; fi',
+  ],
   ["worker remove", "- name: Remove the worker"],
   [
     "worker remove container",
@@ -223,6 +333,19 @@ const DOCKER_STEPS = [
   [
     "worker remove volume",
     "if docker volume inspect sai-worker-ci-home > /dev/null 2>&1; then docker volume rm sai-worker-ci-home; fi",
+  ],
+  ["build remove", "- name: Remove the build worker and the stub"],
+  [
+    "build remove stub",
+    'if [ -f "$RUNNER_TEMP/build-stub.pid" ]; then kill "$(cat "$RUNNER_TEMP/build-stub.pid")"; fi',
+  ],
+  [
+    "build remove container",
+    "if docker container inspect sai-worker-build-ci > /dev/null 2>&1; then docker rm -f sai-worker-build-ci; fi",
+  ],
+  [
+    "build remove volume",
+    "if docker volume inspect sai-worker-build-ci-home > /dev/null 2>&1; then docker volume rm sai-worker-build-ci-home; fi",
   ],
 ];
 
@@ -692,7 +815,8 @@ export function ciFindings(text) {
   const docker = (jobs.docker ?? "").split("\n").map((l) => l.trim());
   let at = -1;
   for (const [label, line] of DOCKER_STEPS) {
-    const i = docker.indexOf(line, at + 1);
+    let i = docker.indexOf(line, at + 1);
+    if (line === EXIT_LINE && i !== at + 1) i = -1;
     if (i < 0) out.push(label);
     else at = i;
   }
@@ -700,6 +824,11 @@ export function ciFindings(text) {
   const removal = docker.indexOf("- name: Remove the worker");
   if (removal < 0 || docker[removal + 1] !== "if: always()")
     out.push("worker remove always");
+  const buildRemoval = docker.indexOf(
+    "- name: Remove the build worker and the stub",
+  );
+  if (buildRemoval < 0 || docker[buildRemoval + 1] !== "if: always()")
+    out.push("build remove always");
   // The job migration-rehearsal: its install in app/ before its first step on the database, its 18 kinds of
   // steps in order, and the one image, that of the pg job.
   const rehearsal = jobs["migration-rehearsal"] ?? "";
@@ -749,6 +878,26 @@ const dropDocker = (/** @type {string} */ t, /** @type {string} */ line) => {
     "app.yml has no docker job before the rehearsal",
   );
   return t.slice(0, from) + dropLine(t.slice(from, to), line) + t.slice(to);
+};
+
+/** The text without the line of the docker job that stands right after the line whose trimmed text is `line`. */
+const dropAfterDocker = (
+  /** @type {string} */ t,
+  /** @type {string} */ line,
+) => {
+  const lines = t.split("\n");
+  const job = lines.indexOf("  docker:");
+  const i = lines.findIndex((l, j) => j > job && l.trim() === line);
+  assert.ok(job > 0 && i > job, `the line is not in the docker job: ${line}`);
+  assert.equal(lines[i + 1].trim(), EXIT_LINE);
+  return [...lines.slice(0, i + 1), ...lines.slice(i + 2)].join("\n");
+};
+
+/** The pinned line of the docker job with this label. */
+const pinnedLine = (/** @type {string} */ label) => {
+  const step = DOCKER_STEPS.find(([name]) => name === label);
+  assert.ok(step, `no pinned line ${label}`);
+  return step[1];
 };
 
 test("CIW-1 the real app.yml keeps every rule", () => {
@@ -813,6 +962,24 @@ test("CIW-2 each damaged copy is red with the finding of the rule it breaks", ()
     const end = rehText.indexOf("\n      - ", at + 1);
     return rehText.slice(at, end < 0 ? undefined : end + 1);
   };
+  /** A copy with `a` replaced by `b` inside the pinned line with this label. */
+  const inStep = (
+    /** @type {string} */ label,
+    /** @type {string} */ a,
+    /** @type {string} */ b,
+  ) => change(t, pinnedLine(label), change(pinnedLine(label), a, b));
+  // The stub step moved behind the start of the build worker.
+  const stubAt = t.indexOf(
+    "      - name: Start the stub of the build routes\n",
+  );
+  const seedAt = t.indexOf("      - name: Seed the build job\n");
+  assert.ok(stubAt > 0 && seedAt > stubAt, "app.yml has no stub step");
+  const stubStep = t.slice(stubAt, seedAt);
+  const stubLast = change(
+    change(t, stubStep, ""),
+    "      - name: The build is done with 8 of 8 checks and zero spend\n",
+    `${stubStep}      - name: The build is done with 8 of 8 checks and zero spend\n`,
+  );
   /** @type {Array<[string, string]>} */
   const cases = [
     ["trigger", change(t, "on:\n  push:", "on:\n  pull_request:\n  push:")],
@@ -1335,6 +1502,80 @@ test("CIW-2 each damaged copy is red with the finding of the rule it breaks", ()
       ),
     ],
 
+    // The fake build of the docker job (REQ-124 criterion 15; the code design M3BUILD, 4.14): a step weakened,
+    // bypassed or out of place.
+    [
+      "build pin wrapper",
+      inStep("build pin wrapper", ".wrapper)", ".linux_x64)"),
+    ],
+    [
+      "build pin platform",
+      inStep("build pin platform", ".linux_x64)", ".wrapper)"),
+    ],
+    [
+      "build cli version",
+      inStep("build cli version", '"$SAI_CI_CLAUDE_VERSION"', '"2.1.332"'),
+    ],
+    ["image of docker run", inStep("build cli version", " --pull=never", "")],
+    [
+      "build cli flags",
+      change(t, pinnedLine("build cli flags"), 'flags="--model --tools"'),
+    ],
+    ["build cli flags listed", inStep("build cli flags listed", " --bare", "")],
+    ["build worker start", stubLast],
+    ["build seed", inStep("build seed", " -v ON_ERROR_STOP=1", "")],
+    ...[
+      " --read-only",
+      " --cap-drop ALL",
+      " --security-opt=no-new-privileges:true",
+      " --pids-limit 256",
+      " --tmpfs /tmp",
+    ].map(
+      (flag) =>
+        /** @type {[string, string]} */ ([
+          "build worker start",
+          inStep("build worker start", flag, ""),
+        ]),
+    ),
+    // The build worker sent to the web itself, past the stub.
+    [
+      "build worker start",
+      inStep("build worker start", "127.0.0.1:18081", "127.0.0.1:8080"),
+    ],
+    ["image of docker run", inStep("build worker start", " --pull=never", "")],
+    // Another count of spend rows, another outcome, a result that is not marked as a demo.
+    [
+      "build done",
+      inStep("build done", BUILD_ROW, "done|t|built|8|8|5|0.000000"),
+    ],
+    [
+      "build done",
+      inStep("build done", BUILD_ROW, "done|t|failed|8|8|8|0.000000"),
+    ],
+    [
+      "build done",
+      inStep("build done", BUILD_ROW, "done|f|built|8|8|8|0.000000"),
+    ],
+    ["build spec file", inStep("build spec file", "1000 444 1", "1000 644 1")],
+    ["build uid", inStep("build uid", '= "1000"', '!= "0"')],
+    ["build hardening", inStep("build hardening", '["ALL"]', "null")],
+    [
+      "build no token in record",
+      inStep("build no token in record", "then exit 1", "then echo found"),
+    ],
+    [
+      "a hidden exit code",
+      inStep("build stub verify", '.jsonl"', '.jsonl" || true'),
+    ],
+    [
+      "build remove always",
+      change(
+        t,
+        "      - name: Remove the build worker and the stub\n        if: always()\n",
+        "      - name: Remove the build worker and the stub\n",
+      ),
+    ],
+
     [
       "check node-version 22.23.3",
       change(t, 'node-version: "22.23.4"', 'node-version: "22.23.3"'),
@@ -1378,8 +1619,13 @@ test("CIW-2 each damaged copy is red with the finding of the rule it breaks", ()
     ],
     ["pg job", change(t, "run: npm run test:pg", "run: npm run test:unit")],
     ...DOCKER_STEPS.map(
-      ([label, line]) =>
-        /** @type {[string, string]} */ ([label, dropDocker(t, line)]),
+      ([label, line], i) =>
+        /** @type {[string, string]} */ ([
+          label,
+          line === EXIT_LINE
+            ? dropAfterDocker(t, DOCKER_STEPS[i - 1][1])
+            : dropDocker(t, line),
+        ]),
     ),
     [
       "docker smoke",

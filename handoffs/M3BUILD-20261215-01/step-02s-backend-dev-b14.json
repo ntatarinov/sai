@@ -1,0 +1,94 @@
+{
+  "handoff_id": "step02s-b14-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02s",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02s-backend-dev-b14.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; step-02p (B12) and step-02r (B13) developer results"
+    ],
+    "write_set": [
+      ".github/workflows/app.yml, app/test/unit/ci-workflow.test.js",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B14 (the docker job steps C-1...C-11 and their pinned entries with damaged copies; CIW-1 and CIW-2 changed; row G4 second half). Note: build the C-7 entry of DOCKER_STEPS from the constant BUILD_ROW of the test, so the two cannot drift. WF-02 step 2: build exactly this sub-step of the passed design docs/design/M3BUILD-build-handler.md. Do not run any test or the check command on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:56:09Z",
+  "started_at": "2026-12-16T07:56:09Z",
+  "completed_at": "2026-12-16T08:02:01Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B14 is written: the steps C-1 to C-11 of 4.14 in the docker job of .github/workflows/app.yml with the pinned commands of the design, their 34 new lines as entries of DOCKER_STEPS (the C-7 entry built from BUILD_ROW) and damaged copies in CIW-2. CIW-1, CIW-2 and the docker job have NOT been run (see I1); the first run is on a ci/ branch.",
+    "changes": [
+      {
+        "file": ".github/workflows/app.yml",
+        "what": "4.14: C-1..C-10 after the step «The core bridge in the image», C-11 (if: always()) after «Remove the worker»; step names of the design table; timeout-minutes of the docker job stays 30; no other step changed"
+      },
+      {
+        "file": "app/test/unit/ci-workflow.test.js",
+        "what": "row G4 second half: DOCKER_STEPS gains C-1..C-10 before the removal of the worker and the cleanup lines of C-11 after it; finding «build remove always»; the entries `exit 1` must stand right after the entry before them (the line now stands in three steps of the job, see I3)"
+      },
+      {
+        "file": "app/test/unit/ci-workflow.test.js",
+        "what": "CIW-2: damaged copies of the new steps (pins swapped, version compared with a literal (M84), flags from a literal (M135), --bare dropped, stub step after the worker start (M121), seed without ON_ERROR_STOP, each hardening flag, the stub bypassed, --pull=never dropped, other rows of C-7, mode of SPEC.md, uid, CapDrop, token check without exit 1, || true, no if: always()); the generic map drops the right `exit 1`"
+      }
+    ],
+    "self_check": [
+      "node --check test/unit/ci-workflow.test.js -> exit 0; prettier --check of the test and of app.yml -> all files use Prettier code style; eslint --max-warnings 0 -> exit 0",
+      "YAML parse of app.yml (the yaml parser of prettier) -> parsed; bash -n on the 38 run texts of the docker job -> 0 failures",
+      "static reading, nothing of the project executed: each of the 86 entries of DOCKER_STEPS (syntax tree of the test) stands in the docker job in order; only `exit 1` stands more than once; the commands of the design rows C-1..C-11 stand byte for byte in app.yml, the only spans not found literally being the three abbreviations of the table (C-6 «docker run … », C-10 the hardening comparison and «<file>»), written out from the existing steps",
+      "helpers against the steps: build-stub.js takes --listen --target --record and --verify <file> and answers GET /stub/health; build-payload.js prints the payload to stdout; build-job.sql reads :'payload'; the imports of the two helpers and of worker/config.js are builtins and local files (the docker job runs no npm ci)",
+      "cd tools && npm run traces -> 3620 files checked, 0 traces; npm run handoffs-check -> 0 violations",
+      "no CR in the two changed files; secrets search over the diff -> only the names of the variables of the run, no value; no `|| true`, leading `!`, continue-on-error or set +e added to a step"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOT_VERIFIED",
+        "severity": "Medium",
+        "text": "Not run (decisions/0110): CIW-1, CIW-2 and the whole docker job. Unmeasured until a ci/ branch runs: the image build with the CLI line and the path of the platform binary (C-2), whether `claude --help` of 2.1.332 lists all 16 flags that C-3 reads, --bare among them (C-3; R10), the stub in front of the web, the build in the hardened container (C-6, C-7), and the time of the job (4.14 asks B14 to measure it; timeout-minutes left at 30)."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "A red C-7 or C-9 on GitHub leaves no log of the build worker or of the stub: C-10 (which reads them) is skipped and C-11 removes the container; «Logs of the containers» shows the compose services only. C-7 also does not print the job row it saw. The pinned texts were built as designed; printing the two logs would need a step the design does not name."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "Not spelled out in the design: C-4 and C-7 end with `exit 1`, as the poll of the earlier worker does. The rule «found later in the job» would no longer see the removal of the earlier `exit 1`, so these three entries are checked as the very next line (stricter than before for «worker job done exit»)."
+      },
+      {
+        "id": "I4",
+        "kind": "DISCREPANCY",
+        "severity": "Low",
+        "text": "M253, second half («a new docker step has no pinned entry», caught by CIW-1): the rules of the docker job read that each pinned line stands in order; an extra line or step without an entry is not red (so before this step too). No rule added. All lines of the new steps are pinned."
+      },
+      {
+        "id": "I5",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "Pinned as designed, with weak spots on two failures at once: the two comparisons of C-1 would pass on two empty texts (npm view failing and the constant missing from config.js; WI-4 holds the constants); in C-2 the exit code of docker run is behind a pipe (an empty output differs from the version); in C-10 `if grep` passes on a missing file (the four files are written by earlier steps)."
+      }
+    ],
+    "artifacts_out": [
+      ".github/workflows/app.yml",
+      "app/test/unit/ci-workflow.test.js"
+    ]
+  }
+}
