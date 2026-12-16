@@ -6,6 +6,8 @@ import { test } from "node:test";
 import { validateResult } from "../../public/shared/ai/schemas.js";
 import { runChecks } from "../../worker/build/checks.js";
 import {
+  MODULE_ARGS,
+  SCRIPT_ARGS,
   SYNTAX_ARGS,
   checkSyntax,
   defaultRunProcess,
@@ -31,7 +33,7 @@ function recorder(answer) {
     /** @type {object} */ options,
   ) => {
     calls.push([program, args, options]);
-    return answer(args[1]);
+    return answer(args[args.length - 1]);
   };
   return { calls, io: { runProcess, clock } };
 }
@@ -77,6 +79,10 @@ test("CK-17 the real node passes both module forms, names a syntax error and run
     put("a.mjs", 'import x from "./none.js";\nexport const y = x;\n'),
     put("b.js", 'const x = require("./none.js");\nmodule.exports = x;\n'),
     put("c.js", "export default 1;\n"),
+    // ES modules in .js files, and a classic script that no module may be
+    put("i.js", 'import x from "./none.js";\n'),
+    put("j.js", "export const y = 1;\n"),
+    put("k.js", "with (Math) { var y = max(010, 1); }\n"),
   ];
   for (const file of good)
     assert.deepEqual(await real(file), { ok: true, code: "ok" }, file);
@@ -85,6 +91,11 @@ test("CK-17 the real node passes both module forms, names a syntax error and run
     put("e.mjs", "export const = ;\n"),
     // One line of 1.5 MiB, as a minified file: node prints the whole line, more than the default bound.
     put("f.js", `const a = [${"1,".repeat(768 * 1024)}];const = ;`),
+    // broken ES modules in .js files: `node --check` alone exits 0 for each of them
+    put("l.js", "export const a = 1;\nconst b = ;\n"),
+    put("m.js", 'import { a } from "./none.js";\nconst b = ;\n'),
+    put("n.js", "export const = ;\n"),
+    put("o.js", 'import { a } from "./x.js";\nimport { a } from "./y.js";\n'),
   ];
   for (const file of bad)
     assert.deepEqual(
@@ -95,6 +106,7 @@ test("CK-17 the real node passes both module forms, names a syntax error and run
   const runs = [
     put("g.mjs", `import { writeFileSync } from "node:fs";\n${runsAs}`),
     put("h.js", `const { writeFileSync } = require("node:fs");\n${runsAs}`),
+    put("p.js", `import { writeFileSync } from "node:fs";\n${runsAs}`),
   ];
   for (const file of runs) {
     assert.deepEqual(await real(file), { ok: true, code: "ok" }, file);
@@ -499,14 +511,18 @@ async function syntaxRun(given, answer = exit(0), now = clock) {
   const name = (/** @type {string} */ file) => file.slice(root.length + 1);
   const { calls, io } = recorder((file) => answer(name(file)));
   const result = await runChecks(listed(given), {
-    checkSyntax: (file) =>
-      checkSyntax(file, { runProcess: io.runProcess, clock: now }),
+    checkSyntax: (file, inTime) =>
+      checkSyntax(file, {
+        runProcess: io.runProcess,
+        clock: now,
+        mayStart: inTime,
+      }),
     root,
     home: HOME,
     clock: now,
   });
   const started = calls.map((call) =>
-    name(/** @type {string[]} */ (call[1])[1]),
+    name(/** @type {string} */ (/** @type {string[]} */ (call[1]).at(-1))),
   );
   return { root, calls, started, result };
 }
@@ -575,7 +591,8 @@ test("CK-7 C7 takes the code of the first failing file in the code-point order o
 test("CK-10 C7 fails on a non-zero status and on bad JSON and leaves the other checks as they are", async () => {
   const failed = await syntaxRun({ "a.js": "const = ;" }, exit(1));
   assertChecks(failed.result, "syntax_error", "a non-zero status");
-  assert.deepEqual(failed.started, ["a.js"]);
+  // as a classic script, then as a module
+  assert.deepEqual(failed.started, ["a.js", "a.js"]);
   const json = await syntaxRun({ "a.js": "", "z.json": "{" });
   assertChecks(json.result, "bad_json", "bad JSON");
   assert.deepEqual(json.started, ["a.js"]);
@@ -588,17 +605,26 @@ test("CK-10 C7 fails on a non-zero status and on bad JSON and leaves the other c
   assert.deepEqual(good.started, ["a.js", "m.mjs"]);
 });
 
-test("CK-12 the process function is given node, --check, one path and the fixed options, nothing else", async () => {
-  assert.deepEqual(SYNTAX_ARGS, ["--check"]);
-  assert.ok(Object.isFrozen(SYNTAX_ARGS));
+test("CK-12 the process function is given node, the flags of a check, one path and the fixed options, nothing else", async () => {
+  const script = ["--no-experimental-detect-module", "--check"];
+  const module = ["--experimental-default-type=module", "--check"];
+  for (const [given, expected] of [
+    [SYNTAX_ARGS, ["--check"]],
+    [SCRIPT_ARGS, script],
+    [MODULE_ARGS, module],
+  ]) {
+    assert.deepEqual(given, expected);
+    assert.ok(Object.isFrozen(given));
+  }
   const { calls, io } = recorder(async () => ({ status: 0, timedOut: false }));
-  const files = [path.resolve("site/js/app.js"), path.resolve("site/m.mjs")];
-  for (const file of files)
+  const js = path.resolve("site/js/app.js");
+  const mjs = path.resolve("site/m.mjs");
+  for (const file of [js, mjs])
     assert.deepEqual(await checkSyntax(file, io), { ok: true, code: "ok" });
-  assert.deepStrictEqual(
-    calls,
-    files.map((file) => [process.execPath, ["--check", file], options()]),
-  );
+  assert.deepStrictEqual(calls, [
+    [process.execPath, [...script, js], options()],
+    [process.execPath, ["--check", mjs], options()],
+  ]);
   // Through runChecks: the absolute path of each script of the tree, and no process for a JSON file.
   const run = await syntaxRun({
     "m.mjs": "",
@@ -606,14 +632,10 @@ test("CK-12 the process function is given node, --check, one path and the fixed 
     "i18n/sk-SK.json": "{}",
   });
   assert.ok(path.isAbsolute(run.root));
-  assert.deepStrictEqual(
-    run.calls,
-    ["js/app.js", "m.mjs"].map((file) => [
-      process.execPath,
-      ["--check", `${run.root}/${file}`],
-      options(),
-    ]),
-  );
+  assert.deepStrictEqual(run.calls, [
+    [process.execPath, [...script, `${run.root}/js/app.js`], options()],
+    [process.execPath, ["--check", `${run.root}/m.mjs`], options()],
+  ]);
 });
 
 test("CK-13 a process that cannot start gives not_run and no throw", async (t) => {
@@ -635,16 +657,23 @@ test("CK-13 a process that cannot start gives not_run and no throw", async (t) =
     );
     assertChecks(result, "not_run", "cannot start", { C8: "no_html_tags" });
   }
-  // The real process function rejects for a program that is not there, with no path in its error.
+  // The real process function rejects for a program that is not there, with no path in its error. It starts only
+  // this node, so the name of this node is what is made to point at nothing.
   const dir = tempDir(t);
-  await assert.rejects(
-    defaultRunProcess(
-      path.join(dir, "absent"),
-      ["--check", path.join(dir, "a.js")],
-      options(),
-    ),
-    { message: "syntax check: the process could not start" },
-  );
+  const node = process.execPath;
+  process.execPath = path.join(dir, "absent");
+  try {
+    await assert.rejects(
+      defaultRunProcess(
+        process.execPath,
+        ["--check", path.join(dir, "a.js")],
+        options(),
+      ),
+      { message: "syntax check: the process could not start" },
+    );
+  } finally {
+    process.execPath = node;
+  }
 });
 
 test("CK-14 C7 starts no process once 90 seconds have passed since the first one", async () => {
@@ -683,13 +712,18 @@ test("CK-14 C7 starts no process once 90 seconds have passed since the first one
   // a later file is not looked at, a JSON file neither
   const json = await run({ "a.js": "", "b.json": "{" }, { "a.js": 90000 });
   assertChecks(json.result, "not_run", "JSON after the bound");
-  // the verdict of a file that was started in time stands
+  // the verdict of a file that was parsed in time stands: two parses of 45 s end at the bound
   const failed = await run(
     { "a.js": "", "b.js": "" },
-    { "a.js": 90000, "b.js": 1 },
+    { "a.js": 45000, "b.js": 1 },
     1,
   );
   assertChecks(failed.result, "syntax_error", "failed before the bound");
+  assert.deepEqual(failed.started, ["a.js", "a.js"]);
+  // the second parse of a .js file is a process too: at the bound it is not started, and there is no verdict
+  const half = await run({ "a.js": "" }, { "a.js": 90000 }, 1);
+  assertChecks(half.result, "not_run", "no second parse after the bound");
+  assert.deepEqual(half.started, ["a.js"]);
 });
 
 test("CK-15 C7 reads a non-zero status as syntax_error, a kill from outside as not_run", async () => {
@@ -709,6 +743,118 @@ test("CK-15 C7 reads a non-zero status as syntax_error, a kill from outside as n
     );
     assertChecks(result, /** @type {string} */ (code), `a.js first: ${first}`);
   }
+});
+
+test("CK-18 a .js file passes as a classic script or as a module; a second parse that does not end by itself is no verdict", async () => {
+  const file = path.resolve("a.js");
+  const script = ["--no-experimental-detect-module", "--check", file];
+  const module = ["--experimental-default-type=module", "--check", file];
+  const ended = (/** @type {number | null} */ status, timedOut = false) => ({
+    status,
+    timedOut,
+  });
+  for (const [name, first, second, code] of [
+    ["a module", ended(1), () => ended(0), "ok"],
+    ["neither", ended(1), () => ended(1), "syntax_error"],
+    ["timed out", ended(1), () => ended(null, true), "timed_out"],
+    ["killed", ended(1), () => ended(null), "not_run"],
+    [
+      "cannot start",
+      ended(1),
+      () => {
+        throw new Error("refused");
+      },
+      "not_run",
+    ],
+  ]) {
+    let parses = 0;
+    const { calls, io } = recorder(async () =>
+      (parses += 1) === 1
+        ? /** @type {ReturnType<typeof ended>} */ (first)
+        : /** @type {() => ReturnType<typeof ended>} */ (second)(),
+    );
+    assert.deepEqual(
+      await checkSyntax(file, io),
+      { ok: code === "ok", code },
+      String(name),
+    );
+    assert.deepEqual(
+      calls.map((call) => call[1]),
+      [script, module],
+      String(name),
+    );
+  }
+  // no process when none may be started
+  const { calls, io } = recorder(async () => ended(0));
+  assert.deepEqual(await checkSyntax(file, { ...io, mayStart: () => false }), {
+    ok: false,
+    code: "not_run",
+  });
+  assert.deepEqual(calls, []);
+});
+
+test("CK-19 the real process function starts only this node with the flags of a check and one absolute path, with no shell and no environment of the caller", async (t) => {
+  const dir = tempDir(t);
+  // a space in the name: a shell would cut it in two
+  const file = path.join(dir, "a b.js");
+  fs.writeFileSync(file, "const x = 1;\n");
+  const refused = {
+    message: "syntax check: not the check of one file, nothing started",
+  };
+  for (const [program, args] of [
+    [path.join(dir, "other"), ["--check", file]],
+    [process.execPath, [file]],
+    [process.execPath, ["-e", "1"]],
+    [process.execPath, ["--check", "a.js"]],
+    [process.execPath, ["--check", file, file]],
+    [process.execPath, ["--require", file, "--check", file]],
+    [process.execPath, ["--no-experimental-detect-module", file]],
+  ])
+    await assert.rejects(
+      defaultRunProcess(
+        /** @type {string} */ (program),
+        /** @type {string[]} */ (args),
+        options(),
+      ),
+      refused,
+      JSON.stringify(args),
+    );
+  // the caller asks for a shell and leaves the environment to be inherited: neither is done, or node would not end 0
+  const before = process.env.NODE_OPTIONS;
+  process.env.NODE_OPTIONS = `--require=${path.join(dir, "absent.cjs")}`;
+  try {
+    assert.deepEqual(
+      await defaultRunProcess(
+        process.execPath,
+        ["--check", file],
+        /** @type {any} */ ({ shell: true, timeout: 10000 }),
+      ),
+      { status: 0, timedOut: false },
+    );
+  } finally {
+    if (before === undefined) delete process.env.NODE_OPTIONS;
+    else process.env.NODE_OPTIONS = before;
+  }
+});
+
+test("CK-20 C6 takes a link of more than 2 048 signs as external without reading its host", async () => {
+  const base = "https://wa.me/77010000000?text=";
+  const link = (/** @type {number} */ length) => ({
+    "index.html": html(
+      `<a href="${base}${"a".repeat(length - base.length)}">x</a>`,
+    ),
+  });
+  await expect("a link of 2 048 signs", link(2048));
+  await expect("a sign more", link(2049), { C6: "external_url" });
+  // a host of many different letters: parsed, it would hold the process for tens of seconds
+  const host = Array.from({ length: 100000 }, (_, i) =>
+    String.fromCodePoint(0x4e00 + (i % 20000)),
+  ).join("");
+  await expect(
+    "a long host",
+    { "index.html": html(`<a href="https://${host}">x</a>`) },
+    { C6: "external_url" },
+  );
 });
 
 test("CK-16 C7 parses a JSON file itself: bad_json, and no process", async () => {

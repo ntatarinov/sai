@@ -24,8 +24,9 @@ import { loadCore } from "../core-bridge.js";
 /** @typedef {{ kind: "word" | "text" | "punct", value: string, whole?: boolean }} Token */
 /**
  * What the checks are given besides the files; `home` is the worker's home, `root` the absolute scanned folder.
- * @typedef {{ checkSyntax: (path: string) => Promise<{ ok: boolean, code: string }>, root: string, home: string,
- *   clock: () => number }} CheckIo
+ * `inTime` says whether the total bound of C7 still lets a process be started.
+ * @typedef {{ checkSyntax: (path: string, inTime: () => boolean) => Promise<{ ok: boolean, code: string }>,
+ *   root: string, home: string, clock: () => number }} CheckIo
  */
 
 /** @param {string} file */
@@ -374,13 +375,23 @@ function isBroken(value, from, tree) {
   return !tree.has(segments.join("/"));
 }
 
+/**
+ * A longer link is external and is not parsed: the parse of a host of many different non-ASCII letters takes time that
+ * grows with its length times their number, and nothing else runs meanwhile.
+ */
+const LINK_MAX_LENGTH = 2048;
+
 /** @param {Reference} reference */
 function isExternal({ value, link }) {
   if (!/^(?:https?:|[\\/]{2})/i.test(value)) return false;
-  if (!link) return true;
+  if (!link || value.length > LINK_MAX_LENGTH) return true;
   // the host is compared whole, as a browser reads it
-  const url = URL.canParse(value) ? new URL(value) : null;
-  return !(url?.protocol === "https:" && url.host === "wa.me");
+  try {
+    const url = new URL(value);
+    return !(url.protocol === "https:" && url.host === "wa.me");
+  } catch {
+    return true;
+  }
 }
 
 // ---- the checks ----
@@ -487,7 +498,11 @@ async function syntax(files, { checkSyntax, root, clock }) {
       if (!isJson(file.text)) return "bad_json";
     } else {
       startedAt ??= clock();
-      const { code } = await checkSyntax(`${root}/${file.path}`);
+      const since = startedAt;
+      const { code } = await checkSyntax(
+        `${root}/${file.path}`,
+        () => clock() - since < LIMITS.syntaxTotalMs,
+      );
       if (code !== "ok") return code;
     }
   }

@@ -39,6 +39,12 @@ import { HOME_PATTERNS, SCAN } from "../../public/shared/ai/build-limits.js";
 const MAX_REFUSALS = 50;
 
 /**
+ * The token of a worker (`swk_` and 43 base64url signs, as the app makes it and the start checks read it). It is no
+ * form that findSecrets knows, so the scan looks for it itself, anywhere in a text or a path.
+ */
+const WORKER_TOKEN = /swk_[A-Za-z0-9_-]{43}/;
+
+/**
  * How a file of a build is opened, by every reader of one. Never through a link (where the platform has no O_NOFOLLOW
  * the comparison of the inode still refuses). Never waiting: the open of a FIFO put in the place of the file would
  * block until somebody writes; with O_NONBLOCK it returns and fstat refuses it, and a regular file reads the same.
@@ -152,7 +158,8 @@ function readContent(bytes, extension, findSecrets, homes) {
   const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
   if (bom && (extension === ".html" || extension === ".htm"))
     return { code: "html_bom" };
-  if (findSecrets(text) !== null) return { code: "secret" };
+  if (findSecrets(text) !== null || WORKER_TOKEN.test(text))
+    return { code: "secret" };
   if (homes.some((pattern) => pattern.test(text))) return { code: "home_path" };
   return { text };
 }
@@ -215,7 +222,11 @@ export function scanTree(fs, root, { final, home, findSecrets }) {
     // three parts through dots is found by the count of its dots, and ".txt" after it adds one
     const relative = segments.join("/");
     const stem = relative.slice(0, relative.lastIndexOf("."));
-    if (findSecrets(relative) !== null || findSecrets(stem) !== null)
+    if (
+      findSecrets(relative) !== null ||
+      findSecrets(stem) !== null ||
+      WORKER_TOKEN.test(relative)
+    )
       return refuse("secret");
     const read = readSame(fs, file, seen);
     if ("code" in read) return refuse(read.code);

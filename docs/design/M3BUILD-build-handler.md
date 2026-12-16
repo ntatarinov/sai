@@ -49,7 +49,7 @@ of the 120 s the compose service gives (4.6, «The stop path»).
 
 Everything the handler touches that can fail ends in a closed category of ARCH §8.5 and a closed reason code, the
 worker stays up and claims the next job. The only file of `app/worker` that imports `node:child_process` is
-`app/worker/build/syntax.js`, and it starts only `process.execPath` with `--check` and one path (C7).
+`app/worker/build/syntax.js`, and it starts only `process.execPath` with the flags of a syntax check and one path (C7).
 
 Numbers: 17 criteria → 17 rows of section 7 (and the case tables of 7.1); 27 failure rows, each with its test and
 mutants (section 5.1); 20 replacement rows (section 8, G1-G20); 15 build steps, 22 sub-steps with the letters (section 9,
@@ -83,7 +83,7 @@ at the base commit. Nothing here ran a test suite (0110); the sketches are small
 | F15 | The scripted executor under `SAI_TEAM_ROLE_PROFILE=software` writes the `site` list of a run's result into `work/site/` through the core's one site writer; the fixture `tools/test/fixtures/team/scenario-site.json` plans three tasks (designer, developer, reviewer) and a `site` of `index.html`, `css/site.css`, `js/app.js`. `createProject` takes the scenario as `scenario_bytes`. | read `executors/scripted.js` 1-12, 317-321; the fixture |
 | F16 | The 37 event types of `tools/src/team/schema.js` are: PROJECT_CREATED, PROJECT_STARTED, PLANNING_STARTED, PLAN_REJECTED, PLAN_RETRY, PLAN_RECEIVED, PROJECT_WAITING, PROJECT_PAUSED, PROJECT_RESUMED, PROJECT_RECOVERED, PROJECT_STOPPED, PROJECT_DONE, PROJECT_FAILED, GOAL_CHECK_STARTED, GOAL_CHECK_RESULT, BUDGET_SPENT, BUDGET_SET, CHAT, MEMORY_ADDED, RESULT_FILE, LOCK_STALE_REMOVED, JOURNAL_RECOVERED, TASK_CREATED, TASK_STARTED, RUN_STARTED, AGENT_ACTIVITY, RUN_FINISHED, RUN_REFUSED, TASK_RETRY, TASK_REVIEW, REVIEW_RESULT, TASK_REASSIGNED, TASK_WAITING_USER, DECISION_RECEIVED, TASK_DONE, TASK_FAILED, TASK_INTERRUPTED. `AGENT_ACTIVITY` carries `run_id` and no role; `PLAN_RECEIVED.tasks[]` carry `id`; `BUDGET_SPENT` carries `run_id, cost_usd, accounted, total_usd`. The ten role codes are project_manager, business_analyst, researcher, financial_analyst, lawyer, marketer, designer, developer, reviewer, support. | `sed -n 182,393p tools/src/team/schema.js`; `roles.js`, 2026-12-15 |
 | F17 | ARCH §11.2 has a row, a spend-only entry or a drop for every type: **25 projected** (PROJECT_STARTED, PROJECT_PAUSED, PROJECT_RESUMED, PROJECT_DONE, PROJECT_FAILED, PROJECT_STOPPED, PLANNING_STARTED, PLAN_RECEIVED, TASK_STARTED, RUN_STARTED, AGENT_ACTIVITY, RUN_FINISHED, TASK_REVIEW, REVIEW_RESULT, TASK_DONE, TASK_FAILED, TASK_RETRY, TASK_REASSIGNED, TASK_INTERRUPTED, GOAL_CHECK_STARTED, GOAL_CHECK_RESULT, TASK_WAITING_USER, PROJECT_WAITING, DECISION_RECEIVED, RESULT_FILE), **3 spend only** (BUDGET_SPENT, BUDGET_SET, RUN_REFUSED) and **9 dropped** (CHAT, MEMORY_ADDED, TASK_CREATED, PROJECT_CREATED, PROJECT_RECOVERED, PLAN_REJECTED, PLAN_RETRY, LOCK_STALE_REMOVED, JOURNAL_RECOVERED); 25 + 3 + 9 = 37. The table of 4.7 lists all 37. | read ARCH §11.2 (lines 579-600), 2026-12-15 |
-| F18 | `node --check <file>` in a **fresh child with an empty environment** under Node 22.23.4: an ESM `.js` with `import`/`export` passes (exit 0), a CommonJS `.js` passes, an `.mjs` passes, a `.js` with a syntax error exits 1, a bad `.mjs` exits 1; nothing in the file runs. (The ARCH text «modules through `--input-type=module` on stdin» is not needed and not used: REQ-124 rule 5 fixes «the flag and one path».) A nearest `package.json` of the tree with `"type": "commonjs"` would make an ESM `.js` fail the check; the tree is the customer's data and the check reports it (residual R2). | `node --check` on five files in `<scratch>/m3build-sketch/c7`, 2026-12-15 |
+| F18 | `node --check <file>` in a **fresh child with an empty environment** under Node 22.23.4: an ESM `.js` with `import`/`export` passes (exit 0), a CommonJS `.js` passes, an `.mjs` passes, a `.js` with a syntax error exits 1, a bad `.mjs` exits 1; nothing in the file runs. (The ARCH text «modules through `--input-type=module` on stdin» is not needed and not used: REQ-124 rule 5 fixes «the flag and one path».) Exit 0 also comes for a broken ESM `.js` (measured 2026-12-16): for `.js` files 4.11 replaces the plain flag by two parses (`decisions/0152` Addition 12). A nearest `package.json` of the tree with `"type": "commonjs"` would make an ESM `.js` fail the check; the tree is the customer's data and the check reports it (residual R2). | `node --check` on five files in `<scratch>/m3build-sketch/c7`, 2026-12-15 |
 | F19 | `@anthropic-ai/claude-code`: stable dist-tag 2.1.332 at design time, published 2026-11-24T22:06:38Z (21 days before the base); re-measured 2026-12-15: stable 2.1.345, latest and next 2.1.347, and 2.1.332 is still 21 days old. `dist.integrity` of the wrapper `sha512-tvSh6bLvEbd97APD31AnojOrRC3AmcRj5R8sF8QIQitu3x2ucOb1kKmTkGDw41kjva+CGJfpkt+wYouk6yv56Q==`; `dist.integrity` of `@anthropic-ai/claude-code-linux-x64@2.1.332` `sha512-f4JWhzwYutJIHScC7/dYOPX6s28tt7ZADhsOi8zwOHq5fFPEuUeChh2NMfinSg0GrUckYxaeebC4h0DqiKzLcw==` (os linux, cpu x64, libc glibc). `license: SEE LICENSE IN README.md`, `engines.node >= 22`, a postinstall (`hasInstallScript`) `node install.cjs` that copies the platform binary over the stub `bin/claude.exe`. The app's `.npmrc` has `ignore-scripts=true`. | `npm view @anthropic-ai/claude-code dist-tags --json`, `npm view …@2.1.332 dist.integrity`, `time`, 2026-12-14 and 2026-12-15; a lockfile made in `<scratch>/m3build-sketch/cli-lock` (pass 1, not kept) |
 | F20 | `app/Dockerfile.worker` today: `node:22.23.4-bookworm-slim` pinned by digest, `COPY app/package.json app/package-lock.json app/.npmrc ./`, `RUN npm ci --omit=dev`, `COPY app/worker ./worker`, `COPY app/public/shared ./public/shared`, the five `COPY tools/...` lines (`tools/src/team`, `mask.js`, `node-floor.js`, `platform-guard.js`, `pixel-office/public/schema.js`), `RUN install -d -m 0700 -o node -g node /var/lib/sai-worker`, `USER node`. The guard script `CLAUDE_BIN` is `/usr/local/bin/claude` (`claude-guard.js` 18). | read |
 | F21 | The worker routes read a body of at most 65 536 bytes (`server/http/body.js` 3, `BODY_LIMIT`): a file of 3 MiB raw is about 4.2 MB as JSON with base64 and an events batch of 200 rows must stay under 64 KiB. M4 builds the three routes and sets their limits (decisions/0143 lane B О2). | read |
@@ -520,8 +520,8 @@ BuildOptions = { loadCore?, fs?: FsSync, runProcess?: ProcessFn, fixtures?: { sc
 6. **Run and pump.** `runPromise = engine.run()` (not awaited); the **pump** loops until `runPromise` settles, each turn
    `await Promise.race([runPromise, ctx.timers.sleep(LIMITS.pumpMs = 1000, own)])`, then (a) if `ctx.signal.aborted` and no stop
    was asked → `engine.requestStop("signal")` (the same call is also made at once by an `abort` listener on `ctx.signal`, so
-   the pump is the fallback and the detection takes at most `pumpMs`); (b) if the gate said no and `engine.state().runs.open` is empty and no
-   stop was asked → `engine.requestStop("signal")`; (c) a flush of rows (4.8) when 2 s of the injected clock passed or
+   the pump is the fallback and the detection takes at most `pumpMs`); (b) if `cause === "guard_tampered"`, whatever runs are open, or the gate said no (a pause) and
+   `engine.state().runs.open` is empty, and no stop was asked → `engine.requestStop("signal")`; (c) a flush of rows (4.8) when 2 s of the injected clock passed or
    200 rows wait; (d) a drain of the spend queue (4.9), one post of ≤ 20.
 7. **After `run()`.** A rejection → `failureOf(err)` (below). A resolution → `endOf(state, cause)` (below).
 8. **Finish** (only status `done` and no cause): final scan (`final: true`, root `ws.siteDir`), `runChecks(files, { checkSyntax, root: ws.siteDir, home, clock })` (4.11; `checkSyntax` is bound to `runProcess` and `clock`), the `checks` office row, the
@@ -532,7 +532,8 @@ BuildOptions = { loadCore?, fs?: FsSync, runProcess?: ProcessFn, fixtures?: { sc
 **`isAuthorized()`** (synchronous, no throw): true only when `!ctx.signal.aborted && cause === null &&
 !view.stopFile && !view.stopping && view.failingForMs < CONTACT_PAUSE_MS && ctx.verifyGuardSync() === null`. A non-null
 answer of the guard check sets `cause = "guard_tampered"` (the block's rule 3: «the guard hash changed»; no new run
-starts, the journal has no `RUN_STARTED` for it). Any other first false sets `gateSaidNo`. The guard is checked a second
+starts, the journal has no `RUN_STARTED` for it). The core asks on every tick, also with a run under way: rule (b) of
+step 6 then cuts that run. Any other first false sets `gateSaidNo`. The guard is checked a second
 time at `RUN_STARTED` (below), the last point before the run's process starts.
 
 **`onEvent(event)`** (synchronous; the whole body is inside a try, a failure sets `cause = "internal"` and calls
@@ -737,7 +738,7 @@ list of `SCAN.extensions`. A directory has no extension rule. (The two segment c
 only an extension, such as `.html`, fails rule 5 first.)
 
 **Rule (9a), the path** (Amendment 1). The relative path of a file (`ScanFile.path`) goes into the manifest and into
-`PUT /files`, so it is tested before the file is opened: `findSecrets(path) !== null || findSecrets(stem) !== null` →
+`PUT /files`, so it is tested before the file is opened: `findSecrets(path) !== null || findSecrets(stem) !== null`, or the worker token form of rule (10)(d) in the path →
 `secret`, where `stem` is the path without its last extension (cut at its last `.`; rule (9) has passed, so there is
 one). Both calls are needed: the JWT form counts exactly two dots, so `<jwt>.txt` is not found and `<jwt>` is (measured
 2026-12-16, section 19). The names of the folders are tested as parts of the paths of the files under them; a folder with
@@ -746,7 +747,7 @@ segments has no leading `/` and no `:`).
 
 **Rule (10), the content** (all listed extensions are text; the order below, the first that holds): (a) invalid UTF-8 (a
 strict decoder) → `bad_utf8`; (b) a NUL byte → `nul_byte`; (c) a BOM at the start of a file whose extension, folded, is
-`.html` or `.htm` → `html_bom`; (d) `findSecrets(text) !== null` → `secret`; (e) a home-folder path or the worker's home
+`.html` or `.htm` → `html_bom`; (d) `findSecrets(text) !== null`, or the worker token (`swk_` and 43 base64url signs, anywhere; `findSecrets` does not know this form) → `secret`; (e) a home-folder path or the worker's home
 path → `home_path`, by the patterns below.
 
 **The home-folder patterns** (JavaScript regular expressions held as data in `build-limits.js`, `HOME_PATTERNS`, each
@@ -770,11 +771,12 @@ a static tree). **Decided forms** (pass 3): a home path written as a file URL is
 
 ```
 runChecks(files: ScanFile[], io: { checkSyntax, root: string, home: string, clock }) -> Promise<Checks>      // Checks = CHECKS of 4.1
+  // `io.checkSyntax(path, inTime)`: `inTime()` says whether `syntaxTotalMs` still lets a process be started
   // `files[i].path` is relative to `root` (4.10); `root` is the absolute scanned folder (`siteDir`); C1-C6 and C8 read `path` and `text` only,
   // C5 resolves a reference against the relative path of the file that holds it; C7 hands `checkSyntax` the ABSOLUTE path `root + "/" + files[i].path`
-checkSyntax(path: string /* absolute */, io: { runProcess, clock }) -> Promise<{ ok: boolean, code: "ok" | "syntax_error" | "timed_out" | "not_run" }>   // never rejects
+checkSyntax(path: string /* absolute */, io: { runProcess, clock, mayStart? }) -> Promise<{ ok: boolean, code: "ok" | "syntax_error" | "timed_out" | "not_run" }>   // never rejects
 ProcessFn = (program: string, args: string[], options: { env: {}, shell: false, timeout: 10000, windowsHide: true }) ->
-            Promise<{ status: number | null, timedOut: boolean }>            // rejects only when the process cannot start
+            Promise<{ status: number | null, timedOut: boolean }>            // rejects only when it starts nothing
 ```
 
 | Check | Passes when | Failing `code` |
@@ -784,7 +786,7 @@ ProcessFn = (program: string, args: string[], options: { env: {}, shell: false, 
 | C3 | no `findSecrets` hit, no home-folder path (H1-H3) and no worker home path (W) in any text | `secret` |
 | C4 | `index.html` (lower case, at the root); a `<meta charset="utf-8">` (any case, quote style) and a `<meta name="viewport" …>` in it | `no_index`, `no_charset`, `no_viewport` (the first that fails) |
 | C5 | every local `src=`/`href=` of an HTML file, every CSS `url(...)` and every static `import … from "…"` / `import("…")` of a `.js`/`.mjs` is relative (not `/…`, not `//…`), has no `..` that leaves the tree and names a file of the tree (a `#fragment` and a `data:` URL are not local references) | `broken_ref` |
-| C6 | no `http:`, `https:` or `//` URL in `src=`, `href=`, `url(...)`, `import`, or a literal `fetch("…")` / `XMLHttpRequest … open("…", "…")` target; exceptions: `<a href>` to `https://wa.me/…`, `mailto:`, `tel:` | `external_url` |
+| C6 | no `http:`, `https:` or `//` URL in `src=`, `href=`, `url(...)`, `import`, or a literal `fetch("…")` / `XMLHttpRequest … open("…", "…")` target; exceptions: `<a href>` to `https://wa.me/…`, `mailto:`, `tel:`; an `http:`, `https:` or `//` link of more than 2 048 characters is external and is not parsed (the parse of a long non-ASCII host stops the process for tens of seconds) | `external_url` |
 | C7 | every `.js` and `.mjs` file passes `checkSyntax`; every `.json` parses with `JSON.parse` (in-process, no process); the item's code is the code of the **first failing file in path order** (code-point order), `ok` when none fails | `syntax_error`, `bad_json`, `timed_out`, `not_run` |
 | C8 | every `.html`/`.htm` text has `<html` and `</html>` (case-insensitive) | `no_html_tags` |
 
@@ -792,12 +794,13 @@ ProcessFn = (program: string, args: string[], options: { env: {}, shell: false, 
 
 | Situation | `checkSyntax` / C7 item |
 | --- | --- |
-| a `.js` or `.mjs` file: the process ran and exited 0 | `ok` |
-| the process exited with a non-zero status (a syntax error) | `syntax_error` |
+| a `.mjs` file (one parse) or a `.js` file (classic script, then module): a parse exited 0 | `ok` |
+| every parse of the file exited with a non-zero status (a syntax error) | `syntax_error` |
 | the process was killed by the 10 s timeout (`timedOut: true`) | `timed_out` |
 | `runProcess` rejected: the process could not start (ENOENT, EAGAIN, EMFILE, a refusal of `execFile`) | `not_run` |
 | the process ended with `status: null` and `timedOut: false` (killed from outside) | `not_run` |
 | the total bound `syntaxTotalMs` (90 s of the injected clock, counted from the first start of a process) is reached before the file is started: this file and every later one | `not_run`; no process is started for them |
+| the bound, or the end of the job, is reached between the two parses of a `.js` file | `not_run`; the second process is not started |
 | a `.json` file parses | `ok` |
 | a `.json` file does not parse | `bad_json` |
 
@@ -810,10 +813,16 @@ always `ok` (a refusal ends the build before the checks), and the function is to
 A C4 to C8 failure never stops the build (0143 lane B О7).
 
 `syntax.js` is the **only** file of `app/worker` that imports `node:child_process`. It exports `checkSyntax` and the
-default process function `defaultRunProcess` (`execFile` of `process.execPath`). The argument list is the frozen
-constant `SYNTAX_ARGS = ["--check"]` followed by exactly one path, the absolute path `<root>/<ScanFile.path>` of a `.js` or `.mjs` file inside the
-scanned root (F18: nothing is executed, an ESM `.js` passes); the options are exactly `{env: {}, shell: false,
-timeout: 10000, windowsHide: true}`, stdout and stderr discarded (never read into a row, a log or a result).
+default process function `defaultRunProcess` (`execFile` of `process.execPath`). The argument list is one of three frozen
+constants followed by exactly one path, the absolute path `<root>/<ScanFile.path>` of a `.js` or `.mjs` file inside the
+scanned root; nothing is executed. A `.mjs` file: `SYNTAX_ARGS = ["--check"]`. A `.js` file (`decisions/0152` Addition 12:
+`--check` alone exits 0 for a `.js` with `import` or `export` whatever follows): `SCRIPT_ARGS =
+["--no-experimental-detect-module", "--check"]` and, only if that parse ends with a non-zero status, `MODULE_ARGS =
+["--experimental-default-type=module", "--check"]`; the file passes when either exits 0. The flags are those of the
+pinned Node 22: a Node upgrade must re-check them. The options are exactly `{env: {}, shell: false, timeout: 10000,
+windowsHide: true}`, stdout and stderr discarded (never read into a row, a log or a result). `defaultRunProcess` itself
+refuses any other program or argument list and any path that is not absolute, and sets `env: {}` and `shell: false`
+itself; of the caller's options it takes the timeout alone.
 
 ### 4.12 The upload (`app/worker/build/upload.js`)
 
@@ -1040,7 +1049,7 @@ Rows 5-7, 13, 20-23 and 26 name `fail`; the loop writes the closed `failed` log 
 | 11 | BH-15 (`TASK_WAITING_USER` `review_failed`), BH-42 (`PROJECT_WAITING` alone: `plan_failed`, `goal_check_failed`, `task_failed`), BHM-4 (the pure mapping) | M133, M228, M229, M230, M231 |
 | 12 | BH-7a (final, and `work/site` replaced by a link), BH-7b (mid-run, and `work/site` removed), BS-1, BS-6 (the first refusal decides), BS-7 (the root: a link, absent, a regular file), BS-8 (a secret in a path), BS-9 (a FIFO between `lstat` and `open`) | M87, M106, M232, M233, M234, M235, M236, M289, M290, M291, M292, M293 |
 | 13 | BH-3 (six tamperings, among them the in-place edit with size and mode unchanged) | M27, M28, M29, M30, M226, M227 |
-| 14 | BH-10 (both points: `isAuthorized` and `RUN_STARTED`), WLS-24 | M20, M39, M40, M41, M173, M174, M282 |
+| 14 | BH-10 (both points: `isAuthorized` and `RUN_STARTED`), BH-10a (a run in work is cut), WLS-24 | M20, M39, M40, M41, M173, M174, M282, M296 |
 | 15 | BH-5 (STOP file, 60 s failing, `SIGTERM`), BH-35 | M36, M37, M38, M86 |
 | 16 | BH-5 (`halt`, 150 s, 409), BH-37 (a signal and a SPEC.md or guard change together: the abort wins, no hand-back), WLS-22 | M16, M19, M91 |
 | 17 | BH-16, WLS-23, WLS-31 (the entries the capped post did not carry) | M17, M18, M284, M285, M286, M287, M288 |
@@ -1068,7 +1077,7 @@ Rows 5-7, 13, 20-23 and 26 name `fail`; the loop writes the closed `failed` log 
 | The key | built once in `engineEnv`, handed to `createEngine`, never copied into a log line, row, result, error message or file; the closed log has no field that could hold it; the unit test greps every output the test run produced for the planted key | |
 | The worker's secrets | `engineEnv` takes names from an allow list and never copies `process.env` whole; `SAI_WORKER_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN` are refused at start by `config.js` already | |
 | What goes up | rows are built from closed keys only (a frozen key list per row, a bait test); the manifest has `{path, bytes, sha256}`; the result has codes and counts | the projector never receives the text fields (it reads closed fields only) |
-| The one process | `syntax.js` starts `process.execPath` with `["--check", <path>]`, `env: {}`, `shell: false`, `timeout: 10000`; the path is one of our own walk (a validated segment pattern, absolute, never starting with `-`); output is discarded | |
+| The one process | `syntax.js` starts `process.execPath` with `[<the flags of a check, 4.11>, <path>]` and nothing else, `env: {}`, `shell: false`, `timeout: 10000`; the path is one of our own walk (a validated segment pattern, absolute, never starting with `-`); output is discarded | |
 | The cap | `ctx.spend` answers are read in the loop's single place; `budget: true` aborts the job's signal in the same call | |
 | Spend entries | `spendEntryRule` before queueing; `ref` unique by `seq` | |
 | One request at a time per route | the pump awaits each post; the loop's own heartbeat is the only concurrent request | |
@@ -1105,7 +1114,7 @@ red-before check (AP-071).
 | 14 | The scripted chain and the demo label | `build.js` fake mode, fixtures | `int/build-handler.test.js` :: BH-25 (mode `fake`: **the worker's own environment in the test holds no API key** — before the run the test asserts that the `workerEnv` object it hands the handler and the `process.env` of the test process hold none of `ANTHROPIC_API_KEY`, `SAI_TEAM_ANTHROPIC_API_KEY`, `SAI_ANTHROPIC_API_KEY_FILE` and `CLAUDE_CODE_OAUTH_TOKEN`, so a planted key there makes the test red; env read back holds `software` and none of the five names; no `E_CONFIG`; the scripted executor writes the scenario's files into `work/site/`; `built` with 8 of 8 (the fixture site satisfies C1-C8, viewport meta included, F28); `demo` true; every entry 0 USD, one per engine run of the fixture: **8** (1 plan, 3 work, 3 review, 1 goal check, measured F28), equal to the number of `BUDGET_SPENT` events of `readEvents` and to `2 + 2 ×` the task count of the fixture's plan, with distinct refs (the entries posted through `ctx.spend` and those on the outcome together are eight; the length of the scenario's `runs` array, 5, is not the count); no `claude` start; the injected transport recorded only the app's routes), BH-26 (the marker of a real C7 run never appears) | handler absent |
 | 15 | The image proved in CI | `Dockerfile.worker` (the one line), `config.js` pins, `app.yml`, the CI helpers | the docker job of `.github/workflows/app.yml` (section 4.14, steps C-1…C-11); `unit/ci-workflow.test.js` :: CIW-1 (the pinned step list gains the entries of 4.14, text exact, and the changed key-list line), CIW-2 (damaged copies of each new step, each red with its label), CIW-4 (the stub: forwards and answers, records without secrets, `--verify` rules V1-V7 each red on a damaged record), CIW-5 (the seed: the payload validates, its sha256 is `specSha256` of its body, its `org_id` is the seed's; the spend count pinned in step C-7 (read from the command text: the sixth field of the pinned row `done\|t\|built\|8\|8\|<count>\|0.000000`) equals `2 + 2 ×` the number of tasks of the plan, which the test reads from the plan entry (`match.purpose` `plan`) of `app/worker/fixtures/build/scenario-site.json`, the number being 8 (F28), and the `review` and `goal_check` entries answer `passed: true` (a failed answer would add runs); the test never counts the entries of `runs`); `unit/worker-image.test.js` :: WI-1 (changed: the finding `CLI line`), WI-2 (the swaps of G5), WI-4 (the pins: the line's version equals `CLAUDE_VERSION`, both `CLAUDE_INTEGRITY` strings have the form); the run of the job on the snapshot is green (read with `gh run view`) | steps absent |
 | 16 | Guard table, both checks and no real run | every file of section 8, `check` | no new test: the rows of section 8 are done; `cd app && npm ci && npm run check` → 0; `app.yml` and `check.yml` green on the snapshot with the four new test files at `fail 0`; `git diff --stat <C> HEAD -- tools/src tools/test` prints nothing; `git diff --name-only base/M3BUILD-20261215-01 -- docs/uat` names no real-run record; `cd tools && npm run traces` → 0; SECURITY-REVIEWER lists no open Critical or High | |
-| 17 | The one module that starts a process | `syntax.js`, `import-boundaries.test.js` | `unit/import-boundaries.test.js` :: IB-1 (changed: the real tree is green with exactly one `child_process` importer, `worker/build/syntax.js`), IB-2 (new red twins: the same import in `worker/build/checks.js` and in `worker/build/syntax2.js`), IB-3 (new green twin: the import in `worker/build/syntax.js`), IB-5 (the real tree: the list of files that import `child_process` is exactly `["worker/build/syntax.js"]`, and the word-based list — the files of `app/worker` that hold the word `child_process` anywhere, a comment included — is the same single file, as the command below reads it); `unit/checks.test.js` :: CK-12 (the process function replaced by a recorder: every call names `process.execPath`, arguments equal `SYNTAX_ARGS` plus one path that equals `root + "/" + path` of a listed file, the files given with relative paths such as `js/app.js` and `root` the absolute scanned folder, options `env` deep-equal `{}`, `shell` absent or false, `timeout` 10000, nothing else is ever named; a `.json` starts no process); `int/build-handler.test.js` :: BH-26; the command `grep -rlw 'child_process' app/worker` prints exactly one file | the grep prints nothing |
+| 17 | The one module that starts a process | `syntax.js`, `import-boundaries.test.js` | `unit/import-boundaries.test.js` :: IB-1 (changed: the real tree is green with exactly one `child_process` importer, `worker/build/syntax.js`), IB-2 (new red twins: the same import in `worker/build/checks.js` and in `worker/build/syntax2.js`), IB-3 (new green twin: the import in `worker/build/syntax.js`), IB-5 (the real tree: the list of files that import `child_process` is exactly `["worker/build/syntax.js"]`, and the word-based list — the files of `app/worker` that hold the word `child_process` anywhere, a comment included — is the same single file, as the command below reads it); `unit/checks.test.js` :: CK-12 (the process function replaced by a recorder: every call names `process.execPath`, arguments equal the flags of 4.11 for the extension plus one path that equals `root + "/" + path` of a listed file, the files given with relative paths such as `js/app.js` and `root` the absolute scanned folder, options `env` deep-equal `{}`, `shell` absent or false, `timeout` 10000, nothing else is ever named; a `.json` starts no process); `int/build-handler.test.js` :: BH-26; the command `grep -rlw 'child_process' app/worker` prints exactly one file | the grep prints nothing |
 
 Every criterion has at least one test that fails on the base (the «On the base» column) except 15 and 16, which are
 proved by the CI run itself (a step that does not exist on the base cannot pass) and by their commands.
@@ -1158,7 +1167,7 @@ The home's file list is equal before and after.
 | C4 | `index.html` at the root; `<meta charset="utf-8">`, `<META CHARSET='UTF-8'>`, `<meta charset=utf-8>`; `<meta name="viewport" content="width=device-width">`, `<META NAME='viewport' …>` | no root `index.html` (only `sub/index.html` or `Index.html`: `no_index`); no charset meta, `charset="latin1"`, an `http-equiv` content type only (`no_charset`); no viewport meta (`no_viewport`); neither charset nor viewport gives `no_charset`; no index and no charset gives `no_index` (the order) |
 | C5 | `src="a.js"`, `href="css/a.css"`, `href="#top"`, `src="data:image/png;base64,AA"`; CSS `url(img/a.svg)`; `import x from "./m.mjs"`; `import("./m.mjs")`; `import "./m.mjs"` | `src="/a.js"`, `href="//cdn.test/a.css"` (`C6` fails too), `href="../a.css"` that leaves the tree, `href="missing.css"`; CSS `url(/img/a.svg)`; `import x from "/m.mjs"`; `import x from "./nope.mjs"`; `import("./nope.mjs")` (`broken_ref`) |
 | C6 | `<a href="https://wa.me/77010000000">`, `mailto:a@b.test`, `tel:+77010000000` | `src="http://a.test/x.js"`; `<link href="https://a.test/a.css">`; `<a href="https://a.test/">`; `src="//a.test/x.js"`; `url(https://a.test/f.woff)`; `import "https://a.test/m.js"`; `import x from "https://a.test/m.js"`; `import("https://a.test/m.js")`; `fetch("https://a.test/")` and `fetch('http://a.test/')`; `x.open("GET", "https://a.test/")` after `new XMLHttpRequest()`; `<a href="https://wa.me.evil.test/">`; `<script src="https://wa.me/x.js">`; `<link href="https://wa.me/">` (`external_url`) |
-| C7 | the situation table of 4.11, one case each (CK-10, CK-11, CK-13, CK-14, CK-15, CK-16, CK-17) | |
+| C7 | the situation table of 4.11, one case each (CK-10, CK-11, CK-13, CK-14, CK-15, CK-16, CK-17, CK-18); the process function itself (CK-19) | broken ES modules in `.js` files: after an `export`, after an `import`, a broken `export` alone, a name imported twice (`syntax_error`) |
 | C8 | `<html>` … `</html>`; `<HTML lang=ru>` … `</HTML>`; the same in `.htm` | no `</html>`; no `<html`; an `.htm` file that lacks them; (a `.txt` file without them is not looked at) (`no_html_tags`) |
 
 **Outcomes of the table checks.** The failing code is the one in the cell; `passed` is 7 for a tree that fails one check;
@@ -1677,8 +1686,14 @@ the ordinals, the wiring, the file-URL home path) and from the new rows (the has
 | M293 | the scan opens without `O_NONBLOCK` | BS-9 |
 | M294 | `readSpecState` opens without `O_NONBLOCK` | BHM-8 |
 | M295 | the upload's `readBytes` opens without `O_NONBLOCK` | BH-8 |
+| M296 | the pump stops a changed guard only when no run is open | BH-10a |
+| M297 | a `.js` file is checked by `--check` alone | CK-17 (the broken ES modules) |
+| M298 | the second parse is not asked for the time bound or the abort | CK-14, BH-41 (the `checks` case) |
+| M299 | a long link is parsed (no bound of 2 048) | CK-20 |
+| M300 | `defaultRunProcess` starts what it is given, or takes the caller's environment or shell | CK-19 |
+| M301 | the worker token is not looked for in the content or in the path | BS-10 |
 
-Mutants M1-M84 and M86-M295 (294 in all) each have a catching test; M85 is the named residual (kept in the list so nobody
+Mutants M1-M84 and M86-M301 (300 in all) each have a catching test; M85 is the named residual (kept in the list so nobody
 counts it as covered).
 
 ## 11. Quality bar (Q1-Q14, R1-R3)

@@ -1750,6 +1750,43 @@ test("BH-10 a guard changed between two runs stops the engine before the next on
   }
 });
 
+test("BH-10a a guard changed while a run is in work cuts that run: nothing is handed back and the worker ends with guard_tampered (POSIX)", async (t) => {
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const hold = 30000;
+  /** @type {null | "guard_tampered"} */
+  let guard = null;
+  let started = 0;
+  const core = await watchedCore({
+    event: (event) => {
+      // after the handler has looked at the start of the run, so only the gate sees the change
+      if (event.type === "RUN_STARTED" && (started += 1) === 2)
+        setTimeout(() => {
+          guard = "guard_tampered";
+        }, 100);
+    },
+  });
+  const at = Date.now();
+  const stub = await workerOnStub({
+    home,
+    handler: createBuildHandler({
+      loadCore: core.load,
+      fixtures: scenarioOf((scenario) => {
+        for (const entry of scenario.runs)
+          if (entry.match.purpose === "work")
+            entry.steps.push({ delay_ms: hold });
+      }),
+    }),
+    payloads: [await approvedPayload()],
+    verifyGuardSync: () => guard,
+  });
+  assert.ok(Date.now() - at < 20000, "the run was not cut");
+  assert.equal(stub.code, 3);
+  assert.ok(stub.lines.some((line) => line.event === "guard_tampered"));
+  assert.equal(stub.of("complete").length, 0);
+  assert.equal(stub.of("fail").length, 0);
+  assert.equal(ofType(core.journal(), "RUN_STARTED").length, 2);
+});
+
 test("BH-11 mode fake: a build runs on the scripted executor and starts no claude, also with the guard installed (POSIX)", async (t) => {
   const g = await guardedHome(t);
   const core = await watchedCore();
@@ -4563,7 +4600,8 @@ test("BH-41 after an abort the engine is asked to stop at once and what never en
       runProcess: async () => {
         checked += 1;
         if (held === "checks") await never();
-        return { status: 0, timedOut: false };
+        // a status that would ask for the second parse of a.js, had the job not ended
+        return { status: held === "checks" ? 1 : 0, timedOut: false };
       },
     });
     /** @type {any} */

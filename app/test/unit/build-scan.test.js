@@ -713,6 +713,38 @@ test("BS-8 a secret in the path of a file is refused before the file is opened, 
   }
 });
 
+test("BS-10 the token of a worker is a secret in the content of a file and in its path, and a like text is none", (t) => {
+  // swk_ and 43 base64url signs, put together at run time
+  const signs = "aB3-_x9Z".repeat(6);
+  const token = `sw${"k"}_${signs.slice(0, 43)}`;
+  assert.equal(
+    findSecrets(token),
+    null,
+    "the check of the core does not know it",
+  );
+
+  for (const [label, name, content] of [
+    ["alone", "a.txt", token],
+    ["in a script", "a.js", `const t = "${token}";\n`],
+    ["inside a longer word", "a.txt", `id-${token}-x`],
+    ["a file name", `${token}.txt`, "x"],
+    ["a part of a file name", `a-${token}.min.js`, "x"],
+    ["a folder name", `${token}/x.txt`, "x"],
+  ]) {
+    const result = scan(tree(t, { "index.html": INDEX, [name]: content }).root);
+    refusedAs(result, "secret", label);
+    assert.deepEqual(paths(result), ["index.html"], label);
+  }
+
+  const short = `sw${"k"}_${signs.slice(0, 42)}`;
+  const clean = scan(
+    tree(t, { "index.html": INDEX, "a.txt": short, [`${short}.txt`]: "swk_" })
+      .root,
+  );
+  assert.deepEqual(codes(clean), []);
+  assert.equal(clean.files.length, 3);
+});
+
 test("BS-9 a FIFO put in the place of a file between lstat and open is refused and the scan does not wait", (t) => {
   const { root } = tree(t, { "a.txt": "inside\n" });
   const file = path.join(root, "a.txt");

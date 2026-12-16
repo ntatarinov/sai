@@ -1,0 +1,146 @@
+{
+  "handoff_id": "step04b-review-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "04b",
+  "from_agent": "ORCH",
+  "to_agent": "CODE-FIXER",
+  "file": "handoffs/M3BUILD-20261215-01/step-04b-code-fixer-review.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "step-04-reviewer.json; step-03-security-reviewer.json; decisions/0152 Addition 12"
+    ],
+    "write_set": [
+      "app/worker/build/syntax.js, checks.js, scan.js; app/worker/jobs/build.js; app/test/unit/checks.test.js, build-scan.test.js; app/test/int/build-handler.test.js; docs/design/M3BUILD-build-handler.md (the lines these fixes change)",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Fix exactly these findings and nothing else. From step 04: (1) High: C7 passes broken ES modules - follow decisions/0152 Addition 12 and add broken-ESM and valid-ESM test cases; (2) Medium: a guard change seen during a run must stop the engine even while a run is open (REQ-124 rule 3), with a test case and a mutant. From step 03: L1 a URL value over about 2048 characters is treated as external before parsing and parsed once; L2 defaultRunProcess accepts only process.execPath with the closed check arguments and one absolute path, and sets env {} and no shell itself; L3 the worker token form (swk_...) is detected by the scan in content and in path names. Do not run the project's tests or check command on this computer (decisions/0110). No commit, no push.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T08:54:05Z",
+  "started_at": "2026-12-16T08:54:05Z",
+  "completed_at": "2026-12-16T09:02:05Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "All five findings fixed, each with a test case: High C7 (step 04 finding 1), Medium guard during a run (step 04 finding 2), L1, L2, L3 (step 03). No test of the project and no npm run check was run (decisions/0110), so the new and changed tests are NOT run.",
+    "changes": [
+      {
+        "finding": "04-1 High",
+        "file": "app/worker/build/syntax.js",
+        "what": "SCRIPT_ARGS and MODULE_ARGS; checkSyntax: a .js file is parsed as a classic script and, only on a non-zero status, as a module; ok if either exits 0; .mjs keeps --check; new io.mayStart is asked before every process"
+      },
+      {
+        "finding": "04-1 High",
+        "file": "app/worker/build/checks.js, app/worker/jobs/build.js",
+        "what": "the second process stays under the 90 s bound and the abort: runChecks hands inTime() to io.checkSyntax; the handler makes mayStart of it and of the abort signal"
+      },
+      {
+        "finding": "04-1 High",
+        "file": "app/test/unit/checks.test.js, app/test/int/build-handler.test.js",
+        "what": "CK-17 broken and good ESM .js; CK-18 new; CK-12, CK-10, CK-14 and the recorder follow the two parses (CK-14: the standing verdict now takes 45 s a parse, and a case where the second parse is not started); BH-41 'checks' case answers status 1"
+      },
+      {
+        "finding": "04-2 Medium",
+        "file": "app/worker/jobs/build.js",
+        "what": "the pump asks requestStop for cause guard_tampered whatever runs are open; the open-runs condition stays for a pause"
+      },
+      {
+        "finding": "04-2 Medium",
+        "file": "app/test/int/build-handler.test.js",
+        "what": "BH-10a new: the guard changes while the first work run waits 30 s; the run is cut (under 20 s), exit 3, no complete, no fail"
+      },
+      {
+        "finding": "03-L1",
+        "file": "app/worker/build/checks.js",
+        "what": "isExternal: a link over 2 048 characters is external before any parse; one parse (new URL in try)"
+      },
+      {
+        "finding": "03-L1",
+        "file": "app/test/unit/checks.test.js",
+        "what": "CK-20 new: 2 048 passes, 2 049 is external, a long non-ASCII host"
+      },
+      {
+        "finding": "03-L2",
+        "file": "app/worker/build/syntax.js",
+        "what": "defaultRunProcess refuses any program but process.execPath, any argument list but the three flag lists plus one absolute path; sets env {} and shell false itself, takes only the timeout of the caller's options"
+      },
+      {
+        "finding": "03-L2",
+        "file": "app/test/unit/checks.test.js",
+        "what": "CK-19 new (refusals; a caller's shell and environment are not used); CK-13: the 'cannot start' case now points process.execPath at nothing for its one call"
+      },
+      {
+        "finding": "03-L3",
+        "file": "app/worker/build/scan.js",
+        "what": "WORKER_TOKEN /swk_[A-Za-z0-9_-]{43}/ (the form of server/services/workers.js and start-checks.js) looked for in the content and in the relative path; findSecrets untouched"
+      },
+      {
+        "finding": "03-L3",
+        "file": "app/test/unit/build-scan.test.js",
+        "what": "BS-10 new: content, file name, folder name; 42 signs pass"
+      },
+      {
+        "finding": "all five",
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "summary line, F18 note, 4.6 step 6(b) and isAuthorized, 4.10 rules (9a) and (10)(d), 4.11 (signatures, C6, C7 table and arguments), the one-process row, criterion 17 and 14 rows, 7.1.4 C7, mutants M296-M301"
+      }
+    ],
+    "self_check": [
+      "Node v22.23.4, own files outside the project, exit codes of (--no-experimental-detect-module --check / --experimental-default-type=module --check / --check): broken ESM .js after export and after import 1/1/0, a name imported twice 1/1/0, good ESM 1/0/0, sloppy classic 0/1/0, CommonJS 0/0/0, broken classic 1/1/1; broken .mjs --check 1.",
+      "Own probe of the built modules: checkSyntax ok for good ESM, sloppy and a path with a space, syntax_error for broken ESM, a 1.5 MiB line and a broken .mjs; defaultRunProcess refused another program, -e and a relative path, and ended 0 with a caller's shell:true and a broken NODE_OPTIONS; runChecks on a 700 000-letter host: external_url in 21 ms (step 03: about 47 s); links of 2 048 ok, 2 049 external_url; scanTree answered secret for the token in content, file and folder names, nothing for 42 signs.",
+      "Own probe of the pump on a copy outside the project (workspace and payload check stubbed, fake core with a run open): with the fix {guardTampered:true}; with the pump line removed the run was not cut and ended only by the probe's abort after 3 s.",
+      "In app: tsc --noEmit -p jsconfig.json -> 0; eslint --max-warnings 0 worker test -> 0; prettier --check worker test -> clean; node scripts/check-public.js -> clean. The design file is not prettier-formatted, as at HEAD (outside both check commands). In tools: npm run traces -> 0 traces. git ls-files --eol: i/lf w/lf for the eight changed files."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOT_VERIFIED",
+        "severity": "Medium",
+        "text": "No project test was run (decisions/0110). BH-10a, BH-41 and the changed unit cases are proved only by a run on a ci/ branch."
+      },
+      {
+        "id": "I2",
+        "kind": "DISCREPANCY",
+        "severity": "Low",
+        "text": "REQ-124 (docs/requirements.yaml) says the child starts with 'fixed arguments (the syntax-check flag, nothing evaluated)'; per decisions/0152 Addition 12 a .js file now gets a second fixed flag before --check. The requirement text is outside the write set and is not changed."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "By the rule of Addition 12 (either parse passes) a .js file that is a valid classic script but not a valid module (for example one with 'with') passes even when the page loads it with type=module. A package.json with type commonjs in the site makes a good ES module syntax_error (measured; the residual already named at F18)."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "The 90 s bound is also asked before the second parse; a file whose first parse fails at the bound gets not_run, not syntax_error (the design table now says so)."
+      },
+      {
+        "id": "I5",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "Outside the five findings and not changed: during a pause the core no longer asks the gate, so a guard change in that window is seen only at the next start of a run or of a job. C3 of checks.js does not look for the worker token (the scan refuses such a tree before the checks)."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/build/syntax.js",
+      "app/worker/build/checks.js",
+      "app/worker/build/scan.js",
+      "app/worker/jobs/build.js",
+      "app/test/unit/checks.test.js",
+      "app/test/unit/build-scan.test.js",
+      "app/test/int/build-handler.test.js",
+      "docs/design/M3BUILD-build-handler.md"
+    ]
+  }
+}

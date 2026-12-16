@@ -269,10 +269,12 @@ async function finishBuild(o) {
   const checks = await afterAbort(
     runChecks(files, {
       // after an abort no further process is started, also by a check run that was given up on
-      checkSyntax: async (file) =>
-        ctx.signal.aborted
-          ? { ok: false, code: "not_run" }
-          : checkSyntax(file, { runProcess, clock: ctx.clock }),
+      checkSyntax: async (file, inTime) =>
+        checkSyntax(file, {
+          runProcess,
+          clock: ctx.clock,
+          mayStart: () => !ctx.signal.aborted && inTime(),
+        }),
       root: ws.siteDir,
       home: ctx.config.home,
       clock: ctx.clock,
@@ -592,8 +594,12 @@ async function hostEngine(core, ws, io, payload, ctx, afterAbort) {
       stopEngine();
       continue;
     }
-    // The gate said no and no run is open: run() would never settle by itself.
-    if (gateSaidNo && Object.keys(engine.state()?.runs.open ?? {}).length === 0)
+    // A changed guard cuts the run under way. A pause (the gate's no with no cause) lets it end: the engine is
+    // stopped once no run is open, or run() would never settle by itself.
+    if (
+      cause === "guard_tampered" ||
+      (gateSaidNo && Object.keys(engine.state()?.runs.open ?? {}).length === 0)
+    )
       stopEngine();
     const due = ctx.clock() - flushedAt >= LIMITS.eventsFlushMs;
     if (due) flushedAt = ctx.clock();
