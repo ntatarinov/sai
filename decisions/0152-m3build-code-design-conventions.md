@@ -187,3 +187,16 @@ the worker posts the journal's unposted entries). SECURITY-REVIEWER and REVIEWER
 
 Basis: the developer's result `handoffs/M3BUILD-20261215-01/step-02x-backend-dev-b11.json`; decisions/0152
 Addition 3.
+
+## Addition 12 — the syntax check of module scripts (C7), 2026-12-16
+
+REVIEWER (step 04) showed on Node 22.23.4 that `node --check` alone exits 0 for a `.js` file with `import` or
+`export` even when it holds a syntax error, so a broken module script was reported as passed. Rule (5), design
+4.11 and CK-12 fixed the arguments to the check flag alone. ORCH amends them: a `.js` file is checked as a
+classic script (`--no-experimental-detect-module --check <path>`) and, only if that fails, as a module
+(`--experimental-default-type=module --check <path>`); it passes when either exits 0; `.mjs` keeps `--check`.
+Still no shell, an empty environment, the same time bounds (the 10 s per process and the 90 s of the whole check),
+one absolute path inside the scanned tree. The flags exist on the pinned Node 22; a Node upgrade must re-check them.
+
+Basis: the result of step 04 (`handoffs/M3BUILD-20261215-01/step-04-reviewer.json`), finding 1; quality-bar
+(a check must not pass what is broken); decisions/0152 Addition 2.

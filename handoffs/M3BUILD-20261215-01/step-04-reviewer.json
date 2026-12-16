@@ -1,0 +1,147 @@
+{
+  "handoff_id": "step04-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "04",
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M3BUILD-20261215-01/step-04-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; decisions/0152 Additions 9-11; handoffs/M3BUILD-20261215-01/step-02*.json (their issues); git diff base/M3BUILD-20261215-01..HEAD"
+    ],
+    "write_set": [
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 4, gate: the code review of the build handler as built (all code of sub-steps B1-B14 with B5c, B7e and the image fix). Read only.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T08:43:16Z",
+  "started_at": "2026-12-16T08:43:16Z",
+  "completed_at": "2026-12-16T08:49:26Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "FAIL",
+    "summary": "Change base/M3BUILD-20261215-01..8e2f48e (app, .github) read. FAIL: one High and one Medium. (1) Cause: no symptom hiding found; end order of the handler, pause/abort/failure order, spend hand-over (each entry leaves the queue once; capped refs not re-posted), bounded row buffer, handled promises and closed timers hold, apart from the two findings. (2) Design and decisions: one divergence from the requirement (guard_tampered seen mid-run does not end the run); the other departures are recorded (Amendment 1, decisions/0152 Additions 9-11). (3) Nothing beyond the order found. (4) No skipped or weakened test found; assert/test counts of changed test files did not fall; but the C7 test cannot catch the High defect. (5) Loop changes: for provider kinds the behaviour is unchanged (handlers default none; the new branches are reached only by handler outcomes or reason 'capped', which only a handler's post sets). TEST-DESIGNER should check: a broken ES module in a .js file; a guard changed while a run is in work.",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "High",
+        "blocks": true,
+        "place": "app/worker/build/syntax.js:10 and checkSyntax (lines 56-76); app/worker/build/checks.js:489-491; app/test/unit/checks.test.js:77-90 (CK-17); design 4.11 and F18",
+        "text": "C7 reports ok for a broken ES module in a .js file. Node 22.23.4 'node --check' of a .js file with import or export exits 0 whatever follows: measured through checkSyntax + defaultRunProcess with 'export const a = 1;\\nconst b = ;', 'import {a} from \"./a.js\";\\nconst a = ;' and a duplicate import binding: all {ok:true,code:'ok'} (a plain broken script and a broken .mjs give syntax_error). A built site with <script type=module> that does not load is reported to the owner as passed. F18 measured the passing ESM case only; CK-17's broken files are CommonJS and .mjs, so the test cannot fail on this.",
+        "fix": "For .js decide by two parses with fixed flags and one path: '--no-experimental-detect-module --check' (classic script), and only if it exits non-zero '--experimental-default-type=module --check' (module); ok if either exits 0, else syntax_error; .mjs as now. Measured on 22.23.4: a good ESM file 1 then 0, a broken one 1 then 1, a sloppy-mode classic script 0. Needs a record: rule (5) and design 4.11 name the syntax-check flag alone, CK-12 pins the arguments (ARCH 12.1 had '--input-type=module' on stdin for modules; that form also catches it). Add CK cases with a broken ESM .js, with import and with export only."
+      },
+      {
+        "id": "2",
+        "severity": "Medium",
+        "blocks": true,
+        "place": "app/worker/jobs/build.js:399-402 (isAuthorized) and 595-597 (pump)",
+        "text": "A guard change seen while a run is in work does not end that run. The core asks isAuthorized on every tick (every 100 ms), also with a run open; the handler sets cause=guard_tampered and answers no, but stops the engine only when runs.open is empty. The run goes on up to the task timeout (20 min) and spends money with the guard known to be changed. REQ-124 rule (3): 'a heartbeat halt, ..., a lost lease or guard_tampered -> requestStop, the running executor's process group ends'. BH-10 covers only between runs and just before a start (developer note step-02n I8 says 'as designed'; the requirement says otherwise).",
+        "fix": "In the pump: stop the engine when cause === 'guard_tampered', whatever runs are open (keep the open-runs condition for a pause only). Add a handler case: guard changed during a waiting scripted step -> the step is cut short, no complete, exit 3. Or an owner/ORCH record that narrows rule (3), with design 4.6 made to match."
+      },
+      {
+        "id": "3",
+        "severity": "Low",
+        "blocks": false,
+        "place": "app/public/shared/ai/schemas.js:236 with app/worker/build/scan.js (empty_tree)",
+        "text": "A tree whose files are all empty passes the scan, is uploaded and marked ready, then the loop fails the job invalid_output because bytes < 1: a ready artifact of a failed job.",
+        "fix": "Refuse a tree of 0 bytes as empty_tree in the final scan, or allow bytes 0."
+      },
+      {
+        "id": "4",
+        "severity": "Low",
+        "blocks": false,
+        "place": "app/worker/build/checks.js:486-491",
+        "text": "A correct file with an upper-case extension (app.JS, A.MJS) passes C2 and is reported syntax_error by C7 (node refuses the extension; reproduced).",
+        "fix": "Let C2 name such a script (path_rule) and have C7 skip it, or give C7 another code; record it in design 4.11."
+      },
+      {
+        "id": "5",
+        "severity": "Low",
+        "blocks": false,
+        "place": "app/worker/build/scan.js:218",
+        "text": "A token-shaped name with further suffixes (<token>.min.js, v1.<token>.txt) passes rule (9a). The 80-sign segment bound leaves room only for short tokens; content is still scanned. For SECURITY-REVIEWER.",
+        "fix": "Test every dot-suffix cut of every segment, or name the residual in design section 12."
+      },
+      {
+        "id": "6",
+        "severity": "Low",
+        "blocks": false,
+        "place": "app/worker/build/syntax.js:31",
+        "text": "defaultRunProcess is exported and starts whatever program it is given; IB-5 guards only the import of child_process, so another worker file could start any program through it.",
+        "fix": "Refuse anything but process.execPath with the fixed flags and one path, or a guard rule naming its only importer."
+      },
+      {
+        "id": "7",
+        "severity": "Low",
+        "blocks": false,
+        "place": "app/worker/jobs/build.js:391-405 and 206, 580-590",
+        "text": "The gate hashes the guard file and stats six names about ten times a second for the whole build; each pump turn adds reactions to the long-lived 'ended' and 'expired' promises, kept until the job ends.",
+        "fix": "Not needed now; if touched, check the guard in the gate at most once a second (RUN_STARTED keeps the exact check)."
+      },
+      {
+        "id": "8",
+        "severity": "Low",
+        "blocks": false,
+        "place": ".github/workflows/app.yml:203-204 and 241-244",
+        "text": "The integrity comparisons pass if both sides print nothing; 'if grep' passes on a missing file (developer note step-02s I5).",
+        "fix": "test -n on each side; test -s on each file before the grep."
+      },
+      {
+        "id": "9",
+        "severity": "Low",
+        "blocks": false,
+        "place": "app/worker/build/spend.js:1-3; app/worker/build/workspace.js:219",
+        "text": "Header of spend.js does not name the third way an entry leaves the queue (refused twice, handed to keepSpend). SPEC.md gets its mode at create, so under a umask such as 0077 every build ends spec_tampered (container default 022 is not affected).",
+        "fix": "Correct the comment; name the umask residual or refuse at the workspace step."
+      }
+    ],
+    "self_check": [
+      "Read: quality-bar, reviewer.md, WF-02 step 4, handoffs.md, REQ-124 block, design sections 0-13 and 19 (the parts on 4.1-4.14, 5, 12, 13), decisions/0152, the diff of app and .github, the core's engine.js, runner.js, single-run.js, claude-cli.js, schedule.js. Not read whole: docs/anti-patterns.md (searched for the syntax check: no entry), the bodies of the new test files (read by search and in places).",
+      "git rev-parse --short HEAD -> 8e2f48e at the start and end of the reading; git status: only the two open handoffs of steps 3 and 4. No code edited.",
+      "grep -nE '\\.skip\\(|\\bskip:|\\btodo\\b|TODO|eslint-disable|\\|\\| true|continue-on-error' over the changed files of app and .github -> hits only in ci-workflow.test.js and npmrc.test.js, all as planted red cases or guard patterns; none in a changed workflow step or product file.",
+      "count of test(/assert per changed test file, base -> HEAD: none fell (e.g. ai-schemas 52->78, worker-loop-safety 275->434, worker-logging 29->29).",
+      "Probe outside the project with Node v22.23.4 (<scratch>/rv/probe.mjs importing app/worker/build/syntax.js): esm.js ok, bad.js ok, bad2.js ok, dup.js ok, plain.js syntax_error, ok.JS syntax_error. No test file and no check command of the project was run (decisions/0110).",
+      "cd tools && npm run handoffs-check -> 0 violations; npm run traces -> 0 traces."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "text": "Developer issues judged acceptable (recorded residual, design reading or harmless): step-02 I1-I4; 02b I1-I5; 02c I1-I2 (scan and checks use !== null); 02d I1-I3; 02e I2 (closed by Amendment 1), I3, I4; 02f I1, I2, I4 (closed by B7e), I5; 02g; 02h I1 (closed), I3; 02i I1, I2; 02j I1-I3; 02k I1 (checks.js takes findSecrets through the bridge: same function, signature as designed), I3, I4, I5, I6; 02l I1 (handled: E_ABORTED of the upload is re-thrown with the spend), I3; 02n I3-I7; 02o I2, I3 (no further process after an abort); 02t I2-I5; 02u I2 (decisions/0152 Addition 10), I3; 02w I2-I3; 02x I2 (Addition 11; to be looked at before the first paid run), I3-I5. Waits and pause priority: a wait outranks a pause (a paused review of a critical task may end failed/approval) - acceptable, follows the endOf table."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "text": "Developer issues that stand as findings: 02b/02f/02m naming gap -> finding 5; 02h I2 -> finding 9; 02i I3 -> finding 6; 02o I1 (.JS) -> finding 4; 02n I8 -> finding 2 (must fix); 02q I4 (empty files) -> finding 3; 02s I5 -> finding 8."
+      },
+      {
+        "id": "I3",
+        "kind": "PROCESS_VIOLATION",
+        "severity": "Low",
+        "text": "step-02q I1: the developer ran node --test on 12 cases in a clone against decisions/0110. Reported by the developer; no trace in the change. For ORCH."
+      },
+      {
+        "id": "I4",
+        "kind": "NOTE",
+        "text": "Q13 candidate for docs/anti-patterns.md: 'node --check' passes any .js that Node detects as a module; a syntax check needs a broken case of every module form it accepts."
+      },
+      {
+        "id": "I5",
+        "kind": "NOTE",
+        "text": "None of the new tests has run yet (developer notes NOT_VERIFIED; the POSIX cases need the ci/ branch); this review says nothing about whether they pass."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

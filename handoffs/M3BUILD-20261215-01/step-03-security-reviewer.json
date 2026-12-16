@@ -1,0 +1,97 @@
+{
+  "handoff_id": "step03-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "03",
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M3BUILD-20261215-01/step-03-security-reviewer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; decisions/0152 Additions 9-11; handoffs/M3BUILD-20261215-01/step-02*.json (their issues); git diff base/M3BUILD-20261215-01..HEAD"
+    ],
+    "write_set": [
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 3, gate: the security review of the build handler as built (all code of sub-steps B1-B14 with B5c, B7e and the image fix). Read only.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T08:43:13Z",
+  "started_at": "2026-12-16T08:43:13Z",
+  "completed_at": "2026-12-16T08:53:39Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Verdict PASS: no Critical, High or Medium finding; 4 Low findings recorded. Reviewed: git diff base/M3BUILD-20261215-01..HEAD -- app .github (48 files; tools/ unchanged).\n\nMAP OF SURFACES. Comes from outside (claim payload, ТЗ body, agent output, server answers, environment): worker/jobs/{build,contract,registry}.js, worker/{loop,client,log,start-checks,config,main,handler-deps}.js, public/shared/ai/schemas.js. Writes files: worker/build/workspace.js, worker/guard/claude-guard.js, worker/loop.js (unbooked file). Holds a secret: worker/{config,client}.js, worker/build/env.js (API key to the CLI child). Starts a process or goes out by itself: worker/build/syntax.js, worker/core-bridge.js and .d.ts, worker/jobs/build.js (hosts the engine), app/Dockerfile.worker, .github/workflows/app.yml. Customer data: worker/build/{scan,checks,upload,events,spend,reasons,goal}.js, public/shared/office/project-events.js, worker/fixtures/build/{approved-spec,scenario-site}.json. Goes to the browser: public/shared/ai/{build-limits,schemas}.js, public/shared/office/project-events.js. No surface (test code, not shipped): test/fixtures/ci/{build-job.sql,build-payload.js,build-stub.js}, test/fixtures/worker/kit.js, test/int/{build-handler,jobs}.test.js, test/unit/{ai-schemas,build-scan,checks,ci-workflow,import-boundaries,npmrc,office-projection,vendored,worker-image,worker-logging,worker-loop-safety,worker-start-checks}.test.js.\n\nQ7 met: no secret shape in the added lines; rows, results, checks items and log lines carry closed codes and counts only; the engine gets a new env object with a closed list of names; the key goes to the CLI child only in mode api, the version call gets no credential, the node --check child gets env {}. The one gap of the scan (worker token form) is L3.\n\nQ8 met for M3: one folder per organisation, uuid checked before the path, real folder of the worker's uid; the upload reads only its own site/ and sends only bytes whose sha256 the scan saw. Residual R1 (org_id cannot be checked by the worker) acceptable while nothing enqueues a build; M4 must write org_id from the session.\n\nQ9 met: no SQL in product code of the change; the one SQL file is the CI seed with a quoted psql variable.\n\nQ10 met: failures of payload, core, workspace, engine, spend post, rows, upload and process start end in closed categories; hostile large inputs ran without a throw. One bounded freeze is L1.\n\nQ11 not applicable: no address of a user or customer is visited; C6 parses a link and never fetches it; the client follows no redirect. R3 not applicable (decision 0033). R2: tools/ is not changed; office rows carry src_seq of a real event.\n\nJUDGEMENT ON THE ONE PROCESS STARTER (build/syntax.js exports defaultRunProcess): Low, not a fail (L2). No hostile input reaches it: its one product importer is jobs/build.js, which hands it to checkSyntax alone, with a fixed program, --check, a path under the scanned folder, env {}, no shell, 10 s. It is a gap of the guard, not of today's behaviour.\n\nGUARD PARITY: verifyGuard and verifyGuardSync gave the same answer in all 300 000 random file-system states (0 differences, 120 030 accepted). CI WORKFLOW: push on main and ci/** only, permissions contents: read, no pull_request input, values interpolated into shell and psql come from the repository; no injection found. IMAGE LINE: exact version, --ignore-scripts, installed as root and run as node; residual R7 (no integrity check at build time, only the registry comparison in CI) acceptable while no real build runs.\n\nRESIDUALS JUDGED. Acceptable: 02f I1 (folder swapped and swapped back: no agent process is alive at the final scan); 02m I1 (JWT inside a longer name, L4); 02d I3 (log throws on a kind the server invents: the server is ours, present before this work); 02j I2 and b5c (capped race: entries go to the unbooked file, none lost); 02n I8 (guard changed during a run: agents have no shell); 02t I5 (an entry that breaks the spend rule: the model is checked at start and the core rounds the cost to 6 places); 02w I2; 02e I2 (fixed by B5c); R13 (disk growth, before M4); R14; R15; the weak CI comparisons of 02s I5 and 02r I3. Acceptable only until the first paid run, then must be closed: decisions/0152 Addition 11 (a run that ends after the 2 s bound is not in the ledger; measured: the late entry is neither posted, carried nor kept), R3 (the key in the build child, owner question О5), L3. None must be fixed before this step passes.\n\nPROBES (throwaway modules outside the project, hostile inputs, own oracles; no project test file and no npm run check was run, decisions/0110): findSecrets on 26 repeated patterns of 2 MiB (longest about 130 ms, no throw); runChecks on 57 + 17 hostile files of 2 MiB (longest about 1 s) and on long link hosts (L1); 12 runs of the build handler with a fake core and fake context (success, run() rejects, abort with a late spend, refused spend posts, capped, secret as file name, secret as folder name, worker token in content, empty files, a key as the wait reason, hostile events, SPEC.md rewritten): no secret in any answered outcome or row, every spend entry was posted, carried or kept except the late one of Addition 11; scan on links and swaps (junction inside, junction as root with and without a trailing separator, hard link, folder swapped for a junction before the open: all refused, the outside marker never read), 6 secret-shaped names, 6 secret or home-path contents; projector on 200 000 random events (117 383 rows, 0 leaks, 0 throws); guard parity 300 000 states. Not proved here (Windows, no CLI, no Docker): O_NOFOLLOW, FIFO, POSIX modes, the behaviour of --restricted, the image.",
+    "findings": [
+      {
+        "id": "L1",
+        "severity": "Low",
+        "item": "Q10",
+        "place": "app/worker/build/checks.js:382-383 (isExternal)",
+        "text": "URL.canParse and then new URL run on a link value of any length. The host of a long link with many different non-ASCII letters costs time that grows with length times the number of different letters, synchronously. Scenario: a ТЗ injection makes the developer agent write site/index.html (2 MiB, inside every bound, passes the scan) with <a href=\"https://<about 700 000 different CJK and Hangul letters>\">; measured: runChecks blocks the event loop for about 47 s with 0 timer ticks, so no heartbeat, no STOP, no SIGTERM handling in that time. Bounded to one such parse per build (the flag short-circuits) and below the 180 s lease, hence Low.",
+        "fix": "Before any URL parsing treat a value longer than a small bound (for example 2 048) as external, and parse once. Add a case to the checks test with a long non-ASCII host."
+      },
+      {
+        "id": "L2",
+        "severity": "Low",
+        "item": "Q10 and criterion 17 (defence in depth)",
+        "place": "app/worker/build/syntax.js:31-50 (export function defaultRunProcess)",
+        "text": "The export starts whatever program and arguments it is given, and with options that lack env the child inherits the worker's environment. Scenario: a later file of app/worker imports defaultRunProcess from syntax.js and starts another program; the import guard and the grep of criterion 17 stay green, while the requirement says the module starts only process.execPath with fixed arguments. No input of today reaches it.",
+        "fix": "Inside defaultRunProcess refuse anything but program === process.execPath with args [\"--check\", <absolute path>], and set env {} and shell false there, not only in the caller; a test calls it with another program and expects a refusal."
+      },
+      {
+        "id": "L3",
+        "severity": "Low",
+        "item": "Q7",
+        "place": "app/worker/build/scan.js:155 (readContent) and 218 (path rule)",
+        "text": "The worker's own token form (swk_ and 43 signs) is no hit of findSecrets. Measured: a bare token in site/a.txt passes and is uploaded, and a file named <token>.txt passes too. Scenario: in mode api an injected ТЗ makes the agent read the token file of the container and copy it into the site; the only control left is the CLI flag --restricted, whose behaviour on the pinned 2.1.332 is not proved (step C-3 proves the flag is listed, R10). No real run exists today (G2), hence Low.",
+        "fix": "Add the worker token form to the rules of the scan (content and relative path). Before the first paid run prove by behaviour that Read, Glob and Grep outside work/ are refused."
+      },
+      {
+        "id": "L4",
+        "severity": "Low",
+        "item": "Q7",
+        "place": "app/worker/build/scan.js:216-219",
+        "text": "A token of three parts through dots inside a longer name (<jwt>.min.js, <jwt>.module.css) passes the path rule and goes into the manifest (measured; step-02m I1). The agents hold no such token, the name is at most 80 signs a segment, so it is acceptable as a named residual. Likewise a home path with escaped slashes in a JSON text is not found; a home path is not a secret.",
+        "fix": "Optional: test every dot-joined piece of each segment with findSecrets; otherwise name the residual in the design."
+      }
+    ],
+    "changes": [],
+    "self_check": [
+      "git rev-parse HEAD HEAD:app HEAD:.github, before the verdict -> 8e2f48e650ba59f8b0435209f7c2e06f85d4053e, 4025482829fabf240500d0ac9bf7a5cfba27f31f, 1b7f018c418f8abce45523033006b1292f2b6c21; git status --porcelain -- app .github tools -> empty (the code did not change; repeated before close).",
+      "git diff --name-only base/M3BUILD-20261215-01..HEAD -- app .github -> 48 files; -- tools -> none.",
+      "Search of the added lines for key shapes (sk-ant-, gh?_, github_pat_, AKIA, swk_, private key header, three-part token) -> empty; the same words in added lines of app/public -> 0.",
+      "Search of the added lines of app/worker and app/public for SQL statements -> 0.",
+      "grep -rlw child_process app/worker -> app/worker/build/syntax.js only.",
+      "Probe outputs: see summary, PROBES; L1: 'runChecks one file ms 46714 C6 external_url timer ticks during it 0'; L3: scenario 'swk token in content' -> outcome built, sent a.txt,index.html,ARTIFACT."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "Low",
+        "text": "Not security, for REVIEWER: app/Dockerfile.worker links the linux-x64 binary to /usr/local/bin/claude; on an arm64 build host the link dangles and ln still exits 0."
+      },
+      {
+        "id": "I2",
+        "kind": "Low",
+        "text": "Before the first real run (not security): the container's home folder of the user is read only and engineEnv sets no CLAUDE_CONFIG_DIR, so whether the CLI starts in mode api inside this container is not measured."
+      },
+      {
+        "id": "I3",
+        "kind": "Low",
+        "text": "Step-02q I4 confirmed by a probe (not security): a tree of empty files is uploaded and its artifact asked as ready, while BUILD_RESULT needs bytes >= 1, so the loop then fails the job."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
