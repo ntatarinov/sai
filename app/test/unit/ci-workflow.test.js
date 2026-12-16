@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { readRoot } from "../fixtures/helpers.js";
+import { migrate } from "../../server/db/migrate.js";
+import { openPglite } from "../../server/db/pglite.js";
+import { validatePayload } from "../../public/shared/ai/schemas.js";
+import { createProjector } from "../../public/shared/office/project-events.js";
+import { specSha256 } from "../../public/shared/spec/canonical.js";
+import { buildPayload } from "../fixtures/ci/build-payload.js";
+import { createStub, verifyRecord } from "../fixtures/ci/build-stub.js";
+import { APP, readRoot, tempDir } from "../fixtures/helpers.js";
 
 // REQ-108 criteria 11 and 12 (the checks of the docker job), REQ-109 criterion 6 (the smoke step) and REQ-111
 // criteria 11 and 12 (the e2e job, the paths of the picker, the layout and the sim of the office, the demo
@@ -44,6 +56,11 @@ const CHROME_STEP = [
   "- name: Chrome path and version",
   "run: ls -l /opt/google/chrome/chrome && /opt/google/chrome/chrome --version",
 ];
+
+// The row of the fake build that the docker job waits for (REQ-124 criterion 15; the code design M3BUILD, 4.14,
+// step C-7): status, demo, outcome, checks passed, checks total, spend rows, spent dollars. The sixth field is
+// the number of engine runs of the build fixture; CIW-5 derives it from the fixture's plan.
+const BUILD_ROW = "done|t|built|8|8|8|0.000000";
 
 // The steps of the docker job (REQ-108 criterion 12, REQ-109 criterion 6), each an exact line of the job,
 // in this order: the build and `up --wait`, then every check of the running containers, the smoke last.
@@ -1604,5 +1621,326 @@ test("CIW-3 the do block of the step «Every table of B has a row» raises on a 
     await db.exec(sql);
   } finally {
     await db.close();
+  }
+});
+
+/** Listens on a port of 127.0.0.1 the system chooses, closes after the test, gives the origin. */
+async function loopback(
+  /** @type {import("node:test").TestContext} */ t,
+  /** @type {http.Server} */ server,
+) {
+  await new Promise((resolve) =>
+    server.listen(0, "127.0.0.1", () => resolve(undefined)),
+  );
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const { port } = /** @type {import("node:net").AddressInfo} */ (
+    server.address()
+  );
+  return `http://127.0.0.1:${port}`;
+}
+
+/** One request with a bearer; the answer's status, poll hint and body. */
+async function call(
+  /** @type {string} */ url,
+  /** @type {string} */ method,
+  /** @type {object | string | undefined} */ body,
+) {
+  const res = await fetch(url, {
+    method,
+    headers: {
+      authorization: "Bearer bait-bearer-value",
+      "content-type": "application/json",
+    },
+    body: typeof body === "object" ? JSON.stringify(body) : body,
+  });
+  return {
+    status: res.status,
+    poll: res.headers.get("sai-next-poll-ms"),
+    body: await res.json(),
+  };
+}
+
+const STUB = path.join(APP, "test", "fixtures", "ci", "build-stub.js");
+
+/** The script of the stub as the job runs it, with its arguments. */
+const stubRun = (/** @type {string[]} */ ...args) =>
+  spawnSync(process.execPath, [STUB, ...args], {
+    encoding: "utf8",
+    timeout: 20000,
+  });
+
+test("CIW-4 the build stub forwards the other requests, answers the three routes, records no header and no lease, and --verify is red on each damaged record", async (t) => {
+  /** @type {any[]} */
+  const seen = [];
+  const web = http.createServer((req, res) => {
+    /** @type {Buffer[]} */
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("end", () => {
+      const { method, url, headers } = req;
+      const body = Buffer.concat(chunks).toString("utf8");
+      seen.push({ method, url, headers, body });
+      res.writeHead(201, {
+        "content-type": "application/json",
+        "sai-next-poll-ms": "7",
+      });
+      res.end('{"from":"the web"}');
+    });
+  });
+  const target = await loopback(t, web);
+  const dir = tempDir(t);
+  const record = path.join(dir, "stub.jsonl");
+  const stub = await loopback(t, createStub({ target, record }));
+  const job = `${stub}/api/worker/jobs/c4000000-0000-4000-8000-000000000002`;
+  const lease = { lease_token: "bait-lease-value", epoch: 1 };
+
+  assert.equal(
+    (await call(`${stub}/stub/health`, "GET", undefined)).status,
+    200,
+  );
+  assert.equal(fs.readFileSync(record, "utf8"), "");
+
+  // a forwarded request: the same method, path, body and bearer, the target's host; its answer goes back
+  const spend = JSON.stringify({ ...lease, spend: [] });
+  const forwarded = await call(`${job}/spend`, "POST", spend);
+  assert.deepEqual(forwarded, {
+    status: 201,
+    poll: "7",
+    body: { from: "the web" },
+  });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].method, "POST");
+  assert.equal(seen[0].url, new URL(`${job}/spend`).pathname);
+  assert.equal(seen[0].body, spend);
+  assert.equal(seen[0].headers.authorization, "Bearer bait-bearer-value");
+  assert.equal(seen[0].headers.host, new URL(target).host);
+
+  // the three routes are answered by the stub
+  const row = createProjector().checksRow({
+    passed: 8,
+    total: 8,
+    srcSeq: 12,
+    ts: "2026-11-29T09:00:00.000Z",
+  });
+  const events = await call(`${job}/events`, "POST", {
+    ...lease,
+    events: [{ ...row, src_seq: 3 }, row],
+  });
+  assert.deepEqual(events.body, { accepted_through_seq: 12 });
+  const none = await call(`${job}/events`, "POST", { ...lease, events: [] });
+  assert.deepEqual(none.body, { accepted_through_seq: 0 });
+  const manifest = [];
+  for (const [name, text] of [
+    ["index.html", "<!doctype html>"],
+    ["css/site.css", "body {}"],
+  ]) {
+    const bytes = Buffer.from(text);
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    manifest.push({ path: name, bytes: bytes.length, sha256 });
+    const put = await call(`${job}/files`, "PUT", {
+      ...lease,
+      path: name,
+      sha256,
+      content_b64: bytes.toString("base64"),
+    });
+    assert.deepEqual([put.status, put.body], [200, { stored: true }]);
+  }
+  const artifact = await call(`${job}/artifact`, "POST", {
+    ...lease,
+    manifest,
+    checks: { passed: 8, total: 8, items: [] },
+    status: "ready",
+  });
+  assert.deepEqual(
+    [artifact.status, artifact.body],
+    [200, { status: "ready" }],
+  );
+  assert.equal(seen.length, 1, "nothing of the three routes reaches the web");
+
+  // the record: one line per request, no header, no lease, no content
+  const text = fs.readFileSync(record, "utf8");
+  for (const bait of ["bait-bearer-value", "bait-lease-value", "content_b64"])
+    assert.ok(!text.includes(bait), bait);
+  const entries = text
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.deepEqual(
+    entries.map((e) => [e.n, e.route, e.status]),
+    [
+      [1, "forward", 201],
+      [2, "events", 200],
+      [3, "events", 200],
+      [4, "files", 200],
+      [5, "files", 200],
+      [6, "artifact", 200],
+    ],
+  );
+  assert.deepEqual(Object.keys(entries[0]), [
+    "n",
+    "route",
+    "method",
+    "path",
+    "status",
+    "bytes",
+  ]);
+  assert.equal(entries[0].bytes, Buffer.byteLength(spend));
+  assert.deepEqual(
+    [entries[3].body.content_bytes, entries[3].body.sha_ok],
+    [15, true],
+  );
+
+  // the verdict on the record, and each rule red on a damaged copy
+  assert.equal(verifyRecord(text), null);
+  assert.equal(stubRun("--verify", record).status, 0);
+  const damaged = (/** @type {(list: any[]) => any[] | void} */ edit) => {
+    const list = structuredClone(entries);
+    return (edit(list) ?? list).map((e) => `${JSON.stringify(e)}\n`).join("");
+  };
+  /** @type {Array<[string, (list: any[]) => any[] | void]>} */
+  const copies = [
+    ["V1", (l) => void (l[4].body.sha_ok = false)],
+    ["V1", (l) => l.filter((e) => e.route !== "files")],
+    ["V2", (l) => void (l[5].body.status = "partial")],
+    ["V2", (l) => [...l, l[5]]],
+    ["V3", (l) => void l[5].body.manifest.pop()],
+    ["V3", (l) => void (l[5].body.manifest[0].path = "other.html")],
+    ["V4", (l) => void (l[5].body.checks.passed = 7)],
+    ["V5", (l) => [l[0], l[1], l[2], l[3], l[5], l[4]]],
+    ["V6", (l) => l.filter((e) => e.route !== "events")],
+    ["V6", (l) => void (l[1].body.events[0].text = "a note")],
+    ["V6", (l) => void (l[1].body.events[0].kind = "chat")],
+    ["V6", (l) => void (l[1].body.events = Array(201).fill(row))],
+    ["V7", (l) => void (l[3].body.lease_token = "x")],
+  ];
+  for (const [rule, edit] of copies)
+    assert.match(String(verifyRecord(damaged(edit))), new RegExp(`^${rule}:`));
+  const bad = path.join(dir, "bad.jsonl");
+  fs.writeFileSync(bad, damaged(copies[6][1]));
+  const red = stubRun("--verify", bad);
+  assert.equal(red.status, 1);
+  assert.match(red.stderr, /^build-stub: V4: [^\n]*\n$/);
+
+  // a file of another hash and a manifest file that was never stored
+  const other = path.join(dir, "other.jsonl");
+  const second = await loopback(t, createStub({ target, record: other }));
+  const its = `${second}/api/worker/jobs/x`;
+  await call(`${its}/files`, "PUT", {
+    path: "a.txt",
+    sha256: "0".repeat(64),
+    content_b64: "YQ==",
+  });
+  assert.equal(JSON.parse(fs.readFileSync(other, "utf8")).body.sha_ok, false);
+  for (const entry of [
+    manifest[0],
+    { path: "a.txt", sha256: "0".repeat(64) },
+  ]) {
+    const refused = await call(`${its}/artifact`, "POST", {
+      manifest: [entry],
+      status: "ready",
+    });
+    assert.deepEqual(
+      [refused.status, refused.body],
+      [422, { error: "manifest_mismatch" }],
+    );
+  }
+
+  // bad input and a target that is down are answered; only 127.0.0.1 is served and reached
+  assert.equal((await call(`${its}/events`, "POST", "{")).status, 400);
+  const down = await loopback(
+    t,
+    createStub({
+      target: "http://127.0.0.1:1",
+      record: path.join(dir, "down.jsonl"),
+    }),
+  );
+  const lost = await call(`${down}/api/worker/claim`, "POST", {});
+  assert.deepEqual([lost.status, lost.body], [502, { error: "stub_target" }]);
+  assert.throws(() =>
+    createStub({ target: "http://example.test:80", record: other }),
+  );
+  for (const [listen, to] of [
+    ["0.0.0.0:0", target],
+    ["127.0.0.1:0", "http://example.test:80"],
+  ]) {
+    const run = stubRun("--listen", listen, "--target", to, "--record", other);
+    assert.equal(run.status, 1);
+  }
+});
+
+test("CIW-5 the seed of the build job: the payload validates, the schema takes the seed, and the pinned spend count is 2 + 2 × the tasks of the fixture's plan", async () => {
+  const fixture = (/** @type {string} */ name) =>
+    JSON.parse(readRoot(`app/worker/fixtures/build/${name}`));
+  const payload = await buildPayload();
+  assert.equal(validatePayload("build", payload), null);
+  assert.deepEqual(payload.body, fixture("approved-spec.json"));
+  assert.equal(payload.sha256, await specSha256(payload.body));
+  const printed = spawnSync(
+    process.execPath,
+    [path.join(APP, "test", "fixtures", "ci", "build-payload.js")],
+    { encoding: "utf8", timeout: 20000 },
+  );
+  assert.equal(printed.status, 0);
+  assert.deepEqual(JSON.parse(printed.stdout), payload);
+
+  // the two seeds of the job, in its order, on the migrated schema; psql's quoted variable is a literal
+  const adapter = await openPglite(null);
+  try {
+    await migrate({
+      adapter,
+      dir: path.join(APP, "db", "migrations"),
+      password: null,
+    });
+    const seed = (
+      /** @type {string} */ name,
+      /** @type {string} */ variable,
+      /** @type {string} */ value,
+    ) => {
+      const sql = readRoot(`app/test/fixtures/ci/${name}`);
+      assert.ok(sql.includes(`:'${variable}'`), name);
+      const literal = `'${value.replaceAll("'", "''")}'`;
+      return adapter.exec(sql.replaceAll(`:'${variable}'`, () => literal));
+    };
+    await seed("worker-job.sql", "token_hash", "0".repeat(64));
+    await seed("build-job.sql", "payload", printed.stdout);
+    const { rows } = await adapter.query(
+      "select j.kind, j.status, j.priority, j.attempts, j.max_attempts, j.cap_usd::text as cap, j.org_id, o.kind as org_kind, p.stage, j.payload from jobs j join orgs o on o.id = j.org_id join projects p on p.org_id = j.org_id and p.id = j.project_id where j.idempotency_key = 'ci:build:1'",
+      [],
+    );
+    assert.equal(rows.length, 1);
+    const { payload: held, ...job } = /** @type {any} */ (rows[0]);
+    assert.deepEqual(job, {
+      kind: "build",
+      status: "queued",
+      priority: 100,
+      attempts: 0,
+      max_attempts: 1,
+      cap: "5.000000",
+      org_id: payload.org_id,
+      org_kind: "owner",
+      stage: "approved",
+    });
+    assert.deepEqual(held, payload);
+  } finally {
+    await adapter.close();
+  }
+
+  // an entry of the scenario serves any number of runs, so the runs come from the plan, not from `runs`
+  const scenario = fixture("scenario-site.json");
+  const of = (/** @type {string} */ purpose) =>
+    scenario.runs.filter(
+      (/** @type {any} */ run) => run.match.purpose === purpose,
+    );
+  assert.equal(of("plan").length, 1);
+  const engineRuns = 2 + 2 * of("plan")[0].result.answer.tasks.length;
+  assert.equal(engineRuns, 8);
+  assert.equal(BUILD_ROW.split("|")[5], String(engineRuns));
+  for (const purpose of ["review", "goal_check"]) {
+    assert.ok(of(purpose).length > 0, purpose);
+    for (const run of of(purpose))
+      assert.equal(run.result.answer.passed, true, purpose);
   }
 });

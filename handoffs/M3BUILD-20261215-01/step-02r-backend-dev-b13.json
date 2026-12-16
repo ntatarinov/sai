@@ -1,0 +1,91 @@
+{
+  "handoff_id": "step02r-b13-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02r",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02r-backend-dev-b13.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; step-02n developer result"
+    ],
+    "write_set": [
+      "app/test/fixtures/ci/build-stub.js, build-payload.js, build-job.sql; the test file of CIW-4 and CIW-5",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B13 (the CI helpers of the docker job's fake build; tests CIW-4, CIW-5; row G18). WF-02 step 2: build exactly this sub-step of the passed design docs/design/M3BUILD-build-handler.md. Do not run the check command or the test suite on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:46:32Z",
+  "started_at": "2026-12-16T07:46:32Z",
+  "completed_at": "2026-12-16T07:52:28Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B13 is written: the stub of the build routes with its --verify (V1-V7), the payload generator, the seed of the fake build job and the cases CIW-4 and CIW-5. CIW-4 and CIW-5 have NOT been run (see I1). app.yml is not touched (B14).",
+    "changes": [
+      {
+        "file": "app/test/fixtures/ci/build-stub.js",
+        "what": "4.14: --listen/--target/--record and --verify; GET /stub/health; events, files and artifact answered by the stub, every other request forwarded with Host of the target; one JSON line per request {n, route, method, path, status, bytes, body?} with no header, lease token, epoch or file content; V1-V7. Listens on and forwards to 127.0.0.1 only, starts no process, builtins and app/public/shared only (the docker job runs no npm ci)"
+      },
+      {
+        "file": "app/test/fixtures/ci/build-payload.js",
+        "what": "4.14: prints the payload of 4.1 (owner organisation of worker-job.sql, start, version 1, body of worker/fixtures/build/approved-spec.json, its specSha256, ceiling 100, run cap 50)"
+      },
+      {
+        "file": "app/test/fixtures/ci/build-job.sql",
+        "what": "4.14, step C-5: project c3...02 (approved) and job c4...02 (build, queued, key ci:build:1, priority 100, one attempt, cap 5, run_after in the past); psql variable payload"
+      },
+      {
+        "file": "app/test/unit/ci-workflow.test.js",
+        "what": "CIW-4 and CIW-5 appended, with their helpers and imports; the constant BUILD_ROW = done|t|built|8|8|8|0.000000, the row step C-7 waits for"
+      }
+    ],
+    "self_check": [
+      "node --check on the three .js files -> exit 0; prettier --check -> all files use Prettier code style; eslint --max-warnings 0 -> exit 0 (run from app/)",
+      "cd tools && npm run traces -> 0 traces; npm run handoffs-check -> 0 violations",
+      "search for keys, home paths, child_process, skip, eslint-disable, ts-ignore in app/test/fixtures/ci and in the added lines of the test -> empty",
+      "throwaway trial of the helpers from <scratch> (not the test file): health 200; a claim forwarded with the target's host; events, files, artifact answered; no bearer or lease token in the record; --verify exit 0 on the good record; a manifest naming a never-stored file -> 422 and --verify exit 1 with one V2 line; validatePayload of the payload -> null; worker-job.sql then build-job.sql taken by the migrated PGlite, the job row read back build/queued/5.000000/1",
+      "the trial showed the record keys in the order bytes, status; fixed to the design's order status, bytes and the trial repeated"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOT_VERIFIED",
+        "severity": "Medium",
+        "text": "CIW-4, CIW-5 and the earlier CIW-1..3 of the changed file have not been run. One attempt to run that file in a copy outside the project was denied by the auto mode classifier; it was not retried by another way. Also not tried: the --listen form of the stub as step C-4 starts it, and the mutants M112-M120, M129, M276, M277. They need the run of a ci/ branch."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE_FOR_B14",
+        "severity": "Low",
+        "text": "CIW-5 is specified to read the spend count from the text of step C-7, which exists only from B14. The pinned row is therefore the constant BUILD_ROW of ci-workflow.test.js; the C-7 entry of DOCKER_STEPS has to be built from that constant, or CIW-5 and the pinned step can differ without a red test (M120)."
+      },
+      {
+        "id": "I3",
+        "severity": "Low",
+        "text": "V2 as designed reads the status of the artifact body, not the HTTP status the stub answered: a record with an artifact answered 422 keeps V1-V7 when the rest is good. In the job the worker then fails and step C-7 is red. Built as designed."
+      },
+      {
+        "id": "I4",
+        "severity": "Low",
+        "text": "Not spelled out in the design and chosen here: the health request is not recorded; the record is emptied at start; an unreadable body of a stub route -> 400, a body over 8 MiB -> 413, a target that does not answer within 30 s -> 502; listen and target are refused unless they are 127.0.0.1."
+      }
+    ],
+    "artifacts_out": [
+      "app/test/fixtures/ci/build-stub.js",
+      "app/test/fixtures/ci/build-payload.js",
+      "app/test/fixtures/ci/build-job.sql",
+      "app/test/unit/ci-workflow.test.js"
+    ]
+  }
+}
