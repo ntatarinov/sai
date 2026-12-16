@@ -88,6 +88,10 @@ const OWN_CODE_LIST = [
   "lease_lost",
   "unposted",
   "write_failed",
+  // REQ-124 (the code design M3BUILD, 4.13; guard row G10): the codes of a running build.
+  "capped",
+  "events_refused",
+  "events_dropped",
 ];
 
 /** Every code a line may carry, sorted: the app's codes, the own codes, the failure categories (budget among
@@ -99,9 +103,12 @@ const CODE_LIST = [
   "body_too_large",
   "booked",
   "budget",
+  "capped",
   "db_unavailable",
   "debug",
   "error",
+  "events_dropped",
+  "events_refused",
   "info",
   "invalid_category",
   "invalid_input",
@@ -327,7 +334,7 @@ test("WLG-1 a run of the loop with a planted token, API key, e-mail and idea tex
     assert.ok(!everything.includes(v), `${name} found`);
 });
 
-test("WLG-2 the log refuses any other key or a value outside its form with a TypeError and writes nothing; its events and codes are closed lists (network, timeout, key_refused and budget among the codes); the event result_invalid carries only a rule of FINDING_RULES", () => {
+test("WLG-2 the log refuses any other key or a value outside its form with a TypeError and writes nothing; its events and codes are closed lists (network, timeout, key_refused and budget among the codes); the event result_invalid carries only a rule of FINDING_RULES; only failed and completed carry a reason, of BUILD_REASONS", () => {
   assert.deepEqual([...EVENTS], EVENT_LIST);
   assert.equal(EVENT_LIST.length, 19);
   assert.deepEqual([...FINDING_RULES], FINDING_RULE_LIST);
@@ -382,6 +389,12 @@ test("WLG-2 the log refuses any other key or a value outside its form with a Typ
     { event: "result_invalid", level: "warn", rule: "$.goals[0]" },
     { event: "result_invalid", level: "warn", job_id: JOB_ID },
     { event: "failed", rule: "toString" },
+    { event: "claimed", reason: "internal" },
+    { event: "exit", reason: "internal" },
+    { event: "refused", reason: "payload" },
+    { event: "failed", reason: "engine_error" },
+    { event: "failed", reason: PLANTED.email },
+    { event: "completed", reason: "toString" },
     null,
     "start",
   ];
@@ -407,6 +420,13 @@ test("WLG-2 the log refuses any other key or a value outside its form with a Typ
   });
   log.line({ event: "backoff", code: "network", status: 0, ms: 2000 });
   log.line({ event: "sdk_log", code: "debug" });
+  log.line({
+    reason: "sha_mismatch",
+    code: "spec_tampered",
+    event: "failed",
+    level: "warn",
+  });
+  log.line({ event: "completed", reason: "plan_failed" });
   log.line({
     rule: "source",
     kind: "spec_draft",
@@ -445,6 +465,19 @@ test("WLG-2 the log refuses any other key or a value outside its form with a Typ
         level: "info",
         event: "sdk_log",
         code: "debug",
+      },
+      {
+        ts: "2026-11-30T09:00:00.000Z",
+        level: "warn",
+        event: "failed",
+        code: "spec_tampered",
+        reason: "sha_mismatch",
+      },
+      {
+        ts: "2026-11-30T09:00:00.000Z",
+        level: "info",
+        event: "completed",
+        reason: "plan_failed",
       },
       {
         ts: "2026-11-30T09:00:00.000Z",

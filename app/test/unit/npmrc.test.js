@@ -82,6 +82,8 @@ const INT_FILES = [
   "interview",
   "data-boundary",
   "specs",
+  // M3 (guard row G6 of the code design M3BUILD): the file of REQ-124.
+  "build-handler",
 ];
 const PG_FILES = [
   "migrate-pg",
@@ -463,8 +465,8 @@ test("NPM-4 check-public stands after tsc and before npm run test:unit; moved af
   assert.ok(checkScriptFindings(moved).includes("check-public place"));
 });
 
-test("NPM-5 app/test/int holds its 38 named test files and app/test/pg its 11; a copy without one is red", (t) => {
-  assert.equal(INT_FILES.length, 38);
+test("NPM-5 app/test/int holds its 39 named test files and app/test/pg its 11; a copy without one is red", (t) => {
+  assert.equal(INT_FILES.length, 39);
   assert.equal(PG_FILES.length, 11);
   assert.deepEqual(
     missingTestFiles(path.join(APP, "test", "int"), INT_FILES),

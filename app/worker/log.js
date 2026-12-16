@@ -1,3 +1,4 @@
+import { BUILD_REASONS } from "../public/shared/ai/build-limits.js";
 import {
   FINDING_RULES,
   KIND_NAMES,
@@ -11,7 +12,8 @@ import { APP_CODES } from "./client.js";
 // no field of a job, no token, key or address. An entry with any other key or a value outside its form is a
 // program error: it throws a TypeError and no line is written. The event result_invalid (a result the loop refused
 // before complete; the code design M3IV, 4.9.1) carries `rule`, the name of the finding's rule from the closed list
-// FINDING_RULES, never its path or a value.
+// FINDING_RULES, never its path or a value. The events failed and completed may carry `reason`, the closed code of a
+// failed build from BUILD_REASONS (the code design M3BUILD, 4.13).
 
 /** The closed list of events. */
 export const EVENTS = Object.freeze([
@@ -53,6 +55,9 @@ export const OWN_CODES = Object.freeze([
   "lease_lost",
   "unposted",
   "write_failed",
+  "capped",
+  "events_refused",
+  "events_dropped",
 ]);
 
 /** The codes of the event sdk_log: the name of the SDK's logger method. */
@@ -80,8 +85,11 @@ const KEYS = Object.freeze([
   "ms",
   "next_poll_ms",
   "exit_code",
+  "reason",
   "rule",
 ]);
+/** The events that may carry `reason`. */
+const REASON_EVENTS = Object.freeze(["failed", "completed"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
@@ -95,6 +103,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  * @property {number} [ms]
  * @property {number} [next_poll_ms]
  * @property {number} [exit_code] 0 to 7
+ * @property {string} [reason] one of BUILD_REASONS (the events failed and completed)
  * @property {string} [rule] one of FINDING_RULES (the event result_invalid)
  */
 
@@ -138,6 +147,14 @@ function ruleOf(e) {
     return "next_poll_ms";
   if (e.exit_code !== undefined && !wholeUpTo(e.exit_code, 7))
     return "exit_code";
+  if (
+    e.reason !== undefined &&
+    !(
+      REASON_EVENTS.includes(/** @type {any} */ (e.event)) &&
+      BUILD_REASONS.includes(/** @type {any} */ (e.reason))
+    )
+  )
+    return "reason";
   if (
     e.rule !== undefined &&
     !FINDING_RULES.includes(/** @type {any} */ (e.rule))

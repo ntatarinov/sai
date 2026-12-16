@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { readWorkerConfig } from "../../worker/config.js";
 import { WorkerError } from "../../worker/errors.js";
+import { HANDLERS } from "../../worker/jobs/registry.js";
 import {
   getProvider,
   PROVIDER_OF_MODE,
@@ -96,7 +97,7 @@ const API_ENV = Object.freeze({
 
 /**
  * Runs the start checks with the options of a row; records the requests of the first claim.
- * @param {{ node?: string, platform?: string, env?: Record<string, string>, fs?: any, installGuard?: any, claim?: Array<() => Response | Promise<Response>> }} [o]
+ * @param {{ node?: string, platform?: string, env?: Record<string, string>, fs?: any, installGuard?: any, claim?: Array<() => Response | Promise<Response>>, handlers?: typeof HANDLERS }} [o]
  */
 async function start(o = {}) {
   /** @type {{ url: string, init: any }[]} */
@@ -139,6 +140,7 @@ async function start(o = {}) {
     onReady: (facts) => {
       ready = facts;
     },
+    handlers: o.handlers,
   });
   return { line, calls, waits, logs, ready };
 }
@@ -530,7 +532,7 @@ test("WSC-3 a start with every check passing makes exactly one claim, with the t
   assert.equal(init.redirect, "error");
   assert.equal(init.headers.authorization, `Bearer ${PLANTED.token}`);
   assert.deepEqual(JSON.parse(init.body), {
-    version: "m2.4",
+    version: "m3.3",
     kinds: ["interview_turn", "spec_draft"],
   });
   assert.ok(!init.body.includes(PLANTED.token));
@@ -542,6 +544,10 @@ test("WSC-3 a start with every check passing makes exactly one claim, with the t
   const api = await start({ env: { ...API_ENV } });
   assert.equal(api.line, null);
   assert.equal(api.calls.length, 1);
+  assert.deepEqual(JSON.parse(api.calls[0].init.body), {
+    version: "m3.3",
+    kinds: ["interview_turn", "spec_draft"],
+  });
   assert.equal(api.ready.providerConfig.apiKey, PLANTED.key);
   assert.equal(api.ready.providerConfig.model, "claude-sonnet-5-5");
   assert.ok(!JSON.stringify(api.calls[0].init).includes(PLANTED.key));
@@ -770,4 +776,20 @@ test("WSC-6 a first claim answering 429, a 5xx or no answer is waited out (Retry
   });
   assert.equal(line, null);
   assert.equal(calls, 1);
+});
+
+// REQ-124 criterion 1 (the code design M3BUILD, 4.2): the first claim of the start checks names the kinds of the
+// job handlers too.
+
+test("WSC-7 with the job handlers the first claim names build once, after the provider's kinds, in mode fake and in mode api", async () => {
+  for (const env of [ENV, API_ENV]) {
+    const r = await start({ env: { ...env }, handlers: HANDLERS });
+    assert.equal(r.line, null, env.SAI_WORKER_MODE);
+    assert.equal(r.calls.length, 1, env.SAI_WORKER_MODE);
+    assert.deepEqual(
+      JSON.parse(r.calls[0].init.body),
+      { version: "m3.3", kinds: ["interview_turn", "spec_draft", "build"] },
+      env.SAI_WORKER_MODE,
+    );
+  }
 });

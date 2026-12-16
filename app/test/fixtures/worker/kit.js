@@ -201,6 +201,18 @@ function defaultAnswer(route, body) {
 }
 
 /**
+ * The seams a loop with a job handler needs (the code design M3BUILD, 4.2), answering that nothing stands in the
+ * way; a test of a handler passes them to runLoop.
+ * @param {Record<string, any>} [over]
+ */
+export const fakeSeams = (over = {}) => ({
+  env: {},
+  syncFs: { exists: () => false },
+  verifyGuardSync: () => null,
+  ...over,
+});
+
+/**
  * @typedef {object} LoopOptions
  * @property {Record<string, any[]>} [answers] per route («claim», «heartbeat», «complete», «fail», «spend»,
  *   «health») a queue of answers; the last one repeats; a function is called with `{ body, h, n }` (n: the number
@@ -216,6 +228,11 @@ function defaultAnswer(route, body) {
  * @property {(h: any) => Promise<null | "guard_tampered">} [verifyGuard]
  * @property {boolean} [writeFails] every write of the file system fails
  * @property {number} [maxMs] the virtual time after which the run is a test failure (default 3 days)
+ * @property {Record<string, any>} [handlers] the job handlers of the loop; these four have no default, so a case
+ *   can leave one out
+ * @property {Record<string, string>} [env]
+ * @property {{ exists: (p: string) => boolean }} [syncFs]
+ * @property {() => null | "guard_tampered"} [verifyGuardSync]
  */
 
 /**
@@ -355,6 +372,10 @@ export async function runLoop(o = {}) {
       ? () => /** @type {any} */ (o.verifyGuard)(h)
       : async () => (tampered ? "guard_tampered" : null),
     firstClaim: o.first === undefined ? claim200() : (o.first ?? undefined),
+    handlers: o.handlers,
+    env: o.env,
+    syncFs: o.syncFs,
+    verifyGuardSync: o.verifyGuardSync,
   });
   const code = await w.run();
   const lines = out.map((l) => JSON.parse(l));
@@ -394,6 +415,7 @@ export const LOG_KEYS = Object.freeze([
   "ms",
   "next_poll_ms",
   "exit_code",
+  "reason",
   "rule",
 ]);
 

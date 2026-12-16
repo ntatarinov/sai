@@ -8,11 +8,13 @@ import {
   WORKER_VERSION,
 } from "./client.js";
 import { WorkerError } from "./errors.js";
+import { claimKinds } from "./jobs/registry.js";
 import { spendRecordOf } from "./providers/contract.js";
 
 // The loop of the worker (REQ-119 criteria 2 and 3; the code design M2WORK, 4.10.4; decisions/0142 Addition 3). One
-// job at a time: claim with the kinds of the mode's provider, run it with a heartbeat, hand back the result or the
-// failure with its spend, post the spend of a lost lease to /spend. Each turn runs the same checks in a fixed order,
+// job at a time: claim with the kinds of the mode's provider and of the job handlers, run it (a handler's kind by its
+// handler, the code design M3BUILD, 4.2) with a heartbeat, hand back the result or the failure with its spend, post
+// the spend of a lost lease to /spend. Each turn runs the same checks in a fixed order,
 // also while spend is pending: (1) the guard, (2) the idle exit, (3) the contact rule (no claim and no post while
 // the requests to the app have been failing for CONTACT_PAUSE_MS; a health probe instead), (4) the pending spend
 // post, (5) the STOP file, (6) the claim, sent only with nothing pending. Every answer of the app is read by one
@@ -213,6 +215,9 @@ export const ANSWERS = Object.freeze([
 /** @typedef {import("./providers/contract.js").SpendEntry} SpendEntry */
 /** @typedef {import("./providers/contract.js").Job} Job */
 /** @typedef {import("./log.js").LogEntry} LogEntry */
+/** @typedef {import("./jobs/contract.js").JobHandler} JobHandler */
+/** @typedef {import("./jobs/contract.js").HandlerContext} HandlerContext */
+/** @typedef {import("./jobs/contract.js").HandlerOutcome} HandlerOutcome */
 
 /**
  * The row of the table that decides an answer. `malformed` (a 200 whose body is not of its form) reads the
@@ -264,6 +269,11 @@ export function decide(route, answer, malformed = false) {
  * @property {() => Promise<null | "guard_tampered">} verifyGuard
  * @property {Answer} [firstClaim] the 200 or 204 answer of the first claim of the start checks
  * @property {import("../public/shared/ai/schemas.js").KindRegistry} [kinds]
+ * @property {Readonly<Record<string, JobHandler>>} [handlers] the job handlers by kind; none by default, so only the
+ *   provider's kinds are claimed
+ * @property {{ exists: (p: string) => boolean }} [syncFs] whether a name exists, answered at once (the STOP file);
+ *   needed with a handler
+ * @property {() => null | "guard_tampered"} [verifyGuardSync] the guard check, answered at once; needed with a handler
  */
 
 /**
@@ -325,9 +335,22 @@ export function createWorker(deps) {
   const logs = `${config.home}/logs`;
   const stopFile = `${config.home}/STOP`;
   const idleMs = config.idleExitMin * 60000;
+  const handlers = deps.handlers ?? {};
+  // Fail closed, before any claim: a handler's job is never run without the checks it can ask at once.
+  if (
+    Object.keys(handlers).length > 0 &&
+    (typeof deps.syncFs?.exists !== "function" ||
+      typeof deps.verifyGuardSync !== "function")
+  )
+    throw new WorkerError(
+      "E_CONFIG",
+      "a job handler needs syncFs and verifyGuardSync",
+      { reason: "handler_deps" },
+    );
+  const served = claimKinds(provider, handlers);
   const claimBody = Object.freeze({
     version: WORKER_VERSION,
-    kinds: [...provider.kinds],
+    kinds: served,
   });
 
   let stopping = false;
@@ -717,7 +740,7 @@ export function createWorker(deps) {
     log.line({
       event: "claimed",
       job_id: job.id,
-      kind: provider.kinds.includes(job.kind) ? job.kind : undefined,
+      kind: served.includes(job.kind) ? job.kind : undefined,
     });
     try {
       // A job that a claim answers after the stop began goes back at once: no provider call, no spend.
@@ -736,7 +759,7 @@ export function createWorker(deps) {
           category: "mode_forbidden",
           spend: [],
         });
-      if (!provider.kinds.includes(job.kind))
+      if (!served.includes(job.kind))
         return await handBack("fail", job, lease, {
           category: "invalid_input",
           spend: [],
@@ -746,18 +769,25 @@ export function createWorker(deps) {
         return { exit: await finish(3) };
       }
       const control = new AbortController();
-      const run = provider
-        .run(job, {
-          signal: control.signal,
-          config: deps.providerConfig,
-          fetch: deps.fetch,
-          clock,
-          kinds,
-        })
-        .then(
-          (outcome) => ({ outcome, error: null }),
-          (/** @type {unknown} */ error) => ({ outcome: null, error }),
-        );
+      // A kind that a handler serves goes to the handler, never to the provider. The handler's context holds the
+      // signal of the job; its views and requests are not built yet (the code design M3BUILD, 4.2).
+      /** @type {Promise<HandlerOutcome>} */
+      const work = Object.hasOwn(handlers, job.kind)
+        ? handlers[job.kind].run(
+            job,
+            /** @type {HandlerContext} */ ({ signal: control.signal }),
+          )
+        : provider.run(job, {
+            signal: control.signal,
+            config: deps.providerConfig,
+            fetch: deps.fetch,
+            clock,
+            kinds,
+          });
+      const run = work.then(
+        (outcome) => ({ outcome, error: null }),
+        (/** @type {unknown} */ error) => ({ outcome: null, error }),
+      );
       /** @type {null | "lease_lost" | "halt" | "contact" | "token" | "refused" | "grace"} */
       let reason = null;
       let nextBeat = clock() + HEARTBEAT_MS;

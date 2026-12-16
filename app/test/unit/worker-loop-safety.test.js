@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { KINDS } from "../../public/shared/ai/schemas.js";
 import { WorkerError } from "../../worker/errors.js";
+import { claimKinds } from "../../worker/jobs/registry.js";
 import {
   CONTACT_ABORT_MS,
   CONTACT_PAUSE_MS,
@@ -15,6 +16,7 @@ import {
   claim204,
   failProvider,
   fakeEntry,
+  fakeSeams,
   hangProvider,
   okProvider,
   providerOf,
@@ -1092,4 +1094,133 @@ test("WLS-16 SIGTERM during a text job lets it finish and complete; no further c
   assert.equal(r.n("fail"), 0);
   assert.ok(r.events.indexOf("stopping") < r.events.indexOf("completed"));
   assert.equal(r.events.at(-1), "exit");
+});
+
+// REQ-124 criterion 1 (the code design M3BUILD, 4.2): the job handlers of the loop. A handler here only records its
+// jobs: no engine runs.
+
+/** A handler of the kind build that records each job and its context and answers a paused build. */
+function recordingHandler() {
+  /** @type {{ job: any, ctx: any }[]} */
+  const seen = [];
+  const handler = Object.freeze({
+    kind: "build",
+    run: async (/** @type {any} */ job, /** @type {any} */ ctx) => {
+      seen.push({ job, ctx });
+      return {
+        ok: true,
+        result: { outcome: "paused" },
+        demo: true,
+        spend: [],
+      };
+    },
+  });
+  return { seen, handlers: { build: handler } };
+}
+
+test("WLS-17 with a build handler every claim names interview_turn and build once each, and an owner's build job goes to the handler, never to the provider", async () => {
+  const rec = recordingHandler();
+  const r = await runLoop({
+    idle: 1,
+    first: claim200({ kind: "build" }),
+    handlers: rec.handlers,
+    ...fakeSeams(),
+  });
+  assert.equal(r.code, 0);
+  const claims = r.calls.filter((c) => c.route === "claim");
+  assert.ok(claims.length > 0);
+  for (const c of claims)
+    assert.deepEqual(c.body.kinds, ["interview_turn", "build"]);
+  assert.equal(rec.seen.length, 1);
+  assert.equal(rec.seen[0].job.id, JOB_ID);
+  assert.equal(rec.seen[0].job.kind, "build");
+  assert.ok(rec.seen[0].ctx.signal instanceof AbortSignal);
+  assert.equal(r.runs.length, 0, "the provider is not asked");
+  assert.equal(r.lines.find((l) => l.event === "claimed").kind, "build");
+  assert.equal(r.n("fail"), 0);
+  assert.deepEqual(r.calls.find((c) => c.route === "complete").body.result, {
+    outcome: "paused",
+  });
+  // A kind that a provider and a handler both serve is named once.
+  assert.deepEqual(
+    claimKinds({ kinds: ["interview_turn", "build"] }, rec.handlers),
+    ["interview_turn", "build"],
+  );
+});
+
+test("WLS-18 with a build handler an interview_turn job still goes to the provider, and the handler is not asked", async () => {
+  const rec = recordingHandler();
+  const r = await runLoop({
+    idle: 1,
+    handlers: rec.handlers,
+    ...fakeSeams(),
+  });
+  assert.equal(r.code, 0);
+  assert.equal(r.runs.length, 1);
+  assert.equal(rec.seen.length, 0);
+  assert.equal(r.n("complete"), 1);
+  assert.equal(r.n("fail"), 0);
+});
+
+test("WLS-19 a kind that neither the provider nor a handler serves is failed invalid_input, and neither is asked", async () => {
+  const rec = recordingHandler();
+  const r = await runLoop({
+    idle: 1,
+    first: claim200({ kind: "spec_revise" }),
+    handlers: rec.handlers,
+    ...fakeSeams(),
+  });
+  assert.equal(r.code, 0);
+  assert.equal(r.runs.length, 0);
+  assert.equal(rec.seen.length, 0);
+  assert.equal(r.n("complete"), 0);
+  assert.equal(
+    r.calls.find((c) => c.route === "fail").body.category,
+    "invalid_input",
+  );
+  assert.equal(r.lines.find((l) => l.event === "claimed").kind, undefined);
+});
+
+test("WLS-29 a loop with a handler and without syncFs or without verifyGuardSync is refused E_CONFIG handler_deps before any claim; with both it runs; with no handlers it claims the provider's kinds only", async () => {
+  const { handlers } = recordingHandler();
+  for (const missing of ["syncFs", "verifyGuardSync"]) {
+    let claims = 0;
+    const seams = fakeSeams();
+    delete seams[missing];
+    await assert.rejects(
+      runLoop({
+        idle: 1,
+        first: null,
+        handlers,
+        ...seams,
+        answers: {
+          claim: [
+            () => {
+              claims += 1;
+              return claim204();
+            },
+          ],
+        },
+      }),
+      (err) =>
+        err instanceof WorkerError &&
+        err.code === "E_CONFIG" &&
+        err.reason === "handler_deps",
+      missing,
+    );
+    assert.equal(claims, 0, missing);
+  }
+  const both = await runLoop({
+    idle: 1,
+    first: null,
+    handlers,
+    ...fakeSeams(),
+  });
+  assert.equal(both.code, 0);
+  assert.ok(both.n("claim") > 0);
+  const none = await runLoop({ idle: 1, first: null });
+  assert.equal(none.code, 0);
+  const claims = none.calls.filter((c) => c.route === "claim");
+  assert.ok(claims.length > 0);
+  for (const c of claims) assert.deepEqual(c.body.kinds, ["interview_turn"]);
 });

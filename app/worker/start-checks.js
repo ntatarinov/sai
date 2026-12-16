@@ -7,6 +7,7 @@ import {
 } from "./client.js";
 import { readWorkerConfig } from "./config.js";
 import { WorkerError } from "./errors.js";
+import { claimKinds } from "./jobs/registry.js";
 
 // The start checks of the worker (REQ-119 criterion 1; the code design M2WORK, 4.10.3). They run in a fixed order
 // before the loop; the first failure ends the start with one line `sai-worker: refused: <check>: <reason>` (exit 2
@@ -94,6 +95,8 @@ const PLATFORMS = Object.freeze(["linux", "darwin"]);
  * @property {AbortSignal} [stopSignal] a stop asked for during the waits of the first claim
  * @property {(entry: import("./log.js").LogEntry) => void} [log]
  * @property {(facts: StartFacts) => void} [onReady]
+ * @property {Readonly<Record<string, import("./jobs/contract.js").JobHandler>>} [handlers] the job handlers the loop
+ *   will serve: the first claim names their kinds too; none by default
  */
 
 class Refusal extends Error {
@@ -294,7 +297,10 @@ export async function runStartChecks(deps) {
       token,
       fetch: deps.fetch,
     });
-    const body = { version: WORKER_VERSION, kinds: [...provider.kinds] };
+    const body = {
+      version: WORKER_VERSION,
+      kinds: claimKinds(provider, deps.handlers ?? {}),
+    };
     let failures = 0;
     for (;;) {
       if (deps.stopSignal?.aborted) return null;

@@ -33,7 +33,7 @@ export const POLL_HEADER = "Sai-Next-Poll-Ms";
 export const REQUEST_TIMEOUT_MS = 15000;
 
 /** The version text the worker reports with every claim (the form of the claim body). */
-export const WORKER_VERSION = "m2.4";
+export const WORKER_VERSION = "m3.3";
 
 /** The first wait after a 5xx, a timeout or a network error, ms; each further failure doubles it. */
 export const BACKOFF_START_MS = 2000;
@@ -80,6 +80,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  * @property {(id: string, body: object) => Promise<Answer>} complete
  * @property {(id: string, body: object) => Promise<Answer>} fail
  * @property {(id: string, body: object) => Promise<Answer>} spend
+ * @property {(id: string, body: object) => Promise<Answer>} events a batch of office rows of a build
+ * @property {(id: string, body: object) => Promise<Answer>} file one file of a built tree (PUT)
+ * @property {(id: string, body: object) => Promise<Answer>} artifact the manifest of a built tree
  * @property {() => Promise<Answer>} health
  */
 
@@ -105,7 +108,7 @@ export function createClient({
   timeoutMs = REQUEST_TIMEOUT_MS,
 }) {
   /**
-   * @param {"GET" | "POST"} method
+   * @param {"GET" | "POST" | "PUT"} method
    * @param {string} path
    * @param {object | null} body
    * @returns {Promise<Answer>}
@@ -185,6 +188,12 @@ export function createClient({
       send("POST", jobPath(id, "fail"), body),
     spend: (/** @type {string} */ id, /** @type {object} */ body) =>
       send("POST", jobPath(id, "spend"), body),
+    events: (/** @type {string} */ id, /** @type {object} */ body) =>
+      send("POST", jobPath(id, "events"), body),
+    file: (/** @type {string} */ id, /** @type {object} */ body) =>
+      send("PUT", jobPath(id, "files"), body),
+    artifact: (/** @type {string} */ id, /** @type {object} */ body) =>
+      send("POST", jobPath(id, "artifact"), body),
     health: () => send("GET", "/api/health", null),
   });
 }
