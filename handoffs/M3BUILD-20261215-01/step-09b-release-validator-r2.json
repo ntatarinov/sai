@@ -7,7 +7,7 @@
   "from_agent": "ORCH",
   "to_agent": "RELEASE-VALIDATOR",
   "file": "handoffs/M3BUILD-20261215-01/step-09b-release-validator-r2.json",
-  "status": "PENDING",
+  "status": "COMPLETED",
   "priority": "NORMAL",
   "context": {
     "requirement_ids": [
@@ -30,6 +30,37 @@
   },
   "created_at": "2026-12-16T11:23:34Z",
   "started_at": "2026-12-16T11:23:34Z",
-  "completed_at": null,
-  "result": null
+  "completed_at": "2026-12-16T11:31:03Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "PASS. Criterion 16 is met as amended, and what the amendment changed matches the code and git. One Low finding: the check.yml run on HEAD (49785175122) is red, for the order file of this very gate, and its test and e2e steps did not run. I judge that proven to come from outside the work (self_check). This is a judgment call: a reader who wants a full green check.yml on the exact amended text must get it from the snapshot made before the push (decisions/0110); no such run exists today.\n\nCriterion 16, part by part: no test file outside the named ones changed, and worker-provider-contract.test.js is unchanged - met (diff list against base/M3BUILD-20261215-01). Changes in named files follow the criteria and guard rows; kit.js loses only comment lines apart from what a job handler needs - met. npm ci && npm run check with the counts rule - met: app.yml 49772207183 gives unit 357/357 and int 333/333, fail, skipped and todo 0; the base run 49465346022 (main 6d2794e, the same app/ tree as the base tag) gives 294 and 274, and the test() declarations added per file sum to exactly 63 and 59; the skip/todo/only grep on app/test prints no line. app.yml and check.yml green on a snapshot of the run - met: app.yml 49772207183 and check.yml 49777300522 (97f54f4); app/, tools/ and .github/ are the same objects as on HEAD 787b28a. The four named test files with fail 0 - met (job logs, pass 1). git diff base/<RUN-ID> HEAD -- tools/src tools/test prints nothing - met. No real-model record under docs/uat - met. npm run traces exit 0 - met (0 traces in 3642 files). No open Critical or High finding of SECURITY-REVIEWER - met (pass 1).\n\nWhat else the amendment touches: criterion 13 (PROJECT_FAILED from a core of the test; tools/src/team has the event only in schema.js, reducer.js and language.js, no engine code writes it; BH-23 ok) - met. Description: org_id in the payload, the C7 argument lists (equal to build/syntax.js), the files list (every changed product file is in it; the Addition to decisions/0001 is still to come), guard rows 7, 8 and 13 (WSC-3 and WSC-7 as written), depends_on, the PROGRESS 'Plan amendments' row, design line 244 and row 16 - agree with the code and git. No criterion is weakened in a way that hides a product defect. Criteria 1-12, 14, 15, 17: marks of pass 1 stand (met; 9 on GitHub only), since no file they rely on has changed.\n\nPass-1 findings: F1 closed by the amendment; F4 closed; F3, F6, F7 are DOC-UPDATER's at step 10; F5 stays Low. Residual of decisions/0152 Addition 11 stays (to look at before the first paid run). Steps 7 and 8 are rightly skipped, as said in pass 1.\n\nQuality bar: Q1 PASS (criterion 16 now names a check that can be carried out). Q2 PASS (own reading, own commands). Q3 PASS (what did not run is named). Q4 PASS with the Low finding F8 (full check green on identical code; the tests that read the changed documents pass in my diagnosis run). Q5 PASS. Q6 PASS (nothing re-run, nothing skipped, no check changed). Q7-Q10 PASS and Q11 not applicable, as in pass 1 (no product code changed). Q12 PASS (the planned micro-amendment and the ARCH 12.1 row are made). Q13 open for step 10: TM-67 and EN-67 records, and the snapshot slip of F8. Q14 open for step 10: F3, F7. R1 PASS (origin/main d93927a, nothing merged or deployed). R2 PASS. R3 not applicable (decisions/0033).",
+    "findings": [
+      {
+        "id": "F8",
+        "severity": "Low",
+        "file": "commit 787b28a / branch ci/m3build-30; handoffs/M3BUILD-20261215-01/step-09b-release-validator-r2.json",
+        "evidence": "check.yml 49785175122 (787b28a, attempt 1): failure. handoffs-check printed one violation, H4 'status: PENDING' on line 10 of this gate's order file; npm run test and e2e never ran. ORCH committed the unfinished handoff and pushed it, against decisions/0110 (a snapshot holds no unfinished handoff, and a run is started only on a snapshot whose local handoffs-check is green; AP-141).",
+        "fix": "ORCH: build the next snapshot by decisions/0110 (handoffs closed, local handoffs-check green), and push to main only after check.yml is green on it. A red on it for any other reason counts against the work and is not covered by this PASS. Note the recurrence at AP-141 at step 10. No re-run of 49785175122.",
+        "return_to": "ORCH (before the push; step 10 for the note)"
+      }
+    ],
+    "changes": [],
+    "self_check": [
+      "git rev-parse HEAD = 787b28a1c03e02ed16dc00e09e7341297218d27d (= ci/m3build-30); git diff --stat 97f54f4 HEAD -- app tools .github prints nothing; trees of app, tools and app.yml are identical for HEAD, 97f54f4 and 76989ab.",
+      "git diff --stat base/M3BUILD-20261215-01 HEAD -- tools/src tools/test: no line. git diff --name-only base/M3BUILD-20261215-01 -- docs/uat: no line. cd tools && npm run traces: 3642 files, 0 traces.",
+      "gh run view 49785175122: failure, step 'Run the check'; log: 'step-09b-release-validator-r2.json:10 - H4: status: PENDING ...' and 'handoffs-check: 1941 files, 1 violation'. The same line locally in the project before this close.",
+      "Repeat without the cause, on a fresh clone of 787b28a outside the project with this order file removed (diagnosis on Windows, not evidence by decisions/0110): handoffs-check 1940 files, 0 violations; node --test of current-docs 13/13, handoffs-docs 5/5, handoffs-real 4/4; repo.test.js 20 pass and 7 fail (REQ-030 PH tests of the push hook), with the same seven names on a clone of 97f54f4, so they are not from the changed documents.",
+      "git diff -U0 97f54f4 787b28a -- docs/requirements.yaml: every hunk is inside the block REQ-124 (lines 18810-20009), so the tests that read tables of other requirements are not touched.",
+      "gh run view --log of 49465346022 and 49772207183: base unit 294, int 274, pg 45, e2e 22; run unit 357, int 333, pg 45, e2e 22; fail, skipped, todo 0 everywhere."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "severity": "Low",
+        "text": "app.yml 49772169472 is still listed as 'queued' by gh run list, although cancel answers 'already completed'. Do not cite it as green without saying that attempt 1 was; 49772207183 (identical code) is the evidence."
+      }
+    ],
+    "artifacts_out": []
+  }
 }
