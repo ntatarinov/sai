@@ -1,6 +1,9 @@
+import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { CLAUDE_BIN, installGuard, verifyGuard } from "./guard/claude-guard.js";
+import { handlerDeps } from "./handler-deps.js";
+import { HANDLERS } from "./jobs/registry.js";
 import { createLog } from "./log.js";
 import { createWorker } from "./loop.js";
 import { getProvider, PROVIDER_OF_MODE } from "./providers/registry.js";
@@ -10,7 +13,8 @@ import { runStartChecks } from "./start-checks.js";
 // real Node version, platform, uid, environment and file system (the first failure is one line on stderr and exit
 // 2), then the loop until it ends with its exit code. SIGINT and SIGTERM stop the loop (no further claim; a running
 // job may finish); during the start checks they end the start with 0. An unexpected error prints only its code
-// and ends with 1. Log lines go to stdout as JSON (log.js).
+// and ends with 1. Log lines go to stdout as JSON (log.js). The job handlers are named to the start checks, so the
+// first claim carries their kinds, and are wired to the loop by handler-deps.js after the checks have passed.
 
 /** @typedef {import("./start-checks.js").StartFacts} StartFacts */
 /** @typedef {import("./providers/contract.js").Provider} Provider */
@@ -86,6 +90,7 @@ async function main() {
     },
     getProvider,
     providerOfMode: PROVIDER_OF_MODE,
+    handlers: HANDLERS,
     installGuard: (home, uid) => installGuard(guardFs, home, CLAUDE_BIN, uid),
     fetch: globalThis.fetch,
     sleep,
@@ -114,6 +119,12 @@ async function main() {
     verifyGuard: () =>
       verifyGuard(guardFs, facts.config.home, facts.guardSha256),
     firstClaim: facts.firstClaim,
+    ...handlerDeps({
+      fsSync,
+      home: facts.config.home,
+      guardSha256: facts.guardSha256,
+      env: process.env,
+    }),
   });
   worker = loop;
   if (stopper.signal.aborted) loop.stop();

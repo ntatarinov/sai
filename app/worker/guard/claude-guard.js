@@ -7,9 +7,10 @@ import { WorkerError } from "../errors.js";
 // whatever the checkout: no shell file is stored under app/worker), sets the file and `bin/` to mode 0500 and keeps
 // the sha256 of the bytes; before every job verifyGuard reads them again, and checks that `logs/`,
 // `logs/guard.log` and `quarantine/` are still no link and still belong to the worker's user (decisions/0142
-// Addition 7). The script refuses a working folder outside `<home>/orgs/` and `<home>/oneshot/`, moves the agent
-// settings of the folder and of each parent up to the home into `<home>/quarantine/<UTC stamp>-<pid>/<depth>/` (a
-// folder of its own run: made without -p, so an existing one refuses; `mv -n` never overwrites) with one JSON line
+// Addition 7); a job handler asks the same answer at once from verifyGuardSync, right before a process starts (the
+// code design M3BUILD, 4.2). The script refuses a working folder outside `<home>/orgs/` and `<home>/oneshot/`, moves
+// the agent settings of the folder and of each parent up to the home into `<home>/quarantine/<UTC stamp>-<pid>/<depth>/`
+// (a folder of its own run: made without -p, so an existing one refuses; `mv -n` never overwrites) with one JSON line
 // per move in `<home>/logs/guard.log`, then `exec`s the real binary (the pid stays). In M2 the real CLI is not in
 // the image (R3.3): the guard is proved with fake binaries only. The install never follows a link and never removes
 // anything but its own old file.
@@ -59,6 +60,14 @@ const SAFE_PATH = /^\/[A-Za-z0-9._/-]{1,200}$/;
  * @property {(p: string, bytes: Uint8Array, mode: number) => Promise<void>} writeNew an exclusive create (`wx`):
  *   it never follows or overwrites an existing name
  * @property {(p: string) => Promise<Uint8Array>} readFile
+ */
+
+/**
+ * What the check that answers at once reads with: the reads of GuardFs, without a promise.
+ * @typedef {object} GuardSyncFs
+ * @property {(p: string) => GuardStat} lstat throws with code ENOENT for a missing name
+ * @property {(p: string) => string[]} readdir
+ * @property {(p: string) => Uint8Array} readFile
  */
 
 /**
@@ -235,6 +244,36 @@ const ownFolderNow = (st, uid) =>
   st.uid === uid &&
   (st.mode & 0o777) === 0o700;
 
+// The rules of the check, each once: verifyGuard and verifyGuardSync differ only in how they read.
+
+/**
+ * `bin/` as the install left it: a folder (not a link) of mode 0500.
+ * @param {GuardStat} st
+ */
+const binNow = (st) =>
+  !st.isSymbolicLink() && st.isDirectory() && (st.mode & 0o777) === 0o500;
+
+/**
+ * `bin/` holds the guard file and no other name.
+ * @param {string[]} names
+ */
+const onlyGuard = (names) => names.length === 1 && names[0] === GUARD_FILE;
+
+/**
+ * The guard file as the install left it: a regular file (not a link) of mode 0500.
+ * @param {GuardStat} st
+ */
+const guardFileNow = (st) =>
+  !st.isSymbolicLink() && st.isFile() && (st.mode & 0o777) === 0o500;
+
+/**
+ * `logs/guard.log`: absent (null), or a regular file (not a link) of `uid`.
+ * @param {GuardStat | null} st
+ * @param {number} uid
+ */
+const guardLogNow = (st, uid) =>
+  st === null || (!st.isSymbolicLink() && st.isFile() && st.uid === uid);
+
 /**
  * Checks the guard again (before every job): `bin/` a folder of mode 0500 holding only the guard file, the file
  * a regular file of mode 0500 whose bytes have the kept sha256; and the places the script writes to (decisions/0142
@@ -251,13 +290,9 @@ export async function verifyGuard(fs, home, expected) {
   const file = path.posix.join(bin, GUARD_FILE);
   try {
     const b = await fs.lstat(bin);
-    if (b.isSymbolicLink() || !b.isDirectory() || (b.mode & 0o777) !== 0o500)
-      return "guard_tampered";
-    const names = await fs.readdir(bin);
-    if (names.length !== 1 || names[0] !== GUARD_FILE) return "guard_tampered";
-    const f = await fs.lstat(file);
-    if (f.isSymbolicLink() || !f.isFile() || (f.mode & 0o777) !== 0o500)
-      return "guard_tampered";
+    if (!binNow(b)) return "guard_tampered";
+    if (!onlyGuard(await fs.readdir(bin))) return "guard_tampered";
+    if (!guardFileNow(await fs.lstat(file))) return "guard_tampered";
     if (sha256(await fs.readFile(file)) !== expected) return "guard_tampered";
     for (const name of ["logs", "quarantine"])
       if (!ownFolderNow(await fs.lstat(path.posix.join(home, name)), b.uid))
@@ -267,11 +302,43 @@ export async function verifyGuard(fs, home, expected) {
       path.posix.join(home, "logs", "guard.log"),
       "guard_log",
     );
-    if (
-      log !== null &&
-      (log.isSymbolicLink() || !log.isFile() || log.uid !== b.uid)
-    )
-      return "guard_tampered";
+    if (!guardLogNow(log, b.uid)) return "guard_tampered";
+    return null;
+  } catch {
+    return "guard_tampered";
+  }
+}
+
+/**
+ * The check of verifyGuard with the answer at once, for the moment right before a process starts: the same rules in
+ * the same order, the same answer. Any error, a missing name included (`logs/guard.log` apart, which may be
+ * absent), is "guard_tampered".
+ * @param {GuardSyncFs} fs
+ * @param {string} home
+ * @param {string} expected the sha256 installGuard answered
+ * @returns {null | "guard_tampered"}
+ */
+export function verifyGuardSync(fs, home, expected) {
+  const bin = path.posix.join(home, "bin");
+  const file = path.posix.join(bin, GUARD_FILE);
+  try {
+    const b = fs.lstat(bin);
+    if (!binNow(b)) return "guard_tampered";
+    if (!onlyGuard(fs.readdir(bin))) return "guard_tampered";
+    if (!guardFileNow(fs.lstat(file))) return "guard_tampered";
+    if (sha256(fs.readFile(file)) !== expected) return "guard_tampered";
+    for (const name of ["logs", "quarantine"])
+      if (!ownFolderNow(fs.lstat(path.posix.join(home, name)), b.uid))
+        return "guard_tampered";
+    /** @type {GuardStat | null} */
+    let log = null;
+    try {
+      log = fs.lstat(path.posix.join(home, "logs", "guard.log"));
+    } catch (err) {
+      if (/** @type {{ code?: unknown }} */ (err)?.code !== "ENOENT")
+        return "guard_tampered";
+    }
+    if (!guardLogNow(log, b.uid)) return "guard_tampered";
     return null;
   } catch {
     return "guard_tampered";

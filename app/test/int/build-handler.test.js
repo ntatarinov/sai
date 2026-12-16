@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import { BUILD_REASONS } from "../../public/shared/ai/build-limits.js";
 import { NOT_RETRYABLE } from "../../public/shared/ai/limits.js";
 import { specSha256 } from "../../public/shared/spec/canonical.js";
+import { installGuard } from "../../worker/guard/claude-guard.js";
+import { handlerDeps } from "../../worker/handler-deps.js";
 import { createBuildHandler } from "../../worker/jobs/build.js";
+import { HANDLERS } from "../../worker/jobs/registry.js";
 import { APP, tempDir } from "../fixtures/helpers.js";
 
 // REQ-124 (the code design M3BUILD, 4.6 and section 7): the handler of the job kind build. The expected answers are
@@ -136,4 +140,79 @@ test("BH-6 no file of app/worker imports tools/ by a static import: only the cor
     fs.readFileSync(path.join(worker, "core-bridge.js"), "utf8"),
     /import\(\s*["']\.\.\/\.\.\/tools\//,
   );
+});
+
+test("BH-38 handlerDeps on a real installed guard home answers the guard check and the STOP check at once, and hands the handlers and the environment on (POSIX)", async (t) => {
+  const home = fs.realpathSync(tempDir(t));
+  const guardSha256 = await installGuard(
+    {
+      lstat: (p) => fsp.lstat(p),
+      mkdir: async (p, mode) => {
+        await fsp.mkdir(p, { mode });
+      },
+      chmod: (p, mode) => fsp.chmod(p, mode),
+      readdir: (p) => fsp.readdir(p),
+      unlink: (p) => fsp.unlink(p),
+      writeNew: (p, bytes, mode) =>
+        fsp.writeFile(p, bytes, { flag: "wx", mode }),
+      readFile: (p) => fsp.readFile(p),
+    },
+    home,
+    "/usr/local/bin/claude",
+    process.getuid?.() ?? -1,
+  );
+  try {
+    const env = { PATH: "/usr/bin" };
+    const deps = handlerDeps({ fsSync: fs, home, guardSha256, env });
+    assert.equal(deps.env, env);
+    assert.equal(deps.handlers, HANDLERS);
+    assert.deepEqual(Object.keys(deps.handlers), ["build"]);
+
+    const stop = path.join(home, "STOP");
+    assert.equal(deps.syncFs.exists(stop), false);
+    fs.writeFileSync(stop, "");
+    assert.equal(deps.syncFs.exists(stop), true);
+    // A name below a regular file: lstat fails with ENOTDIR, which is not «missing».
+    assert.equal(deps.syncFs.exists(path.join(stop, "below")), true);
+
+    assert.equal(deps.verifyGuardSync(), null);
+    const file = path.join(home, "bin", "claude-guard");
+    const bytes = fs.readFileSync(file);
+    bytes[bytes.length - 1] ^= 1;
+    fs.chmodSync(file, 0o700);
+    fs.writeFileSync(file, bytes);
+    fs.chmodSync(file, 0o500);
+    assert.equal(deps.verifyGuardSync(), "guard_tampered");
+  } finally {
+    fs.chmodSync(path.join(home, "bin"), 0o700);
+  }
+});
+
+test("BH-39 main.js wires the handlers: handlerDeps into createWorker and the handlers into the start checks", () => {
+  const text = fs
+    .readFileSync(path.join(APP, "worker", "main.js"), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|\s)\/\/.*$/gm, "$1");
+  /** The text between the parentheses of the call of `name`. */
+  const argumentOf = (name) => {
+    const open = text.indexOf(`${name}(`) + name.length;
+    assert.ok(open >= name.length, name);
+    let depth = 0;
+    for (let i = open; i < text.length; i += 1) {
+      if (text[i] === "(") depth += 1;
+      else if (text[i] === ")") depth -= 1;
+      if (depth === 0) return text.slice(open + 1, i);
+    }
+    return assert.fail(name);
+  };
+  assert.match(
+    text,
+    /import\s*\{\s*handlerDeps\s*\}\s*from\s*"\.\/handler-deps\.js"/,
+  );
+  assert.match(
+    text,
+    /import\s*\{\s*HANDLERS\s*\}\s*from\s*"\.\/jobs\/registry\.js"/,
+  );
+  assert.match(argumentOf("createWorker"), /\.\.\.handlerDeps\(/);
+  assert.match(argumentOf("runStartChecks"), /\bhandlers:\s*HANDLERS\b/);
 });

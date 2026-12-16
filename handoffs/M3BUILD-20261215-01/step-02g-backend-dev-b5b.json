@@ -1,0 +1,75 @@
+{
+  "handoff_id": "step02g-b5b-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02g",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02g-backend-dev-b5b.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md"
+    ],
+    "write_set": [
+      "app/worker/guard/claude-guard.js, app/worker/handler-deps.js, app/worker/main.js, the test files of B5b",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B5b (verifyGuardSync, handler-deps.js, main.js wiring; tests WLS-26, BH-38, BH-39). WF-02 step 2: build exactly this sub-step of the passed design docs/design/M3BUILD-build-handler.md (section 9 row, sections 3, 4, 7, 8, 10). Do not run the check command or the test suite on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:04:00Z",
+  "started_at": "2026-12-16T07:04:00Z",
+  "completed_at": "2026-12-16T07:08:25Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B5b is written: verifyGuardSync in claude-guard.js, app/worker/handler-deps.js (handlerDeps) and the wiring of main.js (handlers into the start checks and, through handlerDeps, into the loop); tests WLS-26, BH-38, BH-39. The test suite has NOT been run (decisions/0110): the three new tests and WG-1..WG-7, WSC-4 run on GitHub. From now on the worker's claim names the kind build.",
+    "changes": [
+      "app/worker/guard/claude-guard.js (design 4.2 point 9): export verifyGuardSync and the typedef GuardSyncFs; the rules of bin/, its one name, the guard file and guard.log moved into four predicates that verifyGuard and verifyGuardSync both use (ownFolderNow was already shared); the file's header names the second check",
+      "app/worker/handler-deps.js, new (design 4.2 «The wiring file»): handlerDeps({ fsSync, home, guardSha256, env }) -> handlers, syncFs.exists, verifyGuardSync, env; imports only the guard and the registry",
+      "app/worker/main.js: imports node:fs as fsSync, handlerDeps and HANDLERS; handlers: HANDLERS to runStartChecks; ...handlerDeps(...) into createWorker",
+      "app/test/unit/worker-loop-safety.test.js: new WLS-26 (the 18 rows of the table and the two honest variants in memory; then on real files every row that needs no other user)",
+      "app/test/int/build-handler.test.js: new BH-38 and BH-39"
+    ],
+    "self_check": [
+      "Node 22.23.4; npx prettier on the 5 files; npx eslint --max-warnings 0 on the 5 files: exit 0; npx tsc --noEmit -p jsconfig.json (in app): exit 0 (test/ is not in its include list)",
+      "Throwaway trial outside the project: verifyGuard of HEAD, the new verifyGuard and verifyGuardSync over 114464 in-memory states (up to three of bin, guard file, logs, quarantine, guard.log away from the honest home, four listings of bin): 34 answer null, 0 disagreements",
+      "Throwaway trial: the in-memory half of WLS-26, cut from the file, passes on the real guard and fails on each of five mutants of verifyGuardSync (M122, M123, M136 both forms, M137)",
+      "Throwaway trial: handlerDeps with the real node:fs builds, createWorker accepts it; the text scan of BH-39 is true for main.js and false with the spread removed (M171) or with handlers: HANDLERS removed (M172)",
+      "node worker/main.js with an empty environment on this computer: the one refusal line (platform), exit 2, so every import of the entry resolves",
+      "cd tools && npm run traces: files checked 3592, traces 0"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "severity": "Low",
+        "text": "DISCREPANCY in the design for WLS-26: section 4.2 point 9 says one honest home in memory, the row of section 7 says on real files of the runner. Both are done. Rows 13 and 16 (another owner) need a second user and row 18 (another error of lstat on guard.log) has no real-file form, so these three are in memory only."
+      },
+      {
+        "id": "I2",
+        "severity": "Low",
+        "text": "Table row 5 on a real file system is also seen by the lstat of the guard file, so a dropped name rule would not show there; in the memory case only the listing of bin/ differs, so that the name rule alone can see it (mutant M136)."
+      },
+      {
+        "id": "I3",
+        "severity": "Low",
+        "text": "Not verified here: the real-file half of WLS-26 and BH-38 (POSIX modes and links), and the docker job with the claim that now names build."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/guard/claude-guard.js",
+      "app/worker/handler-deps.js",
+      "app/worker/main.js",
+      "app/test/unit/worker-loop-safety.test.js",
+      "app/test/int/build-handler.test.js"
+    ]
+  }
+}

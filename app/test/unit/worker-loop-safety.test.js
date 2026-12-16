@@ -1,13 +1,23 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import path from "node:path";
 import { test } from "node:test";
 import { KINDS } from "../../public/shared/ai/schemas.js";
 import { WorkerError } from "../../worker/errors.js";
+import {
+  installGuard,
+  verifyGuard,
+  verifyGuardSync,
+} from "../../worker/guard/claude-guard.js";
 import { claimKinds } from "../../worker/jobs/registry.js";
 import {
   CONTACT_ABORT_MS,
   CONTACT_PAUSE_MS,
   HEARTBEAT_MS,
 } from "../../worker/loop.js";
+import { tempDir } from "../fixtures/helpers.js";
 import {
   HOME,
   JOB_ID,
@@ -1630,6 +1640,265 @@ test("WLS-25 the closed reason of a failed build is on its failed or completed l
     assert.equal(r.code, 0);
     assert.deepEqual(reasons(r), []);
     assert.equal(r.n("complete") + r.n("fail"), 1);
+  }
+});
+
+/** The reads of the guard over an in-memory tree (path → entry), once with promises and once answering at once. */
+function guardReads(tree) {
+  const get = (p) => {
+    const e = tree.get(p);
+    if (!e) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    if (e.type === "error")
+      throw Object.assign(new Error("EIO"), { code: "EIO" });
+    return e;
+  };
+  const sync = {
+    lstat: (p) => {
+      const e = get(p);
+      return {
+        isDirectory: () => e.type === "dir",
+        isFile: () => e.type === "file",
+        isSymbolicLink: () => e.type === "link",
+        mode: e.mode,
+        uid: e.uid,
+      };
+    },
+    readdir: (p) =>
+      get(p).list ??
+      [...tree.keys()]
+        .filter((k) => path.posix.dirname(k) === p)
+        .map((k) => path.posix.basename(k)),
+    readFile: (p) => get(p).bytes,
+  };
+  const later = {
+    lstat: async (p) => sync.lstat(p),
+    readdir: async (p) => sync.readdir(p),
+    readFile: async (p) => sync.readFile(p),
+  };
+  return { sync, later };
+}
+
+test("WLS-26 the guard check that answers at once gives the answer of verifyGuard: null for an honest home, guard_tampered for every change of its table, in memory and on real files (POSIX)", async (t) => {
+  const bytes = Buffer.from("#!/bin/sh\nexec true\n");
+  const sha = createHash("sha256").update(bytes).digest("hex");
+  const BIN = `${HOME}/bin`;
+  const FILE = `${BIN}/claude-guard`;
+  const LOGS = `${HOME}/logs`;
+  const LOG = `${LOGS}/guard.log`;
+  const QUARANTINE = `${HOME}/quarantine`;
+  const entry = (type, mode) => ({ type, mode, uid: 1000, bytes });
+  const honest = () =>
+    new Map([
+      [BIN, entry("dir", 0o500)],
+      [FILE, entry("file", 0o500)],
+      [LOGS, entry("dir", 0o700)],
+      [LOG, entry("file", 0o600)],
+      [QUARANTINE, entry("dir", 0o700)],
+    ]);
+  const both = async (reads, home, expected, answer, name) => {
+    assert.equal(
+      await verifyGuard(reads.later, home, expected),
+      answer,
+      `verifyGuard: ${name}`,
+    );
+    assert.equal(
+      verifyGuardSync(reads.sync, home, expected),
+      answer,
+      `verifyGuardSync: ${name}`,
+    );
+  };
+
+  // On real files: the home installGuard leaves, and how each change is made on it (null: it needs another user,
+  // or an error that no real file gives here).
+  const at = (h, ...names) => path.join(h, ...names);
+  const guardOf = (h) => at(h, "bin", "claude-guard");
+  /** Changes what bin/ holds and sets its mode back. */
+  const inBin = (h, change) => {
+    fs.chmodSync(at(h, "bin"), 0o700);
+    change();
+    fs.chmodSync(at(h, "bin"), 0o500);
+  };
+  const moveAndLink = (from, to) => {
+    fs.renameSync(from, to);
+    fs.symlinkSync(to, from);
+  };
+
+  /** @type {Array<[string, (x: Map<string, any>) => unknown, ((h: string) => unknown) | null]>} */
+  const table = [
+    [
+      "bin is a link",
+      (x) => (x.get(BIN).type = "link"),
+      (h) => moveAndLink(at(h, "bin"), at(h, "bin.real")),
+    ],
+    [
+      "bin is a regular file",
+      (x) => (x.get(BIN).type = "file"),
+      (h) => {
+        fs.chmodSync(at(h, "bin"), 0o700);
+        fs.rmSync(at(h, "bin"), { recursive: true });
+        fs.writeFileSync(at(h, "bin"), "x");
+        fs.chmodSync(at(h, "bin"), 0o500);
+      },
+    ],
+    [
+      "mode of bin is 0700",
+      (x) => (x.get(BIN).mode = 0o700),
+      (h) => fs.chmodSync(at(h, "bin"), 0o700),
+    ],
+    [
+      "a second name in bin",
+      (x) => x.set(`${BIN}/other`, entry("file", 0o500)),
+      (h) => inBin(h, () => fs.writeFileSync(at(h, "bin", "other"), "x")),
+    ],
+    [
+      "the one name is not the guard file's name",
+      // Only the listing differs, so that nothing but the rule of the name can see it.
+      (x) => (x.get(BIN).list = ["other"]),
+      (h) => inBin(h, () => fs.renameSync(guardOf(h), at(h, "bin", "other"))),
+    ],
+    [
+      "the guard file is a link",
+      (x) => (x.get(FILE).type = "link"),
+      (h) => inBin(h, () => moveAndLink(guardOf(h), at(h, "guard.real"))),
+    ],
+    [
+      "the guard file is a folder",
+      (x) => (x.get(FILE).type = "dir"),
+      (h) =>
+        inBin(h, () => {
+          fs.rmSync(guardOf(h));
+          fs.mkdirSync(guardOf(h));
+          fs.chmodSync(guardOf(h), 0o500);
+        }),
+    ],
+    [
+      "mode of the guard file is 0700",
+      (x) => (x.get(FILE).mode = 0o700),
+      (h) => fs.chmodSync(guardOf(h), 0o700),
+    ],
+    [
+      "one byte of the guard file differs",
+      (x) => (x.get(FILE).bytes = Buffer.from("#!/bin/sh\nexec tru3\n")),
+      (h) => {
+        const changed = fs.readFileSync(guardOf(h));
+        changed[changed.length - 1] ^= 1;
+        fs.chmodSync(guardOf(h), 0o700);
+        fs.writeFileSync(guardOf(h), changed);
+        fs.chmodSync(guardOf(h), 0o500);
+      },
+    ],
+    [
+      "logs is a link",
+      (x) => (x.get(LOGS).type = "link"),
+      (h) => moveAndLink(at(h, "logs"), at(h, "logs.real")),
+    ],
+    [
+      "quarantine is a regular file",
+      (x) => (x.get(QUARANTINE).type = "file"),
+      (h) => {
+        fs.rmdirSync(at(h, "quarantine"));
+        fs.writeFileSync(at(h, "quarantine"), "x");
+        fs.chmodSync(at(h, "quarantine"), 0o700);
+      },
+    ],
+    [
+      "mode of logs is 0755",
+      (x) => (x.get(LOGS).mode = 0o755),
+      (h) => fs.chmodSync(at(h, "logs"), 0o755),
+    ],
+    [
+      "quarantine has another owner than bin",
+      (x) => (x.get(QUARANTINE).uid = 1001),
+      null,
+    ],
+    [
+      "logs/guard.log is a link",
+      (x) => (x.get(LOG).type = "link"),
+      (h) => {
+        fs.writeFileSync(at(h, "real.log"), "");
+        fs.symlinkSync(at(h, "real.log"), at(h, "logs", "guard.log"));
+      },
+    ],
+    [
+      "logs/guard.log is a folder",
+      (x) => (x.get(LOG).type = "dir"),
+      (h) => fs.mkdirSync(at(h, "logs", "guard.log")),
+    ],
+    ["logs/guard.log has another owner", (x) => (x.get(LOG).uid = 1001), null],
+    [
+      "bin is missing",
+      (x) => [x.delete(BIN), x.delete(FILE)],
+      (h) => {
+        fs.chmodSync(at(h, "bin"), 0o700);
+        fs.rmSync(at(h, "bin"), { recursive: true });
+      },
+    ],
+    [
+      "lstat of logs/guard.log fails with another error than missing",
+      (x) => (x.get(LOG).type = "error"),
+      null,
+    ],
+  ];
+  assert.equal(table.length, 18);
+
+  await both(guardReads(honest()), HOME, sha, null, "honest, with a log");
+  const noLog = honest();
+  noLog.delete(LOG);
+  await both(guardReads(noLog), HOME, sha, null, "honest, without a log");
+  for (const [name, change] of table) {
+    const tree = honest();
+    change(tree);
+    await both(guardReads(tree), HOME, sha, "guard_tampered", name);
+  }
+
+  const real = {
+    later: {
+      lstat: (p) => fsp.lstat(p),
+      mkdir: (p, mode) => fsp.mkdir(p, { mode }),
+      chmod: (p, mode) => fsp.chmod(p, mode),
+      readdir: (p) => fsp.readdir(p),
+      unlink: (p) => fsp.unlink(p),
+      writeNew: (p, data, mode) => fsp.writeFile(p, data, { flag: "wx", mode }),
+      readFile: (p) => fsp.readFile(p),
+    },
+    sync: {
+      lstat: (p) => fs.lstatSync(p),
+      readdir: (p) => fs.readdirSync(p),
+      readFile: (p) => fs.readFileSync(p),
+    },
+  };
+  const root = fs.realpathSync(tempDir(t));
+  const uid = process.getuid?.() ?? -1;
+  let homes = 0;
+  /** A fresh installed home; its folders of mode 0500 get the write bit back, so the folder can be removed. */
+  const onHome = async (use) => {
+    homes += 1;
+    const h = path.join(root, `home${homes}`);
+    fs.mkdirSync(h, { mode: 0o700 });
+    try {
+      await use(
+        h,
+        await installGuard(real.later, h, "/usr/local/bin/claude", uid),
+      );
+    } finally {
+      for (const name of ["bin", "bin.real"]) {
+        const dir = at(h, name);
+        if (fs.existsSync(dir) && fs.statSync(dir).isDirectory())
+          fs.chmodSync(dir, 0o700);
+      }
+    }
+  };
+  await onHome(async (h, installed) => {
+    await both(real, h, installed, null, "real, without a log");
+    fs.writeFileSync(at(h, "logs", "guard.log"), "");
+    await both(real, h, installed, null, "real, with a log");
+  });
+  for (const [name, , change] of table) {
+    if (change === null) continue;
+    await onHome(async (h, installed) => {
+      change(h);
+      await both(real, h, installed, "guard_tampered", `real: ${name}`);
+    });
   }
 });
 
