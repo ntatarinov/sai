@@ -1,0 +1,81 @@
+{
+  "handoff_id": "step02w-b10b-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02w",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02w-backend-dev-b10b.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; step-02u developer result"
+    ],
+    "write_set": [
+      "app/worker/jobs/build.js; app/test/int/build-handler.test.js",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B10b (failure and bound rules of rows and spend: retry or refused answers of flush and post, waitMs, three-refusal stop, the 2000-row drop with its closed lines, 2 s cadence, keepSpend of a refused post after one retry; tests BH-13, BH-16, BH-17, BH-18, BH-24, BH-30, BH-31, BH-40). WF-02 step 2: build exactly this sub-step of the passed design docs/design/M3BUILD-build-handler.md. Do not run any test or the check command on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T08:26:10Z",
+  "started_at": "2026-12-16T08:26:10Z",
+  "completed_at": "2026-12-16T08:34:08Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B10b is written: a failed spend post is sent again after the wait the loop names; a refused one is sent once more with the same entries and, refused again, goes to keepSpend and leaves the queue; a flush the app did not take keeps its rows until the next 2 s flush; three refused flushes in a row stop flushing with one line events_refused; the first row dropped from the full buffer writes one line events_dropped. The tests BH-13, BH-16, BH-17, BH-18, BH-24, BH-30, BH-31, BH-40 are written. No test and no check command was run (decisions/0110).",
+    "changes": [
+      {
+        "file": "app/worker/jobs/build.js",
+        "what": "Design 4.8, 4.9, section 5 rows 18 and 19: pumpSpend (waitMs, one retry of the refused entries, keepSpend) apart from postSpend; the final drain stops at the first answer that is not ok, as before; flushRows holds after a flush not taken and stops after REFUSED_FLUSHES = 3; warn and addRows for the two lines; header comment."
+      },
+      {
+        "file": "app/test/int/build-handler.test.js",
+        "what": "The eight tests of section 9 row B10b, before BH-24b. New helpers: rowEvent(s), failedFor, pumped and flushes (a run whose pump the test drives). guardedHome takes `change` (what a run of the fake's plan becomes); buildOnApp takes `mode` and answers the home."
+      }
+    ],
+    "self_check": [
+      "Node 22, in app/: prettier --check, eslint --max-warnings 0, node --check on the two files; npx tsc -p jsconfig.json -> clean; no CR byte in either",
+      "cd tools && npm run traces -> traces 0 (3624 files checked)",
+      "a probe outside the project (own fake core and inputs, build.js only): events_dropped once; spend refused, failed with waitMs 4000, refused -> one keepSpend of the same entries, a later entry posted after it; three refused flushes -> one line and no further request",
+      "Tests and the check command: not run (decisions/0110)"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOT_VERIFIED",
+        "severity": "Medium",
+        "text": "None of the eight tests has run. BH-13, BH-17, BH-18 (real engine, BH-13 and BH-18 with the fake binary) and BH-24 are POSIX and need the Linux run of a ci/ branch. BH-16 (the app's cap through the real loop and app on the virtual clock), BH-18 (site written by the fake binary) and BH-24 (a jumped clock for the heartbeat) are the parts most likely to need a correction."
+      },
+      {
+        "id": "I2",
+        "kind": "DESIGN_GAP",
+        "severity": "Low",
+        "text": "Section 5 row 19 (a refused post goes to keepSpend after one more try) and the final drain of 4.9 (stop at the first answer not ok, the first 20 on the outcome) meet when the run ends before the retry, or at any refused post of the final drain. Built by 4.9: the entries ride on the outcome. If the app refuses them there too, complete is answered 422 invalid_spend, the loop writes them to the unbooked file and exits 5: nothing is lost, but the result of the build is not stored. BH-31 pins this case."
+      },
+      {
+        "id": "I3",
+        "kind": "DESIGN_GAP",
+        "severity": "Low",
+        "text": "Readings of 4.8 and row 18 that the design leaves open: (a) 'three refused flushes in a row' - a failed flush (5xx, no answer, 429) ends the row, as an ok one does; (b) after a flush not taken, also a full batch of 200 waits for the next 2 s flush, not for the next turn of the pump; (c) the two lines carry level, event and code only, no job_id; (d) a 429 of /events is sent again at the next 2 s flush, its Retry-After is not waited."
+      },
+      {
+        "id": "I4",
+        "severity": "Low",
+        "text": "Not in the write set: the header comment of app/worker/build/spend.js says an entry leaves the queue only when confirmed or when the whole rest is handed over; the refused entries handed to keepSpend now leave it too (removed by confirm)."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/jobs/build.js",
+      "app/test/int/build-handler.test.js"
+    ]
+  }
+}

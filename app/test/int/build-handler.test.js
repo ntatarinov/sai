@@ -1485,11 +1485,16 @@ const FAKE_CLAUDE = path.join(
  * A worker home with the real guard installed over the fake `claude`, and the folder of the user that holds the
  * fake's plan and log. The plan answers the version call with the pinned version and plays a build of three tasks.
  * @param {import("node:test").TestContext} t
- * @param {{ version?: string, binary?: string }} [o] the answer to the version call, and the path the guard runs
+ * @param {{ version?: string, binary?: string, change?: (run: { stream: string }) => object }} [o] the answer to the
+ *   version call, the path the guard runs, and what a run of the plan becomes
  */
 async function guardedHome(
   t,
-  { version = "2.1.332 (Claude Code)\n", binary = FAKE_CLAUDE } = {},
+  {
+    version = "2.1.332 (Claude Code)\n",
+    binary = FAKE_CLAUDE,
+    change = (run) => run,
+  } = {},
 ) {
   let home = "";
   // The after hooks run in the order they were registered: bin/ gets its write bit back before the folder of the
@@ -1517,7 +1522,7 @@ async function guardedHome(
       JSON.stringify({
         record_env: ["ANTHROPIC_API_KEY"],
         version: { stdout },
-        runs: [plan, work, pass, work, pass, work, pass, pass],
+        runs: [plan, work, pass, work, pass, work, pass, pass].map(change),
       }),
     );
   answerVersion(version);
@@ -3073,9 +3078,13 @@ function worldTimers(t, clock) {
  * heartbeats no further one reaches the app. A job that goes on for a minute of the real clock is halted.
  * @param {import("node:test").TestContext} t
  * @param {ReturnType<typeof createBuildHandler>} handler
- * @param {{ cutAfter?: number }} [o]
+ * @param {{ cutAfter?: number, mode?: "api" | "fake" }} [o]
  */
-async function buildOnApp(t, handler, { cutAfter = Infinity } = {}) {
+async function buildOnApp(
+  t,
+  handler,
+  { cutAfter = Infinity, mode = "fake" } = {},
+) {
   const world = await workerWorld(t);
   const project = await world.project(world.OWNER);
   await world.job(world.OWNER, project, {
@@ -3083,7 +3092,7 @@ async function buildOnApp(t, handler, { cutAfter = Infinity } = {}) {
     kind: "build",
     payload: await approvedPayload(),
   });
-  const { token } = await world.worker("fake");
+  const { token } = await world.worker(mode);
   const leaseEnd = async () => {
     const [row] = await world.sql(
       "select lease_expires_at from jobs where idempotency_key = 'bh'",
@@ -3125,7 +3134,7 @@ async function buildOnApp(t, handler, { cutAfter = Infinity } = {}) {
   const worker = createWorker({
     config: {
       appUrl: "http://127.0.0.1:1",
-      mode: "fake",
+      mode,
       home,
       tokenFile: "/run/secrets/sai/worker_token",
       keyFile: null,
@@ -3140,11 +3149,9 @@ async function buildOnApp(t, handler, { cutAfter = Infinity } = {}) {
       fetch: /** @type {any} */ (fetch),
     }),
     provider: /** @type {any} */ ({ kinds: ["interview_turn"] }),
-    providerConfig: /** @type {any} */ ({
-      mode: "fake",
-      model: null,
-      apiKey: null,
-    }),
+    providerConfig: /** @type {any} */ (
+      mode === "api" ? API : { mode: "fake", model: null, apiKey: null }
+    ),
     fetch: async () => {
       throw new Error("no outbound call in this test");
     },
@@ -3165,7 +3172,7 @@ async function buildOnApp(t, handler, { cutAfter = Infinity } = {}) {
   /** The requests of one route. */
   const of = (/** @type {string} */ route) =>
     requests.filter((r) => r.route === route);
-  return { code, world, claims, beats, of };
+  return { code, world, claims, beats, of, home };
 }
 
 // ---- pause, halt, the waits of the engine and the wait for contact ----
@@ -3691,6 +3698,541 @@ test("BH-35 every outcome waits until the requests to the app succeed; when the 
   for (const route of ["complete", "fail"])
     assert.equal(stub.of(route).length, 0, route);
   assert.deepEqual(bookedOf(stub), ["build:1"]);
+});
+
+// ---- the failure and bound rules of the rows and of the spend (4.8, 4.9 of the design) ----
+
+/** One event that gives one office row. @param {number} seq */
+const rowEvent = (seq) => ({
+  seq,
+  ts: TS,
+  task: null,
+  type: "PROJECT_RESUMED",
+  data: {},
+});
+
+/** The row events from the number `from` to `to`. */
+const rowEvents = (/** @type {number} */ from, /** @type {number} */ to) =>
+  Array.from({ length: to - from + 1 }, (_, i) => rowEvent(from + i));
+
+/** An answer of the loop to a request that failed. @param {number} [waitMs] */
+const failedFor = (waitMs = 1000) => ({
+  kind: "retry",
+  status: 503,
+  code: "server_error",
+  waitMs,
+});
+
+const REFUSED_ANSWER = Object.freeze({
+  kind: "refused",
+  status: 422,
+  code: "other",
+});
+
+/** The handler's one line of a code about its rows. @param {string} code */
+const rowLine = (code) => ({ level: "warn", event: "refused", code });
+
+/**
+ * A handler run whose pump the test drives. The engine writes `first` at once; each wait of the pump then moves an
+ * injected clock on by its length and calls `turn`, before the flush and the post of that turn. run() ends when
+ * `end` is called, at the latest after 100 s of that clock. `over` replaces parts of the context.
+ * @typedef {{ ms: number, emit: (...events: object[]) => void, end: () => void }} Pumped
+ * @param {import("node:test").TestContext} t
+ * @param {object} o
+ * @param {object[]} [o.first]
+ * @param {(run: Pumped) => void} [o.turn]
+ * @param {(run: Pumped) => Record<string, unknown>} [o.over]
+ */
+async function pumped(t, { first = [], turn = () => {}, over = () => ({}) }) {
+  const control = new AbortController();
+  let release = () => {};
+  const ran = new Promise((resolve) => {
+    release = () => resolve({ status: "stopped" });
+  });
+  /** @type {(event: object) => void} */
+  let write = () => {};
+  /** @type {Pumped} */
+  const run = {
+    ms: 0,
+    emit: (...events) => events.forEach((event) => write(event)),
+    end: () => release(),
+  };
+  /** @type {any[]} */
+  const lines = [];
+  const given = contextOfTest(fs.realpathSync(tempDir(t)), {
+    signal: control.signal,
+    clock: () => run.ms,
+    log: { line: (/** @type {any} */ entry) => lines.push(entry) },
+    timers: {
+      sleep: async (
+        /** @type {number} */ ms,
+        /** @type {AbortSignal} */ signal,
+      ) => {
+        // a wait on the job's signal is the wait for contact, not a turn of the pump
+        if (signal !== control.signal) {
+          run.ms += ms;
+          turn(run);
+          if (run.ms >= 100000) run.end();
+        }
+        await new Promise((resolve) => setImmediate(resolve));
+      },
+    },
+    ...over(run),
+  });
+  const core = fakeCore(async ({ onEvent }) => {
+    write = onEvent;
+    run.emit(...first);
+    return ran;
+  });
+  const outcome = await hosted(
+    createBuildHandler({ loadCore: async () => core }),
+    await approvedPayload(),
+    { ...given, control },
+  );
+  return { outcome, sent: given.sent, lines };
+}
+
+/**
+ * The part of a context that keeps every flush as [time, rows, number of its first row] and answers it by
+ * `answers`, one after the other, then ok.
+ * @param {Array<[number, number, number]>} posts
+ * @param {object[]} [answers]
+ */
+const flushes =
+  (posts, answers = []) =>
+  (/** @type {Pumped} */ run) => {
+    const left = [...answers];
+    return {
+      send: {
+        events: async (/** @type {any} */ { events }) => {
+          posts.push([run.ms, events.length, events[0].src_seq]);
+          return left.shift() ?? OK;
+        },
+      },
+    };
+  };
+
+test("BH-13 mode api at 0.40 a run: one spend entry for each spend event of the journal, each ref once, and what was booked and handed over sums to the journal's sum, also after a failed post (POSIX)", async (t) => {
+  const g = await guardedHome(t, {
+    change: (run) => ({ ...run, set_cost: 0.4 }),
+  });
+  const core = await watchedCore();
+  /** @type {any[]} */
+  const booked = [];
+  let posts = 0;
+  const given = contextOfTest(g.home, {
+    config: { home: g.home, mode: "api" },
+    providerConfig: API,
+    env: g.env,
+    verifyGuardSync: g.deps.verifyGuardSync,
+    spend: async (/** @type {any[]} */ entries) => {
+      if ((posts += 1) === 1) return failedFor(0);
+      booked.push(...structuredClone(entries));
+      return OK;
+    },
+  });
+  const outcome = await hosted(
+    createBuildHandler({ loadCore: core.load }),
+    await approvedPayload({ ceiling_cents: 500 }),
+    given,
+  );
+  const journal = core.journal();
+  assert.equal(ofType(journal, "PROJECT_DONE").length, 1);
+  const events = ofType(journal, "BUDGET_SPENT");
+  assert.equal(events.length, 8);
+  const all = [...booked, ...outcome.spend, ...given.sent.kept.flat()];
+  assert.deepEqual(all.map((e) => e.ref).sort(), spendRefs(journal).sort());
+  assert.equal(new Set(all.map((e) => e.ref)).size, 8);
+  assert.ok(
+    all.every(
+      (e) => e.mode === "api" && e.model === API.model && e.usd === 0.4,
+    ),
+  );
+  const micro = (/** @type {number[]} */ usd) =>
+    usd.reduce((n, v) => n + Math.round(v * 1e6), 0);
+  assert.equal(micro(all.map((e) => e.usd)), 3200000);
+  assert.equal(micro(events.map((e) => e.data.cost_usd)), 3200000);
+});
+
+test("BH-16 a spend post that crosses the job's cap of 5 USD stops the engine, no run starts after it, nothing is handed back, and the entry made after that post is kept as unbooked", async (t) => {
+  /** @type {string[]} */
+  const stops = [];
+  let release = () => {};
+  const stopped = new Promise((resolve) => {
+    release = () => resolve(undefined);
+  });
+  /** @type {boolean | null} what the gate answers after the stop */
+  let may = null;
+  const fake = fakeCore(async ({ onEvent, isAuthorized }) => {
+    onEvent(spendEvent(1, { cost_usd: 3 }));
+    onEvent(spendEvent(2, { cost_usd: 3 }));
+    await stopped;
+    may = isAuthorized();
+    // the run that was under way ends after the stop: its cost is recorded still
+    onEvent(spendEvent(3, { cost_usd: 0.5 }));
+    return { status: "paused" };
+  });
+  const core = {
+    ...fake,
+    createEngine: (/** @type {string} */ id, /** @type {any} */ options) => ({
+      ...fake.createEngine(id, options),
+      requestStop: (/** @type {string} */ why) => {
+        stops.push(why);
+        release();
+      },
+    }),
+  };
+  const app = await buildOnApp(
+    t,
+    createBuildHandler({ loadCore: async () => core }),
+    { mode: "api" },
+  );
+  assert.equal(app.code, 0);
+  assert.deepEqual(stops, ["signal"]);
+  assert.equal(may, false);
+  assert.deepEqual(
+    app.of("spend").map((r) => r.body.spend.map((e) => e.ref)),
+    [["build:1", "build:2"]],
+  );
+  for (const route of ["complete", "fail", "files", "artifact"])
+    assert.equal(app.of(route).length, 0, route);
+  assert.equal(app.claims.length, 1);
+  const row = await app.world.row("bh");
+  assert.deepEqual([row.status, row.error_category], ["failed", "budget"]);
+  assert.deepEqual(
+    (await app.world.ledger("bh")).map((e) => e.ref),
+    ["build:1", "build:2"],
+  );
+  const logs = path.join(app.home, "logs");
+  const unbooked = fs
+    .readdirSync(logs)
+    .filter((name) => name.startsWith("unbooked-"))
+    .map((name) => JSON.parse(fs.readFileSync(path.join(logs, name), "utf8")));
+  assert.deepEqual(
+    unbooked.map((f) => [f.reason, f.spend.map((e) => e.ref)]),
+    [["unposted", ["build:3"]]],
+  );
+});
+
+test("BH-17 mode fake: every spend entry is of 0 USD although the journal has costs, and the app's booked total is 0 (POSIX)", async (t) => {
+  const core = await watchedCore();
+  const app = await buildOnApp(t, createBuildHandler({ loadCore: core.load }));
+  assert.equal(app.code, 0);
+  const journal = core.journal();
+  const events = ofType(journal, "BUDGET_SPENT");
+  assert.equal(events.length, 8);
+  // the control: the zero is the handler's, not the journal's
+  assert.ok(events.every((e) => e.data.cost_usd > 0));
+  const entries = [...app.of("spend"), ...app.of("complete")].flatMap(
+    (r) => r.body.spend,
+  );
+  assert.deepEqual(entries.map((e) => e.ref).sort(), spendRefs(journal).sort());
+  assert.ok(
+    entries.every(
+      (e) => e.usd === 0 && e.mode === "fake" && e.model === "scripted",
+    ),
+  );
+  const ledger = await app.world.ledger("bh");
+  assert.equal(ledger.length, 8);
+  assert.equal(
+    ledger.reduce((n, e) => n + Number(e.usd), 0),
+    0,
+  );
+  assert.equal((await app.world.row("bh")).status, "done");
+});
+
+test("BH-18 mode api: the key is in no spend entry, office row, upload, result, log line, stdout or stderr (POSIX)", async (t) => {
+  const page = "<!doctype html>\n<title>page</title>\n";
+  const g = await guardedHome(t, {
+    change: (run) =>
+      run.stream === "stream-ok.jsonl"
+        ? { ...run, work_files: [{ path: "site/index.html", content: page }] }
+        : run,
+  });
+  /** @type {string[]} */
+  const printed = [];
+  for (const stream of [process.stdout, process.stderr]) {
+    const write = stream.write.bind(stream);
+    t.mock.method(
+      stream,
+      "write",
+      (/** @type {any} */ chunk, /** @type {any[]} */ ...rest) => {
+        printed.push(String(chunk));
+        return write(chunk, ...rest);
+      },
+    );
+  }
+  const stub = await workerOnStub({
+    home: g.home,
+    handler: createBuildHandler(),
+    payloads: [await approvedPayload()],
+    env: g.env,
+    providerConfig: API,
+    verifyGuardSync: g.deps.verifyGuardSync,
+  });
+  assert.equal(stub.code, 0);
+  // the controls: the key was in use and everything that is looked at was sent
+  const keyHash = createHash("sha256").update(API.apiKey).digest("hex");
+  const starts = g.log().filter((e) => e.event === "start");
+  assert.equal(starts.length, 8);
+  assert.ok(starts.every((e) => e.env_sha256.ANTHROPIC_API_KEY === keyHash));
+  assert.equal(stub.of("complete")[0].body.result.outcome, "built");
+  for (const route of ["spend", "events", "files", "artifact"])
+    assert.ok(stub.of(route).length > 0, route);
+  const uploaded = stub
+    .of("files")
+    .map((r) => Buffer.from(r.body.content_b64, "base64").toString("utf8"));
+  assert.deepEqual(uploaded, [page]);
+  assert.ok(stub.lines.length > 0);
+  const seen = JSON.stringify([stub.requests, stub.lines, uploaded, printed]);
+  assert.equal(seen.includes(API.apiKey), false);
+  assert.equal(seen.includes(g.env.ANTHROPIC_API_KEY), false);
+});
+
+test("BH-24 an app that cannot be reached during the upload fails the build network upload_failed after three tries, with no artifact while a file is missing, and the worker takes the next job (POSIX)", async (t) => {
+  /** @type {Array<[string, number, number]>} the failing route, the file and the artifact requests of that job */
+  const cases = [
+    ["files", 3, 0],
+    ["artifact", 1, 3],
+  ];
+  for (const [route, files, artifacts] of cases) {
+    const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+    const time = jumpingTime();
+    const first = await spendingCore(1, () => {}, true)();
+    let failures = 0;
+    const stub = await workerOnStub({
+      home,
+      handler: createBuildHandler({ loadCore: onceThenReal(() => first) }),
+      payloads: await twoPayloads(),
+      clock: time.clock,
+      timers: time.timers,
+      answer: (asked, _body, id) => {
+        if (asked !== route || id !== JOB_ID) return null;
+        // the next heartbeat is due soon after the last try, once the loop has counted it
+        if ((failures += 1) === 3) setTimeout(() => time.jump(21000), 50);
+        return { status: 503, body: { error: "db_unavailable" } };
+      },
+    });
+    assert.equal(stub.code, 0, route);
+    assert.equal(stub.of("files", JOB_ID).length, files, route);
+    assert.equal(stub.of("artifact", JOB_ID).length, artifacts, route);
+    assert.equal(stub.of("complete", JOB_ID).length, 0, route);
+    assert.deepEqual(
+      stub.of("fail").map((r) => [r.id, r.body.category]),
+      [[JOB_ID, "network"]],
+      route,
+    );
+    assert.equal(
+      stub.lines.find((l) => l.event === "failed" && l.job_id === JOB_ID)
+        .reason,
+      "upload_failed",
+      route,
+    );
+    const booked = [...stub.of("spend", JOB_ID), ...stub.of("fail", JOB_ID)];
+    assert.deepEqual(
+      booked.flatMap((r) => r.body.spend).map((e) => e.ref),
+      ["build:1"],
+      route,
+    );
+    const [next] = stub.of("complete", JOB_ID_2);
+    assert.equal(next.body.result.outcome, "built", route);
+  }
+});
+
+test("BH-30 a failed flush keeps its rows and sends them at the next one; three refused flushes in a row stop the flushing with one line; past 2 000 rows the oldest are dropped with one line", async (t) => {
+  /** @type {Array<[number, number, number]>} */
+  const kept = [];
+  const failed = await pumped(t, {
+    first: rowEvents(1, 3),
+    turn: (run) => {
+      if (run.ms === 8000) run.end();
+    },
+    over: flushes(kept, [failedFor()]),
+  });
+  assert.deepEqual(kept, [
+    [2000, 3, 1],
+    [4000, 3, 1],
+  ]);
+  assert.deepEqual(failed.lines, []);
+
+  // A row more at every turn. An ok and a failure each end a row of refusals.
+  /** @type {Array<[number, number, number]>} */
+  const posts = [];
+  const no = REFUSED_ANSWER;
+  let seq = 0;
+  const refused = await pumped(t, {
+    turn: (run) => {
+      run.emit(rowEvent((seq += 1)));
+      if (run.ms === 30000) run.end();
+    },
+    over: flushes(posts, [no, no, OK, no, no, failedFor(), no, no, no]),
+  });
+  assert.deepEqual(
+    posts.map(([ms]) => ms),
+    Array.from({ length: 9 }, (_, i) => 2000 * (i + 1)),
+  );
+  assert.deepEqual(refused.lines, [rowLine("events_refused")]);
+  // the build went on to its own end
+  assert.equal(refused.outcome.reason, "engine_ended");
+
+  /** @type {Array<[number, number, number]>} */
+  const full = [];
+  const dropped = await pumped(t, {
+    first: rowEvents(1, 2005),
+    turn: (run) => {
+      if (run.ms === 4000) run.end();
+    },
+    over: flushes(full),
+  });
+  assert.deepEqual(
+    full,
+    Array.from({ length: 10 }, (_, i) => [1000, 200, 6 + 200 * i]),
+  );
+  assert.deepEqual(dropped.lines, [rowLine("events_dropped")]);
+});
+
+test("BH-31 a failed post of spend is sent again after its wait; a refused one is sent once more and then left to the loop; no entry is lost or handed over twice", async (t) => {
+  const no = REFUSED_ANSWER;
+  const refs = (/** @type {number[]} */ ...seqs) =>
+    seqs.map((seq) => `build:${seq}`);
+  /**
+   * @type {Array<{ name: string, first: number[], answers: object[], at?: (run: Pumped) => void,
+   *   posts: Array<[number, string[]]>, kept: string[][], carried: string[] }>}
+   */
+  const cases = [
+    {
+      name: "failed, then sent after its wait",
+      first: [1],
+      answers: [failedFor(5000)],
+      at: (run) => {
+        if (run.ms === 2000) run.emit(spendEvent(2));
+      },
+      posts: [
+        [1000, refs(1)],
+        [6000, refs(1, 2)],
+      ],
+      kept: [],
+      carried: [],
+    },
+    {
+      name: "refused twice",
+      first: [1, 2],
+      answers: [no, no],
+      at: (run) => {
+        if (run.ms === 2000) run.emit(spendEvent(3));
+      },
+      posts: [
+        [1000, refs(1, 2)],
+        [2000, refs(1, 2)],
+        [3000, refs(3)],
+      ],
+      kept: [refs(1, 2)],
+      carried: [],
+    },
+    {
+      name: "refused once",
+      first: [1],
+      answers: [no],
+      posts: [
+        [1000, refs(1)],
+        [2000, refs(1)],
+      ],
+      kept: [],
+      carried: [],
+    },
+    {
+      name: "a failure between two refusals",
+      first: [1],
+      answers: [no, failedFor(3000), no],
+      posts: [
+        [1000, refs(1)],
+        [2000, refs(1)],
+        [5000, refs(1)],
+      ],
+      kept: [refs(1)],
+      carried: [],
+    },
+    {
+      name: "a run that ends before the retry",
+      first: [1],
+      answers: [no, no],
+      at: (run) => {
+        if (run.ms === 2000) run.end();
+      },
+      posts: [
+        [1000, refs(1)],
+        [2000, refs(1)],
+      ],
+      kept: [],
+      carried: refs(1),
+    },
+  ];
+  for (const { name, first, answers, at, posts, kept, carried } of cases) {
+    /** @type {Array<[number, string[]]>} */
+    const made = [];
+    const left = [...answers];
+    const result = await pumped(t, {
+      first: first.map((seq) => spendEvent(seq)),
+      turn: (run) => {
+        at?.(run);
+        if (run.ms === 9000) run.end();
+      },
+      over: (run) => ({
+        spend: async (/** @type {any[]} */ entries) => {
+          made.push([run.ms, entries.map((e) => e.ref)]);
+          return left.shift() ?? OK;
+        },
+      }),
+    });
+    assert.deepEqual(made, posts, name);
+    assert.deepEqual(
+      result.sent.kept.map((batch) => batch.map((e) => e.ref)),
+      kept,
+      name,
+    );
+    assert.deepEqual(
+      result.outcome.spend.map((e) => e.ref),
+      carried,
+      name,
+    );
+  }
+});
+
+test("BH-40 the rows go up in requests of at most 200, the rest every 2 s of the clock, and three refused flushes stop them", async (t) => {
+  /** @type {Array<[number, number, number]>} */
+  const posts = [];
+  const sent = await pumped(t, {
+    first: rowEvents(1, 450),
+    turn: (run) => {
+      if (run.ms === 3000) run.emit(rowEvent(451));
+      if (run.ms === 6000) run.end();
+    },
+    over: flushes(posts),
+  });
+  assert.deepEqual(posts, [
+    [1000, 200, 1],
+    [1000, 200, 201],
+    [2000, 50, 401],
+    [4000, 1, 451],
+  ]);
+  assert.deepEqual(sent.lines, []);
+
+  /** @type {Array<[number, number, number]>} */
+  const tried = [];
+  const no = REFUSED_ANSWER;
+  const refused = await pumped(t, {
+    first: rowEvents(1, 450),
+    turn: (run) => {
+      if (run.ms === 10000) run.end();
+    },
+    over: flushes(tried, [no, no, no]),
+  });
+  assert.deepEqual(tried, [
+    [1000, 200, 1],
+    [2000, 200, 1],
+    [4000, 200, 1],
+  ]);
+  assert.deepEqual(refused.lines, [rowLine("events_refused")]);
 });
 
 // Stays the last case of the file: it looks at what every case before it was answered.

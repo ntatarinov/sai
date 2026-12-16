@@ -27,16 +27,19 @@ import { WorkerError } from "../errors.js";
 // asks the loop and the guard before work starts, SPEC.md is looked at after every run and the site after every done
 // task; the finish of a done project: the scan, the checks, the upload; every failure of the start and of the run
 // by its closed codes, among them a throw in the code the engine calls; a pause by the gate; a wait of the engine
-// for the user or for money; the wait for contact before any outcome. Not built yet: the rules of a request that the
-// app did not take and the time bound of a stop; until then what was not taken stays queued.
+// for the user or for money; the wait for contact before any outcome; the rules of a post or a flush that the app did
+// not take. Not built yet: the time bound of a stop.
 //
 // Nothing of the built files leaves the machine unless the final scan passed, and what goes up is what it read.
 //
 // No job holds its lease for nothing: when the engine asks a question that nobody here answers, or was told no and
 // has no run open, it is asked to stop, and a wait for contact ends at the latest with the loop's abort.
 //
-// A spend entry is a record of money. It leaves the queue only when the post that carried it was confirmed, or once,
-// at the end: at most one batch on the outcome or on the abort error, all the others to the loop.
+// A spend entry is a record of money. It leaves the queue only when the post that carried it was confirmed, when the
+// app refused it twice (then it is the loop's to post), or once, at the end: at most one batch on the outcome or on the
+// abort error, all the others to the loop.
+//
+// The office rows are for display: what the app does not take waits in a bounded buffer and never stops the build.
 
 /** @typedef {import("./contract.js").JobHandler} JobHandler */
 /** @typedef {import("./contract.js").HandlerContext} HandlerContext */
@@ -68,6 +71,9 @@ const GATE_CONTACT_MS = 60000;
 
 /** How often an outcome that waits for contact looks again. */
 const CONTACT_POLL_MS = 1000;
+
+/** After this many refused flushes of rows in a row no row is sent any more. */
+const REFUSED_FLUSHES = 3;
 
 const FIXTURES = Object.freeze({
   scenarioBytes: () =>
@@ -255,6 +261,14 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
   const projector = createProjector();
   const rows = createRowBuffer({ clock: ctx.clock });
   const spend = createSpendQueue();
+  /** After a failed post of spend the pump sends none before this time of the clock. */
+  let postAt = 0;
+  /** How many entries the refused post carried whose one retry is still to come; 0 when there is none. */
+  let refused = 0;
+  /** The refused flushes of rows in a row. */
+  let refusedFlushes = 0;
+  /** The app did not take the last flush: the rows wait for the next due one, also a full batch of them. */
+  let heldBack = false;
   /**
    * Why the handler ends the build; the first cause stays. `scan` is the code of a refusal of the site, `wait` the
    * reason of a question of the engine.
@@ -277,6 +291,18 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
     if (stopAsked) return;
     stopAsked = true;
     engine.requestStop("signal");
+  };
+
+  /**
+   * One of the two lines of the handler about its rows: a code alone, no number and no text.
+   * @param {"events_refused" | "events_dropped"} code
+   */
+  const warn = (code) =>
+    ctx.log.line({ level: "warn", event: "refused", code });
+
+  /** @param {Parameters<typeof rows.push>[0]} list */
+  const addRows = (list) => {
+    if (rows.push(list)) warn("events_dropped");
   };
 
   /** A throw in the code the engine calls ends the build as a fault of the handler; the engine never sees it. */
@@ -328,7 +354,7 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
       last = { seq: event.seq, ts: event.ts };
       if (event.type === "BUDGET_SPENT")
         spend.push(entryOf(event, { mode, model: ctx.providerConfig.model }));
-      rows.push(projector.push(event));
+      addRows(projector.push(event));
       if (event.type === "RUN_STARTED") {
         // the last moment before the process of this run starts
         if (ctx.verifyGuardSync() !== null) {
@@ -363,29 +389,68 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
     }
   };
 
-  /** One post of the oldest entries; true when the app took them. What it did not take stays queued. */
-  const postSpend = async () => {
-    const batch = spend.take(LIMITS.spendBatch);
-    if (batch.length === 0) return false;
+  /**
+   * One post of the oldest entries, at most `size` of them. What the app took leaves the queue; the rest stays.
+   * @param {number} [size]
+   * @returns {Promise<null | { batch: import("../providers/contract.js").SpendEntry[],
+   *   answer: import("./contract.js").HandlerAnswer }>} null with nothing to post
+   */
+  const postSpend = async (size = LIMITS.spendBatch) => {
+    const batch = spend.take(size);
+    if (batch.length === 0) return null;
     const answer = await ctx.spend(batch);
-    if (answer.kind !== "ok") return false;
-    spend.confirm(batch.length);
-    return true;
+    if (answer.kind === "ok") {
+      spend.confirm(batch.length);
+      refused = 0;
+    }
+    return { batch, answer };
   };
 
   /**
-   * Sends the full batches of rows, and every row when `all`; a batch the app did not take stays for later.
+   * The post of one turn of the pump. A failed one is sent again after the wait the answer names. A refused one is
+   * sent once more, with the same entries; refused again, they leave the queue for the loop, which posts them by its
+   * own rules.
+   */
+  const pumpSpend = async () => {
+    if (ctx.clock() < postAt) return;
+    const sent = await postSpend(refused || LIMITS.spendBatch);
+    if (sent === null) return;
+    const { batch, answer } = sent;
+    if (answer.kind === "retry") postAt = ctx.clock() + answer.waitMs;
+    else if (answer.kind === "refused") {
+      if (refused === 0) refused = batch.length;
+      else {
+        ctx.keepSpend(batch);
+        spend.confirm(batch.length);
+        refused = 0;
+      }
+    }
+  };
+
+  /**
+   * Sends the full batches of rows, and every row when `all`. A batch the app did not take stays and goes at the next
+   * flush of `all`; after REFUSED_FLUSHES refused ones in a row no row is sent any more, and the build goes on.
    * @param {boolean} all
    */
   const flushRows = async (all) => {
+    if (all) heldBack = false;
     while (
       !ctx.signal.aborted &&
+      !heldBack &&
+      refusedFlushes < REFUSED_FLUSHES &&
       (rows.size >= LIMITS.eventsBatch || (all && rows.size > 0))
     ) {
       const batch = rows.take(LIMITS.eventsBatch);
       const answer = await ctx.send.events({ events: batch });
-      if (answer.kind !== "ok") return;
-      rows.confirm(batch.length);
+      if (answer.kind === "ok") {
+        rows.confirm(batch.length);
+        refusedFlushes = 0;
+        continue;
+      }
+      heldBack = true;
+      if (answer.kind !== "refused") refusedFlushes = 0;
+      else if ((refusedFlushes += 1) === REFUSED_FLUSHES)
+        warn("events_refused");
     }
   };
 
@@ -443,12 +508,13 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
     const due = ctx.clock() - flushedAt >= LIMITS.eventsFlushMs;
     if (due) flushedAt = ctx.clock();
     await flushRows(due);
-    if (!ctx.signal.aborted) await postSpend();
+    if (!ctx.signal.aborted) await pumpSpend();
   }
 
   // The last entries and rows, while the loop has not ended the job.
   let posted = true;
-  while (posted && !ctx.signal.aborted) posted = await postSpend();
+  while (posted && !ctx.signal.aborted)
+    posted = (await postSpend())?.answer.kind === "ok";
   await flushRows(true);
 
   // (8) The finish. Whatever it throws, the spend below still leaves the queue once.
@@ -472,7 +538,7 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
         finalScan: () => scanSite(true),
         report: async ({ passed, total }) => {
           const srcSeq = last.seq;
-          rows.push([
+          addRows([
             projector.checksRow({ passed, total, srcSeq, ts: last.ts }),
           ]);
           await flushRows(true);
