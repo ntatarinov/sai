@@ -102,8 +102,25 @@ const buildPayload = async (o = {}) => ({
   ...o,
 });
 
-/** Every outcome a handler answered in this file. */
-const outcomes = [];
+/** The ten categories of a failed job (ARCH §8.5). */
+const CATEGORIES = [...RETRYABLE, ...NOT_RETRYABLE];
+
+/**
+ * Every code of an outcome the handler answered is of the closed lists. Each helper that runs the handler calls it, so
+ * every case is looked at, also when it runs alone.
+ * @param {any} outcome
+ */
+function assertClosed(outcome) {
+  // nothing is handed back for a changed guard
+  if (outcome.guardTampered === true) return;
+  const name = JSON.stringify(outcome);
+  if (!outcome.ok) {
+    assert.ok(CATEGORIES.includes(outcome.category), name);
+    assert.ok(BUILD_REASONS.includes(outcome.reason), name);
+  } else if (outcome.result.outcome === "failed")
+    assert.ok(BUILD_REASONS.includes(outcome.result.reason), name);
+  else assert.equal("reason" in outcome.result, false, name);
+}
 
 /**
  * Runs a handler on a job of build with the context of a worker whose home is `home` and where nothing stands in the
@@ -137,7 +154,7 @@ async function run(handler, home, payload) {
       keepSpend: () => {},
     }),
   );
-  outcomes.push(outcome);
+  assertClosed(outcome);
   return outcome;
 }
 
@@ -1191,7 +1208,7 @@ async function hosted(handler, payload, { ctx, control }) {
   const watchdog = setTimeout(() => control.abort(), 60000);
   try {
     const outcome = await handler.run(buildJob(payload), ctx);
-    outcomes.push(outcome);
+    assertClosed(outcome);
     return /** @type {any} */ (outcome);
   } finally {
     clearTimeout(watchdog);
@@ -1328,7 +1345,7 @@ const TAMPERINGS =
     ["a hard link", (spec) => fs.linkSync(spec, `${spec}.second`)],
   ]);
 
-test("BH-3 a SPEC.md changed during a run ends the build spec_tampered after that run: no further run, no upload, and every spend entry sent once (POSIX)", async (t) => {
+test("BH-3 a SPEC.md changed during a run ends the build spec_tampered after that run: the engine is asked to stop at its end, no further run, no upload, and every spend entry sent once (POSIX)", async (t) => {
   for (const [name, tamper] of TAMPERINGS) {
     const home = homeWithLogs(fs.realpathSync(tempDir(t)));
     let finished = 0;
@@ -1381,6 +1398,34 @@ test("BH-3 a SPEC.md changed during a run ends the build spec_tampered after tha
   assert.equal(outcome.result?.outcome, "built");
   assert.equal(ofType(core.journal(), "RUN_STARTED").length, 8);
   assert.equal(ofType(core.journal(), "PROJECT_DONE").length, 1);
+
+  // At the end of the run itself the engine is asked to stop, not only after the gate's next no: here the gate is
+  // never asked.
+  /** @type {string[]} */
+  const stops = [];
+  const changing = fakeCore(async ({ home: projects, onEvent }) => {
+    fs.chmodSync(path.join(projects, FAKE_PROJECT, "work", "SPEC.md"), 0o644);
+    onEvent({
+      seq: 2,
+      ts: TS,
+      task: null,
+      type: "RUN_FINISHED",
+      data: { run_id: "r-00001", outcome: "ok" },
+    });
+    return { status: "stopped" };
+  }, stops);
+  const stopped = await hosted(
+    createBuildHandler({ loadCore: async () => changing }),
+    await approvedPayload(),
+    contextOfTest(fs.realpathSync(tempDir(t))),
+  );
+  assert.deepEqual(stopped, {
+    ok: false,
+    category: "spec_tampered",
+    reason: "spec_changed",
+    spend: [],
+  });
+  assert.deepEqual(stops, ["signal"]);
 });
 
 test("BH-4 the engine is opened on the returned project with one task at a time and the ceiling as its budget; its events reach the handler once, in order, and go up as office rows and spend entries; the gate answers by the loop's state (POSIX)", async (t) => {
@@ -2126,6 +2171,8 @@ async function workerOnStub({
   );
   /** @type {ReturnType<typeof createWorker> | null} */
   let worker = null;
+  /** @type {any[]} the outcomes of the handler, looked at after the loop, which would catch a failure inside */
+  const answered = [];
   const fetch = async (/** @type {string} */ url, /** @type {any} */ init) => {
     const { pathname } = new URL(url);
     const [route, id = ""] = pathname.split("/").reverse();
@@ -2205,7 +2252,7 @@ async function workerOnStub({
         kind: "build",
         run: async (job, ctx) => {
           const outcome = await handler.run(job, ctx);
-          outcomes.push(outcome);
+          answered.push(outcome);
           return outcome;
         },
       },
@@ -2213,6 +2260,7 @@ async function workerOnStub({
   });
   onWorker?.(worker);
   const code = await worker.run();
+  for (const outcome of answered) assertClosed(outcome);
   /** The requests of one route, of one job when `id` is given. */
   const of = (/** @type {string} */ route, /** @type {string=} */ id) =>
     requests.filter(
@@ -2221,7 +2269,7 @@ async function workerOnStub({
   return { code, requests, lines, of };
 }
 
-test("BH-7 a tree that fails C4 is still built: the checks say 7 of 8 and its files go up (POSIX)", async (t) => {
+test("BH-7 a tree that fails C4, or C7 by its total bound, is still built: the checks say 7 of 8 and its files go up; past the bound no second parse is started (POSIX)", async (t) => {
   const home = homeWithLogs(fs.realpathSync(tempDir(t)));
   const given = contextOfTest(home);
   const outcome = await hosted(
@@ -2246,12 +2294,76 @@ test("BH-7 a tree that fails C4 is still built: the checks say 7 of 8 and its fi
   assert.deepEqual(given.sent.artifacts[0].checks, checks);
   const row = given.sent.rows[given.sent.rows.length - 1];
   assert.deepEqual([row.kind, row.passed], ["checks", false]);
+
+  // The total bound of C7 (90 s) reaches the process through the handler: a first parse that took all of it is the
+  // only one, although it failed and a `.js` file has a second.
+  let now = Date.UTC(2026, 11, 16, 9, 0, 0);
+  let processes = 0;
+  const small = fakeCore(async ({ home: projects, onEvent }) => {
+    const site = path.join(projects, FAKE_PROJECT, "work", "site");
+    fs.writeFileSync(
+      path.join(site, "index.html"),
+      '<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>' +
+        '<body><script src="a.js"></script></body></html>\n',
+    );
+    fs.writeFileSync(path.join(site, "a.js"), "let a = 1;\n");
+    onEvent(DONE);
+    return { status: "done" };
+  });
+  const late = contextOfTest(fs.realpathSync(tempDir(t)), {
+    clock: () => now,
+  });
+  const bounded = await hosted(
+    createBuildHandler({
+      loadCore: async () => small,
+      runProcess: async () => {
+        processes += 1;
+        now += 90000;
+        return { status: 1, timedOut: false };
+      },
+    }),
+    await approvedPayload(),
+    late,
+  );
+  assert.equal(processes, 1);
+  assert.equal(bounded.result.outcome, "built");
+  assert.equal(bounded.result.checks.passed, 7);
+  assert.deepEqual(
+    bounded.result.checks.items.filter((item) => !item.ok),
+    [{ id: "C7", ok: false, code: "not_run" }],
+  );
+  assert.equal(late.sent.files.length, 2);
 });
 
 test("BH-7a a refusal of the final scan ends the build failed with its code and nothing of the tree is sent; neither is anything when SPEC.md was changed at the end (POSIX)", async (t) => {
   const marker = "planted-marker-9931";
-  /** @type {Array<[string, (work: string, outside: string) => void, object]>} */
+  /** A page of the site that holds the marker and `text`. @param {string} work @param {string} text */
+  const leave = (work, text) =>
+    fs.writeFileSync(
+      path.join(work, "site", "extra.html"),
+      `<html><p>${marker} ${text}</p></html>\n`,
+    );
+  /** @type {Array<[string, (work: string, outside: string, home: string) => void, object]>} */
   const cases = [
+    [
+      "a secret in a page",
+      // put together here, so that the scans of this repository see no token
+      (work) => leave(work, "ghp_" + "a".repeat(36)),
+      {
+        ok: true,
+        result: { outcome: "failed", reason: "secret" },
+        demo: true,
+      },
+    ],
+    [
+      "the worker's home in a page",
+      (work, _outside, home) => leave(work, home),
+      {
+        ok: true,
+        result: { outcome: "failed", reason: "home_path" },
+        demo: true,
+      },
+    ],
     [
       "a file of another extension",
       (work) => fs.writeFileSync(path.join(work, "site", "notes.exe"), marker),
@@ -2284,9 +2396,11 @@ test("BH-7a a refusal of the final scan ends the build failed with its code and 
   for (const [name, plant, expected] of cases) {
     const home = homeWithLogs(fs.realpathSync(tempDir(t)));
     const outside = fs.realpathSync(tempDir(t));
+    // no home folder of a user: only the pattern of the worker's own home can refuse it
+    assert.doesNotMatch(home, /^\/(?:home|Users|root)\//);
     const core = await watchedCore({
       event: (event, work) => {
-        if (event.type === "PROJECT_DONE") plant(work, outside);
+        if (event.type === "PROJECT_DONE") plant(work, outside, home);
       },
     });
     const given = contextOfTest(home);
@@ -4864,22 +4978,8 @@ test("BH-46 a guard changed after the gate said no is still seen: a run in work 
   }
 });
 
-// Stays the last case of the file: it looks at what every case before it was answered.
-test("BH-24b every outcome of the cases of this file, and every code written in the source of the handler, is of the closed lists", () => {
-  const categories = [...RETRYABLE, ...NOT_RETRYABLE];
-  assert.equal(categories.length, 10);
-  assert.ok(outcomes.length > 20);
-  for (const outcome of outcomes) {
-    // nothing is handed back for a changed guard
-    if (outcome.guardTampered === true) continue;
-    const name = JSON.stringify(outcome);
-    if (!outcome.ok) {
-      assert.ok(categories.includes(outcome.category), name);
-      assert.ok(BUILD_REASONS.includes(outcome.reason), name);
-    } else if (outcome.result.outcome === "failed")
-      assert.ok(BUILD_REASONS.includes(outcome.result.reason), name);
-    else assert.equal("reason" in outcome.result, false, name);
-  }
+test("BH-24b the categories of a failed job are ten, and every code written in the source of the handler is of the closed lists", () => {
+  assert.equal(CATEGORIES.length, 10);
 
   // The codes that no case may reach: the literals of the source, comments aside.
   const written = {
@@ -4911,7 +5011,7 @@ test("BH-24b every outcome of the cases of this file, and every code written in 
   for (const code of ["engine_failed", "engine_ended", "upload_failed"])
     assert.ok(written.reason.has(code), code);
   assert.deepEqual(
-    [...written.category].filter((c) => !categories.includes(c)),
+    [...written.category].filter((c) => !CATEGORIES.includes(c)),
     [],
   );
   assert.deepEqual(
