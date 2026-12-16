@@ -1,0 +1,74 @@
+{
+  "handoff_id": "step02o-b7d-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02o",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02o-backend-dev-b7d.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; step-02i and 02k developer results"
+    ],
+    "write_set": [
+      "app/worker/build/checks.js, app/test/unit/checks.test.js",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B7d (check C7 over the files and the 90 s bound; tests CK-7, CK-10, CK-14, CK-15, CK-16, plus the runChecks clauses of CK-12 and CK-13 left open by B7b; mutant M241 is caught by CK-12). WF-02 step 2: build exactly this sub-step of the passed design docs/design/M3BUILD-build-handler.md. Do not run the check command or the test suite on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:33:44Z",
+  "started_at": "2026-12-16T07:33:44Z",
+  "completed_at": "2026-12-16T07:38:32Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B7d is written: C7 in app/worker/build/checks.js (every .js and .mjs through io.checkSyntax with the absolute path root + \"/\" + path, every .json through JSON.parse, one at a time in the code-point order of the paths, the code of the first failing file, the bound LIMITS.syntaxTotalMs) and the cases CK-7, CK-10, CK-14, CK-15, CK-16 with the runChecks clauses of CK-12 and CK-13 in app/test/unit/checks.test.js. The test suite and the check command have NOT been run (decisions/0110); the cases were tried by a throwaway runner on a clone outside the project, on Windows.",
+    "changes": [
+      "app/worker/build/checks.js (design 4.11, C7): the placeholder is replaced by the loop over the files; new isJson and the typedef CheckIo; runChecks now reads checkSyntax, root and clock. io.checkSyntax is called with the path alone (design 4.6: it is bound to runProcess and clock by the caller). The 90 s are counted on the injected clock from the first start of a process; when they are reached the file at hand and every later one, a .json too, is not looked at and the code is not_run. The loop ends at the first failing file",
+      "app/test/unit/checks.test.js (design 7.1.4, section 10): CK-7, CK-10, CK-14, CK-15, CK-16 new; CK-12 and CK-13 extended with their runChecks clauses (same ids, not new tests; both moved below the helpers of runChecks); the recorder now hands the file path to its answer",
+      "app/test/unit/checks.test.js, cases of B7c made stricter now that C7 exists: the helper expect() compares the C7 item too (the skip for trees with scripts is removed), so the a.json of CK-2 holds {} instead of an empty text"
+    ],
+    "self_check": [
+      "Node 22.23.4, in app/: npx prettier --write then clean on both files; npx eslint --max-warnings 0 on both: no output; node --check on both: ok; npx tsc --noEmit -p jsconfig.json: exit 0 (test/ is not in its include list)",
+      "Trial on a clone in <scratch> with an own runner in the place of node:test: 17 cases of checks.test.js (4 of B7b, 8 of B7c, 5 new), failed 0",
+      "Deliberate breakages of the clone, each made at least one case fail: M88 (also with > for >= and counted from zero), M92, M139, M220 (last failing file; list order; locale order), M217 (non-zero stays ok), M150, M241 (relative path; root twice), M61, M62, M63, M65",
+      "cd tools && npm run traces: traces 0; no CR byte in the two files; grep -rlw child_process app/worker: worker/build/syntax.js only"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "severity": "Medium",
+        "text": "For CODE-DESIGNER through ORCH. C2 takes extensions in any case (folded), so app.JS or A.MJS passes C2, but node --check refuses an upper-case extension with ERR_UNKNOWN_FILE_EXTENSION and exit 1 (measured on Node 22.23.4 for .JS and .MJS with valid text). C7 therefore reports syntax_error for a correct file. The check stops no build. Built by the design as written (every .js and .mjs file goes to checkSyntax, a non-zero status is syntax_error); not changed here. Options: C2 accepts .js and .mjs only in lower case, or C7 gives another code for such a file."
+      },
+      {
+        "id": "I2",
+        "severity": "Low",
+        "text": "Design 4.11 does not say whether a .json reached after the 90 s bound is still parsed. Read literally (this file and every later one -> not_run): it is not; CK-14 pins this reading."
+      },
+      {
+        "id": "I3",
+        "severity": "Low",
+        "text": "runChecks has no abort signal in the design: after the handler gives up on it (afterAbort, 2 s), the loop may still start processes until the 90 s bound is reached, each at most 10 s. For REVIEWER; not changed."
+      },
+      {
+        "id": "I4",
+        "severity": "Low",
+        "text": "Not checked here: the run under node --test and on Linux; runChecks together with the call in jobs/build.js (another developer's file, not read for this step)."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/build/checks.js",
+      "app/test/unit/checks.test.js"
+    ]
+  }
+}

@@ -20,7 +20,7 @@ const clock = () => 0;
 
 /**
  * A process function that records its calls and gives the answer of the case.
- * @param {() => Promise<{ status: number | null, timedOut: boolean }>} answer
+ * @param {(file: string) => Promise<{ status: number | null, timedOut: boolean }>} answer
  */
 function recorder(answer) {
   /** @type {unknown[][]} */
@@ -31,7 +31,7 @@ function recorder(answer) {
     /** @type {object} */ options,
   ) => {
     calls.push([program, args, options]);
-    return answer();
+    return answer(args[1]);
   };
   return { calls, io: { runProcess, clock } };
 }
@@ -59,44 +59,6 @@ test("CK-11 a process killed by the time bound gives timed_out", async (t) => {
       timeout: 1,
     }),
     { status: null, timedOut: true },
-  );
-});
-
-test("CK-12 the process function is given node, --check, one path and the fixed options, nothing else", async () => {
-  assert.deepEqual(SYNTAX_ARGS, ["--check"]);
-  assert.ok(Object.isFrozen(SYNTAX_ARGS));
-  const { calls, io } = recorder(async () => ({ status: 0, timedOut: false }));
-  const files = [path.resolve("site/js/app.js"), path.resolve("site/m.mjs")];
-  for (const file of files)
-    assert.deepEqual(await checkSyntax(file, io), { ok: true, code: "ok" });
-  assert.deepStrictEqual(
-    calls,
-    files.map((file) => [process.execPath, ["--check", file], options()]),
-  );
-});
-
-test("CK-13 a process that cannot start gives not_run and no throw", async (t) => {
-  for (const answer of [
-    () => Promise.reject(new Error("EAGAIN")),
-    () => {
-      throw new Error("refused");
-    },
-  ]) {
-    const { io } = recorder(answer);
-    assert.deepEqual(await checkSyntax(path.resolve("a.js"), io), {
-      ok: false,
-      code: "not_run",
-    });
-  }
-  // The real process function rejects for a program that is not there, with no path in its error.
-  const dir = tempDir(t);
-  await assert.rejects(
-    defaultRunProcess(
-      path.join(dir, "absent"),
-      ["--check", path.join(dir, "a.js")],
-      options(),
-    ),
-    { message: "syntax check: the process could not start" },
   );
 });
 
@@ -143,7 +105,7 @@ test("CK-17 the real node passes both module forms, names a syntax error and run
   assert.ok(fs.existsSync(marker));
 });
 
-// ---- runChecks: C1 to C6 and C8. C7 over the files of a tree has its own cases. ----
+// ---- runChecks: C1 to C6 and C8. C7 over the files of a tree has its own cases, below. ----
 
 const S = "/";
 /** The worker's home of the cases: a folder that none of H1 to H3 reads, so only its own pattern can hit it. */
@@ -184,7 +146,6 @@ async function expect(name, given, failing = {}) {
     home: HOME,
     clock,
   });
-  const scripts = files.some((file) => /\.(js|mjs|json)$/i.test(file.path));
   const ids = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"];
   assert.deepEqual(
     result.items.map((item) => item.id),
@@ -192,7 +153,6 @@ async function expect(name, given, failing = {}) {
     name,
   );
   for (const item of result.items) {
-    if (item.id === "C7" && scripts) continue;
     const code = failing[item.id] ?? "ok";
     assert.deepStrictEqual(
       item,
@@ -206,8 +166,7 @@ async function expect(name, given, failing = {}) {
     result.items.filter((item) => item.ok).length,
     name,
   );
-  if (!scripts)
-    assert.equal(result.passed, 8 - Object.keys(failing).length, name);
+  assert.equal(result.passed, 8 - Object.keys(failing).length, name);
   assert.equal(
     validateResult("build", {
       outcome: "built",
@@ -275,8 +234,12 @@ test("CK-2 C2 holds every segment to the pattern and every extension to the list
     "dir.d/a-b_c.TXT",
   ])
     await expect(name, { [name]: name.endsWith(".HTM") ? html() : "x" });
-  for (const name of ["a.js", "a.MJS", "a.json"])
-    await expect(name, { [name]: "" });
+  for (const [name, text] of [
+    ["a.js", ""],
+    ["a.MJS", ""],
+    ["a.json", "{}"],
+  ])
+    await expect(name, { [name]: text });
   for (const name of [
     ".env",
     "a b.txt",
@@ -516,4 +479,247 @@ test("CK-9 C6 lets a link to WhatsApp, mailto and tel through, and nothing else 
     fetch: { "b.js": 'fetch("https://a.test/");' },
   }))
     await expect(name, given, { C6: "external_url" });
+});
+
+// ---- runChecks: C7. The real checkSyntax, a recorder in the place of the process. ----
+
+/** The answers a process gives: its exit status, the kill by the time bound, a kill from outside. */
+const exit =
+  (/** @type {number | null} */ status, timedOut = false) =>
+  async () => ({ status, timedOut });
+
+/**
+ * Runs the checks of one tree with C7 over a recorder. `answer` is told the name of the file in the tree.
+ * @param {Record<string, string>} given
+ * @param {(name: string) => Promise<{ status: number | null, timedOut: boolean }>} [answer]
+ * @param {() => number} [now] the clock
+ */
+async function syntaxRun(given, answer = exit(0), now = clock) {
+  const root = path.resolve("site");
+  const name = (/** @type {string} */ file) => file.slice(root.length + 1);
+  const { calls, io } = recorder((file) => answer(name(file)));
+  const result = await runChecks(listed(given), {
+    checkSyntax: (file) =>
+      checkSyntax(file, { runProcess: io.runProcess, clock: now }),
+    root,
+    home: HOME,
+    clock: now,
+  });
+  const started = calls.map((call) =>
+    name(/** @type {string[]} */ (call[1])[1]),
+  );
+  return { root, calls, started, result };
+}
+
+/**
+ * Compares the whole result: C7 has the given code, every other check passes unless `failing` names it.
+ * @param {Awaited<ReturnType<typeof runChecks>>} result
+ * @param {string} code of C7
+ * @param {string} name of the case
+ * @param {Record<string, string>} [failing]
+ */
+function assertChecks(result, code, name, failing = {}) {
+  const items = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"].map((id) => {
+    const found = id === "C7" ? code : (failing[id] ?? "ok");
+    return { id, ok: found === "ok", code: found };
+  });
+  const passed = items.filter((item) => item.ok).length;
+  assert.deepStrictEqual(result, { passed, total: 8, items }, name);
+}
+
+test("CK-7 C7 takes the code of the first failing file in the code-point order of the paths", async () => {
+  const answers = {
+    exit1: exit(1),
+    timeout: exit(null, true),
+    ok: exit(0),
+  };
+  /** @type {Array<[string, Record<string, keyof typeof answers | "{" | "{}">, string]>} */
+  const cases = [
+    ["no script", {}, "ok"],
+    ["one that fails", { "a.js": "exit1" }, "syntax_error"],
+    [
+      "not the order of the list",
+      { "sub/c.js": "exit1", "b.js": "timeout", "a.mjs": "ok" },
+      "timed_out",
+    ],
+    [
+      "upper case first",
+      { "a.js": "timeout", "B.js": "exit1" },
+      "syntax_error",
+    ],
+    ["JSON before a script", { "b.js": "exit1", "a.json": "{" }, "bad_json"],
+    [
+      "a script before JSON",
+      { "b.json": "{", "a.js": "exit1" },
+      "syntax_error",
+    ],
+    ["extensions in upper case", { "A.MJS": "exit1" }, "syntax_error"],
+    ["JSON in upper case", { "A.JSON": "{" }, "bad_json"],
+    ["neither script nor JSON", { "a.txt": "{", "a.webmanifest": "{" }, "ok"],
+  ];
+  for (const [name, tree, code] of cases) {
+    // a script's value names the answer of its process, any other value is the text of the file
+    const given = Object.fromEntries(
+      Object.entries(tree).map(([file, value]) => [
+        file,
+        /\.m?js$/i.test(file) ? "const a = 1;\n" : value,
+      ]),
+    );
+    const { result } = await syntaxRun(given, (file) =>
+      answers[/** @type {keyof typeof answers} */ (tree[file])](),
+    );
+    assertChecks(result, code, name);
+  }
+});
+
+test("CK-10 C7 fails on a non-zero status and on bad JSON and leaves the other checks as they are", async () => {
+  const failed = await syntaxRun({ "a.js": "const = ;" }, exit(1));
+  assertChecks(failed.result, "syntax_error", "a non-zero status");
+  assert.deepEqual(failed.started, ["a.js"]);
+  const json = await syntaxRun({ "a.js": "", "z.json": "{" });
+  assertChecks(json.result, "bad_json", "bad JSON");
+  assert.deepEqual(json.started, ["a.js"]);
+  const good = await syntaxRun({
+    "a.js": "",
+    "m.mjs": "",
+    "d/data.json": "[1]",
+  });
+  assertChecks(good.result, "ok", "a tree of good files");
+  assert.deepEqual(good.started, ["a.js", "m.mjs"]);
+});
+
+test("CK-12 the process function is given node, --check, one path and the fixed options, nothing else", async () => {
+  assert.deepEqual(SYNTAX_ARGS, ["--check"]);
+  assert.ok(Object.isFrozen(SYNTAX_ARGS));
+  const { calls, io } = recorder(async () => ({ status: 0, timedOut: false }));
+  const files = [path.resolve("site/js/app.js"), path.resolve("site/m.mjs")];
+  for (const file of files)
+    assert.deepEqual(await checkSyntax(file, io), { ok: true, code: "ok" });
+  assert.deepStrictEqual(
+    calls,
+    files.map((file) => [process.execPath, ["--check", file], options()]),
+  );
+  // Through runChecks: the absolute path of each script of the tree, and no process for a JSON file.
+  const run = await syntaxRun({
+    "m.mjs": "",
+    "js/app.js": "",
+    "i18n/sk-SK.json": "{}",
+  });
+  assert.ok(path.isAbsolute(run.root));
+  assert.deepStrictEqual(
+    run.calls,
+    ["js/app.js", "m.mjs"].map((file) => [
+      process.execPath,
+      ["--check", `${run.root}/${file}`],
+      options(),
+    ]),
+  );
+});
+
+test("CK-13 a process that cannot start gives not_run and no throw", async (t) => {
+  for (const answer of [
+    () => Promise.reject(new Error("EAGAIN")),
+    () => {
+      throw new Error("refused");
+    },
+  ]) {
+    const { io } = recorder(answer);
+    assert.deepEqual(await checkSyntax(path.resolve("a.js"), io), {
+      ok: false,
+      code: "not_run",
+    });
+    // Through runChecks: the run ends and the other checks are reported.
+    const { result } = await syntaxRun(
+      { "a.js": "", "a.html": "<p>x</p>" },
+      answer,
+    );
+    assertChecks(result, "not_run", "cannot start", { C8: "no_html_tags" });
+  }
+  // The real process function rejects for a program that is not there, with no path in its error.
+  const dir = tempDir(t);
+  await assert.rejects(
+    defaultRunProcess(
+      path.join(dir, "absent"),
+      ["--check", path.join(dir, "a.js")],
+      options(),
+    ),
+    { message: "syntax check: the process could not start" },
+  );
+});
+
+test("CK-14 C7 starts no process once 90 seconds have passed since the first one", async () => {
+  // every process takes its time on the clock of the case, which does not start at zero
+  const run = async (
+    /** @type {Record<string, string>} */ given,
+    /** @type {Record<string, number>} */ takes,
+    /** @type {number} */ status = 0,
+  ) => {
+    let now = 5000000;
+    return syntaxRun(
+      given,
+      (file) => {
+        now += takes[file];
+        return exit(status)();
+      },
+      () => now,
+    );
+  };
+  const four = { "a.js": "", "b.js": "", "c.js": "", "d.js": "" };
+  const late = await run(four, {
+    "a.js": 30000,
+    "b.js": 30000,
+    "c.js": 30000,
+    "d.js": 30000,
+  });
+  assertChecks(late.result, "not_run", "the fourth is at the bound");
+  assert.deepEqual(late.started, ["a.js", "b.js", "c.js"]);
+  const three = { "a.js": "", "b.js": "", "c.js": "" };
+  const before = await run(three, { "a.js": 45000, "b.js": 44999, "c.js": 1 });
+  assertChecks(before.result, "ok", "a millisecond before the bound");
+  assert.deepEqual(before.started, ["a.js", "b.js", "c.js"]);
+  const at = await run(three, { "a.js": 45000, "b.js": 45000, "c.js": 1 });
+  assertChecks(at.result, "not_run", "at the bound");
+  assert.deepEqual(at.started, ["a.js", "b.js"]);
+  // a later file is not looked at, a JSON file neither
+  const json = await run({ "a.js": "", "b.json": "{" }, { "a.js": 90000 });
+  assertChecks(json.result, "not_run", "JSON after the bound");
+  // the verdict of a file that was started in time stands
+  const failed = await run(
+    { "a.js": "", "b.js": "" },
+    { "a.js": 90000, "b.js": 1 },
+    1,
+  );
+  assertChecks(failed.result, "syntax_error", "failed before the bound");
+});
+
+test("CK-15 C7 reads a non-zero status as syntax_error, a kill from outside as not_run", async () => {
+  for (const status of [1, 9, 134]) {
+    const { result } = await syntaxRun({ "a.js": "" }, exit(status));
+    assertChecks(result, "syntax_error", `status ${status}`);
+  }
+  const killed = await syntaxRun({ "a.js": "" }, exit(null));
+  assertChecks(killed.result, "not_run", "status null");
+  const tree = { "b.js": "", "a.js": "" };
+  for (const [first, second, code] of [
+    [null, 1, "not_run"],
+    [1, null, "syntax_error"],
+  ]) {
+    const { result } = await syntaxRun(tree, (file) =>
+      exit(/** @type {number | null} */ (file === "a.js" ? first : second))(),
+    );
+    assertChecks(result, /** @type {string} */ (code), `a.js first: ${first}`);
+  }
+});
+
+test("CK-16 C7 parses a JSON file itself: bad_json, and no process", async () => {
+  for (const text of ["{", "", "{'a':1}", "[1,]", "// x\n{}"]) {
+    const { result, calls } = await syntaxRun({ "a.json": text });
+    assertChecks(result, "bad_json", JSON.stringify(text));
+    assert.deepEqual(calls, []);
+  }
+  for (const text of ["{}", "[]\n", "1", '"x"', "null"]) {
+    const { result, calls } = await syntaxRun({ "a.json": text });
+    assertChecks(result, "ok", JSON.stringify(text));
+    assert.deepEqual(calls, []);
+  }
 });

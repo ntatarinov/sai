@@ -1,13 +1,15 @@
 // The checks C1-C8 of a built tree (REQ-124; the code design M3BUILD, 4.11): facts about the files the scan gave,
 // reported in the result of the build. A failed check stops nothing. An item is its id, ok and a closed code: no file
-// name, path or text of the tree leaves this module. The files are read as `path` and `text` only; nothing is read
-// from the disk and nothing of the tree is run. The readers of HTML, CSS and JavaScript below find references in
-// text an author writes in good faith; a reference built at run time or written to hide is not seen.
+// name, path or text of the tree leaves this module. The files are read as `path` and `text` only; C7 alone hands the
+// place of a script on the disk to the syntax check, and nothing of the tree is run. The readers of HTML, CSS and
+// JavaScript below find references in text an author writes in good faith; a reference built at run time or written
+// to hide is not seen.
 
 import { posix } from "node:path";
 import {
   CHECK_IDS,
   HOME_PATTERNS,
+  LIMITS,
   SCAN,
 } from "../../public/shared/ai/build-limits.js";
 import { loadCore } from "../core-bridge.js";
@@ -20,6 +22,11 @@ import { loadCore } from "../core-bridge.js";
  * @typedef {{ value: string, local: boolean, link: boolean }} Reference
  */
 /** @typedef {{ kind: "word" | "text" | "punct", value: string, whole?: boolean }} Token */
+/**
+ * What the checks are given besides the files; `home` is the worker's home, `root` the absolute scanned folder.
+ * @typedef {{ checkSyntax: (path: string) => Promise<{ ok: boolean, code: string }>, root: string, home: string,
+ *   clock: () => number }} CheckIo
+ */
 
 /** @param {string} file */
 const extensionOf = (file) => posix.extname(file).toLowerCase();
@@ -450,17 +457,41 @@ function index(files) {
   return has("name", "viewport") ? "ok" : "no_viewport";
 }
 
+/** @param {string} text */
+function isJson(text) {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * C7, the syntax of the scripts and of the JSON files, is not run yet (sub-step B7d): a tree that holds such a file
- * has no verdict, and a tree with none has nothing to fail.
+ * C7: the syntax of every script and JSON file, one at a time in the code-point order of the paths; the code is that
+ * of the first file that fails. A JSON file is parsed here, with no process. Once `LIMITS.syntaxTotalMs` have passed
+ * since the first process was started, no further file is looked at: there is no verdict.
  * @param {CheckedFile[]} files
+ * @param {Pick<CheckIo, "checkSyntax" | "root" | "clock">} io
  */
-function syntax(files) {
-  return files.some((file) =>
-    [".js", ".mjs", ".json"].includes(extensionOf(file.path)),
-  )
-    ? "not_run"
-    : "ok";
+async function syntax(files, { checkSyntax, root, clock }) {
+  const checked = files
+    .filter((file) => [".js", ".mjs", ".json"].includes(extensionOf(file.path)))
+    .sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
+  /** @type {number | undefined} */
+  let startedAt;
+  for (const file of checked) {
+    if (startedAt !== undefined && clock() - startedAt >= LIMITS.syntaxTotalMs)
+      return "not_run";
+    if (extensionOf(file.path) === ".json") {
+      if (!isJson(file.text)) return "bad_json";
+    } else {
+      startedAt ??= clock();
+      const { code } = await checkSyntax(`${root}/${file.path}`);
+      if (code !== "ok") return code;
+    }
+  }
+  return "ok";
 }
 
 /**
@@ -476,13 +507,14 @@ function htmlTags(files) {
 }
 
 /**
- * The checks of a built tree. `root` is the scanned folder, `checkSyntax` and `clock` serve C7.
+ * The checks of a built tree. `root` is the scanned folder, `checkSyntax` (bound to its process and clock) and
+ * `clock` serve C7.
  * @param {CheckedFile[]} files the files of the scan, each `path` relative to `root`
- * @param {{ checkSyntax: Function, root: string, home: string, clock: () => number }} io `home` is the worker's home
+ * @param {CheckIo} io
  * @returns {Promise<{ passed: number, total: number,
  *   items: Array<{ id: string, ok: boolean, code: string }> }>}
  */
-export async function runChecks(files, { home }) {
+export async function runChecks(files, { checkSyntax, root, home, clock }) {
   const { findSecrets } = await loadCore();
   const tree = new Set(files.map((file) => file.path));
   let broken = false;
@@ -501,7 +533,7 @@ export async function runChecks(files, { home }) {
     index(files),
     broken ? "broken_ref" : "ok",
     external ? "external_url" : "ok",
-    syntax(files),
+    await syntax(files, { checkSyntax, root, clock }),
     htmlTags(files),
   ];
   const items = codes.map((code, i) => ({
