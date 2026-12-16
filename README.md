@@ -366,7 +366,7 @@ defects, release reports, research) are still in Russian.
 
 ## What is not ready or not proven
 
-As of 2026-12-16T11:37:52Z, from `docs/requirements.yaml` and `docs/issues/`:
+As of 2026-12-16T12:39:17Z, from `docs/requirements.yaml` and `docs/issues/`:
 
 - **Demand is not tested.** Nobody has checked yet that businesses want a virtual team; this is
   an accepted risk (`decisions/0015`).
@@ -392,7 +392,7 @@ As of 2026-12-16T11:37:52Z, from `docs/requirements.yaml` and `docs/issues/`:
 - **The team tools run on a single computer only.** The Pixel Office and team pages listen only on
   `127.0.0.1` and have no user accounts; their interface is in Russian only. The accounts are in the
   product site (`app/`), which is not yet deployed with them.
-- **Open defects: 89** in `docs/issues/` — 0 critical, 1 high, 7 of medium severity and 81 low (counted on 2026-12-16).
+- **Open defects: 90** in `docs/issues/` — 0 critical, 1 high, 8 of medium severity and 81 low (counted on 2026-12-16).
 - **A merge in a way other than the push to `main` needs the owner's confirmation** (R1). The
   repository exists on GitHub; the owner opened it to everyone on purpose (read on GitHub on
   2026-11-15, `decisions/0111`, which replaces the part of `decisions/0062` about a closed

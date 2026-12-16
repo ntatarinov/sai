@@ -42,3 +42,4 @@ WF-02 short path is not enough (a change of a check workflow): WF-03 with a deci
 ## Note of 2026-12-16 (the defect stays closed)
 
 In `app.yml` 49772169472 (attempt 1, run `M3BUILD-20261215-01`) the job `check` took about 16.7 of its 25 minutes, 911 s of them the int tests (`handoffs/M3BUILD-20261215-01/step-06-test-runner.json`, I4). The margin is about 8 minutes; the next large test file should be measured against it.
+On `main` the same day (49790199984, badfa78) the job took 21 min 26 s; the sign came back and is the new defect `ISS-0176` (Medium). This one stays closed.

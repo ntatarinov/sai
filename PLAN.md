@@ -14,7 +14,7 @@ The work goes by the program PUBLIC-V1 (`decisions/0091`, `decisions/0115`): the
 
 ## Program tasks of M3 (the work runs ahead of the M0 heading above)
 
-- M3.3 (REQ-124, the build handler of the worker, R3.3): built and validated 2026-12-16, run `M3BUILD-20261215-01`, `done`; on the work line `m3-build` at this record, reaching `main` at step 11 of the run; not deployed, no real paid run. Before the first paid run: `docs/issues/ISS-0175-*.md`, part A.
+- M3.3 (REQ-124, the build handler of the worker, R3.3): built and validated 2026-12-16, run `M3BUILD-20261215-01`, `done`; on `main` since 2026-12-16 (`docs/releases/M3BUILD-20261215-01.md`); not deployed, no real paid run. Before the first paid run: `docs/issues/ISS-0175-*.md`, part A.
 - Next: REQ-126 (closed-trial guests) by its own design and WF-02 run; M3.4 (the container guide); M4.1, whose requirement must hold the `org_id` check of `docs/program/public-v1/PROGRESS.md` («Plan amendments», 2026-12-16).
 
 ## Requirements of the iteration (ORCH adds each one after its check, WF-01 step 3)
