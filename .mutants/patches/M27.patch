@@ -1,0 +1,22 @@
+diff --git a/app/worker/jobs/build.js b/app/worker/jobs/build.js
+index cd60887f54f0e795f35776fdc3bea43b55fb669e..f9dfbf3bf51e76de938142cf11170fa5d785c2d1 100644
+--- a/app/worker/jobs/build.js
++++ b/app/worker/jobs/build.js
+@@ -535,7 +535,7 @@ async function hostEngine(core, ws, io, payload, ctx, afterAbort) {
+   try {
+     engine = core.createEngine(ws.projectId, {
+       home: ws.projectHome,
+-      env: engineEnv({
++      env: Object.assign({}, ctx.env, engineEnv({
+         mode,
+         runCapCents: payload.run_cap_cents,
+         workerEnv: ctx.env,
+@@ -543,7 +543,7 @@ async function hostEngine(core, ws, io, payload, ctx, afterAbort) {
+         model: ctx.providerConfig.model,
+         home: ctx.config.home,
+         claudeVersion: CLAUDE_VERSION,
+-      }),
++      })),
+       mode: "start",
+       parallel: 1,
+       isAuthorized,

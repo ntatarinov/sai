@@ -1,0 +1,15 @@
+diff --git a/app/worker/jobs/build.js b/app/worker/jobs/build.js
+index cd60887f54f0e795f35776fdc3bea43b55fb669e..2cfc3282016b971dbc4c78c30792ff923e5a12f5 100644
+--- a/app/worker/jobs/build.js
++++ b/app/worker/jobs/build.js
+@@ -601,8 +601,8 @@ async function hostEngine(core, ws, io, payload, ctx, afterAbort) {
+     // A changed guard cuts the run under way. A pause (the gate's no with no cause) lets it end: the engine is
+     // stopped once no run is open, or run() would never settle by itself.
+     if (
+-      cause === "guard_tampered" ||
+-      (gateSaidNo && Object.keys(engine.state()?.runs.open ?? {}).length === 0)
++      (cause === "guard_tampered" || gateSaidNo) &&
++      Object.keys(engine.state()?.runs.open ?? {}).length === 0
+     )
+       stopEngine();
+     const due = ctx.clock() - flushedAt >= LIMITS.eventsFlushMs;

@@ -1,0 +1,22 @@
+diff --git a/app/worker/build/scan.js b/app/worker/build/scan.js
+index a27d58ed66160fa5c3e44efe192343ec432135da..3663cfc9f8df69fc9378183cd9df6ac1a809b8b9 100644
+--- a/app/worker/build/scan.js
++++ b/app/worker/build/scan.js
+@@ -121,8 +121,7 @@ function readSame(fs, file, seen) {
+       now.size !== seen.size
+     )
+       return { code: "symlink" };
+-    if (now.nlink > 1) return { code: "hardlink" };
+-    // one byte more than expected, so a file that grew under the read is seen
++        // one byte more than expected, so a file that grew under the read is seen
+     const buffer = Buffer.alloc(seen.size + 1);
+     let length = 0;
+     while (length < buffer.length) {
+@@ -271,7 +270,6 @@ export function scanTree(fs, root, { final, home, findSecrets }) {
+         continue;
+       }
+       if (seen.isSymbolicLink()) refuse("symlink");
+-      else if (seen.isFile() && seen.nlink > 1) refuse("hardlink");
+       else if (!seen.isDirectory() && !seen.isFile()) refuse("special_file");
+       else if (segments.length > SCAN.maxDepth) refuse("too_deep");
+       else if (!SCAN.segment.test(name)) refuse("bad_segment");

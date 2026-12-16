@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/app.yml b/.github/workflows/app.yml
+index 159f879801d93d6cbf48f130bddaf5a0d0ac0306..57bc9a20d5380e093ea0a0e9756852dd95e3461d 100644
+--- a/.github/workflows/app.yml
++++ b/.github/workflows/app.yml
+@@ -219,7 +219,7 @@ jobs:
+       - name: Seed the build job
+         run: docker compose -f app/compose.yaml exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d sai -v payload="$(node app/test/fixtures/ci/build-payload.js)" -f - < app/test/fixtures/ci/build-job.sql
+       - name: Start the build worker
+-        run: docker run -d --name sai-worker-build-ci --pull=never --network host --read-only --tmpfs /tmp --cap-drop ALL --security-opt=no-new-privileges:true --pids-limit 256 --mount type=volume,src=sai-worker-build-ci-home,dst=/var/lib/sai-worker -v "$RUNNER_TEMP/sai-secrets:/run/secrets/sai:ro" -e SAI_APP_URL=http://127.0.0.1:18081 -e NODE_ENV=test -e SAI_WORKER_MODE=fake -e SAI_WORKER_HOME=/var/lib/sai-worker -e SAI_WORKER_TOKEN_FILE=/run/secrets/sai/worker_token -e SAI_WORKER_IDLE_EXIT_MIN=5 sai-worker:ci
++        run: docker run -d --name sai-worker-build-ci --pull=never --network host --tmpfs /tmp --cap-drop ALL --security-opt=no-new-privileges:true --pids-limit 256 --mount type=volume,src=sai-worker-build-ci-home,dst=/var/lib/sai-worker -v "$RUNNER_TEMP/sai-secrets:/run/secrets/sai:ro" -e SAI_APP_URL=http://127.0.0.1:18081 -e NODE_ENV=test -e SAI_WORKER_MODE=fake -e SAI_WORKER_HOME=/var/lib/sai-worker -e SAI_WORKER_TOKEN_FILE=/run/secrets/sai/worker_token -e SAI_WORKER_IDLE_EXIT_MIN=5 sai-worker:ci
+       - name: The build is done with 8 of 8 checks and zero spend
+         run: |
+           for i in $(seq 1 90); do test "$(docker compose -f app/compose.yaml exec -T db psql -U postgres -d sai -Atc "select j.status, j.demo, j.result->>'outcome', j.result->'checks'->>'passed', j.result->'checks'->>'total', (select count(*) from spend_ledger s where s.job_id = j.id), (select coalesce(sum(s.usd), 0) from spend_ledger s where s.job_id = j.id) from jobs j where j.idempotency_key = 'ci:build:1'")" = "done|t|built|8|8|8|0.000000" && exit 0; sleep 2; done

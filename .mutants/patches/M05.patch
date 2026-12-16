@@ -1,0 +1,22 @@
+diff --git a/app/worker/jobs/build.js b/app/worker/jobs/build.js
+index cd60887f54f0e795f35776fdc3bea43b55fb669e..b7a19d3f6779e88dfaf908910167098221ae6285 100644
+--- a/app/worker/jobs/build.js
++++ b/app/worker/jobs/build.js
+@@ -710,8 +710,6 @@ export function createBuildHandler(options = {}) {
+         job.payload
+       );
+     // (2) the sha256 of the body, before any write.
+-    if ((await specSha256(payload.body)) !== payload.sha256)
+-      return failed("spec_tampered", "sha_mismatch");
+     // (3) the core.
+     let core;
+     try {
+@@ -740,6 +738,8 @@ export function createBuildHandler(options = {}) {
+     } catch {
+       return failed("refused", "workspace_write");
+     }
++    if ((await specSha256(payload.body)) !== payload.sha256)
++      return failed("spec_tampered", "sha_mismatch");
+     const bound = stopBound(ctx);
+     try {
+       const io = { fs, runProcess };

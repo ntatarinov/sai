@@ -1,0 +1,14 @@
+diff --git a/app/worker/loop.js b/app/worker/loop.js
+index 43b81fd60ee0d031067a84ce8bf14fe547a4d060..b6db2a3d38ef57392fd88bb062315b688f3dbe0e 100644
+--- a/app/worker/loop.js
++++ b/app/worker/loop.js
+@@ -971,7 +971,8 @@ export function createWorker(deps) {
+       /** The refs of the post that ended the job by its cap: booked, so never written as unbooked. */
+       const cappedRefs = /** @type {Set<string>} */ (new Set());
+       // A kind that a handler serves goes to the handler, never to the provider.
+-      const handled = Object.hasOwn(handlers, job.kind);
++      const handled =
++        Object.hasOwn(handlers, job.kind) && provider.kinds.includes(job.kind);
+       /** @type {Promise<HandlerOutcome>} */
+       const work = handled
+         ? handlers[job.kind].run(
