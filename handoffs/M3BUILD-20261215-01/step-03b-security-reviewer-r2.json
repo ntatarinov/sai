@@ -1,0 +1,77 @@
+{
+  "handoff_id": "step03b-r2-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "03b",
+  "round": 2,
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M3BUILD-20261215-01/step-03b-security-reviewer-r2.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "step-03-security-reviewer.json; step-04b-code-fixer-review.json; decisions/0152 Addition 12; the fix commit"
+    ],
+    "write_set": [
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 3 again, gate: the security review of the fix commit (and anything it touches).",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T09:02:42Z",
+  "started_at": "2026-12-16T09:02:42Z",
+  "completed_at": "2026-12-16T09:11:25Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Verdict PASS: the fix commit closes L1, L2 and L3 of step 03 and opens no Critical, High or Medium security finding; 1 new Low. Reviewed: git show HEAD (ea44235), 9 files. MAP OF SURFACES. Comes from outside (built files, agent output): app/worker/build/{checks,scan,syntax}.js, app/worker/jobs/build.js. Starts a process: app/worker/build/syntax.js. Holds a secret (detection of the worker token): app/worker/build/scan.js. Writes files, goes to the browser, goes out by itself, customer data access: no change. No surface (test code, documents, records): app/test/int/build-handler.test.js, app/test/unit/{build-scan,checks}.test.js, docs/design/M3BUILD-build-handler.md, handoffs/M3BUILD-20261215-01/step-04b-code-fixer-review.json. ITEMS. Q7 met (token now refused in content and paths; no secret shape in added lines; the checker children get env {} and their output is dropped). Q10 met (every new branch ends in a closed code; long link bounded; L5 below). Q8 not applicable (no path to data changed). Q9 not applicable (no SQL). Q11 not applicable (a link is parsed, never fetched). R3 not applicable (decision 0033). R2 not applicable (tools/ unchanged). Q6: no added skip, only, todo or disabled rule in the tests of the commit. JUDGEMENTS. (1) Two parses: no hostile file or name ran code or passed broken. 360 runs on Node 22.23.4 (13 bodies with marker writes, wrapper breakouts, deep nesting; names with leading dashes, spaces, %, #, capitals; five kinds of package.json beside the file): the marker never appeared and no broken file got ok. A hostile package.json only turns good scripts into syntax_error. The path is absolute, so no name becomes a flag. (2) Process starter: another program, -e, an extra flag, two paths, a relative path, mixed flag lists and non-string paths start nothing; a caller's shell, env, NODE_OPTIONS, argv0 and cwd are not used. child_process is imported by syntax.js alone. L2 closed. (3) URL bound: a longer link is external, so it is refused and not let through; no long value changed from refused to passed. Worst case of the kept parse (hosts of ignorable letters at the bound, about 1 000 to 3 600 links) under 300 ms; a long non-ASCII host 5 ms (step 03: about 47 s). L1 closed. (4) Worker token: 200 random tokens in 8 contexts, and in file, folder and dotted names, all refused; 42 signs, a split, percent-escaped or capitalised form pass (deliberate evasion, not found by any text rule). Scan of 2 MiB hostile text under 10 ms. L3 closed; the behaviour of --restricted stays to be proved before the first paid run. (5) Guard stop mid-run, measured with the real core and the scripted executor: a change in a work run, at its start, 40 ms before its end, behind a slow events post and before an abort ends in guardTampered (or E_ABORTED) with no further run; every spend entry was posted, kept or carried. During a pause it is not seen (L5). Residuals of step 03 unchanged: L4, decisions/0152 Addition 11, the API key in the build child (R3 of the design).",
+    "findings": [
+      {
+        "id": "L5",
+        "severity": "Low",
+        "item": "Q10, REQ-124 rule 3 (defence in depth)",
+        "place": "app/worker/jobs/build.js isAuthorized (verifyGuardSync is asked only while may is true) and the pump of hostEngine; tools/src/team/engine/engine.js authorize (a held gate is never asked again)",
+        "text": "Once the gate has said no for a pause (STOP file, or requests failing for 60 s), or when the pause condition and the guard change come together, the guard is not looked at again for the run still under way. Measured in three cases: the run is not cut and the job is completed with outcome paused although the guard changed; guard_tampered is neither logged nor answered by the handler. Harm is bounded: a held gate starts no further process, and the loop verifies the guard before the next turn and job. The fixer named this as I5 of step 04b.",
+        "fix": "In the pump, while no cause is set, call ctx.verifyGuardSync() itself and set guard_tampered; add a case with the STOP file present and the guard changed during the run. Or name the residual in the design."
+      }
+    ],
+    "changes": [],
+    "self_check": [
+      "git rev-parse HEAD HEAD:app -> ea4423517a1c7eac968e7f486c37bc673c0af5c1, 0b4ff6aa4a56799f83042340701d5af5afdb9663, before and after; git status --porcelain -- app tools .github -> empty.",
+      "git diff --name-only HEAD~1 HEAD -> the 9 files of the map.",
+      "Search of the added lines of the commit for key shapes (sk-ant-, gh?_, github_pat_, AKIA, swk_ with 43 signs, private key, three-part token) -> empty; for .skip, .only, .todo, eslint-disable, ts-ignore in added test lines -> empty.",
+      "grep -rlw child_process app/worker -> app/worker/build/syntax.js only; no new URL parse in app/worker/build besides isExternal.",
+      "Own throwaway probes in <scratch>, Node 22.23.4, importing the product modules; no test file of the project and no check command was run (decisions/0110). The guard probes ran on Windows with a preload that reports POSIX mode bits to the core; the guard answer was a stub.",
+      "cd tools && npm run handoffs-check and npm run traces before close."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "Not security, for REVIEWER: the 2 048 bound also refuses a genuine wa.me link with a long prefilled text (about 340 Cyrillic letters percent-encoded give external_url). Fail closed; a failed check stops nothing."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "Not security, for REVIEWER: a good script named with a capital extension (.JS, .MJS), which the scan accepts, gets syntax_error because node refuses the unknown extension. Measured also with --check alone, so it was so before the fix."
+      },
+      {
+        "id": "I3",
+        "kind": "NOT_VERIFIED",
+        "severity": "Low",
+        "text": "Not proved on this computer: Linux behaviour (O_NOFOLLOW, FIFO, POSIX modes, the image) and the project tests of the commit, BH-10a among them; they need a run on a ci/ branch."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

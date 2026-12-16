@@ -1,0 +1,91 @@
+{
+  "handoff_id": "step04c-r2-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "04c",
+  "round": 2,
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M3BUILD-20261215-01/step-04c-reviewer-r2.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "step-04-reviewer.json; step-04b-code-fixer-review.json; decisions/0152 Addition 12; the fix commit"
+    ],
+    "write_set": [
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 4 again, gate: the code review of the fix commit; are findings 1 and 2 really closed and nothing broken.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T09:02:44Z",
+  "started_at": "2026-12-16T09:02:44Z",
+  "completed_at": "2026-12-16T09:06:21Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Fix commit ea44235 read (app, design, tests). Findings 1 (High) and 2 (Medium) of step 04 are closed; L1-L3 of step 03 are sound; no Critical, High or Medium finding. (1) Cause: C7 parses a .js as a classic script and then as a module; on Node 22.23.4 my broken files were syntax_error in every layout tried (no package.json, without type, type module, type commonjs, node_modules/), so no false pass was found. The pump now stops the engine for a changed guard with a run open; abortAll of the core aborts every run in work (work and single runs). (2) Design and decisions: follows 0152 Addition 12; design 4.6, 4.10, 4.11 match the code. (3) Nothing beyond the five findings. (4) No skipped or weakened test; test and assert counts of the three changed test files grew. (5) End order, spend hand-over and the loop are unchanged (loop.js not touched; only build files changed), so other job kinds are not affected. TEST-DESIGNER / TEST-RUNNER: BH-10a, BH-41, CK-*, BS-10 have not run yet (a ci/ run is needed).",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "Low",
+        "blocks": false,
+        "place": "app/worker/jobs/build.js:397-405 and 599-603",
+        "text": "A guard change that comes after the gate already said no for a pause (STOP file, 60 s without contact) is not seen: the core never asks the gate again, the running run goes on and the job ends 'completed paused'. It is found at the next job (loop verifyGuard). Not made by this fix; developer note step-04b I5.",
+        "fix": "While a run is open after a pause, ask ctx.verifyGuardSync() in the pump and set cause guard_tampered."
+      },
+      {
+        "id": "2",
+        "severity": "Low",
+        "blocks": false,
+        "place": "app/worker/build/syntax.js:20-24; design 4.11 and F18 (residual R2)",
+        "text": "A correct ES module under a folder named node_modules/ in the site is syntax_error (measured: the default type 'module' does not apply under node_modules; before the fix it passed). With a package.json of type module in the site, a sloppy-mode classic script is syntax_error. Both fail on the safe side. The design names only the type commonjs case.",
+        "fix": "Name both in the residual of the design, or refuse a node_modules segment in the scan."
+      },
+      {
+        "id": "3",
+        "severity": "Low",
+        "blocks": false,
+        "place": "docs/requirements.yaml, REQ-124 rule (5)",
+        "text": "The rule still says 'fixed arguments (the syntax-check flag, nothing evaluated)'; a .js file now gets a second fixed flag before --check (0152 Addition 12; developer note step-04b I2).",
+        "fix": "Reflect it in the micro-amendment of REQ-124."
+      }
+    ],
+    "self_check": [
+      "Read: quality-bar, reviewer.md, the results of steps 04 and 04b, 0152 Addition 12, git show HEAD (app/worker, app/test, design), syntax.js, the pump and end order of jobs/build.js, checks.js C7, scan.js walk, the core's engine.js (gate, tick, requestStop) and runner.js attempts, loop.js job end.",
+      "Probe outside the project, Node v22.23.4, checkSyntax + defaultRunProcess of the repository: 10 broken .js (export, import, duplicate import, duplicate export, undeclared export, late error, top-level await, import.meta, plain, with in a module) -> syntax_error in all 5 layouts; 10 valid -> ok with no package.json and with one without type; type module: sloppy 'with' and 'var await' syntax_error; type commonjs and node_modules/: ESM syntax_error. BOM, 1.5 MiB and .mjs cases right; .MJS syntax_error (step 04 finding 4, still open). defaultRunProcess refused another program, an extra flag, -e and no arguments.",
+      "Each new test fails without its fix: CK-17 (plain --check exits 0 for l, m, n, o.js, measured); CK-12/CK-18 (argument lists); CK-14 half case and BH-41 checks case (a second parse without the bound or the abort, M298); BH-10a (by reading: without the pump line the run lasts 30 s, over its 20 s assert); CK-19 (other refusal message, caller's shell used); CK-20 (the 2 049 link passed before; the long-host case differs only in time); BS-10 (findSecrets does not know swk_).",
+      "Erosion grep (.skip, skip:, todo, TODO, eslint-disable, || true, continue-on-error) over the 7 changed code and test files: no hit. test( counts 17->20, 9->10, 54->55; assert counts 47->56, 56->60, 536->542.",
+      "In app: tsc --noEmit -p jsconfig.json -> 0; eslint --max-warnings 0 on the changed folders and test files -> 0; prettier --check worker test -> clean. No project test file and no check command was run (decisions/0110). HEAD ea44235; no code edited."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "For ORCH (reviewer.md, a state the requirement forbids): finding 1, a guard change during a paused run; REQ-124 rule (3) asks requestStop for guard_tampered. Open an ISS or name it a residual."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "The Low findings 3, 4, 5, 7, 8 and 9 of step 04 stay open (outside the fix). Finding 6 is closed by L2."
+      },
+      {
+        "id": "I3",
+        "kind": "NOT_VERIFIED",
+        "severity": "Medium",
+        "text": "The new and changed tests have not run; the POSIX cases need a ci/ branch. This PASS is a reading and probes, not a green run."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
