@@ -6,7 +6,7 @@ import { specSha256 } from "../../public/shared/spec/canonical.js";
 import { runChecks } from "../build/checks.js";
 import { engineEnv } from "../build/env.js";
 import { createRowBuffer } from "../build/events.js";
-import { failureOf } from "../build/reasons.js";
+import { failureOf, waitOutcomeOf } from "../build/reasons.js";
 import { READ_FLAGS, scanTree } from "../build/scan.js";
 import { createSpendQueue, entryOf } from "../build/spend.js";
 import { checkSyntax, defaultRunProcess } from "../build/syntax.js";
@@ -26,11 +26,14 @@ import { WorkerError } from "../errors.js";
 // the workspace; the team core hosted in this process; while it runs, its office rows and its spend go up, the gate
 // asks the loop and the guard before work starts, SPEC.md is looked at after every run and the site after every done
 // task; the finish of a done project: the scan, the checks, the upload; every failure of the start and of the run
-// by its closed codes, among them a throw in the code the engine calls. Not built yet: the waits and the pause, the
-// rules of a request that the app did not take, and the time bound of a stop; until then a run of the engine held by
-// the gate is failed engine_ended, and what was not taken stays queued.
+// by its closed codes, among them a throw in the code the engine calls; a pause by the gate; a wait of the engine
+// for the user or for money; the wait for contact before any outcome. Not built yet: the rules of a request that the
+// app did not take and the time bound of a stop; until then what was not taken stays queued.
 //
 // Nothing of the built files leaves the machine unless the final scan passed, and what goes up is what it read.
+//
+// No job holds its lease for nothing: when the engine asks a question that nobody here answers, or was told no and
+// has no run open, it is asked to stop, and a wait for contact ends at the latest with the loop's abort.
 //
 // A spend entry is a record of money. It leaves the queue only when the post that carried it was confirmed, or once,
 // at the end: at most one batch on the outcome or on the abort error, all the others to the loop.
@@ -63,6 +66,9 @@ import { WorkerError } from "../errors.js";
  */
 const GATE_CONTACT_MS = 60000;
 
+/** How often an outcome that waits for contact looks again. */
+const CONTACT_POLL_MS = 1000;
+
 const FIXTURES = Object.freeze({
   scenarioBytes: () =>
     readFileSync(
@@ -84,19 +90,26 @@ const failed = (category, reason) => ({
 });
 
 /**
- * The outcome of a build that the handler itself ends without a result, with no spend: the job is done, the build
- * failed.
+ * An outcome that completes the job with this result, with no spend.
  * @param {"api" | "fake"} mode
- * @param {string} reason one of BUILD_REASONS
+ * @param {Record<string, unknown>} result
  * @returns {{ ok: true, result: Record<string, unknown>, demo: boolean,
  *   spend: import("../providers/contract.js").SpendEntry[] }}
  */
-const failedBuild = (mode, reason) => ({
+const completed = (mode, result) => ({
   ok: true,
-  result: { outcome: "failed", reason },
+  result,
   demo: mode === "fake",
   spend: [],
 });
+
+/**
+ * The outcome of a build that the handler itself ends without a built tree: the job is done, the build failed.
+ * @param {"api" | "fake"} mode
+ * @param {string} reason one of BUILD_REASONS
+ */
+const failedBuild = (mode, reason) =>
+  completed(mode, { outcome: "failed", reason });
 
 /**
  * A thrown error as a failed outcome: its closed codes, nothing of its text.
@@ -118,6 +131,33 @@ function endOfRun(end, failedWith) {
   return failedWith === "unrecoverable"
     ? failed("invalid_output", "engine_failed")
     : failed("refused", "engine_failed");
+}
+
+/**
+ * How long the requests to the app have been failing. A state that cannot be read is no reason to wait: the outcome
+ * then goes to the loop, whose hand-back has its own rules.
+ * @param {HandlerContext} ctx
+ */
+function failingFor(ctx) {
+  try {
+    return ctx.view().failingForMs;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * An outcome is answered only while the requests to the app succeed: the loop's hand-back gives up on a result that
+ * meets an app that has been failing. The loop's heartbeat brings the contact back, or its contact rule ends the
+ * job; then no outcome is answered and the entries the outcome carries go with the abort error.
+ * @param {HandlerContext} ctx
+ * @param {import("../providers/contract.js").SpendEntry[]} spend the spend of the outcome
+ */
+async function awaitContact(ctx, spend) {
+  while (!ctx.signal.aborted && failingFor(ctx) > 0)
+    await ctx.timers.sleep(CONTACT_POLL_MS, ctx.signal);
+  if (ctx.signal.aborted)
+    throw new WorkerError("E_ABORTED", "the loop ended the build", { spend });
 }
 
 /**
@@ -215,17 +255,20 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
   const projector = createProjector();
   const rows = createRowBuffer({ clock: ctx.clock });
   const spend = createSpendQueue();
-  /** Why the handler ends the build; the first cause stays. `scan` is the code of a refusal of the site. */
+  /**
+   * Why the handler ends the build; the first cause stays. `scan` is the code of a refusal of the site, `wait` the
+   * reason of a question of the engine.
+   */
   let cause =
-    /** @type {null | "guard_tampered" | "spec_tampered" | "internal" | { scan: string }} */ (
+    /** @type {null | "guard_tampered" | "spec_tampered" | "internal" | { scan: string } | { wait: string }} */ (
       null
     );
   /** The reason of the engine's PROJECT_FAILED. */
   let failedWith = /** @type {unknown} */ (null);
   /** The last event of the journal: the office row of the checks carries its number and time. */
   let last = { seq: 0, ts: "" };
-  /** The gate said no: the engine starts nothing more and does not end by itself. */
-  let held = false;
+  /** The gate said no: the engine starts nothing more and does not end by itself. With no cause it is a pause. */
+  let gateSaidNo = false;
   let stopAsked = false;
   /** @type {any} */
   let engine;
@@ -256,10 +299,10 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
         cause = "guard_tampered";
         may = false;
       }
-      if (!may) held = true;
+      if (!may) gateSaidNo = true;
       return may;
     } catch {
-      held = true;
+      gateSaidNo = true;
       fault();
       return false;
     }
@@ -305,6 +348,14 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
           cause = { scan: refusal.code };
           stopEngine();
         }
+      } else if (
+        event.type === "PROJECT_WAITING" ||
+        event.type === "TASK_WAITING_USER"
+      ) {
+        // Nobody answers here, and the engine that asked would wait with the job's lease held. Some questions
+        // come as PROJECT_WAITING alone.
+        cause ??= { wait: event.data.reason };
+        stopEngine();
       } else if (event.type === "PROJECT_FAILED")
         failedWith = event.data.reason;
     } catch {
@@ -387,7 +438,7 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
       continue;
     }
     // The gate said no and no run is open: run() would never settle by itself.
-    if (held && Object.keys(engine.state()?.runs.open ?? {}).length === 0)
+    if (gateSaidNo && Object.keys(engine.state()?.runs.open ?? {}).length === 0)
       stopEngine();
     const due = ctx.clock() - flushedAt >= LIMITS.eventsFlushMs;
     if (due) flushedAt = ctx.clock();
@@ -409,6 +460,7 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
     !end.rejected &&
     end.status === "done" &&
     cause === null &&
+    !gateSaidNo &&
     !ctx.signal.aborted
   ) {
     try {
@@ -447,8 +499,16 @@ async function hostEngine(core, ws, { fs, runProcess }, payload, ctx) {
     return { ...failed("spec_tampered", "spec_changed"), spend: carried };
   if (cause === "internal")
     return { ...failed("refused", "internal"), spend: carried };
-  if (cause !== null)
-    return { ...failedBuild(mode, cause.scan), spend: carried };
+  if (cause !== null) {
+    const ending =
+      "wait" in cause
+        ? completed(mode, waitOutcomeOf(cause.wait))
+        : failedBuild(mode, cause.scan);
+    return { ...ending, spend: carried };
+  }
+  // a pause; a run() that threw is a failure, also after a no of the gate
+  if (gateSaidNo && !end.rejected)
+    return { ...completed(mode, { outcome: "paused" }), spend: carried };
   if (finished !== null) return { ...finished, spend: carried };
   return { ...endOfRun(end, failedWith), spend: carried };
 }
@@ -462,56 +522,67 @@ export function createBuildHandler(options = {}) {
   const fs = options.fs ?? NODE_FS;
   const runProcess = options.runProcess ?? defaultRunProcess;
   const fixtures = options.fixtures ?? FIXTURES;
+  /**
+   * Steps 1 to 8: the outcome of one job.
+   * @param {import("./contract.js").Job} job
+   * @param {HandlerContext} ctx
+   * @returns {Promise<HandlerOutcome>}
+   */
+  async function outcomeOf(job, ctx) {
+    // (1) the payload.
+    const finding = validatePayload("build", job.payload);
+    if (finding !== null)
+      return failed(
+        "invalid_input",
+        finding.path === "$.org_id" ? "org_id" : "payload",
+      );
+    const payload =
+      /** @type {{ org_id: string, body: unknown, sha256: string, ceiling_cents: number, run_cap_cents: number }} */ (
+        job.payload
+      );
+    // (2) the sha256 of the body, before any write.
+    if ((await specSha256(payload.body)) !== payload.sha256)
+      return failed("spec_tampered", "sha_mismatch");
+    // (3) the core.
+    let core;
+    try {
+      core = await load();
+    } catch {
+      return failed("refused", "core_unavailable");
+    }
+    // (4) the workspace.
+    const { mode } = ctx.config;
+    let ws;
+    try {
+      ws = prepareWorkspace(
+        {
+          fs,
+          core,
+          mode,
+          scenarioBytes: mode === "api" ? undefined : fixtures.scenarioBytes(),
+        },
+        {
+          home: ctx.config.home,
+          orgId: payload.org_id,
+          body: payload.body,
+          ceilingCents: payload.ceiling_cents,
+        },
+      );
+    } catch {
+      return failed("refused", "workspace_write");
+    }
+    return hostEngine(core, ws, { fs, runProcess }, payload, ctx);
+  }
+
   return Object.freeze({
     kind: "build",
     async run(
       /** @type {import("./contract.js").Job} */ job,
       /** @type {HandlerContext} */ ctx,
     ) {
-      // (1) the payload.
-      const finding = validatePayload("build", job.payload);
-      if (finding !== null)
-        return failed(
-          "invalid_input",
-          finding.path === "$.org_id" ? "org_id" : "payload",
-        );
-      const payload =
-        /** @type {{ org_id: string, body: unknown, sha256: string, ceiling_cents: number, run_cap_cents: number }} */ (
-          job.payload
-        );
-      // (2) the sha256 of the body, before any write.
-      if ((await specSha256(payload.body)) !== payload.sha256)
-        return failed("spec_tampered", "sha_mismatch");
-      // (3) the core.
-      let core;
-      try {
-        core = await load();
-      } catch {
-        return failed("refused", "core_unavailable");
-      }
-      // (4) the workspace.
-      const { mode } = ctx.config;
-      let ws;
-      try {
-        ws = prepareWorkspace(
-          {
-            fs,
-            core,
-            mode,
-            scenarioBytes:
-              mode === "api" ? undefined : fixtures.scenarioBytes(),
-          },
-          {
-            home: ctx.config.home,
-            orgId: payload.org_id,
-            body: payload.body,
-            ceilingCents: payload.ceiling_cents,
-          },
-        );
-      } catch {
-        return failed("refused", "workspace_write");
-      }
-      return hostEngine(core, ws, { fs, runProcess }, payload, ctx);
+      const outcome = await outcomeOf(job, ctx);
+      await awaitContact(ctx, outcome.spend);
+      return outcome;
     },
   });
 }

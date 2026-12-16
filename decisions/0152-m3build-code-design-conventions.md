@@ -163,3 +163,15 @@ and 5; ORCH corrects wording 2 and 7 by an amendment line, not by a new pass. RE
 no code is written yet.
 
 Basis: the validator result above; the owner's word of 2026-12-15 (Additions 6 and 8).
+
+## Addition 10 — a pause that meets a finished build, 2026-12-16
+
+The developer of sub-step B10a found that section 4.6 of the design contradicts itself: the `endOf` table puts
+the gate's «no» above the status `done`, the stop-signal paragraph says a finished build may still be handed in.
+ORCH settles it by the table, as built: when the owner or the machine says stop (STOP file, lost contact, stop
+signal), the job ends `paused` and nothing is uploaded, even if the last task was done. The cost is that a late
+pause leaves finished work on the worker and it is not handed in. The owner can reverse this; then both the pause
+row and the finish condition get «the status is not done».
+
+Basis: the developer's result `handoffs/M3BUILD-20261215-01/step-02u-backend-dev-b10a.json`; the owner's run
+brief of 2026-12-15 (no stop for a question: take the least breaking option and record it).

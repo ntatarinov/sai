@@ -14,7 +14,7 @@ import {
   WAIT_REASONS,
 } from "../../public/shared/ai/build-limits.js";
 import { NOT_RETRYABLE, RETRYABLE } from "../../public/shared/ai/limits.js";
-import { validatePayload } from "../../public/shared/ai/schemas.js";
+import { KINDS, validatePayload } from "../../public/shared/ai/schemas.js";
 import { createProjector } from "../../public/shared/office/project-events.js";
 import { specSha256 } from "../../public/shared/spec/canonical.js";
 import { renderSpec } from "../../public/shared/spec/render.js";
@@ -43,11 +43,16 @@ import { handlerDeps } from "../../worker/handler-deps.js";
 import { createBuildHandler } from "../../worker/jobs/build.js";
 import { HANDLERS } from "../../worker/jobs/registry.js";
 import { createLog } from "../../worker/log.js";
-import { CONTACT_PAUSE_MS, createWorker } from "../../worker/loop.js";
+import {
+  CONTACT_ABORT_MS,
+  CONTACT_PAUSE_MS,
+  createWorker,
+} from "../../worker/loop.js";
 import { blank } from "../fixtures/blank.js";
 import { APP, ROOT, tempDir } from "../fixtures/helpers.js";
 import { jobsWorld } from "../fixtures/jobs.js";
 import { claim200, JOB_ID, JOB_ID_2, PLANTED } from "../fixtures/worker/kit.js";
+import { workerWorld } from "../fixtures/worker/world.js";
 
 // REQ-124 (the code design M3BUILD, 4.6 and section 7): the handler of the job kind build. The expected answers are
 // literals of the tests.
@@ -1982,15 +1987,24 @@ test("BH-43 the entries that wait at the end go once each: posted in batches of 
 // ---- the finish of a build (step 8 of 4.6) ----
 
 /**
- * The fixture scenario with the files its developer leaves in work/site/ changed by `edit`.
- * @param {(site: Array<{ path: string, content: string }>) => void} edit
+ * The fixture scenario changed by `edit`.
+ * @param {(scenario: any) => void} edit
  */
-function scenarioWith(edit) {
+function scenarioOf(edit) {
   const scenario = JSON.parse(BUILD_SCENARIO.toString("utf8"));
-  edit(scenario.runs.find((r) => r.result.site !== undefined).result.site);
+  edit(scenario);
   const bytes = Buffer.from(JSON.stringify(scenario));
   return { scenarioBytes: () => bytes };
 }
+
+/**
+ * The fixture scenario with the files its developer leaves in work/site/ changed by `edit`.
+ * @param {(site: Array<{ path: string, content: string }>) => void} edit
+ */
+const scenarioWith = (edit) =>
+  scenarioOf((scenario) =>
+    edit(scenario.runs.find((r) => r.result.site !== undefined).result.site),
+  );
 
 /** One file of a scenario's site. @param {Array<{ path: string, content: string }>} site @param {string} name */
 const fileOf = (site, name) => site.find((f) => f.path === name);
@@ -2028,6 +2042,9 @@ const walked = (dir) =>
  * @param {Record<string, string>} [o.env] the worker's own environment
  * @param {{ mode: string, model: string | null, apiKey: string | null }} [o.providerConfig] of mode fake by default
  * @param {() => null | "guard_tampered"} [o.verifyGuardSync]
+ * @param {() => number} [o.clock]
+ * @param {{ sleep: (ms: number, signal: AbortSignal) => Promise<void> }} [o.timers]
+ * @param {(worker: ReturnType<typeof createWorker>) => void} [o.onWorker] the loop, before it runs
  */
 async function workerOnStub({
   home,
@@ -2037,6 +2054,12 @@ async function workerOnStub({
   env = {},
   providerConfig = { mode: "fake", model: null, apiKey: null },
   verifyGuardSync = () => null,
+  clock = Date.now,
+  timers = {
+    sleep: (ms, signal) =>
+      delay(ms, undefined, { signal }).catch(() => undefined),
+  },
+  onWorker,
 }) {
   /** @type {Array<{ method: string, path: string, route: string, id: string, body: any, status: number }>} */
   const requests = [];
@@ -2110,11 +2133,8 @@ async function workerOnStub({
     fetch: async () => {
       throw new Error("no outbound call in this test");
     },
-    clock: Date.now,
-    timers: {
-      sleep: (ms, signal) =>
-        delay(ms, undefined, { signal }).catch(() => undefined),
-    },
+    clock,
+    timers,
     fs: {
       exists: async (p) => fs.existsSync(p),
       writeNew: async (p, text) => fs.writeFileSync(p, text, { flag: "wx" }),
@@ -2136,6 +2156,7 @@ async function workerOnStub({
       },
     },
   });
+  onWorker?.(worker);
   const code = await worker.run();
   /** The requests of one route, of one job when `id` is given. */
   const of = (/** @type {string} */ route, /** @type {string=} */ id) =>
@@ -3009,6 +3030,667 @@ test("BH-36 what the engine throws at its start or during its run fails the buil
   });
   failedThenBuilt(stub, "refused", "internal", "no engine");
   assert.deepEqual(spendOf(stub, JOB_ID), []);
+});
+
+/**
+ * Timers on the clock of a world: a wait ends when the clock reaches it, and the clock goes on to the next wait that
+ * is due every 10 ms of the real one.
+ * @param {import("node:test").TestContext} t
+ * @param {{ now: number }} clock
+ */
+function worldTimers(t, clock) {
+  /** @type {Set<{ due: number, done: () => void }>} */
+  const waiting = new Set();
+  const turn = setInterval(() => {
+    let next = null;
+    for (const w of waiting) if (next === null || w.due < next.due) next = w;
+    if (next === null) return;
+    clock.now = Math.max(clock.now, next.due);
+    next.done();
+  }, 10);
+  t.after(() => clearInterval(turn));
+  return {
+    sleep: (/** @type {number} */ ms, /** @type {AbortSignal} */ signal) =>
+      new Promise((resolve) => {
+        if (signal.aborted) return resolve(undefined);
+        const w = {
+          due: clock.now + ms,
+          done: () => {
+            signal.removeEventListener("abort", w.done);
+            waiting.delete(w);
+            resolve(undefined);
+          },
+        };
+        signal.addEventListener("abort", w.done, { once: true });
+        waiting.add(w);
+      }),
+  };
+}
+
+/**
+ * One queued build of the owner organisation, run by a worker of mode fake against the app, on one clock. The routes
+ * of the office rows and of the artifact, which the app does not have, are answered here. After `cutAfter`
+ * heartbeats no further one reaches the app. A job that goes on for a minute of the real clock is halted.
+ * @param {import("node:test").TestContext} t
+ * @param {ReturnType<typeof createBuildHandler>} handler
+ * @param {{ cutAfter?: number }} [o]
+ */
+async function buildOnApp(t, handler, { cutAfter = Infinity } = {}) {
+  const world = await workerWorld(t);
+  const project = await world.project(world.OWNER);
+  await world.job(world.OWNER, project, {
+    key: "bh",
+    kind: "build",
+    payload: await approvedPayload(),
+  });
+  const { token } = await world.worker("fake");
+  const leaseEnd = async () => {
+    const [row] = await world.sql(
+      "select lease_expires_at from jobs where idempotency_key = 'bh'",
+    );
+    return new Date(row.lease_expires_at).getTime();
+  };
+  /** @typedef {{ sent: number, received: number, lease: number }} Leased */
+  /** @type {Leased[]} */
+  const claims = [];
+  /** @type {Leased[]} */
+  const beats = [];
+  /** @type {Array<{ route: string, status: number, body: any }>} */
+  const requests = [];
+  const started = Date.now();
+  const fetch = async (/** @type {string} */ url, /** @type {any} */ init) => {
+    const route = new URL(url).pathname.split("/").reverse()[0];
+    const body = init.body === undefined ? null : JSON.parse(init.body);
+    const json = (/** @type {object} */ answer) =>
+      new Response(JSON.stringify(answer), { status: 200 });
+    if (route === "heartbeat" && beats.length >= cutAfter)
+      throw new TypeError("fetch failed");
+    if (route === "heartbeat" && Date.now() - started > 60000)
+      return json({ control: "halt" });
+    if (["events", "files", "artifact"].includes(route)) {
+      requests.push({ route, status: 200, body });
+      return json({});
+    }
+    const sent = world.clock.now;
+    const answer = await world.fetch(url, init);
+    const received = world.clock.now;
+    requests.push({ route, status: answer.status, body });
+    if (answer.status === 200 && route === "claim")
+      claims.push({ sent, received, lease: await leaseEnd() });
+    if (answer.status === 200 && route === "heartbeat")
+      beats.push({ sent, received, lease: await leaseEnd() });
+    return answer;
+  };
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const worker = createWorker({
+    config: {
+      appUrl: "http://127.0.0.1:1",
+      mode: "fake",
+      home,
+      tokenFile: "/run/secrets/sai/worker_token",
+      keyFile: null,
+      model: null,
+      idleExitMin: 5,
+      allowFake: false,
+      test: true,
+    },
+    client: createClient({
+      baseUrl: "http://127.0.0.1:1",
+      token,
+      fetch: /** @type {any} */ (fetch),
+    }),
+    provider: /** @type {any} */ ({ kinds: ["interview_turn"] }),
+    providerConfig: /** @type {any} */ ({
+      mode: "fake",
+      model: null,
+      apiKey: null,
+    }),
+    fetch: async () => {
+      throw new Error("no outbound call in this test");
+    },
+    clock: () => world.clock.now,
+    timers: worldTimers(t, world.clock),
+    fs: {
+      exists: async (p) => fs.existsSync(p),
+      writeNew: async (p, text) => fs.writeFileSync(p, text, { flag: "wx" }),
+      rename: async (from, to) => fs.renameSync(from, to),
+    },
+    log: createLog(() => {}),
+    verifyGuard: async () => null,
+    verifyGuardSync: () => null,
+    syncFs: { exists: (p) => fs.existsSync(p) },
+    handlers: { build: handler },
+  });
+  const code = await worker.run();
+  /** The requests of one route. */
+  const of = (/** @type {string} */ route) =>
+    requests.filter((r) => r.route === route);
+  return { code, world, claims, beats, of };
+}
+
+// ---- pause, halt, the waits of the engine and the wait for contact ----
+
+/**
+ * A core whose engine writes `events` and then waits, as an engine that asked a question does: run() settles only
+ * after requestStop. With `asks` it also asks the gate once, after its events. Every requestStop is kept in `stops`.
+ * @param {object[]} events
+ * @param {{ asks?: boolean }} [o]
+ */
+function waitingCore(events, { asks = false } = {}) {
+  /** @type {string[]} */
+  const stops = [];
+  let release = () => {};
+  const stopped = new Promise((resolve) => {
+    release = () => resolve(undefined);
+  });
+  const core = fakeCore(async ({ onEvent, isAuthorized }) => {
+    for (const event of events) onEvent(event);
+    if (asks) isAuthorized();
+    await stopped;
+    return { status: "paused" };
+  });
+  return {
+    stops,
+    core: /** @type {any} */ ({
+      ...core,
+      createEngine: (/** @type {string} */ id, /** @type {any} */ options) => ({
+        ...core.createEngine(id, options),
+        requestStop: (/** @type {string} */ why) => {
+          stops.push(why);
+          release();
+        },
+      }),
+    }),
+  };
+}
+
+/** A question of the engine. @param {number} seq @param {string} type @param {string} reason */
+const waitEvent = (seq, type, reason) => ({
+  seq,
+  ts: TS,
+  task: type === "TASK_WAITING_USER" ? "t-0001" : null,
+  type,
+  data: { reason },
+});
+
+/**
+ * The real clock, which a test can move on, with waits that end by it. Each reading is later than the one before, so
+ * a request that just failed has been failing for more than nothing.
+ */
+function jumpingTime() {
+  let ahead = 0;
+  const clock = () => Date.now() + (ahead += 1);
+  return {
+    clock,
+    jump: (/** @type {number} */ ms) => {
+      ahead += ms;
+    },
+    timers: {
+      sleep: async (
+        /** @type {number} */ ms,
+        /** @type {AbortSignal} */ signal,
+      ) => {
+        const due = clock() + ms;
+        while (!signal.aborted && clock() < due)
+          await delay(5, undefined, { signal }).catch(() => {});
+      },
+    },
+  };
+}
+
+/** The refs of the spend entries that a request answered 200 carried, sorted. */
+const bookedOf = (
+  /** @type {Awaited<ReturnType<typeof workerOnStub>>} */ stub,
+) =>
+  [...stub.of("spend"), ...stub.of("complete"), ...stub.of("fail")]
+    .filter((r) => r.status === 200)
+    .flatMap((r) => r.body.spend)
+    .map((e) => e.ref)
+    .sort();
+
+/** An answer of the app that halts a job which should have ended long ago: a test fails and does not hang. */
+const haltAfterAMinute = () => {
+  const started = Date.now();
+  return (/** @type {string} */ route) =>
+    route === "heartbeat" && Date.now() - started > 60000
+      ? { status: 200, body: { control: "halt" } }
+      : null;
+};
+
+test("BH-5 during a run the STOP file, 60 s of failing requests and a stop signal let the run end, start no other and complete paused; a halt, 150 s of failing requests and a lost lease cut the run and hand nothing back; every spend entry is booked once (POSIX)", async (t) => {
+  /** @type {Array<[string, number, boolean]>} the cause, how long each work run takes, whether the job is completed */
+  const cases = [
+    ["stop_file", 1500, true],
+    ["failing_60", 1500, true],
+    ["stopping", 1500, true],
+    ["halt", 30000, false],
+    ["failing_150", 30000, false],
+    ["lease_lost", 30000, false],
+  ];
+  for (const [name, hold, completes] of cases) {
+    const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+    const time = jumpingTime();
+    const watchdog = haltAfterAMinute();
+    const stopFile = path.join(home, "STOP");
+    /** The app fails the job's requests; it halts the job; it has lost the lease. */
+    let down = false;
+    let halted = false;
+    let lost = false;
+    let failures = 0;
+    let started = 0;
+    /** @type {{ stop: () => void } | null} */
+    let worker = null;
+    const set = {
+      stop_file: () => fs.writeFileSync(stopFile, ""),
+      stopping: () => worker?.stop(),
+      // two seconds on, so that the rows are due for their post
+      failing_60: () => {
+        down = true;
+        time.jump(2000);
+      },
+      halt: () => {
+        halted = true;
+        time.jump(21000);
+      },
+      failing_150: () => {
+        down = true;
+        time.jump(2000);
+      },
+      lease_lost: () => {
+        lost = true;
+        time.jump(2000);
+      },
+    }[name];
+    const core = await watchedCore({
+      event: (event) => {
+        if (event.type === "RUN_STARTED" && (started += 1) === 2) set?.();
+        if (event.type === "PROJECT_PAUSED" && name === "failing_60")
+          // the requests succeed again only well after the run has ended
+          setTimeout(() => {
+            down = false;
+            time.jump(21000);
+          }, 4000);
+      },
+    });
+    const at = Date.now();
+    const stub = await workerOnStub({
+      home,
+      handler: createBuildHandler({
+        loadCore: core.load,
+        fixtures: scenarioOf((scenario) => {
+          for (const entry of scenario.runs)
+            if (entry.match.purpose === "work")
+              entry.steps.push({ delay_ms: hold });
+        }),
+      }),
+      payloads: [await approvedPayload()],
+      clock: time.clock,
+      timers: time.timers,
+      onWorker: (made) => {
+        worker = made;
+      },
+      answer: (route) => {
+        if (route === "health") down = false;
+        if (route === "complete") fs.rmSync(stopFile, { force: true });
+        if (
+          down &&
+          ["events", "spend", "heartbeat", "complete"].includes(route)
+        ) {
+          if ((failures += 1) === 1)
+            // after the loop has counted this failure
+            setTimeout(
+              () => time.jump(name === "failing_60" ? 61000 : 151000),
+              50,
+            );
+          return { status: 503, body: { error: "db_unavailable" } };
+        }
+        if (halted && route === "heartbeat")
+          return { status: 200, body: { control: "halt" } };
+        if (lost && route === "events") {
+          lost = false;
+          return { status: 409, body: { error: "lease_lost" } };
+        }
+        return watchdog(route);
+      },
+    });
+    assert.equal(stub.code, 0, name);
+    const journal = core.journal();
+    assert.equal(ofType(journal, "RUN_STARTED").length, 2, name);
+    assert.equal(ofType(journal, "PROJECT_PAUSED").length, 1, name);
+    assert.deepEqual(
+      stub.of("complete").map((r) => [r.status, r.body.result]),
+      completes ? [[200, { outcome: "paused" }]] : [],
+      name,
+    );
+    assert.equal(stub.of("fail").length, 0, name);
+    assert.deepEqual(bookedOf(stub), spendRefs(journal).sort(), name);
+    if (!completes)
+      assert.ok(Date.now() - at < 20000, `${name}: the run was not cut`);
+  }
+});
+
+test("BH-12 a build is leased for 180 s and its heartbeats keep the lease ahead; with the heartbeats cut the loop ends the job with nothing handed back, and the row becomes interrupted and is never claimed again", async (t) => {
+  assert.ok(CONTACT_PAUSE_MS < KINDS.build.leaseMs);
+  assert.ok(CONTACT_ABORT_MS < KINDS.build.leaseMs);
+  const waiting = waitingCore([]);
+  const app = await buildOnApp(
+    t,
+    createBuildHandler({ loadCore: async () => waiting.core }),
+    { cutAfter: 10 },
+  );
+  assert.equal(app.code, 0);
+  const [claimed, ...more] = app.claims;
+  assert.deepEqual(more, []);
+  assert.equal(claimed.lease - claimed.sent, KINDS.build.leaseMs);
+  // ten beats go on past the first lease
+  assert.equal(app.beats.length, 10);
+  assert.ok(app.beats[9].sent - claimed.sent > KINDS.build.leaseMs);
+  for (const [i, beat] of app.beats.entries()) {
+    assert.ok(beat.lease - beat.sent >= KINDS.build.leaseMs, `beat ${i}`);
+    assert.ok(beat.lease - beat.received > 0, `beat ${i}`);
+    const gap = beat.sent - (app.beats[i - 1] ?? claimed).sent;
+    assert.ok(gap >= 20000 && gap <= 60000, `beat ${i}: ${gap}`);
+  }
+  assert.deepEqual(waiting.stops, ["signal"]);
+  for (const route of ["complete", "fail"])
+    assert.equal(app.of(route).length, 0, route);
+  const row = await app.world.row("bh");
+  assert.deepEqual(
+    [row.status, row.error_category],
+    ["interrupted", "timeout"],
+  );
+});
+
+test("BH-14 a build that reaches its ceiling of 1.00 stops the engine at its budget question, starts no further run and uploads nothing, and completes budget: the job is done and never claimed again (POSIX)", async (t) => {
+  const core = await watchedCore();
+  const app = await buildOnApp(
+    t,
+    createBuildHandler({
+      loadCore: core.load,
+      fixtures: scenarioOf((scenario) => {
+        for (const entry of scenario.runs) entry.result.cost_usd = 0.4;
+      }),
+    }),
+  );
+  assert.equal(app.code, 0);
+  assert.equal(core.seen.created[0].input.budget_usd, 1);
+  const journal = core.journal();
+  const [asked] = ofType(journal, "PROJECT_WAITING");
+  assert.equal(asked.data.reason, "budget");
+  assert.deepEqual(
+    ofType(journal, "RUN_STARTED").filter((e) => e.seq > asked.seq),
+    [],
+  );
+  assert.equal(ofType(journal, "PROJECT_DONE").length, 0);
+  for (const route of ["files", "artifact", "fail"])
+    assert.equal(app.of(route).length, 0, route);
+  assert.deepEqual(
+    app.of("complete").map((r) => [r.status, r.body.result]),
+    [[200, { outcome: "budget" }]],
+  );
+  assert.equal(app.claims.length, 1);
+  const row = await app.world.row("bh");
+  assert.deepEqual([row.status, row.result], ["done", { outcome: "budget" }]);
+  assert.equal(
+    (await app.world.ledger("bh")).length,
+    spendRefs(journal).length,
+  );
+});
+
+test("BH-15 a task that the team gives up after its reviews ends the build failed review_failed, completed once with nothing uploaded (POSIX)", async (t) => {
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const core = await watchedCore();
+  const stub = await workerOnStub({
+    home,
+    handler: createBuildHandler({
+      loadCore: core.load,
+      fixtures: scenarioOf((scenario) => {
+        for (const entry of scenario.runs)
+          if (entry.match.purpose === "review")
+            entry.result.answer.passed = false;
+        // the manager keeps the role, so the task is given up to the user
+        scenario.runs.push({
+          match: { purpose: "reassign" },
+          steps: [],
+          result: {
+            outcome: "ok",
+            cost_usd: 0.01,
+            answer: { role: "designer", reason: "no other role fits" },
+          },
+        });
+      }),
+    }),
+    payloads: [await approvedPayload()],
+    answer: haltAfterAMinute(),
+  });
+  assert.equal(stub.code, 0);
+  const journal = core.journal();
+  const [asked] = ofType(journal, "TASK_WAITING_USER");
+  assert.equal(asked.data.reason, "review_failed");
+  assert.deepEqual(
+    ofType(journal, "RUN_STARTED").filter((e) => e.seq > asked.seq),
+    [],
+  );
+  assert.deepEqual(
+    stub.of("complete").map((r) => r.body.result),
+    [{ outcome: "failed", reason: "review_failed" }],
+  );
+  for (const route of ["files", "artifact", "fail"])
+    assert.equal(stub.of(route).length, 0, route);
+  assert.deepEqual(bookedOf(stub), spendRefs(journal).sort());
+});
+
+test("BH-42 a question of the engine that comes as PROJECT_WAITING alone stops the engine once and completes failed with its own reason, with nothing uploaded; a budget question and a task that waits for the user are its controls", async (t) => {
+  /** @type {Array<[string, string, object]>} the event, its reason, the result */
+  const cases = [
+    ...["plan_failed", "goal_check_failed", "task_failed"].map(
+      (reason) =>
+        /** @type {[string, string, object]} */ ([
+          "PROJECT_WAITING",
+          reason,
+          { outcome: "failed", reason },
+        ]),
+    ),
+    ["PROJECT_WAITING", "budget", { outcome: "budget" }],
+    [
+      "TASK_WAITING_USER",
+      "review_failed",
+      { outcome: "failed", reason: "review_failed" },
+    ],
+  ];
+  for (const [type, reason, result] of cases) {
+    const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+    const waiting = waitingCore([spendEvent(1), waitEvent(2, type, reason)]);
+    const stub = await workerOnStub({
+      home,
+      handler: createBuildHandler({ loadCore: async () => waiting.core }),
+      payloads: [await approvedPayload()],
+      // a job that nothing ends is halted at its first heartbeat, after 20 s
+      answer: (route) =>
+        route === "heartbeat"
+          ? { status: 200, body: { control: "halt" } }
+          : null,
+    });
+    assert.equal(stub.code, 0, reason);
+    assert.deepEqual(waiting.stops, ["signal"], reason);
+    assert.deepEqual(
+      stub.of("complete").map((r) => r.body.result),
+      [result],
+      reason,
+    );
+    for (const route of ["files", "artifact", "fail"])
+      assert.equal(stub.of(route).length, 0, `${reason}: ${route}`);
+    assert.deepEqual(bookedOf(stub), ["build:1"], reason);
+  }
+});
+
+test("BH-35 every outcome waits until the requests to the app succeed; when the loop ends the job during the wait, at 150 s of failing, no outcome is answered and its spend goes with the abort", async (t) => {
+  const later = {
+    kind: "retry",
+    status: 503,
+    code: "server_error",
+    waitMs: 2000,
+  };
+  const good = await approvedPayload();
+  /** A core whose engine writes one spend entry and then does `end`. @param {(options: any) => unknown} end */
+  const after = (end) => () =>
+    fakeCore(async (options) => {
+      options.onEvent(spendEvent(1));
+      return end(options);
+    });
+  const done = (/** @type {any} */ options) => {
+    options.onEvent({
+      seq: 2,
+      ts: TS,
+      task: null,
+      type: "PROJECT_DONE",
+      data: {},
+    });
+    return { status: "done" };
+  };
+  const asked =
+    (/** @type {string} */ type, /** @type {string} */ reason) => () =>
+      waitingCore([spendEvent(1), waitEvent(2, type, reason)]).core;
+  const gated = () => waitingCore([spendEvent(1)], { asks: true }).core;
+  /** @type {Array<[string, () => any, object, Record<string, unknown>]>} name, core, the context's own, payload */
+  const cases = [
+    ["built", spendingCore(1, () => {}, true), {}, good],
+    ["paused", gated, { stopFile: true }, good],
+    ["budget", asked("PROJECT_WAITING", "budget"), {}, good],
+    ["a wait", asked("TASK_WAITING_USER", "approval"), {}, good],
+    ["a refused site", after(done), {}, good],
+    [
+      "a failed run",
+      after(() => {
+        throw new Error("injected");
+      }),
+      {},
+      good,
+    ],
+    ["an ended engine", after(() => ({ status: "stopped" })), {}, good],
+    ["a changed guard", gated, { guard: "guard_tampered" }, good],
+    [
+      "no core",
+      () => {
+        throw new Error("injected");
+      },
+      {},
+      good,
+    ],
+    ["another body", after(done), {}, { ...good, sha256: "0".repeat(64) }],
+    ["a bad payload", after(done), {}, { ...good, start: "resume" }],
+  ];
+  /** @type {Set<string>} */
+  const seen = new Set();
+  for (const [name, load, own, payload] of cases) {
+    for (const ending of ["contact", "abort"]) {
+      const { stopFile = false, guard = null } =
+        /** @type {{ stopFile?: boolean, guard?: string }} */ (own);
+      const control = new AbortController();
+      let failingForMs = 1;
+      let waits = 0;
+      const given = contextOfTest(fs.realpathSync(tempDir(t)), {
+        signal: control.signal,
+        view: () => ({ stopFile, stopping: false, failingForMs }),
+        verifyGuardSync: () => guard,
+        spend: async () => later,
+        timers: {
+          // a wait on the job's signal is the wait for contact: the pump waits on a signal of its own
+          sleep: async (
+            /** @type {number} */ ms,
+            /** @type {AbortSignal} */ signal,
+          ) => {
+            if (signal === control.signal && (waits += 1) === 3) {
+              if (ending === "contact") failingForMs = 0;
+              else control.abort();
+            }
+            await shortSleep(ms, signal);
+          },
+        },
+      });
+      const ran = hosted(
+        createBuildHandler({ loadCore: async () => load() }),
+        payload,
+        { ...given, control },
+      );
+      const carried = ["no core", "another body", "a bad payload"].includes(
+        name,
+      )
+        ? []
+        : ["build:1"];
+      const label = `${name}: ${ending}`;
+      if (ending === "abort")
+        await assert.rejects(ran, (err) => {
+          assert.ok(err instanceof WorkerError, label);
+          assert.equal(err.code, "E_ABORTED", label);
+          assert.deepEqual(
+            err.spend.map((e) => /** @type {any} */ (e).ref),
+            carried,
+            label,
+          );
+          return true;
+        });
+      else {
+        const outcome = await ran;
+        assert.deepEqual(
+          outcome.spend.map((/** @type {any} */ e) => e.ref),
+          carried,
+          label,
+        );
+        seen.add(
+          outcome.guardTampered === true
+            ? "guard"
+            : outcome.ok
+              ? outcome.result.outcome
+              : outcome.reason,
+        );
+      }
+      assert.equal(waits, 3, label);
+      assert.deepEqual(given.sent.kept, [], label);
+    }
+  }
+  assert.deepEqual([...seen].sort(), [
+    "budget",
+    "built",
+    "core_unavailable",
+    "engine_ended",
+    "failed",
+    "guard",
+    "internal",
+    "paused",
+    "payload",
+    "sha_mismatch",
+  ]);
+
+  // Through the loop: 150 s of failing requests end the job, and neither complete nor fail is sent.
+  const home = homeWithLogs(fs.realpathSync(tempDir(t)));
+  const time = jumpingTime();
+  const watchdog = haltAfterAMinute();
+  let down = true;
+  let failures = 0;
+  const waiting = waitingCore([
+    spendEvent(1),
+    waitEvent(2, "PROJECT_WAITING", "budget"),
+  ]);
+  const stub = await workerOnStub({
+    home,
+    handler: createBuildHandler({ loadCore: async () => waiting.core }),
+    payloads: [good],
+    clock: time.clock,
+    timers: time.timers,
+    answer: (route) => {
+      if (route === "health") down = false;
+      if (down && ["events", "spend", "heartbeat"].includes(route)) {
+        if ((failures += 1) === 1) setTimeout(() => time.jump(151000), 300);
+        return { status: 503, body: { error: "db_unavailable" } };
+      }
+      return watchdog(route);
+    },
+  });
+  assert.equal(stub.code, 0);
+  for (const route of ["complete", "fail"])
+    assert.equal(stub.of(route).length, 0, route);
+  assert.deepEqual(bookedOf(stub), ["build:1"]);
 });
 
 // Stays the last case of the file: it looks at what every case before it was answered.
