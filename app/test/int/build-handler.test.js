@@ -1592,10 +1592,22 @@ test("BH-9 mode api: the only binary started is the guard's, once for its versio
   );
   assert.notEqual(outcome.guardTampered, true);
   assert.notEqual(outcome.category, "spec_tampered");
-  assert.equal(
-    core.seen.engines[0].opts.env.SAI_TEAM_CLAUDE_BIN,
-    path.join(g.home, "bin", "claude-guard"),
-  );
+  assert.deepEqual([outcome.ok, outcome.demo], [true, false]);
+  // the whole environment the handler passed, read back: nothing of the worker's but what a process needs to run
+  assert.deepEqual(core.seen.engines[0].opts.env, {
+    SAI_TEAM_ROLE_PROFILE: "software",
+    SAI_TEAM_WEB: "0",
+    SAI_TEAM_RUN_CAP_USD: "0.50",
+    SAI_TEAM_BARE: "1",
+    SAI_TEAM_AUTH: "api-key",
+    SAI_TEAM_ANTHROPIC_API_KEY: PLANTED.key,
+    SAI_TEAM_MODEL: "claude-sonnet-5-5",
+    SAI_TEAM_CLAUDE_VERSION: "2.1.332",
+    SAI_TEAM_CLAUDE_BIN: path.join(g.home, "bin", "claude-guard"),
+    SAI_TEAM_REAL_RUNS: "1",
+    PATH: g.env.PATH,
+    HOME: g.env.HOME,
+  });
 
   const log = g.log();
   const calls = log.filter((e) => e.event !== "end");
@@ -3419,6 +3431,10 @@ test("BH-5 during a run the STOP file, 60 s of failing requests and a stop signa
     const journal = core.journal();
     assert.equal(ofType(journal, "RUN_STARTED").length, 2, name);
     assert.equal(ofType(journal, "PROJECT_PAUSED").length, 1, name);
+    // a pause lets the running run end by itself; a halt, the lost contact and the lost lease cut it
+    const finished = ofType(journal, "RUN_FINISHED").map((e) => e.data.outcome);
+    assert.equal(finished.length, 2, name);
+    assert.equal(finished[1] === "ok", completes, `${name}: ${finished[1]}`);
     assert.deepEqual(
       stub.of("complete").map((r) => [r.status, r.body.result]),
       completes ? [[200, { outcome: "paused" }]] : [],
@@ -4648,6 +4664,123 @@ test("BH-41 after an abort the engine is asked to stop at once and what never en
     if (held === "checks") assert.equal(checked, 1);
   }
   assert.deepEqual(unhandled, []);
+});
+
+/** A page left in the site of the fake project, as a run of the engine would leave it. */
+const leavePage = (/** @type {string} */ home) =>
+  fs.writeFileSync(
+    path.join(home, FAKE_PROJECT, "work", "site", "index.html"),
+    "<html></html>",
+  );
+
+const DONE = Object.freeze({
+  seq: 2,
+  ts: TS,
+  task: null,
+  type: "PROJECT_DONE",
+  data: {},
+});
+
+test("BH-44 a project that ends done after the gate said no is completed paused with no checks row, file or artifact; the same project with nothing in the way is built, and a run() that threw after the no is a failure (decisions/0152 Addition 10)", async (t) => {
+  /** @type {Array<[string, boolean, boolean, boolean]>} name, STOP file, stop signal, run() throws */
+  const cases = [
+    ["nothing in the way", false, false, false],
+    ["the STOP file", true, false, false],
+    ["a stop signal", false, true, false],
+    ["the STOP file and a run() that threw", true, false, true],
+  ];
+  for (const [name, stopFile, stopping, throws] of cases) {
+    const home = fs.realpathSync(tempDir(t));
+    /** @type {boolean[]} */
+    const answers = [];
+    const core = fakeCore(async ({ home: projects, onEvent, isAuthorized }) => {
+      onEvent(spendEvent(1));
+      answers.push(isAuthorized());
+      leavePage(projects);
+      onEvent(DONE);
+      if (throws) throw new Error("injected");
+      return { status: "done" };
+    });
+    const given = contextOfTest(home, {
+      view: () => ({ stopFile, stopping, failingForMs: 0 }),
+    });
+    const outcome = await hosted(
+      createBuildHandler({ loadCore: async () => core }),
+      await approvedPayload(),
+      given,
+    );
+    const free = !stopFile && !stopping;
+    assert.deepEqual(answers, [free], name);
+    assert.deepEqual(
+      given.sent.spend.flat().map((e) => e.ref),
+      ["build:1"],
+      name,
+    );
+    assert.deepEqual(given.sent.other, free ? ["file", "artifact"] : [], name);
+    assert.equal(
+      given.sent.rows.filter((r) => r.kind === "checks").length,
+      free ? 1 : 0,
+      name,
+    );
+    if (free) assert.equal(outcome.result.outcome, "built", name);
+    else
+      assert.deepEqual(
+        outcome,
+        throws
+          ? { ok: false, category: "refused", reason: "internal", spend: [] }
+          : {
+              ok: true,
+              result: { outcome: "paused" },
+              demo: true,
+              spend: [],
+            },
+        name,
+      );
+  }
+});
+
+test("BH-45 an outcome says demo exactly in mode fake: a built, a failed and a paused build of mode api are not demo", async (t) => {
+  /** @type {Array<[string, boolean, boolean, object]>} name, a page is left, the STOP file, the result (its outcome) */
+  const cases = [
+    ["built", true, false, { outcome: "built" }],
+    ["failed", false, false, { outcome: "failed", reason: "empty_tree" }],
+    ["paused", true, true, { outcome: "paused" }],
+  ];
+  for (const mode of ["api", "fake"])
+    for (const [name, page, stopFile, expected] of cases) {
+      const home = fs.realpathSync(tempDir(t));
+      const core = fakeCore(
+        async ({ home: projects, onEvent, isAuthorized }) => {
+          isAuthorized();
+          if (page) leavePage(projects);
+          onEvent(DONE);
+          return { status: "done" };
+        },
+      );
+      const given = contextOfTest(home, {
+        config: { home, mode },
+        providerConfig:
+          mode === "api" ? API : { mode, model: null, apiKey: null },
+        view: () => ({ stopFile, stopping: false, failingForMs: 0 }),
+      });
+      const outcome = await hosted(
+        createBuildHandler({ loadCore: async () => core }),
+        await approvedPayload(),
+        given,
+      );
+      const { outcome: answered, reason } = outcome.result;
+      assert.deepEqual(
+        [
+          outcome.ok,
+          reason === undefined
+            ? { outcome: answered }
+            : { outcome: answered, reason },
+          outcome.demo,
+        ],
+        [true, expected, mode === "fake"],
+        `${mode} ${name}`,
+      );
+    }
 });
 
 // Stays the last case of the file: it looks at what every case before it was answered.

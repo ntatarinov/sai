@@ -857,6 +857,16 @@ test("CK-20 C6 takes a link of more than 2 048 signs as external without reading
   );
 });
 
+test("CK-21 a script of one long line of slashes with no end is read in a time that does not hold up the job", async () => {
+  // Read from every "/" to the end of the line, this one line would hold the process for tens of seconds: the
+  // checks run in the worker's process, whose heartbeats keep the lease.
+  const line = "/[".repeat(128 * 1024);
+  const started = Date.now();
+  await expect("a line of /[", { "a.js": line, "b.mjs": line.slice(0, 2) });
+  const ms = Date.now() - started;
+  assert.ok(ms < 10000, `${ms} ms`);
+});
+
 test("CK-16 C7 parses a JSON file itself: bad_json, and no process", async () => {
   for (const text of ["{", "", "{'a':1}", "[1,]", "// x\n{}"]) {
     const { result, calls } = await syntaxRun({ "a.json": text });

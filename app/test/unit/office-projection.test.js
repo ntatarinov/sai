@@ -193,6 +193,66 @@ test("OPR-2 no text, file name, hash or cost of any event reaches a row", () => 
     assert.ok(!JSON.stringify(forged).includes(mark), mark);
 });
 
+/**
+ * The value with every text and file name of the sample replaced by `text` and every cost by 1.234567.
+ * @param {unknown} value
+ * @param {string} text
+ * @returns {unknown}
+ */
+function carrying(value, text) {
+  if (typeof value === "string") return value.startsWith("BAIT") ? text : value;
+  if (value === 4242.424242) return 1.234567;
+  if (Array.isArray(value)) return value.map((item) => carrying(item, text));
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, carrying(item, text)]),
+  );
+}
+
+test("OPR-10 a key, a home path, an address, a long task text, a file name and a cost of the journal reach no row", () => {
+  // Put together at run time: no source line holds a key or a home path.
+  const baits = [
+    `sk-${"ant"}-api03-${"aZ9_".repeat(8)}`,
+    `/${"home"}/alice/project`,
+    "https://example.test/private",
+    "z".repeat(4000),
+    "secret-plan.html",
+  ];
+  const marks = [
+    "sk-",
+    "alice",
+    "https",
+    "zzzz",
+    "secret-plan",
+    "1.234567",
+    "0.234567",
+  ];
+  const first = ["PLAN_RECEIVED", "RUN_STARTED"];
+  const types = [
+    ...first,
+    ...Object.keys(EVENT_TYPES).filter((type) => !first.includes(type)),
+  ];
+  for (const bait of baits) {
+    const projector = createProjector();
+    const events = types.map((type, i) => {
+      const event = baitLine(type, i + 1);
+      return { ...event, data: carrying(event.data, bait) };
+    });
+    // the bait and the cost are in the journal that is fed in
+    const fed = JSON.stringify(events);
+    assert.ok(fed.includes(bait) && fed.includes("1.234567"), bait);
+    const rows = events.flatMap((event) =>
+      projector.push(/** @type {any} */ (event)),
+    );
+    assert.ok(rows.length > 20, `${rows.length} rows`);
+    const json = JSON.stringify(rows);
+    for (const mark of marks) assert.ok(!json.includes(mark), mark);
+    for (const row of rows)
+      for (const n of [row.task_no, row.progress_done, row.progress_total])
+        assert.ok(n === null || Number.isInteger(n), `${row.kind}: ${n}`);
+  }
+});
+
 test("OPR-3 a row has the eleven keys, names its source event and stays within 260 bytes; a task and its run start once", () => {
   const ROLE = "financial_analyst";
   const TOP = Number.MAX_SAFE_INTEGER - 1000;

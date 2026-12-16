@@ -1,0 +1,127 @@
+{
+  "handoff_id": "step05-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "05",
+  "from_agent": "ORCH",
+  "to_agent": "TEST-DESIGNER",
+  "file": "handoffs/M3BUILD-20261215-01/step-05-test-designer.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md sections 7, 8, 10; decisions/0152 Addition 9 notes 3, 4, 6; step-02*, 03*, 04* results; git diff base/M3BUILD-20261215-01..HEAD"
+    ],
+    "write_set": [
+      "app/test/**, the lines of the design's test tables that the tests change",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 5: the developers wrote the tests of the design sub-steps; check criterion by criterion of REQ-124 (all 17) that each has at least one runnable test that fails if the criterion is violated, fill the gaps (including the Low notes: a named fake claude, mutants for VD-2 and NPM-5, the fixture tree of BS-2), and list the mutants to be applied at step 5b.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T09:11:51Z",
+  "started_at": "2026-12-16T09:11:51Z",
+  "completed_at": "2026-12-16T09:22:17Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "All 17 criteria of REQ-124 have a test that a violation turns red, by reading (one state of rule (3) of the description has none, issue I3); the gaps found were filled (no product code changed). Gaps: (1) decisions/0152 Addition 10 (a pause that meets a finished build uploads nothing) had no test; (2) demo=false of mode api was asserted nowhere; (3) criterion 9: of the environment read back only SAI_TEAM_CLAUDE_BIN was checked; (4) criterion 4: that the running run ends by itself on STOP/60 s/stop signal and is cut on halt/150 s/409 was not read from the journal; (5) criterion 5: the named bait classes and the cost 1.234567 were not used; (6) the fix of the script reader's quadratic reading (step-02k) had no case. Added BH-44, BH-45, OPR-10, CK-21, assertions in BH-5 and BH-9. Criterion -> tests: 1 AIS-1,6,7, JOB-32, WLS-17..19, WSC-7; 2 BHM-1, BHM-2, BH-1, BH-2; 3 BH-3, BHM-8; 4 BHM-3, BH-4, BH-5, BH-6, BH-37, BH-41, BH-44; 5 OPR-1..10, BHM-5, BH-40; 6 BS-1..10, BH-7a, BH-7b; 7 CK-1..21, BH-7; 8 BHM-7, BH-8, BH-24, BH-32, BH-33; 9 BH-9, BH-10, BH-10a, BH-11, BH-38; 10 BH-12, WLS-2, WLS-30; 11 BHM-6, BH-13..18, BH-31, BH-43, WLS-23, WLS-31; 12 BH-19; 13 BHM-4, BH-20..24b, BH-27, BH-28, BH-32..36, BH-42, CK-11; 14 BH-25, BH-11, BH-45; 15 WI-1, WI-2, WI-4, CIW-1, CIW-2, CIW-4, CIW-5 and the docker job; 16 no new test by design: the rows of section 8, NPM-5, VD-2 and the check itself; 17 IB-1, IB-2, IB-3, IB-5, CK-12, CK-17, CK-19, BH-26. Quality items: Q8 BH-19 (two organisations, hostile ids, host worker) and BH-9 (no worker secret reaches the CLI); Q10 BH-20..24, BH-27, BH-28, BH-32..34, BH-36; Q11 not touched by the handler: it calls only the app address of the configuration and fetches no address of a built tree (C6 reports external addresses, CK-6); R3 not touched: no photo of a person is handled (decision 0033). Addition 9 Low notes: (3) the fake claude of the api-mode cases is named: tools/test/fixtures/team/fake-claude.js with log.jsonl records (written into design section 7 row 9); (4) mutant rows for VD-2 and NPM-5 are M309 and M310; (6) the fixture tree of BS-2 and M144 is the tree BS-2 writes itself (section 7 row 6).",
+    "changes": [
+      {
+        "file": "app/test/int/build-handler.test.js",
+        "what": "New BH-44 (pause meeting a done project: no checks row, file or artifact; control built; a run() that threw after the no is failed) and BH-45 (demo true exactly in mode fake). BH-5 reads the outcome of the running run from the journal. BH-9 compares the whole engine environment by literals and asserts ok and demo false."
+      },
+      {
+        "file": "app/test/unit/office-projection.test.js",
+        "what": "New OPR-10: the criterion's bait (sk-ant- key form, home path, https address, 4000 signs, secret-plan.html, assembled at run time) in every text and name field, cost 1.234567; no row holds any, every count is whole."
+      },
+      {
+        "file": "app/test/unit/checks.test.js",
+        "what": "New CK-21: a 256 KiB line of `/[` in a .js file passes through runChecks within 10 s."
+      },
+      {
+        "file": "docs/design/M3BUILD-build-handler.md",
+        "what": "Section 7: additions to rows 4, 5, 6, 7, 9, 14 and the range BH-1..BH-45; section 10: mutants M302..M310 and the count (309)."
+      }
+    ],
+    "self_check": [
+      "Node 22, app/: npx prettier --check on the three test files -> All matched files use Prettier code style; npx eslint --max-warnings 0 on them -> exit 0; npx tsc -p jsconfig.json -> exit 0 (tsc does not include test/); node --check on the three -> ok; no CR byte in the four changed files.",
+      "tools/: npm run traces -> files checked 3631, traces 0, skipped 231.",
+      "The design document is not prettier-formatted at HEAD either and is outside the check of app/.",
+      "Counts against base/M3BUILD-20261215-01: 123 .js files of app/test at the tag compared, none has fewer `test(` or `assert.`. The three changed test files are new since the tag; against HEAD: test( 55->57, 20->21, 9->10; assert. 541->551, 38->39, 44->48. No skip, todo or only.",
+      "Throwaway probes outside the project (not the project's test files): the scenarios of BH-44 and BH-45 against the product handler gave the expected outcomes in both modes; the body of OPR-10 passed and turned red on a copied cost; runChecks on the CK-21 input gave 8 ok; the script reader took 105-161 ms for 128-512 KiB of `/[`, and 1.8 s / 7.0 s for 64 / 128 KiB with the short reach removed.",
+      "No project test file and no check command was run on this computer (decisions/0110). No mutant of the list was applied: step 5b.",
+      "mutant 1: app/public/shared/ai/schemas.js — KINDS.build.leaseMs is 60000 -> red: AIS-1, JOB-32",
+      "mutant 2: app/public/shared/ai/schemas.js — the rule run_cap_cents <= ceiling_cents is gone -> red: AIS-6",
+      "mutant 3: app/worker/loop.js — a handler's kind also goes to provider.run -> red: WLS-17",
+      "mutant 4: app/worker/loop.js — HEARTBEAT_MS is 40000 -> red: WLS-2",
+      "mutant 5: app/worker/loop.js — a spend post answered budget:true does not end the job -> red: BH-16, WLS-23",
+      "mutant 6: app/worker/build/workspace.js — SPEC.md is written with mode 0o644 -> red: BHM-1, BH-1",
+      "mutant 7: app/worker/build/workspace.js — the ORG_ID test is removed -> red: BHM-1, BH-19",
+      "mutant 8: app/worker/build/workspace.js — sameSpec no longer compares sha256 -> red: BHM-8, BH-3",
+      "mutant 9: app/worker/jobs/build.js — the sha256 of the body is checked after prepareWorkspace -> red: BH-2",
+      "mutant 10: app/worker/jobs/build.js — the RUN_FINISHED branch sets the cause but does not call stopEngine -> red: BH-3",
+      "mutant 11: app/worker/jobs/build.js — createEngine gets parallel: 2 -> red: BH-4",
+      "mutant 12: app/worker/jobs/build.js — isAuthorized ignores view.stopFile -> red: BH-5, BH-44",
+      "mutant 13: app/worker/jobs/build.js — the pump's stop condition gets `|| ctx.view().stopFile` (the running run is cut) -> red: BH-5 (outcome of the running run)",
+      "mutant 14: app/worker/jobs/build.js — `!gateSaidNo` is removed from the finish condition -> red: BH-44",
+      "mutant 15: app/worker/jobs/build.js — `&& !end.rejected` is removed from the pause row -> red: BH-44",
+      "mutant 16: app/worker/jobs/build.js — `completed()` answers demo: true always -> red: BH-45, BH-9",
+      "mutant 17: app/worker/jobs/build.js — finishBuild answers demo: true always -> red: BH-45",
+      "mutant 18: app/worker/jobs/build.js — createEngine gets env {...ctx.env, ...engineEnv(...)} -> red: BH-9",
+      "mutant 19: app/worker/jobs/build.js — the RUN_STARTED guard check is removed -> red: BH-10",
+      "mutant 20: app/worker/jobs/build.js — a changed guard stops the engine only when no run is open -> red: BH-10a",
+      "mutant 21: app/worker/jobs/build.js — finishBuild goes on to the upload although the final scan refused -> red: BH-7a",
+      "mutant 22: app/worker/jobs/build.js — the entries beyond 20 are not given to keepSpend -> red: BH-43",
+      "mutant 23: app/worker/build/env.js — SAI_TEAM_BARE=1 also in mode fake -> red: BHM-3, BH-4, BH-25",
+      "mutant 24: app/worker/build/spend.js — in mode fake usd is the event's cost_usd -> red: BHM-6, BH-17",
+      "mutant 25: app/worker/build/reasons.js — a refused CLI version is mapped to refused/cli_refused -> red: BHM-4, BH-20",
+      "mutant 26: app/worker/build/scan.js — the hardlink refusals (walk and readSame) are removed -> red: BS-1",
+      "mutant 27: app/worker/build/scan.js — WORKER_TOKEN is not looked for -> red: BS-10",
+      "mutant 28: app/public/shared/ai/build-limits.js — SCAN.maxFileBytes is 4194304 -> red: BS-1, CK-1",
+      "mutant 29: app/worker/build/checks.js — the wa.me exception is a prefix test on the host -> red: CK-6, CK-9",
+      "mutant 30: app/worker/build/checks.js — `const reach = text.length` (no short reach after a `/` with no end) -> red: CK-21",
+      "mutant 31: app/worker/build/upload.js — the sha256 of the bytes read again is not compared -> red: BH-33",
+      "mutant 32: app/worker/build/upload.js — a failed file request is ignored and the artifact is still asked for -> red: BH-32, BH-24",
+      "mutant 33: app/worker/build/syntax.js — a .js file is checked by `--check` alone -> red: CK-17",
+      "mutant 34: app/worker/build/syntax.js — defaultRunProcess passes process.env to the child -> red: CK-19",
+      "mutant 35: app/public/shared/office/project-events.js — the run_finished row gets progress_done: data.cost_usd -> red: OPR-10, OPR-9",
+      "mutant 36: app/public/shared/office/project-events.js — the activity window is 4000 ms -> red: OPR-5",
+      "mutant 37: app/Dockerfile.worker — --ignore-scripts is removed from the install line -> red: WI-1, WI-2",
+      "mutant 38: app/worker/core-bridge.js — a second import of ../../tools/src/team/store.js is added (VD-2 mutant) -> red: VD-2",
+      "mutant 39: app/test/int/build-handler.test.js — the file is renamed (NPM-5 mutant) -> red: NPM-5"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOT_VERIFIED",
+        "severity": "Medium",
+        "text": "BH-44, BH-45, OPR-10, CK-21 and the new assertions of BH-5 and BH-9 have not run as project tests. BH-5 and BH-9 are POSIX cases and were checked by reading only: BH-5 expects two RUN_FINISHED in every cause, the second `ok` exactly when the run may end; BH-9 expects exactly PATH and HOME passed through from the environment of the case. They need a ci/ branch run."
+      },
+      {
+        "id": "I2",
+        "kind": "NOT_VERIFIED",
+        "severity": "Low",
+        "text": "CK-21 is a time bound (10 s). Estimated from the probe: about 0.1-0.5 s with the fix, about 28 s without it. A very slow runner is the only source of a false red."
+      },
+      {
+        "id": "I3",
+        "kind": "PRODUCT",
+        "severity": "Low",
+        "text": "Rule (3) of REQ-124 asks requestStop and no complete for guard_tampered. A guard changed during a paused run (after the gate's no, so nothing asks verifyGuardSync again) is not seen: the run ends by itself and the job completes `paused` (the open finding of step-04c, I1). No new process starts and the loop's own guard check comes before the next job. No test was written, it would be red on the current code; for ORCH: open an issue or name it a residual."
+      }
+    ],
+    "artifacts_out": [
+      "app/test/int/build-handler.test.js",
+      "app/test/unit/office-projection.test.js",
+      "app/test/unit/checks.test.js",
+      "docs/design/M3BUILD-build-handler.md"
+    ]
+  }
+}
