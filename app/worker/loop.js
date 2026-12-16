@@ -548,6 +548,32 @@ export function createWorker(deps) {
   }
 
   /**
+   * After the job's cap ended a job, its entries that the capped post did not carry (those left to the loop, then
+   * those of its outcome or abort) go to one unbooked file and are never posted: the app refuses a new entry above
+   * 0 USD of such a job (422 invalid_spend, the exit 5). An entry of a ref that the capped post booked is dropped,
+   * and of a ref met twice the first is kept.
+   * @param {string} jobId
+   * @param {number} epoch
+   * @param {readonly SpendEntry[]} spend the spend of the outcome or of the abort
+   * @param {ReadonlySet<string>} cappedRefs the refs of the entries of the capped post
+   */
+  async function keepUnposted(jobId, epoch, spend, cappedRefs) {
+    const own = (/** @type {Pending} */ p) =>
+      p.jobId === jobId && p.epoch === epoch;
+    const left = [...pending.filter(own).flatMap((p) => p.spend), ...spend];
+    pending = pending.filter((p) => !own(p));
+    const seen = new Set(cappedRefs);
+    const rest = [];
+    for (const e of left) {
+      if (seen.has(e.ref)) continue;
+      seen.add(e.ref);
+      rest.push(e);
+    }
+    if (rest.length > 0)
+      await writeUnbooked("unposted", "spend", 0, "other", jobId, epoch, rest);
+  }
+
+  /**
    * Ends the run: the entries still pending go to the unbooked file as unposted, then the exit line.
    * @param {number} code
    * @param {string} [lineCode]
@@ -714,14 +740,15 @@ export function createWorker(deps) {
   /**
    * What the loop gives to a handler for one job (the code design M3BUILD, 4.2). The lease token and the epoch of the
    * job are added here; a handler never holds them. A spend post answered `budget: true` booked its entries and ended
-   * the job by its cap.
+   * the job by its cap: their refs are added to the job's capped refs.
    * @param {Job} job
    * @param {{ lease_token: string, epoch: number }} lease
    * @param {AbortSignal} signal
    * @param {(why: EndReason) => boolean} end
+   * @param {Set<string>} cappedRefs
    * @returns {HandlerContext}
    */
-  function contextOf(job, lease, signal, end) {
+  function contextOf(job, lease, signal, end, cappedRefs) {
     /** @param {(id: string, body: object) => Promise<Answer>} request */
     const sendBy = (request) => async (/** @type {object} */ body) =>
       handlerAnswer(
@@ -755,6 +782,8 @@ export function createWorker(deps) {
       }),
       /** @returns {Promise<HandlerAnswer>} */
       spend: async (/** @type {SpendEntry[]} */ entries) => {
+        // Taken before the post: what the handler does with its list while the post is under way changes nothing.
+        const refs = entries.map((e) => e.ref);
         const a = await client.spend(job.id, {
           epoch: lease.epoch,
           spend: entries,
@@ -780,6 +809,7 @@ export function createWorker(deps) {
               : "spend_replay",
         });
         if (!capped) return answer;
+        for (const ref of refs) cappedRefs.add(ref);
         end("capped");
         return { kind: "aborted" };
       },
@@ -938,13 +968,15 @@ export function createWorker(deps) {
         control.abort();
         return true;
       };
+      /** The refs of the post that ended the job by its cap: booked, so never written as unbooked. */
+      const cappedRefs = /** @type {Set<string>} */ (new Set());
       // A kind that a handler serves goes to the handler, never to the provider.
       const handled = Object.hasOwn(handlers, job.kind);
       /** @type {Promise<HandlerOutcome>} */
       const work = handled
         ? handlers[job.kind].run(
             job,
-            contextOf(job, lease, control.signal, end),
+            contextOf(job, lease, control.signal, end, cappedRefs),
           )
         : provider.run(job, {
             signal: control.signal,
@@ -1082,8 +1114,12 @@ export function createWorker(deps) {
         log.line({ level: "error", event: "guard_tampered" });
         return { exit: await finish(3) };
       }
-      // The job's cap ended the job at a spend post, which booked its entries: nothing is kept or handed back.
-      if (reason === "capped") return {};
+      // The job's cap ended the job at a spend post, which booked its entries: nothing is handed back or posted
+      // again; the other entries of the job go to the unbooked file.
+      if (reason === "capped") {
+        await keepUnposted(job.id, lease.epoch, spend, cappedRefs);
+        return {};
+      }
       if (
         reason === "lease_lost" ||
         reason === "halt" ||

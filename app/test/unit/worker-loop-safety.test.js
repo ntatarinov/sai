@@ -1990,3 +1990,73 @@ test("WLS-30 every request of a handler counts for the contact: a failing one st
     assert.equal(r.code, 0, route);
   }
 });
+
+test("WLS-31 after a capped spend post every other entry of the job goes to one unposted unbooked file, once each, and none is posted", async () => {
+  const [a, k, e] = ["a:1", "k:1", "e:1"].map((ref) => fakeEntry(ref));
+  const many = entries(21);
+  const cases = [
+    {
+      name: "E_ABORTED, entries left by keepSpend, a booked and a doubled ref",
+      kept: [k],
+      end: () => {
+        throw aborted([a, e, k]);
+      },
+      file: [k, e],
+    },
+    {
+      name: "the outcome paused, keepSpend not called",
+      kept: null,
+      end: () => paused([a, e]),
+      file: [e],
+    },
+    {
+      name: "the outcome paused after keepSpend",
+      kept: [k],
+      end: () => paused([a, e]),
+      file: [k, e],
+    },
+    {
+      name: "over 20 entries are one file",
+      kept: many,
+      end: () => paused([a]),
+      file: many,
+    },
+  ];
+  for (const c of cases) {
+    const r = await buildRun(
+      async (ctx) => {
+        assert.deepEqual(await ctx.spend([a]), { kind: "aborted" }, c.name);
+        if (c.kept !== null) ctx.keepSpend(c.kept);
+        return c.end();
+      },
+      {
+        answers: {
+          spend: [{ status: 200, body: { booked: 1, budget: true } }],
+        },
+      },
+    );
+    assert.equal(r.code, 0, c.name);
+    assert.deepEqual(
+      r.calls.filter((call) => call.route === "spend").map((call) => call.body),
+      [{ epoch: 1, spend: [a] }],
+      c.name,
+    );
+    assert.equal(r.n("complete") + r.n("fail"), 0, c.name);
+    assert.equal(r.unbooked.length, 1, c.name);
+    const { reason, route, status, job_id, epoch, spend } = r.unbooked[0].json;
+    assert.deepEqual(
+      { reason, route, status, job_id, epoch, spend },
+      {
+        reason: "unposted",
+        route: "spend",
+        status: 0,
+        job_id: JOB_ID,
+        epoch: 1,
+        spend: c.file,
+      },
+      c.name,
+    );
+    assert.ok(r.events.includes("unbooked_kept:unposted"), c.name);
+    assert.ok(r.n("claim") > 0, `${c.name}: the loop goes on`);
+  }
+});

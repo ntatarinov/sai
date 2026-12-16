@@ -22,7 +22,8 @@
 /**
  * The answer to one request of a handler, already read by the loop. `retry`: a 5xx, no answer or a 429 (waitMs from
  * Retry-After or the backoff); `refused`: another 4xx, the handler decides; `aborted`: the lease or the token is
- * gone, the loop has set its reason and aborted the signal.
+ * gone, or the answered spend post ended the job by its cap (`budget: true`: the entries of that post are booked);
+ * the loop has set its reason and aborted the signal.
  * @typedef {{ kind: "ok", status: number, body: any }
  *   | { kind: "retry", status: number, code: string, waitMs: number }
  *   | { kind: "refused", status: number, code: string }
