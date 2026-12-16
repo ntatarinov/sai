@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { validateResult } from "../../public/shared/ai/schemas.js";
+import { runChecks } from "../../worker/build/checks.js";
 import {
   SYNTAX_ARGS,
   checkSyntax,
@@ -10,8 +12,9 @@ import {
 } from "../../worker/build/syntax.js";
 import { tempDir } from "../fixtures/helpers.js";
 
-// REQ-124 criteria 7 and 17 (the code design M3BUILD, 4.11 and 7.1.4): the syntax check of one built file. The
-// program, the arguments, the options and the codes expected here are the test's own literals.
+// REQ-124 criteria 7 and 17 (the code design M3BUILD, 4.11 and 7.1.4): the checks of a built tree and the syntax
+// check of one built file. The program, the arguments, the options, the codes and the bounds expected here are the
+// test's own literals. Every home path and every token is put together at run time: no source line here holds one.
 
 const clock = () => 0;
 
@@ -138,4 +141,379 @@ test("CK-17 the real node passes both module forms, names a syntax error and run
   // The control: run without --check, the same file does make the marker.
   execFileSync(process.execPath, [runs[1]], { env: {} });
   assert.ok(fs.existsSync(marker));
+});
+
+// ---- runChecks: C1 to C6 and C8. C7 over the files of a tree has its own cases. ----
+
+const S = "/";
+/** The worker's home of the cases: a folder that none of H1 to H3 reads, so only its own pattern can hit it. */
+const HOME = "/var/lib/sai-worker";
+const TOKEN = `gh${"p"}_${"a1B2c3D4e5F6".repeat(3)}`;
+const MIB = 1024 * 1024;
+
+const META =
+  '<meta charset="utf-8"><meta name="viewport" content="width=device-width">';
+/** A page that passes every check, with the given head and body. */
+const html = (body = "", head = META) =>
+  `<!doctype html><html><head>${head}</head><body>${body}</body></html>\n`;
+
+/**
+ * The files of a tree as the scan gives them; a good start page unless the case brings its own or takes it away.
+ * @param {Record<string, string | null>} [given]
+ */
+function listed(given = {}) {
+  return Object.entries({ "index.html": html(), ...given }).flatMap(
+    ([name, text]) =>
+      text === null
+        ? []
+        : [{ path: name, bytes: Buffer.byteLength(text), sha256: "", text }],
+  );
+}
+
+/**
+ * Runs the checks of one tree and compares every item: `failing` names the codes of the checks that must fail.
+ * @param {string} name of the case
+ * @param {Record<string, string | null>} given
+ * @param {Record<string, string>} [failing]
+ */
+async function expect(name, given, failing = {}) {
+  const files = listed(given);
+  const result = await runChecks(files, {
+    checkSyntax: async () => ({ ok: true, code: "ok" }),
+    root: path.resolve("site"),
+    home: HOME,
+    clock,
+  });
+  const scripts = files.some((file) => /\.(js|mjs|json)$/i.test(file.path));
+  const ids = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"];
+  assert.deepEqual(
+    result.items.map((item) => item.id),
+    ids,
+    name,
+  );
+  for (const item of result.items) {
+    if (item.id === "C7" && scripts) continue;
+    const code = failing[item.id] ?? "ok";
+    assert.deepStrictEqual(
+      item,
+      { id: item.id, ok: code === "ok", code },
+      `${name}: ${item.id}`,
+    );
+  }
+  assert.equal(result.total, 8, name);
+  assert.equal(
+    result.passed,
+    result.items.filter((item) => item.ok).length,
+    name,
+  );
+  if (!scripts)
+    assert.equal(result.passed, 8 - Object.keys(failing).length, name);
+  assert.equal(
+    validateResult("build", {
+      outcome: "built",
+      checks: result,
+      manifest_sha256: "0".repeat(64),
+      files: 1,
+      bytes: 1,
+    }),
+    null,
+    name,
+  );
+}
+
+test("CK-1 C1 holds the tree to 300 files, 2 MiB a file, 8 MiB in all and a depth of 8", async () => {
+  const many = (/** @type {number} */ n) =>
+    Object.fromEntries(Array.from({ length: n }, (_, i) => [`f${i}.txt`, "x"]));
+  await expect("300 files", many(299));
+  await expect("301 files", many(300), { C1: "limits" });
+  const big = (/** @type {number} */ bytes) => "-\n".repeat(bytes / 2);
+  await expect("a file of 2 MiB", { "a.txt": big(2 * MIB) });
+  await expect(
+    "a byte over a file",
+    { "a.txt": `${big(2 * MIB)}x` },
+    {
+      C1: "limits",
+    },
+  );
+  // two bytes of UTF-8 each: the bytes count, not the characters
+  await expect(
+    "bytes, not characters",
+    { "a.txt": "é".repeat(MIB + 1) },
+    {
+      C1: "limits",
+    },
+  );
+  const page = Buffer.byteLength(html());
+  const full = {
+    "a.txt": big(2 * MIB),
+    "b.txt": big(2 * MIB),
+    "c.txt": big(2 * MIB),
+    "d.txt": "x".repeat(2 * MIB - page),
+  };
+  await expect("8 MiB in all", full);
+  await expect(
+    "a byte over the total",
+    { ...full, "e.txt": "x" },
+    {
+      C1: "limits",
+    },
+  );
+  await expect("depth 8", { "a/b/c/d/e/f/g/h.txt": "x" });
+  await expect("depth 9", { "a/b/c/d/e/f/g/h/i.txt": "x" }, { C1: "limits" });
+});
+
+test("CK-2 C2 holds every segment to the pattern and every extension to the list", async () => {
+  for (const name of [
+    "A.HTM",
+    "a.Css",
+    "a.txt",
+    "a.md",
+    "a.svg",
+    "a.webmanifest",
+    "a.xml",
+    `${"a".repeat(76)}.txt`,
+    "dir.d/a-b_c.TXT",
+  ])
+    await expect(name, { [name]: name.endsWith(".HTM") ? html() : "x" });
+  for (const name of ["a.js", "a.MJS", "a.json"])
+    await expect(name, { [name]: "" });
+  for (const name of [
+    ".env",
+    "a b.txt",
+    `${"a".repeat(77)}.txt`,
+    "a.png",
+    "a.HTML5",
+    "README",
+    "my site/a.txt",
+    ".well-known/a.txt",
+  ])
+    await expect(name, { [name]: "x" }, { C2: "path_rule" });
+});
+
+test("CK-3 C3 finds a secret, a home folder and the worker home, and no look-alike", async () => {
+  for (const text of [
+    `https://example.test${S}home${S}page`,
+    `Clients${S}Users${S}Partners`,
+    `${S}homepage${S}x`,
+    `${S}users${S}bob${S}x`,
+    `file:${S}${S}${S}var${S}www${S}x`,
+    "/var/lib/sai-workers",
+  ])
+    await expect(text, { "a.txt": text });
+  for (const text of [
+    TOKEN,
+    `see ${S}home${S}alice${S}x`,
+    `${S}Users${S}bob${S}x`,
+    `${S}root${S}x`,
+    `c:${S}users${S}bob`,
+    HOME,
+    `${HOME}/orgs/x`,
+  ])
+    await expect(text, { "a.txt": text }, { C3: "secret" });
+});
+
+test("CK-4 C4 wants a start page with a UTF-8 charset and a viewport, in that order", async () => {
+  const viewport = '<meta name="viewport" content="width=device-width">';
+  const charset = '<meta charset="utf-8">';
+  for (const head of [
+    META,
+    `<META CHARSET='UTF-8'>${viewport}`,
+    `<meta charset=utf-8>${viewport}`,
+    `<meta charset="utf-8" />${viewport}`,
+    `${charset}<META NAME='viewport' content="width=device-width">`,
+  ])
+    await expect(head, { "index.html": html("", head) });
+  for (const [name, head, code] of [
+    ["no charset", viewport, "no_charset"],
+    ["latin1", `<meta charset="latin1">${viewport}`, "no_charset"],
+    [
+      "http-equiv only",
+      `<meta http-equiv="Content-Type" content="text/html; charset=utf-8">${viewport}`,
+      "no_charset",
+    ],
+    ["in a comment", `<!-- ${charset} -->${viewport}`, "no_charset"],
+    ["in a script", `<script>'${charset}'</script>${viewport}`, "no_charset"],
+    ["no viewport", charset, "no_viewport"],
+    ["neither", "", "no_charset"],
+  ])
+    await expect(name, { "index.html": html("", head) }, { C4: code });
+  for (const name of ["sub/index.html", "Index.html"])
+    await expect(
+      name,
+      { "index.html": null, [name]: html() },
+      {
+        C4: "no_index",
+      },
+    );
+  await expect(
+    "no index and no charset",
+    { "index.html": null, "a.html": html("", "") },
+    { C4: "no_index" },
+  );
+});
+
+test("CK-5 C5 wants every local reference relative and naming a file of the tree", async () => {
+  const tree = {
+    "a.js": "",
+    "m.mjs": "",
+    "css/a.css": "",
+    "img/a.svg": "<svg></svg>",
+    "page.html": html(),
+  };
+  const good = {
+    src: '<script src="a.js"></script>',
+    href: '<link href="css/a.css?v=2"><a href="page.html#x">x</a>',
+    "a fragment, a query and nothing":
+      '<a href="#top">x</a><a href="?q=1">x</a><a href="">x</a>',
+    "data:": '<img src="data:image/png;base64,AA">',
+    escapes: '<img src="img%2Fa.svg"><img src="./img/../img/a.svg">',
+    "in a comment": '<!-- <img src="nope.png"> -->',
+    "a style": '<style>b { background: url( "img/a.svg" ) }</style>',
+    "a style attribute": "<p style=\"background: url('img/a.svg')\">x</p>",
+    "markup inside a script":
+      "<script>const s = '<img src=\"nope.png\">';</script>",
+  };
+  for (const [name, body] of Object.entries(good))
+    await expect(name, { ...tree, "index.html": html(body) });
+  await expect("from the folder of the file", {
+    ...tree,
+    "sub/b.html": html('<script src="../a.js"></script>'),
+    "css/b.css":
+      'b{background:url(../img/a.svg)}i{content:"url(nope.svg)"}/* url(nope.svg) */',
+    "sub/c.mjs":
+      'import x from "../m.mjs";\nimport("../m.mjs");\nimport "../m.mjs";\nexport * from "../a.js";',
+  });
+  await expect("what is no import", {
+    ...tree,
+    "b.js": [
+      '// import x from "./nope.mjs"',
+      '/* import("./nope.mjs") */',
+      "const s = 'import x from \"./nope.mjs\"';",
+      'const from = "nope"; export const t = from;',
+      'const r = /import("nope")/;',
+      'const t2 = `import("./nope.mjs")`;',
+      'obj.import("./nope.mjs");',
+      "import(name);",
+    ].join("\n"),
+  });
+  const bad = {
+    "a leading slash": { "index.html": html('<script src="/a.js"></script>') },
+    "out of the tree": { "index.html": html('<a href="../a.js">x</a>') },
+    "out and back": { "index.html": html('<a href="../site/a.js">x</a>') },
+    "an encoded ..": { "index.html": html('<a href="%2e%2e/a.js">x</a>') },
+    "no such file": { "index.html": html('<a href="missing.css">x</a>') },
+    "a folder": { "index.html": html('<a href="css/">x</a>') },
+    "url with a slash": { "css/b.css": "b{background:url(/img/a.svg)}" },
+    "url from the root": { "css/b.css": "b{background:url(img/a.svg)}" },
+    "a style of a page": {
+      "index.html": html("<style>b{background:url(nope.svg)}</style>"),
+    },
+    "from /": { "b.mjs": 'import x from "/m.mjs";' },
+    "from nowhere": { "b.mjs": 'import x from "./nope.mjs";' },
+    "names from nowhere": {
+      "b.js": 'import { a as b, "c d" as e } from "./nope.mjs";',
+    },
+    "a star": { "b.mjs": 'export * as n from "./nope.mjs";' },
+    dynamic: { "b.js": 'await import("./nope.mjs");' },
+    "a bare import": { "b.js": 'import "./nope.mjs";' },
+    "after a regular expression": {
+      "b.js": 'const r = /\\/*"/g;\nimport("./nope.mjs");',
+    },
+    "inside a template": {
+      "b.js": 'const s = `a ${ {} && import("./nope.mjs")} b`;',
+    },
+  };
+  for (const [name, given] of Object.entries(bad))
+    await expect(name, { ...tree, ...given }, { C5: "broken_ref" });
+});
+
+test("CK-6 C6 finds every external address", async () => {
+  const pages = [
+    '<script src="http://a.test/x.js"></script>',
+    '<link href="https://a.test/a.css">',
+    '<a href="https://a.test/">x</a>',
+    "<a HREF = 'HTTPS://a.test/'>x</a>",
+    '<a href="&#104;ttps://a.test/">x</a>',
+    '<a href="https://wa.me.evil.test/">x</a>',
+    '<a href="https://wa.me@evil.test/">x</a>',
+    '<a href="http://wa.me/77010000000">x</a>',
+    '<script src="https://wa.me/x.js"></script>',
+    '<link href="https://wa.me/">',
+    '<img src="https://wa.me/x.png">',
+    "<style>@font-face{src:url(https://a.test/f.woff)}</style>",
+    "<p style=\"background:url('https://a.test/a.png')\">x</p>",
+    '<style>@import "https://a.test/a.css";</style>',
+    '<script>fetch("https://a.test/")</script>',
+    "<script type=module>import 'https://a.test/m.js'</script>",
+    '<svg><image xlink:href="https://a.test/a.png"/></svg>',
+  ];
+  for (const body of pages)
+    await expect(body, { "index.html": html(body) }, { C6: "external_url" });
+  for (const [name, text] of [
+    ["a.css", "@font-face{src:url(https://a.test/f.woff)}"],
+    ["a.css", '@import "https://a.test/a.css";'],
+    ["a.svg", '<svg><image href="https://a.test/a.png"/></svg>'],
+    ["b.js", 'import "https://a.test/m.js";'],
+    ["b.js", 'import x from "https://a.test/m.js";'],
+    ["b.js", 'import("https://a.test/m.js");'],
+    ["b.js", "import(`https://a.test/${name}.js`);"],
+    ["b.js", 'fetch("https://a.test/");'],
+    ["b.js", "window.fetch('http://a.test/' + id);"],
+    [
+      "b.js",
+      'const x = new XMLHttpRequest();\nx.open("GET", "https://a.test/");',
+    ],
+  ])
+    await expect(text, { [name]: text }, { C6: "external_url" });
+  // a protocol-relative address is no file of the tree either
+  for (const [name, given] of Object.entries({
+    src: { "index.html": html('<script src="//a.test/x.js"></script>') },
+    href: { "index.html": html('<link href="//cdn.test/a.css">') },
+    url: { "a.css": "b{background:url(//a.test/a.png)}" },
+  }))
+    await expect(name, given, { C5: "broken_ref", C6: "external_url" });
+  await expect("addresses that are only text", {
+    "index.html": html(
+      '<p>https://a.test/</p><!-- <a href="https://a.test/">x</a> -->',
+    ),
+    "a.css": "/* url(https://a.test/) */",
+    "a.txt": "https://a.test/",
+    "b.js":
+      '// fetch("https://a.test/")\nconst u = "https://a.test/"; caches.open("v1"); window.open(u, "_blank");',
+  });
+});
+
+test("CK-8 C8 wants <html and </html> in every page, in any case of letters", async () => {
+  await expect("upper case", {
+    "a.html": "<HTML lang=ru></HTML>",
+    "b.htm": "<html></html>",
+    "a.txt": "no element",
+    "a.svg": "<svg></svg>",
+  });
+  for (const [name, file, text] of [
+    ["no end", "a.html", "<html>"],
+    ["no start", "a.html", "</html>"],
+    ["an htm", "a.HTM", "<p>x</p>"],
+  ])
+    await expect(name, { [file]: text }, { C8: "no_html_tags" });
+});
+
+test("CK-9 C6 lets a link to WhatsApp, mailto and tel through, and nothing else outside", async () => {
+  for (const address of [
+    "https://wa.me/77010000000",
+    "https://wa.me/77010000000?text=a&amp;b=1",
+    "mailto:a@b.test",
+    "tel:+77010000000",
+  ])
+    await expect(address, {
+      "index.html": html(`<a href="${address}">x</a>`),
+    });
+  for (const [name, given] of Object.entries({
+    script: {
+      "index.html": html('<script src="https://a.test/x.js"></script>'),
+    },
+    url: { "a.css": "b{background:url(https://a.test/a.png)}" },
+    fetch: { "b.js": 'fetch("https://a.test/");' },
+  }))
+    await expect(name, given, { C6: "external_url" });
 });

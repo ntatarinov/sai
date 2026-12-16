@@ -1,0 +1,92 @@
+{
+  "handoff_id": "step02k-b7c-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02k",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02k-backend-dev-b7c.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md; step-02i-backend-dev-b7b.json"
+    ],
+    "write_set": [
+      "app/worker/build/checks.js, app/test/unit/checks.test.js",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B7c (runChecks, the checks C1-C6 and C8; C7 is left to B7d; tests CK-1..CK-6, CK-8, CK-9). WF-02 step 2: build exactly this sub-step of the passed design docs/design/M3BUILD-build-handler.md. Do not run the check command or the test suite on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:21:10Z",
+  "started_at": "2026-12-16T07:21:10Z",
+  "completed_at": "2026-12-16T07:33:23Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B7c is written: app/worker/build/checks.js (runChecks with C1-C6 and C8; C7 is a placeholder for B7d) and the cases CK-1..CK-6, CK-8, CK-9 in app/test/unit/checks.test.js. The test suite and the check command have NOT been run (decisions/0110). The new cases were tried only by a throwaway copy outside the project, on Windows.",
+    "changes": [
+      "app/worker/build/checks.js, new (design 4.11): runChecks(files, {checkSyntax, root, home, clock}) returns {passed, total: 8, items} in the order of CHECK_IDS, an item being {id, ok, code} only. Files are read as path and text. C1 the bounds of SCAN (bytes counted from the text); C2 segment and folded extension; C3 findSecrets of the core, H1-H3 and the worker home; C4 root index.html, meta charset utf-8, meta viewport, in that order; C5 local references; C6 external addresses with the one WhatsApp exception on <a href>; C8. Small readers of HTML, CSS and JavaScript so that comments, strings and regular expressions are not taken for references",
+      "app/worker/build/checks.js, C7 until B7d: not_run when the tree holds a .js, .mjs or .json file, ok when it holds none; checkSyntax, root and clock are not used yet",
+      "app/test/unit/checks.test.js (design 7.1.4): CK-1..CK-6, CK-8, CK-9 added after the four cases of B7b, which are unchanged. Every other item is compared whole; the C7 item of a tree with scripts is not compared (B7d's cases); each result is also passed through validateResult of the build kind"
+    ],
+    "self_check": [
+      "Node 22.23.4, in app/: npx prettier --check on both files: All matched files use Prettier code style; npx eslint --max-warnings 0 on both: no output; npx tsc --noEmit -p jsconfig.json: exit 0; node --check on both: ok; node scripts/check-public.js: app/public is clean; no CR byte in either file",
+      "Trial outside the project (a copy of the new cases with its own runner against the real module, not node --test): 8 cases, failed 0",
+      "Deliberate breakages of a copy, outside the project: M58, M59, M66, M67, M189, M190, M192..M200, M201 (two forms), M202, M218, M219: each made at least one of these cases fail",
+      "Hostile inputs of 2 MiB per shape (html, css, js): no throw; each under 1 s after one fix (see I5)",
+      "findings() of import-boundaries.test.js with its tests switched off, outside the project: [] for checks.js and checks.test.js. grep -rlw child_process app/worker: worker/build/syntax.js only",
+      "cd tools && npm run traces: traces 0"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "DISCREPANCY",
+        "severity": "Low",
+        "text": "Design 4.11: C3 needs findSecrets, but the io of runChecks has none. checks.js takes it from loadCore() of worker/core-bridge.js (still the one module that reaches tools/), so the signature is as designed. A handler test that replaces options.loadCore with a fake core still gets the real findSecrets inside runChecks."
+      },
+      {
+        "id": "I2",
+        "severity": "Medium",
+        "text": "For ORCH and B7d: C7 is a placeholder (changes, second item); until B7d a tree with scripts has passed at most 7. B7d replaces the function syntax(), uses io.checkSyntax, root and clock, and also has to add the runChecks clauses of CK-12 and CK-13 (I1 of step 02i; mutant M241 is caught by CK-12 alone)."
+      },
+      {
+        "id": "I3",
+        "kind": "DISCREPANCY",
+        "severity": "Low",
+        "text": "Design 4.11 names H1-H3 for C3 while HOME_PATTERNS has four (H4, a file URL, came in pass 3). Built by the C3 row: H1-H3. A file URL of a home folder passes C3; the scan refuses it, so a real build never reaches the checks with it. The pattern of the worker home is also built a second time here: scan.js does not export its own (not a file of this step)."
+      },
+      {
+        "id": "I4",
+        "severity": "Low",
+        "text": "Readings where the design is silent, for REVIEWER. C6 also reads inline scripts of a page, the markup of .svg files and CSS @import; C5 does not (its row names HTML src/href, CSS url() and .js/.mjs). export ... from counts as a static import. An address must name a file: href=\"./\" or href=\"css/\" is broken_ref. Not read by C5 or C6: srcset, poster, action, and addresses set by script (location.href, element.src)."
+      },
+      {
+        "id": "I5",
+        "severity": "Low",
+        "text": "Found by the trial and fixed: the regular-expression pattern of the script reader was quadratic on a line of '/[' (9 s for 128 KiB, and the event loop blocked); after one miss on a line the later tries look 200 characters ahead. No case of CK-1..CK-9 pins this. Candidate for docs/anti-patterns.md (Q13)."
+      },
+      {
+        "id": "I6",
+        "severity": "Low",
+        "text": "Candidate for docs/anti-patterns.md (Q13): IB-1 reads raw text, so the words import followed by a space, a brace or a parenthesis in a comment or a string of a worker file make it red (checks.js had three such findings before rewording)."
+      },
+      {
+        "id": "I7",
+        "severity": "Low",
+        "text": "Not checked here: the run under node --test and on Linux. The other developer's files were not touched."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/build/checks.js",
+      "app/test/unit/checks.test.js"
+    ]
+  }
+}
