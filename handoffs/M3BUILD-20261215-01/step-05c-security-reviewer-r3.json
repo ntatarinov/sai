@@ -1,0 +1,78 @@
+{
+  "handoff_id": "step05c-r3-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "05c",
+  "round": 3,
+  "from_agent": "ORCH",
+  "to_agent": "SECURITY-REVIEWER",
+  "file": "handoffs/M3BUILD-20261215-01/step-05c-security-reviewer-r3.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "step-05a-code-fixer-guard.json; the last commit"
+    ],
+    "write_set": [
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 3 again, gate: the security review of the last commit (guard changed during a pause).",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T09:26:32Z",
+  "started_at": "2026-12-16T09:26:32Z",
+  "completed_at": "2026-12-16T09:33:51Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Verdict PASS: the last commit (aa0707e) closes L5 of step 03b and opens no Critical, High or Medium security finding; 2 new Low. MAP OF SURFACES. Stops a process on a changed workspace guard: app/worker/jobs/build.js (4 lines in the pump of hostEngine). No surface (test code, document, record): app/test/int/build-handler.test.js, docs/design/M3BUILD-build-handler.md, handoffs/M3BUILD-20261215-01/step-05a-code-fixer-guard.json. ITEMS. Q10 met (a changed guard ends in guardTampered in every pause; I1 below is not reachable with the product's check). Q7 met (no secret shape in the added lines; nothing new is logged). Q8, Q9, Q11 not applicable (no path to data, no SQL, no outgoing call added). R3 not applicable (decision 0033). R2 not applicable (tools/ unchanged). Q6: no skip, only, todo or disabled rule added. PROBES (real handler and real core, scripted executor, stub context). Guard changed during a pause by the STOP file, by stopping (SIGTERM) and by lost contact, in a work run and in the plan run, together with the pause and before it, with the run ending by itself before the next turn, and before an abort: guardTampered (E_ABORTED after the abort), the run under way cancelled, exactly one requestStop, no further run. Control without the 4 lines, five of these cases: the run is not cut and the job is answered paused. STOP file with the guard unchanged: paused, both runs end ok. Spend: in each case with the product's check every BUDGET_SPENT was posted, kept or carried, none twice. No race: the check and the set of cause are synchronous, it sets cause only when null, a cause set earlier has already stopped the engine. Cost: one check a turn (1 s) only during a pause, 0.47 ms each with real file reads of an 8 KiB guard. A throw: verifyGuardSync answers guard_tampered when every read throws, also when null is thrown, so the product's check does not throw.",
+    "findings": [
+      {
+        "id": "L6",
+        "severity": "Low",
+        "item": "Q10 (defence in depth)",
+        "place": "app/worker/jobs/build.js, the pump of hostEngine (ctx.verifyGuardSync() outside any try; isAuthorized has one)",
+        "text": "If the check threw here, the handler would reject without stopping the engine and without emptying the spend queue. Measured with an injected check that throws: requestStop not called, the run went on (3 events after the handler returned), 1 of 2 spend entries neither posted, kept nor carried. Not reachable now: the product's verifyGuardSync catches every error. Not blocking.",
+        "fix": "Optional: catch here as isAuthorized does (set the cause, stop the engine)."
+      },
+      {
+        "id": "L7",
+        "severity": "Low",
+        "item": "REQ-124 rule 3 (no latency is set)",
+        "place": "docs/design/M3BUILD-build-handler.md 4.6 step 6 («within pumpMs plus the request the turn may stand behind»)",
+        "text": "Without contact a turn can stand behind a rows flush and then a spend post, each up to REQUEST_TIMEOUT_MS (15 s), so the cut can come later than the sentence says. Measured with requests of 5 s: the stop was asked 3.4 s after the change. The guarded run starts no other process meanwhile. Not blocking.",
+        "fix": "Say «the requests» in the design, or name the bound."
+      }
+    ],
+    "changes": [],
+    "self_check": [
+      "git rev-parse HEAD HEAD:app -> aa0707ed343152ac7c823bf1463ab20771c15817, beddfb28aa0b94a1f1abb6966df287a58e5f780e, before and after; git status --porcelain -- app tools .github docs -> empty.",
+      "git diff --name-only HEAD~1 HEAD -> the 4 files of the map.",
+      "Search of the added lines of app and docs for key shapes and for .skip, .only, .todo, eslint-disable, ts-ignore -> no match.",
+      "Own throwaway probes in <scratch>, Node 22.23.4, importing the product modules; no test file of the project and no check command was run (decisions/0110). On Windows a preload reported POSIX mode bits to the core; the guard answer of the handler probes was a stub.",
+      "cd tools && npm run handoffs-check and npm run traces before close."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "A change made after run() has ended, while the last posts or the wait for contact are under way, is still answered paused (measured). No process group runs then, and the loop verifies the guard before the next job; the design says so."
+      },
+      {
+        "id": "I2",
+        "kind": "NOT_VERIFIED",
+        "severity": "Low",
+        "text": "Not proved on this computer: the end of a real process group (claude-cli on Linux; the probes used the scripted executor, where the cancel signal ends the run) and BH-46 as a project test; both need a run on a ci/ branch."
+      }
+    ],
+    "artifacts_out": []
+  }
+}

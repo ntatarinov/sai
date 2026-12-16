@@ -1,0 +1,61 @@
+{
+  "handoff_id": "step05d-r3-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "05d",
+  "round": 3,
+  "from_agent": "ORCH",
+  "to_agent": "REVIEWER",
+  "file": "handoffs/M3BUILD-20261215-01/step-05d-reviewer-r3.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "step-05a-code-fixer-guard.json; the last commit"
+    ],
+    "write_set": [
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "WF-02 step 4 again, gate: the code review of the last commit (guard changed during a pause).",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T09:26:34Z",
+  "started_at": "2026-12-16T09:26:34Z",
+  "completed_at": "2026-12-16T09:28:06Z",
+  "result": {
+    "status": "COMPLETED",
+    "verdict": "PASS",
+    "summary": "Commit aa0707e closes the gap: once the gate has said no and no cause is set, the pump asks ctx.verifyGuardSync() once a turn, also at the turn that sees run() ended; a change is guard_tampered and the run in work is cut by the existing stop rule. The fix is minimal (4 code lines, one test, the matching design lines). BH-46 fails without the fix. End order, spend and rows are unchanged; the one change of behaviour is the intended one (guard_tampered instead of 'completed paused', or instead of a rejected run's failure, when the guard changed after the gate's no). No Critical, High or Medium finding.",
+    "findings": [
+      {
+        "id": "1",
+        "severity": "Low",
+        "blocks": false,
+        "place": "app/worker/jobs/build.js:593",
+        "text": "The new guard call stands outside a try, unlike the calls in isAuthorized and onEvent. It relies on the contract 'answers, does not throw'; the real verifyGuardSync catches everything, so no production path was found. Note only.",
+        "fix": "None required."
+      }
+    ],
+    "self_check": [
+      "Read: the results of step 05a, git show HEAD (build.js, BH-46, design), hostEngine and awaitContact of jobs/build.js, claude-guard.js verifyGuardSync, the gate of tools/src/team/engine/engine.js, the verifyGuardSync stubs of the test file (the call-counting 'observer' case is not reached by the new call: gateSaidNo is false there).",
+      "Own probe outside the project (copy of app/worker and app/public, fake core, the three cases of BH-46, Node 22): fixed -> guard_tampered, guard_tampered, paused (20 guard checks in 20 turns); HEAD~1 build.js (M311) -> paused, paused, paused; check moved after the break (M312) -> the 'ends by itself' case paused. So BH-46 is red without the fix and catches both mutants.",
+      "No project test and no check command was run (decisions/0110); no code edited, no commit."
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "NOT_VERIFIED",
+        "severity": "Low",
+        "text": "BH-46 has not run as a project test; it needs a ci/ branch run."
+      }
+    ],
+    "artifacts_out": []
+  }
+}
