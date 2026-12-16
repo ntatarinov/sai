@@ -1,0 +1,79 @@
+{
+  "handoff_id": "step02l-b8-M3BUILD-20261215-01",
+  "run_id": "M3BUILD-20261215-01",
+  "workflow_id": "WF-02",
+  "step": "02l",
+  "from_agent": "ORCH",
+  "to_agent": "BACKEND-DEV",
+  "file": "handoffs/M3BUILD-20261215-01/step-02l-backend-dev-b8.json",
+  "status": "COMPLETED",
+  "priority": "NORMAL",
+  "context": {
+    "requirement_ids": [
+      "REQ-124"
+    ],
+    "agent_run_id": null,
+    "artifacts_in": [
+      "docs/design/M3BUILD-build-handler.md"
+    ],
+    "write_set": [
+      "app/worker/build/events.js, spend.js, upload.js; app/test/int/build-handler.test.js",
+      "the result of its own handoff"
+    ],
+    "base_tag": "base/M3BUILD-20261215-01"
+  },
+  "task": {
+    "description": "Sub-step B8 (row buffer, spend queue, upload; tests BHM-5, BHM-6, BHM-7). WF-02 step 2: build exactly this sub-step of the passed design docs/design/M3BUILD-build-handler.md. Do not run the check command or the test suite on this computer (decisions/0110). No commit, no push. A departure from the design is a stop: report it.",
+    "acceptance_criteria": []
+  },
+  "created_at": "2026-12-16T07:21:27Z",
+  "started_at": "2026-12-16T07:21:27Z",
+  "completed_at": "2026-12-16T07:26:15Z",
+  "result": {
+    "status": "COMPLETED",
+    "summary": "Sub-step B8 is written: app/worker/build/events.js (createRowBuffer), spend.js (entryOf, createSpendQueue), upload.js (manifestOf, manifestSha256, uploadTree) and the cases BHM-5, BHM-6, BHM-7 in app/test/int/build-handler.test.js. Nothing is wired into jobs/build.js (B9a, B9b). The test suite has NOT been run (decisions/0110): no case has run through the project's test files; the three new cases were tried on copies outside the project on Windows.",
+    "changes": [
+      "app/worker/build/events.js, new (design 4.8): a bounded buffer; push drops the oldest rows past 2 000, counts them and answers true for the one push that drops the first row (the caller writes events_dropped on it); take(200) removes nothing; confirm(n) removes the rows of the last take that are still there",
+      "app/worker/build/spend.js, new (design 4.9): entryOf makes {ref: build:<seq>, mode, model, usd, accounted, tokens: {}} (fake: scripted and 0) and throws when the event has no number or spendEntryRule finds a rule broken; the queue: take at most 20 without removing, confirm(n) removes only what the last take handed out, rest() hands every entry over and empties the queue",
+      "app/worker/build/upload.js, new (design 4.12): the manifest sorted by code point; manifestSha256 is the sha256 of canonicalJson(manifest); uploadTree reads each file once more through readBytes, sends it only when its sha256 is the scan's, from one Buffer that is both hashed and encoded, at most `attempts` tries per request, the artifact only after every file; an ended job (the signal aborted or an answer aborted) throws WorkerError E_ABORTED and makes no further request",
+      "app/test/int/build-handler.test.js: BHM-5, BHM-6, BHM-7 appended and their imports; no earlier case is changed"
+    ],
+    "self_check": [
+      "Node 22.23.4, in app/: prettier --check on the four files: clean; eslint --max-warnings 0 on the four files: no output; node --check on each: ok; tsc --noEmit -p jsconfig.json: exit 0; no CR byte in the test file",
+      "Trial outside the project (copies of the modules, the three new cases only): green as built; 25 spoilt copies (among them M70, M71, M73, M75, M76, M89, M154, M155, M156, M249, M250, M251) each turn their own case red",
+      "cd tools && npm run traces: files checked 3608, traces 0"
+    ],
+    "issues": [
+      {
+        "id": "I1",
+        "kind": "RISK",
+        "severity": "Medium",
+        "text": "For B9b (money records). uploadTree has no spend, so the WorkerError E_ABORTED it throws carries none. The handler must catch it and throw its own E_ABORTED with every entry not yet posted (design 4.6, the first row of endOf). If the error passes through as it is, the loop takes an empty spend list and the entries held for the outcome are lost."
+      },
+      {
+        "id": "I2",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "For B9b. upload.js opens no file: by the signature of 4.12 readBytes is handed in. The handler writes it, with the fs seam and READ_FLAGS of scan.js (B7e, not built when this step ran), relative to the site folder; the folders on the way are not re-checked by O_NOFOLLOW, but bytes of another sha256 are never sent."
+      },
+      {
+        "id": "I3",
+        "kind": "NOTE",
+        "severity": "Low",
+        "text": "Points the design leaves open or words more loosely, as built: (a) push of the row buffer answers a boolean, the only way the signature lets the first drop be said once; the named option clock is accepted and not used; (b) confirm(n) of both queues removes at most what the last take handed out: rows dropped while their batch was under way are not taken off a second time, and a late answer after rest() removes no entry pushed since; (c) rest() empties the queue, so B9a must hand its result on (outcome, E_ABORTED, keepSpend) and not call it just to look."
+      },
+      {
+        "id": "I4",
+        "kind": "NOT_CHECKED",
+        "severity": "Low",
+        "text": "Not checked here: the run of the test files under node --test on Linux; the three modules against the real loop and app (no caller yet: B9a, B9b). During the step the tree also held the files of B7c (app/worker/build/checks.js); they were not touched."
+      }
+    ],
+    "artifacts_out": [
+      "app/worker/build/events.js",
+      "app/worker/build/spend.js",
+      "app/worker/build/upload.js",
+      "app/test/int/build-handler.test.js"
+    ]
+  }
+}

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
@@ -13,8 +14,15 @@ import { NOT_RETRYABLE, RETRYABLE } from "../../public/shared/ai/limits.js";
 import { specSha256 } from "../../public/shared/spec/canonical.js";
 import { renderSpec } from "../../public/shared/spec/render.js";
 import { ENV_PASS, engineEnv } from "../../worker/build/env.js";
+import { createRowBuffer } from "../../worker/build/events.js";
 import { GOAL } from "../../worker/build/goal.js";
 import { failureOf, waitOutcomeOf } from "../../worker/build/reasons.js";
+import { createSpendQueue, entryOf } from "../../worker/build/spend.js";
+import {
+  manifestOf,
+  manifestSha256,
+  uploadTree,
+} from "../../worker/build/upload.js";
 import {
   NODE_FS,
   prepareWorkspace,
@@ -717,4 +725,343 @@ test("BHM-8 SPEC.md is the same only as a regular file, read only, with one name
       false,
       JSON.stringify(over),
     );
+});
+
+test("BHM-5 the row buffer keeps the order, hands out at most 200 rows without removing them, removes the confirmed ones and drops the oldest past 2 000", () => {
+  /** @param {number} from @param {number} count @returns {any[]} */
+  const rows = (from, count) =>
+    Array.from({ length: count }, (_, i) => ({ src_seq: from + i }));
+  /** @param {any[]} list */
+  const seqs = (list) => list.map((row) => row.src_seq);
+  const clock = () => 0;
+
+  const buffer = createRowBuffer({ clock });
+  assert.equal(buffer.push(rows(1, 150)), false);
+  assert.equal(buffer.push(rows(151, 300)), false);
+  assert.deepEqual(seqs(buffer.take(200)), seqs(rows(1, 200)));
+  assert.deepEqual(seqs(buffer.take(200)), seqs(rows(1, 200)), "still there");
+  assert.equal(buffer.size, 450);
+  buffer.confirm(200);
+  assert.equal(buffer.size, 250);
+  assert.deepEqual(seqs(buffer.take(200)), seqs(rows(201, 200)));
+  buffer.confirm(7);
+  assert.equal(buffer.size, 243);
+  assert.deepEqual(seqs(buffer.take(200)), seqs(rows(208, 200)));
+  assert.equal(buffer.dropped, 0);
+
+  const full = createRowBuffer({ clock });
+  const given = rows(1, 2000);
+  assert.equal(full.push(given), false);
+  assert.equal(full.size, 2000);
+  assert.equal(full.dropped, 0);
+  // the first row too many: the oldest goes, and it is said once
+  assert.equal(full.push(rows(2001, 1)), true);
+  assert.equal(full.size, 2000);
+  assert.equal(full.dropped, 1);
+  assert.deepEqual(seqs(full.take(200)), seqs(rows(2, 200)));
+  // a row of the batch under way is dropped: its confirm removes no row that was not sent
+  assert.equal(full.push(rows(2002, 1)), false);
+  assert.equal(full.dropped, 2);
+  full.confirm(200);
+  assert.equal(full.size, 1801);
+  /** @type {number[]} */
+  const left = [];
+  while (full.size > 0) {
+    const batch = full.take(200);
+    left.push(...seqs(batch));
+    full.confirm(batch.length);
+  }
+  assert.deepEqual(left, seqs(rows(202, 1801)));
+  assert.deepEqual(given, rows(1, 2000), "the rows handed in are not changed");
+});
+
+test("BHM-6 one entry per spend event with a ref of its number; the queue hands out at most 20 and neither loses nor repeats an entry", () => {
+  /** @param {number} seq @param {number} [cost] */
+  const event = (seq, cost = 0.4) => ({
+    seq,
+    type: "BUDGET_SPENT",
+    data: {
+      run_id: "r1",
+      cost_usd: cost,
+      accounted: /** @type {const} */ ("reported"),
+      total_usd: cost,
+    },
+  });
+  const API = {
+    mode: /** @type {const} */ ("api"),
+    model: "claude-sonnet-5-5",
+  };
+  const FAKE = { mode: /** @type {const} */ ("fake"), model: null };
+  assert.deepEqual(entryOf(event(7), API), {
+    ref: "build:7",
+    mode: "api",
+    model: "claude-sonnet-5-5",
+    usd: 0.4,
+    accounted: "reported",
+    tokens: {},
+  });
+  assert.deepEqual(entryOf(event(8), FAKE), {
+    ref: "build:8",
+    mode: "fake",
+    model: "scripted",
+    usd: 0,
+    accounted: "reported",
+    tokens: {},
+  });
+  const assumed = event(9);
+  assert.equal(
+    entryOf(
+      { ...assumed, data: { ...assumed.data, accounted: "assumed" } },
+      API,
+    ).accounted,
+    "assumed",
+  );
+  // an entry the app would not take is never made
+  assert.throws(() => entryOf(event(9), { ...API, model: null }), /model/);
+  assert.throws(() => entryOf(event(9, 0.0000001), API), /usd/);
+  assert.throws(() => entryOf(event(0), FAKE), /number/);
+  assert.throws(
+    () => entryOf(/** @type {any} */ ({ data: event(1).data }), FAKE),
+    /number/,
+  );
+
+  const entries = Array.from({ length: 45 }, (_, i) =>
+    entryOf(event(i + 1), API),
+  );
+  assert.equal(new Set(entries.map((e) => e.ref)).size, 45);
+  const queue = createSpendQueue();
+  for (const entry of entries) queue.push(entry);
+  assert.deepEqual(queue.take(100), entries.slice(0, 20));
+  assert.deepEqual(queue.take(20), entries.slice(0, 20), "still there");
+  queue.confirm(20);
+  assert.deepEqual(queue.take(), entries.slice(20, 40));
+  queue.confirm(20);
+  assert.deepEqual(queue.take(3), entries.slice(40, 43));
+  // no more than what was handed out goes
+  queue.confirm(20);
+  assert.deepEqual(queue.take(20), entries.slice(43));
+  // the whole rest is handed over once, while a post of it is under way
+  assert.deepEqual(queue.rest(), entries.slice(43));
+  assert.deepEqual(queue.rest(), []);
+  const late = entryOf(event(46), API);
+  queue.push(late);
+  queue.confirm(2);
+  assert.deepEqual(queue.rest(), [late]);
+});
+
+test("BHM-7 the manifest is sorted by code point and hashed as its canonical text; the upload sends the scanned bytes and asks for the artifact only after every file", async () => {
+  /** @param {string | Uint8Array} data */
+  const sha = (data) => createHash("sha256").update(data).digest("hex");
+  /** A file as the scan gives it. @param {string} p @param {string} text */
+  const scanned = (p, text) => ({
+    path: p,
+    bytes: Buffer.byteLength(text),
+    sha256: sha(text),
+    text,
+  });
+  const PINNED =
+    "ad882a7cd306ee828e266940c06cad07d3dfe2809f95bd6049504ba8d137d8af";
+  const manifest = manifestOf([
+    scanned("index.html", "hello"),
+    scanned("a/b.css", "abc"),
+  ]);
+  assert.deepEqual(manifest, [
+    { path: "a/b.css", bytes: 3, sha256: sha("abc") },
+    { path: "index.html", bytes: 5, sha256: sha("hello") },
+  ]);
+  assert.equal(manifestSha256(manifest), PINNED);
+  assert.equal(await specSha256(manifest), PINNED);
+  const reversed = manifest.map(({ path: p, bytes, sha256 }) => ({
+    sha256,
+    path: p,
+    bytes,
+  }));
+  assert.equal(manifestSha256(reversed), PINNED);
+
+  const texts = {
+    "a.css": "a {}\r\n",
+    "a/b.css": "abc",
+    "B.css": "b {}",
+    "index.html": "<p>Сайт ✓</p>\r\n",
+  };
+  const files = Object.entries(texts).map(([p, text]) => scanned(p, text));
+  const sorted = manifestOf(files);
+  assert.deepEqual(
+    sorted.map((entry) => entry.path),
+    ["B.css", "a.css", "a/b.css", "index.html"],
+  );
+  assert.equal(manifestSha256(sorted), await specSha256(sorted));
+
+  const checks = { passed: 8, total: 8, items: [] };
+  /** @type {any} */
+  const OK = { kind: "ok", status: 200, body: {} };
+  /** @type {any} */
+  const RETRY = {
+    kind: "retry",
+    status: 503,
+    code: "server_error",
+    waitMs: 1234,
+  };
+  /** @type {any} */
+  const REFUSED = { kind: "refused", status: 422, code: "invalid_output" };
+  /**
+   * One upload against a double of the app.
+   * @param {object} [o]
+   * @param {(route: string, n: number, end: () => void) => any} [o.answer] by the route and the number of the request
+   * @param {(p: string) => Uint8Array} [o.readBytes]
+   * @param {boolean} [o.endedBefore]
+   * @param {(end: () => void) => void} [o.onWait]
+   */
+  const upload = async ({
+    answer = () => OK,
+    readBytes = (p) =>
+      Buffer.from(texts[/** @type {keyof typeof texts} */ (p)]),
+    endedBefore = false,
+    onWait = () => {},
+  } = {}) => {
+    const control = new AbortController();
+    if (endedBefore) control.abort();
+    const end = () => control.abort();
+    /** @type {Array<[string, any]>} */
+    const sent = [];
+    /** @type {number[]} */
+    const waits = [];
+    /** @param {string} route */
+    const take = (route) => async (/** @type {object} */ body) => {
+      sent.push([route, structuredClone(body)]);
+      return answer(route, sent.length, end);
+    };
+    const ctx = {
+      signal: control.signal,
+      timers: {
+        sleep: async (/** @type {number} */ ms) => {
+          waits.push(ms);
+          onWait(end);
+        },
+      },
+      send: {
+        events: take("events"),
+        file: take("file"),
+        artifact: take("artifact"),
+      },
+    };
+    let result = null;
+    let error = null;
+    try {
+      result = await uploadTree(ctx, { files, readBytes, checks, attempts: 3 });
+    } catch (err) {
+      error = /** @type {any} */ (err);
+    }
+    return { result, error, sent, waits };
+  };
+  /** @param {Array<[string, any]>} sent */
+  const names = (sent) =>
+    sent.map(([route, body]) => (route === "file" ? body.path : route));
+  const paths = sorted.map((entry) => entry.path);
+  const failed = { ok: false, category: "network", reason: "upload_failed" };
+  const refused = {
+    ok: false,
+    category: "invalid_output",
+    reason: "upload_refused",
+  };
+  const changed = { ok: false, category: "refused", reason: "internal" };
+
+  const good = await upload();
+  assert.deepEqual(good.result, {
+    ok: true,
+    manifest_sha256: manifestSha256(sorted),
+    files: 4,
+    bytes: Object.values(texts).reduce((n, t) => n + Buffer.byteLength(t), 0),
+  });
+  assert.deepEqual(names(good.sent), [...paths, "artifact"]);
+  for (const [, body] of good.sent.slice(0, 4)) {
+    const content = Buffer.from(body.content_b64, "base64");
+    const text = texts[/** @type {keyof typeof texts} */ (body.path)];
+    assert.deepEqual(content, Buffer.from(text), body.path);
+    assert.deepEqual(Object.keys(body), ["path", "sha256", "content_b64"]);
+    assert.equal(body.sha256, sha(content), body.path);
+  }
+  assert.deepEqual(good.sent[4][1], {
+    manifest: sorted,
+    checks,
+    status: "ready",
+  });
+
+  const twice = await upload({ answer: (_, n) => (n <= 2 ? RETRY : OK) });
+  assert.equal(twice.result?.ok, true);
+  assert.deepEqual(twice.waits, [1234, 1234]);
+  assert.deepEqual(names(twice.sent), ["B.css", "B.css", ...paths, "artifact"]);
+
+  const never = await upload({ answer: (_, n) => (n === 1 ? OK : RETRY) });
+  assert.deepEqual(never.result, failed);
+  assert.deepEqual(names(never.sent), ["B.css", "a.css", "a.css", "a.css"]);
+  assert.deepEqual(never.waits, [1234, 1234]);
+
+  const last = await upload({
+    answer: (route) => (route === "artifact" ? RETRY : OK),
+  });
+  assert.deepEqual(last.result, failed);
+  assert.deepEqual(names(last.sent).slice(4), [
+    "artifact",
+    "artifact",
+    "artifact",
+  ]);
+
+  const no = await upload({ answer: (_, n) => (n === 2 ? REFUSED : OK) });
+  assert.deepEqual(no.result, refused);
+  assert.deepEqual(names(no.sent), ["B.css", "a.css"]);
+  const noArtifact = await upload({
+    answer: (route) => (route === "artifact" ? REFUSED : OK),
+  });
+  assert.deepEqual(noArtifact.result, refused);
+  assert.equal(noArtifact.sent.length, 5);
+
+  // a file that is not what the scan saw, or is gone: its bytes are not sent
+  for (const other of [
+    () => Buffer.from("abd"),
+    () => {
+      throw new Error("gone");
+    },
+  ]) {
+    const outcome = await upload({
+      readBytes: (p) =>
+        p === "a/b.css"
+          ? other()
+          : Buffer.from(texts[/** @type {keyof typeof texts} */ (p)]),
+    });
+    assert.deepEqual(outcome.result, changed);
+    assert.deepEqual(names(outcome.sent), ["B.css", "a.css"]);
+  }
+
+  // the job was ended: no request after that
+  for (const [name, o, count] of /** @type {const} */ ([
+    ["before the upload", { endedBefore: true }, 0],
+    ["by an answer", { answer: () => ({ kind: "aborted" }) }, 1],
+    [
+      "during a request",
+      {
+        answer: (
+          /** @type {string} */ _,
+          /** @type {number} */ n,
+          /** @type {() => void} */ end,
+        ) => {
+          if (n === 2) end();
+          return OK;
+        },
+      },
+      2,
+    ],
+    [
+      "during a wait",
+      {
+        answer: () => RETRY,
+        onWait: (/** @type {() => void} */ end) => end(),
+      },
+      1,
+    ],
+  ])) {
+    const outcome = await upload(o);
+    assert.equal(outcome.error?.code, "E_ABORTED", name);
+    assert.equal(outcome.sent.length, count, name);
+  }
 });
